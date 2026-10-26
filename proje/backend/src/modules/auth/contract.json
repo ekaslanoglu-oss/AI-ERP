@@ -1,0 +1,183 @@
+{
+  "module": "auth",
+  "resources": [
+    {
+      "module": "auth",
+      "resource": "sessions",
+      "table": "system.sessions",
+      "phase": "V1",
+      "actions": [
+        "login",
+        "refresh",
+        "logout",
+        "revoke"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "auth",
+      "resource": "passwords",
+      "table": "system.password_reset_tokens",
+      "phase": "V1",
+      "actions": [
+        "request-reset",
+        "reset"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "auth",
+      "resource": "mfa",
+      "table": "system.mfa_credentials",
+      "phase": "V1",
+      "actions": [
+        "enroll",
+        "verify",
+        "disable"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sessions",
+      "permission": "auth.sessions.read",
+      "module": "auth",
+      "resource": "sessions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sessions/:id",
+      "permission": "auth.sessions.read",
+      "module": "auth",
+      "resource": "sessions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "permission": null,
+      "module": "auth",
+      "resource": "sessions",
+      "auth": "credential-or-one-time-token",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "permission": null,
+      "module": "auth",
+      "resource": "sessions",
+      "auth": "refresh-token",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "permission": "auth.sessions.logout",
+      "module": "auth",
+      "resource": "sessions",
+      "auth": "user",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/sessions/:id/actions/revoke",
+      "permission": "auth.sessions.revoke",
+      "module": "auth",
+      "resource": "sessions",
+      "auth": "user",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/password/request-reset",
+      "permission": null,
+      "module": "auth",
+      "resource": "passwords",
+      "auth": "credential-or-one-time-token",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/password/reset",
+      "permission": null,
+      "module": "auth",
+      "resource": "passwords",
+      "auth": "credential-or-one-time-token",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/mfa/enroll",
+      "permission": "auth.mfa.enroll",
+      "module": "auth",
+      "resource": "mfa",
+      "auth": "user",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/mfa/verify",
+      "permission": null,
+      "module": "auth",
+      "resource": "mfa",
+      "auth": "challenge-bound-session",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/mfa/disable",
+      "permission": "auth.mfa.disable",
+      "module": "auth",
+      "resource": "mfa",
+      "auth": "user",
+      "idempotency": false,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    }
+  ],
+  "permissions": [
+    "auth.sessions.read",
+    "auth.sessions.login",
+    "auth.sessions.refresh",
+    "auth.sessions.logout",
+    "auth.sessions.revoke",
+    "auth.passwords.read",
+    "auth.passwords.request-reset",
+    "auth.passwords.reset",
+    "auth.mfa.read",
+    "auth.mfa.enroll",
+    "auth.mfa.verify",
+    "auth.mfa.disable"
+  ]
+}

@@ -1,0 +1,352 @@
+[
+  {
+    "name": "create-work-order",
+    "title": "İş emri taslağı",
+    "owner": "production",
+    "guards": [
+      "revision-released",
+      "order-line-valid"
+    ],
+    "atomicWrites": [
+      "work-order",
+      "routing-snapshot",
+      "bom-snapshot",
+      "control-snapshot",
+      "audit",
+      "outbox"
+    ],
+    "event": "production.work_order.created",
+    "note": "Eksik stok taslak açmayı engellemez; Q03 müşteri onayı gerekir.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "release-work-order",
+    "title": "Üretime serbest bırakma",
+    "owner": "production",
+    "guards": [
+      "required-files",
+      "routing-complete",
+      "material-available"
+    ],
+    "atomicWrites": [
+      "work-order-status",
+      "stock-reservations",
+      "audit",
+      "outbox"
+    ],
+    "event": "production.work_order.released",
+    "note": "Aynı transaction, aynı stok kilidi; rezervasyon e-posta başarısına bağlı değil.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "start-operation",
+    "title": "Operasyon başlatma",
+    "owner": "mes",
+    "guards": [
+      "operator-skilled",
+      "machine-free",
+      "transfer-quantity",
+      "fai-stage"
+    ],
+    "atomicWrites": [
+      "operation-run",
+      "optional-material-issue",
+      "audit",
+      "outbox"
+    ],
+    "event": "mes.operation.started",
+    "note": "Malzeme çıkış anı Q02 ile belirlenir; aynı hammadde her operasyonda düşülmez.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "report-production",
+    "title": "Adet bildirimi",
+    "owner": "mes",
+    "guards": [
+      "idempotency",
+      "quantity-balance",
+      "active-run"
+    ],
+    "atomicWrites": [
+      "production-report",
+      "operation-quantities",
+      "audit",
+      "outbox"
+    ],
+    "event": "mes.production.reported",
+    "note": "İyi, hurda, rework ayrı; otomatik sayaç ikinci üretim bildirimi değildir.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "transfer-operation",
+    "title": "Kısmi aktarım",
+    "owner": "production",
+    "guards": [
+      "accepted-good-quantity",
+      "next-step-valid"
+    ],
+    "atomicWrites": [
+      "operation-transfer",
+      "audit",
+      "outbox"
+    ],
+    "event": "production.operation.transferred",
+    "note": "100 parçanın 40’ı ilerleyebilir; aynı 40 ikinci kez aktarılmaz.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "approve-fai",
+    "title": "İlk parça onayı",
+    "owner": "quality",
+    "guards": [
+      "different-approver",
+      "valid-instrument",
+      "form-complete"
+    ],
+    "atomicWrites": [
+      "fai-decision",
+      "signature",
+      "operation-gate",
+      "audit",
+      "outbox"
+    ],
+    "event": "quality.fai.approved",
+    "note": "FAI mamul girişi veya sevkiyat yetkisi üretmez.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "accept-final-inspection",
+    "title": "Final miktar kabulü",
+    "owner": "quality",
+    "guards": [
+      "no-blocking-hold",
+      "required-characteristics",
+      "certificate-complete"
+    ],
+    "atomicWrites": [
+      "inspection-decision",
+      "output-lot",
+      "stock-movement",
+      "genealogy",
+      "audit",
+      "outbox"
+    ],
+    "event": "quality.final.accepted",
+    "note": "Tek final kabulü için tek mamul etkisi; Q05 sapma politikası ayrı.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "decide-nonconformance",
+    "title": "Uygunsuzluk kararı",
+    "owner": "quality",
+    "guards": [
+      "disposition-permission",
+      "different-approver",
+      "affected-quantity"
+    ],
+    "atomicWrites": [
+      "ncr-decision",
+      "hold",
+      "disposition-effects",
+      "audit",
+      "outbox"
+    ],
+    "event": "quality.nonconformance.decided",
+    "note": "NCR açılması yalnız blokaj; rework/hurda/iade/use-as-is ayrı karar.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "receive-purchase",
+    "title": "Satın alma mal kabulü",
+    "owner": "purchasing",
+    "guards": [
+      "po-remaining",
+      "lot-certificate"
+    ],
+    "atomicWrites": [
+      "receipt",
+      "receipt-lines",
+      "quarantine-lot",
+      "movement",
+      "inspection-task",
+      "audit",
+      "outbox"
+    ],
+    "event": "purchasing.goods.received",
+    "note": "GKK kabulüne kadar lot üretime ayrılmaz.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "dispatch-external",
+    "title": "Fasona sevk",
+    "owner": "external",
+    "guards": [
+      "supplier-approval",
+      "available-quantity",
+      "required-files"
+    ],
+    "atomicWrites": [
+      "external-dispatch",
+      "lines",
+      "wip-transfer",
+      "audit",
+      "outbox"
+    ],
+    "event": "external.dispatch.created",
+    "note": "E-posta teslimi fiziksel sevk değildir; müşteri doküman paylaşımı kontrol edilir.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "receive-external",
+    "title": "Fason dönüş",
+    "owner": "external",
+    "guards": [
+      "outstanding-sent-quantity"
+    ],
+    "atomicWrites": [
+      "external-receipt",
+      "quarantine",
+      "inspection-task",
+      "audit",
+      "outbox"
+    ],
+    "event": "external.receipt.recorded",
+    "note": "Sonraki operasyon otomatik açılmaz.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "accept-external-quality",
+    "title": "Fason kalite kabulü",
+    "owner": "quality",
+    "guards": [
+      "inspection-valid",
+      "accepted-quantity"
+    ],
+    "atomicWrites": [
+      "inspection-decision",
+      "transferable-quantity",
+      "audit",
+      "outbox"
+    ],
+    "event": "external.receipt.accepted",
+    "note": "Yalnız kabul edilen miktar aktarılabilir.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "dispatch-shipment",
+    "title": "Müşteriye sevkiyat",
+    "owner": "sales",
+    "guards": [
+      "final-release",
+      "no-hold",
+      "lot-allocation",
+      "order-remaining",
+      "documents"
+    ],
+    "atomicWrites": [
+      "shipment",
+      "stock-out",
+      "delivered-quantity",
+      "audit",
+      "outbox"
+    ],
+    "event": "sales.shipment.dispatched",
+    "note": "Kısmi sevk; PDF oluşturmak sevk onayı değildir.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "receive-customer-return",
+    "title": "Müşteri iadesi",
+    "owner": "sales",
+    "guards": [
+      "source-shipment",
+      "return-quantity"
+    ],
+    "atomicWrites": [
+      "return",
+      "quarantine-in",
+      "inspection-task",
+      "audit",
+      "outbox"
+    ],
+    "event": "sales.return.received",
+    "note": "Eski sevk silinmez; yeni düzeltme zinciri.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "cancel-work-order",
+    "title": "İş emri iptali",
+    "owner": "production",
+    "guards": [
+      "not-shipped",
+      "wip-disposition",
+      "external-outstanding"
+    ],
+    "atomicWrites": [
+      "cancellation",
+      "reservation-release",
+      "approved-reversals",
+      "audit",
+      "outbox"
+    ],
+    "event": "production.work_order.cancelled",
+    "note": "Tüketim/mamul/fason varsa yalnız rezerv silmek yetmez.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "post-journal",
+    "title": "Muhasebe fişi",
+    "owner": "accounting",
+    "guards": [
+      "open-period",
+      "balanced-lines",
+      "unique-source"
+    ],
+    "atomicWrites": [
+      "journal",
+      "lines",
+      "audit",
+      "outbox"
+    ],
+    "event": "accounting.journal.posted",
+    "note": "Onaylı mapping sürümü, decimal ve DB bütünlük kontrolü.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "close-period",
+    "title": "Dönem kapanışı",
+    "owner": "accounting",
+    "guards": [
+      "no-pending-postings",
+      "reconciled",
+      "balanced"
+    ],
+    "atomicWrites": [
+      "period-lock",
+      "audit",
+      "outbox"
+    ],
+    "event": "accounting.period.closed",
+    "note": "Asenkron muhasebe işleri tamamlanmadan kapanmaz.",
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "convert-quote",
+    "title": "Tekliften sipariş",
+    "owner": "sales",
+    "guards": [
+      "approved-quote",
+      "idempotency"
+    ],
+    "atomicWrites": [
+      "order",
+      "order-lines",
+      "quote-status",
+      "audit",
+      "outbox"
+    ],
+    "event": "sales.order.confirmed",
+    "note": "Kabul edilen teklif snapshot’ı korunur.",
+    "status": "PLANLANDI"
+  }
+]

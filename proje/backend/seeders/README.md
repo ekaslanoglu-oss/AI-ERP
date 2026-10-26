@@ -1,0 +1,1 @@
+Sadece izin kodları, durum sözlükleri ve onaylı birimler idempotent seed edilir. Default admin/parola veya gerçek müşteri verisi yok. Admin kurulumu tek kullanımlık güvenli komutla ayrıca uygulanacak.

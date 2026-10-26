@@ -1,0 +1,359 @@
+{
+  "module": "external",
+  "resources": [
+    {
+      "module": "external",
+      "resource": "process-types",
+      "table": "external.process_types",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "external",
+      "resource": "orders",
+      "table": "external.orders",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "approve",
+        "change-due",
+        "cancel"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "external",
+      "resource": "dispatches",
+      "table": "external.dispatches",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "dispatch"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "external",
+      "resource": "receipts",
+      "table": "external.receipts",
+      "phase": "V1",
+      "actions": [
+        "receive",
+        "decide-quality"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "external",
+      "resource": "emails",
+      "table": "external.process_emails",
+      "phase": "V2",
+      "actions": [
+        "send",
+        "match"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "external",
+      "resource": "unmatched-emails",
+      "table": "external.unmatched_emails",
+      "phase": "V2",
+      "actions": [
+        "match",
+        "ignore"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/external/process-types",
+      "permission": "external.process-types.read",
+      "module": "external",
+      "resource": "process-types",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/process-types/:id",
+      "permission": "external.process-types.read",
+      "module": "external",
+      "resource": "process-types",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/process-types",
+      "permission": "external.process-types.create",
+      "module": "external",
+      "resource": "process-types",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/process-types/:id/actions/update",
+      "permission": "external.process-types.update",
+      "module": "external",
+      "resource": "process-types",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/orders",
+      "permission": "external.orders.read",
+      "module": "external",
+      "resource": "orders",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/orders/:id",
+      "permission": "external.orders.read",
+      "module": "external",
+      "resource": "orders",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/orders",
+      "permission": "external.orders.create",
+      "module": "external",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/orders/:id/actions/approve",
+      "permission": "external.orders.approve",
+      "module": "external",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/orders/:id/actions/change-due",
+      "permission": "external.orders.change-due",
+      "module": "external",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/orders/:id/actions/cancel",
+      "permission": "external.orders.cancel",
+      "module": "external",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/dispatches",
+      "permission": "external.dispatches.read",
+      "module": "external",
+      "resource": "dispatches",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/dispatches/:id",
+      "permission": "external.dispatches.read",
+      "module": "external",
+      "resource": "dispatches",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/dispatches",
+      "permission": "external.dispatches.create",
+      "module": "external",
+      "resource": "dispatches",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/dispatches/:id/actions/dispatch",
+      "permission": "external.dispatches.dispatch",
+      "module": "external",
+      "resource": "dispatches",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/receipts",
+      "permission": "external.receipts.read",
+      "module": "external",
+      "resource": "receipts",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/receipts/:id",
+      "permission": "external.receipts.read",
+      "module": "external",
+      "resource": "receipts",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/receipts/:id/actions/receive",
+      "permission": "external.receipts.receive",
+      "module": "external",
+      "resource": "receipts",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/receipts/:id/actions/decide-quality",
+      "permission": "external.receipts.decide-quality",
+      "module": "external",
+      "resource": "receipts",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/emails",
+      "permission": "external.emails.read",
+      "module": "external",
+      "resource": "emails",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/emails/:id",
+      "permission": "external.emails.read",
+      "module": "external",
+      "resource": "emails",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/emails/:id/actions/send",
+      "permission": "external.emails.send",
+      "module": "external",
+      "resource": "emails",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/emails/:id/actions/match",
+      "permission": "external.emails.match",
+      "module": "external",
+      "resource": "emails",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/unmatched-emails",
+      "permission": "external.unmatched-emails.read",
+      "module": "external",
+      "resource": "unmatched-emails",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/external/unmatched-emails/:id",
+      "permission": "external.unmatched-emails.read",
+      "module": "external",
+      "resource": "unmatched-emails",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/unmatched-emails/:id/actions/match",
+      "permission": "external.unmatched-emails.match",
+      "module": "external",
+      "resource": "unmatched-emails",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/unmatched-emails/:id/actions/ignore",
+      "permission": "external.unmatched-emails.ignore",
+      "module": "external",
+      "resource": "unmatched-emails",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "external.process-types.read",
+    "external.process-types.create",
+    "external.process-types.update",
+    "external.orders.read",
+    "external.orders.create",
+    "external.orders.approve",
+    "external.orders.change-due",
+    "external.orders.cancel",
+    "external.dispatches.read",
+    "external.dispatches.create",
+    "external.dispatches.dispatch",
+    "external.receipts.read",
+    "external.receipts.receive",
+    "external.receipts.decide-quality",
+    "external.emails.read",
+    "external.emails.send",
+    "external.emails.match",
+    "external.unmatched-emails.read",
+    "external.unmatched-emails.match",
+    "external.unmatched-emails.ignore"
+  ]
+}

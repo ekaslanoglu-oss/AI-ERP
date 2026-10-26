@@ -1,0 +1,294 @@
+[
+  {
+    "name": "auth",
+    "title": "Kimlik ve oturum",
+    "schema": "system",
+    "phase": "V1",
+    "resources": [
+      "sessions",
+      "passwords",
+      "mfa"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "users",
+    "title": "Kullanıcı rol izin ve yetkinlik",
+    "schema": "system",
+    "phase": "V1",
+    "resources": [
+      "users",
+      "roles",
+      "permissions",
+      "skills"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "machines",
+    "title": "Tezgah istasyon takvim ve bakım",
+    "schema": "system",
+    "phase": "V1",
+    "resources": [
+      "machines",
+      "machine-groups",
+      "calendars",
+      "maintenance-plans",
+      "maintenance-orders"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "production",
+    "title": "Parça revizyon rota iş emri",
+    "schema": "production",
+    "phase": "V1",
+    "resources": [
+      "parts",
+      "part-revisions",
+      "routings",
+      "boms",
+      "work-orders",
+      "operations"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "planning",
+    "title": "Kapasite ve çizelgeleme",
+    "schema": "production",
+    "phase": "V3",
+    "resources": [
+      "schedule-slots"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "mes",
+    "title": "Operatör vardiya ve canlı üretim",
+    "schema": "mes",
+    "phase": "V1",
+    "resources": [
+      "shifts",
+      "assignments",
+      "operation-runs",
+      "production-reports",
+      "downtime",
+      "machine-state",
+      "oee",
+      "sync-conflicts"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "ingest",
+    "title": "Cihaz kimliği ve tezgah veri kabulü",
+    "schema": "mes",
+    "phase": "V2",
+    "resources": [
+      "devices",
+      "machine-events",
+      "heartbeats"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "stock",
+    "title": "Stok lot hareket rezerv ve cihaz",
+    "schema": "stock",
+    "phase": "V1",
+    "resources": [
+      "items",
+      "units",
+      "warehouses",
+      "locations",
+      "lots",
+      "movements",
+      "reservations",
+      "material-issues",
+      "stocktakes",
+      "transfers",
+      "instruments",
+      "calibrations",
+      "tool-loans",
+      "tool-life"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "quality",
+    "title": "Kontrol uygunsuzluk ve kalite yönetimi",
+    "schema": "quality",
+    "phase": "V1",
+    "resources": [
+      "control-plans",
+      "inspections",
+      "fai-reports",
+      "nonconformances",
+      "holds",
+      "scrap",
+      "corrective-actions",
+      "cmm-programs",
+      "column-mappings",
+      "documents",
+      "audits",
+      "risks",
+      "management-reviews",
+      "suspect-material"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "purchasing",
+    "title": "Tedarik satın alma ve mal kabul",
+    "schema": "purchasing",
+    "phase": "V2",
+    "resources": [
+      "suppliers",
+      "supplier-approvals",
+      "evaluations",
+      "requests",
+      "supplier-quotes",
+      "orders",
+      "goods-receipts"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "sales",
+    "title": "Müşteri teklif sipariş sevkiyat",
+    "schema": "sales",
+    "phase": "V1",
+    "resources": [
+      "customers",
+      "customer-requirements",
+      "quotes",
+      "orders",
+      "shipments",
+      "returns"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "external",
+    "title": "Fason sevk dönüş ve e-posta",
+    "schema": "external",
+    "phase": "V1_KOSULLU",
+    "resources": [
+      "process-types",
+      "orders",
+      "dispatches",
+      "receipts",
+      "emails",
+      "unmatched-emails"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "accounting",
+    "title": "Cari kimliği ve genel muhasebe",
+    "schema": "accounting",
+    "phase": "V3",
+    "resources": [
+      "parties",
+      "accounts",
+      "periods",
+      "journals",
+      "account-mappings",
+      "opening-balances",
+      "invoices",
+      "payments",
+      "bank-accounts",
+      "bank-transactions",
+      "cheques-notes",
+      "reconciliations",
+      "costs",
+      "cost-rates",
+      "fixed-assets",
+      "depreciation",
+      "vat-reports",
+      "e-documents"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "dashboard",
+    "title": "Yetkili özet ve iş takip görünümü",
+    "schema": "core",
+    "phase": "V1",
+    "resources": [
+      "summary",
+      "job-tracking",
+      "preferences"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "notifications",
+    "title": "Bildirim görev ve iç talepler",
+    "schema": "core",
+    "phase": "V1",
+    "resources": [
+      "notifications",
+      "preferences",
+      "tasks",
+      "internal-requests"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "files",
+    "title": "Özel belge ve sürüm erişimi",
+    "schema": "core",
+    "phase": "V1",
+    "resources": [
+      "files"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "audit",
+    "title": "Değişiklik ve hassas okuma izi",
+    "schema": "core",
+    "phase": "V1",
+    "resources": [
+      "audit-logs",
+      "access-logs"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "reports",
+    "title": "Yetkili asenkron PDF Excel raporları",
+    "schema": "core",
+    "phase": "V1",
+    "resources": [
+      "report-jobs"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "search",
+    "title": "Kayıt ve alan yetkili global arama",
+    "schema": "core",
+    "phase": "V1",
+    "resources": [
+      "search",
+      "saved-filters"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "name": "settings",
+    "title": "Platform ayar ve işletim görünümü",
+    "schema": "core",
+    "phase": "V1",
+    "resources": [
+      "settings",
+      "definitions",
+      "failed-deliveries",
+      "retention-policies"
+    ],
+    "status": "PLANLANDI"
+  }
+]

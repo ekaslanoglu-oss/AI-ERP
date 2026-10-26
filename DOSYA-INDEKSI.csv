@@ -1,0 +1,812 @@
+﻿Dosya,Durum,Amacı
+BUNDAN-BASLA.md,BELGE,Paket okuma ve güvenli başlangıç
+MIMARI-REHBERI.html,BELGE,Tarayıcıda çevrimdışı okunabilen başlangıç rehberi
+OZET.json,SOZLESME,Kapsam sayıları; uygulama sayısı değildir
+ekle.mjs,UYGULANDI,"Önizleme varsayılanlı, sadece eksik dosyaları ekleyen araç"
+kontrol.mjs,UYGULANDI,"Manifest, FK, endpoint ve izin kontrolü"
+proje/.gitignore,SOZLESME,Sırlar ve oluşturulan dosyalar
+proje/AGENTS.md,BELGE,Kodlama ve veri bütünlüğü kuralları
+proje/README.md,BELGE,Proje giriş rehberi
+proje/backend/.env.example,SOZLESME,Değer içermeyen ortam değişkeni şablonu
+proje/backend/migrations/README.md,BELGE,DDL uygulama ve yayın sırası
+proje/backend/migrations/package.json,SOZLESME,Migration CommonJS sınırı
+proje/backend/migrations/plans/01-accounting.plan.md,BELGE,accounting DDL uygulama planı
+proje/backend/migrations/plans/02-core.plan.md,BELGE,core DDL uygulama planı
+proje/backend/migrations/plans/03-external.plan.md,BELGE,external DDL uygulama planı
+proje/backend/migrations/plans/04-mes.plan.md,BELGE,mes DDL uygulama planı
+proje/backend/migrations/plans/05-production.plan.md,BELGE,production DDL uygulama planı
+proje/backend/migrations/plans/06-purchasing.plan.md,BELGE,purchasing DDL uygulama planı
+proje/backend/migrations/plans/07-quality.plan.md,BELGE,quality DDL uygulama planı
+proje/backend/migrations/plans/08-sales.plan.md,BELGE,sales DDL uygulama planı
+proje/backend/migrations/plans/09-stock.plan.md,BELGE,stock DDL uygulama planı
+proje/backend/migrations/plans/10-system.plan.md,BELGE,system DDL uygulama planı
+proje/backend/migrations/plans/manifest.json,SOZLESME,Migration kapsam envanteri
+proje/backend/package.json.example,SOZLESME,Paket komutları örneği
+proje/backend/seeders/README.md,BELGE,Seed kapsamı
+proje/backend/seeders/package.json,SOZLESME,Seed CommonJS sınırı
+proje/backend/src/config/database-sequelize.js,PLANLANDI,Tek Sequelize bağlantısı; startup sync yok
+proje/backend/src/config/environment.js,PLANLANDI,Başlangıçta ortam değişkeni doğrulaması
+proje/backend/src/core/audit/append.js,PLANLANDI,Hassas alanları maskeleyerek iş transactionında audit
+proje/backend/src/core/files/storage.js,PLANLANDI,"Private key, staging, tarama, promote ve orphan cleanup"
+proje/backend/src/core/idempotency/execute.js,PLANLANDI,Scope/key/body hash kontrolü; concurrent tekrar ve yanıt kaydı
+proje/backend/src/core/outbox/append.js,PLANLANDI,İş transactionına outbox INSERT; payload sürümü ve aggregate version
+proje/backend/src/core/outbox/consumer.js,PLANLANDI,Etki ve processed_events aynı transaction; retry dedup
+proje/backend/src/core/outbox/dispatcher.js,PLANLANDI,DB lease ve SKIP LOCKED; abone başına teslim; aggregate sıralaması
+proje/backend/src/core/planned-feature.js,UYGULANDI,Taslak işlevlerin sahte başarı vermesini engeller
+proje/backend/src/core/security/field-access.js,PLANLANDI,Maliyet ve kişisel alanlara ayrı izin
+proje/backend/src/core/transaction.js,UYGULANDI,İç içe servislerin aynı transaction kullanması
+proje/backend/src/jobs/email-ingest.job.js,PLANLANDI,UIDVALIDITY/UID cursor; deterministik eşleme; manuel inceleme
+proje/backend/src/jobs/file-scan.job.js,PLANLANDI,Tarama sonucu ve quarantine; private dosya erişimi
+proje/backend/src/jobs/notification.job.js,PLANLANDI,Abone tekilliği ve kalıcı bildirim
+proje/backend/src/jobs/outbox-dispatch.job.js,PLANLANDI,Kalıcı DB teslim kayıtlarını kuyruğa taşır
+proje/backend/src/jobs/report-export.job.js,PLANLANDI,Güncel filtre/satır yetkisi; çıktı indirmede yeniden kontrol
+proje/backend/src/jobs/retention.job.js,PLANLANDI,Sınıf bazlı saklama ve legal hold; kuru çalışma raporu
+proje/backend/src/middleware/authenticate.js,PLANLANDI,Session iptali ve güncel permission_version denetimi
+proje/backend/src/middleware/authorize.js,PLANLANDI,Endpoint izni; kayıt yetkisi ayrıca policyde
+proje/backend/src/middleware/error-handler.js,PLANLANDI,Güvenli hata gövdesi ve requestId; stack kullanıcıya verilmez
+proje/backend/src/middleware/request-context.js,PLANLANDI,"Doğrulanmış actor, requestId, correlationId"
+proje/backend/src/models/accounting-account-mappings.model.js,PLANLANDI,Onaylı sürümlü muhasebe eşleme model sözleşmesi
+proje/backend/src/models/accounting-accounts.model.js,PLANLANDI,Hesap planı model sözleşmesi
+proje/backend/src/models/accounting-bank-accounts.model.js,PLANLANDI,Kasa veya banka hesabı model sözleşmesi
+proje/backend/src/models/accounting-bank-transactions.model.js,PLANLANDI,Banka/kasa hareketi model sözleşmesi
+proje/backend/src/models/accounting-cheques-notes.model.js,PLANLANDI,Çek senet durum ve vade model sözleşmesi
+proje/backend/src/models/accounting-cost-entries.model.js,PLANLANDI,İş emri gerçek maliyet bileşeni model sözleşmesi
+proje/backend/src/models/accounting-cost-parameters.model.js,PLANLANDI,Teklif maliyet politika sürümü model sözleşmesi
+proje/backend/src/models/accounting-cost-rates.model.js,PLANLANDI,Tarihe bağlı işçilik ve makine oranı model sözleşmesi
+proje/backend/src/models/accounting-depreciation-runs.model.js,PLANLANDI,Dönem amortisman çalıştırması model sözleşmesi
+proje/backend/src/models/accounting-e-document-status-history.model.js,PLANLANDI,Sağlayıcı durum geçmişi model sözleşmesi
+proje/backend/src/models/accounting-e-documents.model.js,PLANLANDI,E-belge gönderim ve mutabakat model sözleşmesi
+proje/backend/src/models/accounting-exchange-rates.model.js,PLANLANDI,Kaynak ve güne bağlı döviz kuru model sözleşmesi
+proje/backend/src/models/accounting-fixed-assets.model.js,PLANLANDI,Sabit kıymet kartı model sözleşmesi
+proje/backend/src/models/accounting-invoice-lines.model.js,PLANLANDI,Fatura miktar vergi fiyat satırı model sözleşmesi
+proje/backend/src/models/accounting-invoice-matches.model.js,PLANLANDI,Sipariş kabul fatura üçlü eşleşme model sözleşmesi
+proje/backend/src/models/accounting-invoices.model.js,PLANLANDI,Alış satış iade faturası model sözleşmesi
+proje/backend/src/models/accounting-journal-entries.model.js,PLANLANDI,Yevmiye fiş başlığı model sözleşmesi
+proje/backend/src/models/accounting-journal-lines.model.js,PLANLANDI,Borç alacak satırı model sözleşmesi
+proje/backend/src/models/accounting-opening-balances.model.js,PLANLANDI,Eski sistem açılış aktarımı model sözleşmesi
+proje/backend/src/models/accounting-parties.model.js,PLANLANDI,Ortak ticari taraf kimliği; V1 ana veri model sözleşmesi
+proje/backend/src/models/accounting-party-addresses.model.js,PLANLANDI,Ticari taraf adresi model sözleşmesi
+proje/backend/src/models/accounting-party-contacts.model.js,PLANLANDI,Ticari yetkili kişisel iletişim model sözleşmesi
+proje/backend/src/models/accounting-payment-allocations.model.js,PLANLANDI,Ödemenin faturalara dağılımı model sözleşmesi
+proje/backend/src/models/accounting-payments.model.js,PLANLANDI,Tahsilat veya ödeme model sözleşmesi
+proje/backend/src/models/accounting-periods.model.js,PLANLANDI,Dönem ve kilit model sözleşmesi
+proje/backend/src/models/accounting-reconciliations.model.js,PLANLANDI,Cari veya banka mutabakatı model sözleşmesi
+proje/backend/src/models/accounting-vat-returns.model.js,PLANLANDI,Vergi hazırlık raporu snapshot model sözleşmesi
+proje/backend/src/models/accounting-waybills.model.js,PLANLANDI,Resmi sevk belgesi durumu model sözleşmesi
+proje/backend/src/models/associations.js,PLANLANDI,Tek noktada ilişki kurulumu
+proje/backend/src/models/core-access-logs.model.js,PLANLANDI,Hassas veri ve dosya okuma izi model sözleşmesi
+proje/backend/src/models/core-audit-logs.model.js,PLANLANDI,Kullanıcı değişiklik denetim izi model sözleşmesi
+proje/backend/src/models/core-dashboard-preferences.model.js,PLANLANDI,Kart sırası ve görünürlük model sözleşmesi
+proje/backend/src/models/core-definition-lists.model.js,PLANLANDI,Duruş ve neden gibi katalog grubu model sözleşmesi
+proje/backend/src/models/core-definition-values.model.js,PLANLANDI,Katalog değeri model sözleşmesi
+proje/backend/src/models/core-event-deliveries.model.js,PLANLANDI,Abone başına kalıcı teslim ve retry model sözleşmesi
+proje/backend/src/models/core-external-deliveries.model.js,PLANLANDI,Kuyruk kaybında yeniden kurulabilen dış iş model sözleşmesi
+proje/backend/src/models/core-file-links.model.js,PLANLANDI,Belgenin iş kaydına bağlantısı model sözleşmesi
+proje/backend/src/models/core-file-scans.model.js,PLANLANDI,Dosya tarama sonucu model sözleşmesi
+proje/backend/src/models/core-file-versions.model.js,PLANLANDI,İçerik sürümü ve özel depo anahtarı model sözleşmesi
+proje/backend/src/models/core-files.model.js,PLANLANDI,Belge kimliği ve erişim sınıfı model sözleşmesi
+proje/backend/src/models/core-idempotency-records.model.js,PLANLANDI,HTTP ve offline komut tekrar koruması model sözleşmesi
+proje/backend/src/models/core-internal-requests.model.js,PLANLANDI,Departman iç talebi model sözleşmesi
+proje/backend/src/models/core-notification-preferences.model.js,PLANLANDI,Bildirim kanalı tercihi model sözleşmesi
+proje/backend/src/models/core-notifications.model.js,PLANLANDI,Kullanıcıya kalıcı bildirim model sözleşmesi
+proje/backend/src/models/core-number-counters.model.js,PLANLANDI,Belge türü ve yıl sayacı model sözleşmesi
+proje/backend/src/models/core-outbox-events.model.js,PLANLANDI,İş verisiyle atomik yazılan olay model sözleşmesi
+proje/backend/src/models/core-processed-events.model.js,PLANLANDI,Abonenin atomik işlenme kanıtı model sözleşmesi
+proje/backend/src/models/core-report-jobs.model.js,PLANLANDI,Rapor üretimi ve çıktı erişimi model sözleşmesi
+proje/backend/src/models/core-retention-policies.model.js,PLANLANDI,Onaylı saklama ve imha politikası model sözleşmesi
+proje/backend/src/models/core-saved-filters.model.js,PLANLANDI,Kullanıcı liste görünümü model sözleşmesi
+proje/backend/src/models/core-settings.model.js,PLANLANDI,Doğrulanmış uygulama ayarı model sözleşmesi
+proje/backend/src/models/core-tasks.model.js,PLANLANDI,Atama ve tamamlanma yaşam döngüsü model sözleşmesi
+proje/backend/src/models/external-dispatch-lines.model.js,PLANLANDI,Gönderilen parti ve miktar model sözleşmesi
+proje/backend/src/models/external-dispatches.model.js,PLANLANDI,Fiziksel fason sevki model sözleşmesi
+proje/backend/src/models/external-mailbox-checkpoints.model.js,PLANLANDI,IMAP kalıcı okuma sınırı model sözleşmesi
+proje/backend/src/models/external-order-items.model.js,PLANLANDI,Fason operasyon ve miktar model sözleşmesi
+proje/backend/src/models/external-orders.model.js,PLANLANDI,Fason süreç emri model sözleşmesi
+proje/backend/src/models/external-process-emails.model.js,PLANLANDI,Gelen giden mesaj delili model sözleşmesi
+proje/backend/src/models/external-process-types.model.js,PLANLANDI,Fason proses şartı model sözleşmesi
+proje/backend/src/models/external-receipt-lines.model.js,PLANLANDI,Dönüş ve kalite karar miktarları model sözleşmesi
+proje/backend/src/models/external-receipts.model.js,PLANLANDI,Fason dönüş mal kabulü model sözleşmesi
+proje/backend/src/models/external-unmatched-emails.model.js,PLANLANDI,İnceleme gerektiren mesaj model sözleşmesi
+proje/backend/src/models/mes-attendance.model.js,PLANLANDI,Vardiya giriş çıkış kaydı model sözleşmesi
+proje/backend/src/models/mes-downtime-logs.model.js,PLANLANDI,Duruş aralığı ve nedeni model sözleşmesi
+proje/backend/src/models/mes-downtime-reasons.model.js,PLANLANDI,Planlı/plansız duruş nedenleri model sözleşmesi
+proje/backend/src/models/mes-edge-devices.model.js,PLANLANDI,Edge kimliği ve anahtar hash model sözleşmesi
+proje/backend/src/models/mes-edge-streams.model.js,PLANLANDI,Cihaz yeniden kurulum nesli model sözleşmesi
+proje/backend/src/models/mes-ingest-receipts.model.js,PLANLANDI,Partition dışı kalıcı olay tekilleştirme model sözleşmesi
+proje/backend/src/models/mes-machine-connections.model.js,PLANLANDI,Tezgah bağlayıcı erişim ayarı model sözleşmesi
+proje/backend/src/models/mes-machine-events.model.js,PLANLANDI,Aylık bölümlü ham tezgah olayları model sözleşmesi
+proje/backend/src/models/mes-machine-oee-daily.model.js,PLANLANDI,Günlük vardiya bazlı OEE özeti model sözleşmesi
+proje/backend/src/models/mes-machine-state.model.js,PLANLANDI,Son kabul edilen makine durumu model sözleşmesi
+proje/backend/src/models/mes-operation-runs.model.js,PLANLANDI,Hazırlık veya çalışma oturumu model sözleşmesi
+proje/backend/src/models/mes-production-reports.model.js,PLANLANDI,Artımlı iyi/hurda/rework bildirimi model sözleşmesi
+proje/backend/src/models/mes-shift-assignments.model.js,PLANLANDI,Vardiya operatör istasyon ataması model sözleşmesi
+proje/backend/src/models/mes-shift-breaks.model.js,PLANLANDI,Planlı mola aralığı model sözleşmesi
+proje/backend/src/models/mes-shift-handovers.model.js,PLANLANDI,Tamamlanmayan işin devir kaydı model sözleşmesi
+proje/backend/src/models/mes-shift-templates.model.js,PLANLANDI,Vardiya saat şablonu model sözleşmesi
+proje/backend/src/models/mes-shifts.model.js,PLANLANDI,Takvim günündeki vardiya model sözleşmesi
+proje/backend/src/models/mes-sync-conflicts.model.js,PLANLANDI,Offline komut çözüm kuyruğu model sözleşmesi
+proje/backend/src/models/model-registry.json,SOZLESME,Merkezi model envanteri
+proje/backend/src/models/production-boms.model.js,PLANLANDI,Revizyon malzeme reçetesi model sözleşmesi
+proje/backend/src/models/production-operation-transfers.model.js,PLANLANDI,Kısmi iyi ürün aktarımı model sözleşmesi
+proje/backend/src/models/production-part-revisions.model.js,PLANLANDI,Yayınlanabilir parça revizyonu model sözleşmesi
+proje/backend/src/models/production-parts.model.js,PLANLANDI,Ürün/parça kartı model sözleşmesi
+proje/backend/src/models/production-routing-step-tools.model.js,PLANLANDI,Rota takım/tutucu listesi model sözleşmesi
+proje/backend/src/models/production-routing-steps.model.js,PLANLANDI,Operasyon sırası ve süre hedefi model sözleşmesi
+proje/backend/src/models/production-routings.model.js,PLANLANDI,Revizyona bağlı rota model sözleşmesi
+proje/backend/src/models/production-schedule-slots.model.js,PLANLANDI,Tezgah ve operasyon zaman aralığı model sözleşmesi
+proje/backend/src/models/production-work-order-characteristics.model.js,PLANLANDI,Kontrol karakteristiği snapshot model sözleşmesi
+proje/backend/src/models/production-work-order-materials.model.js,PLANLANDI,Reçete snapshot ihtiyacı model sözleşmesi
+proje/backend/src/models/production-work-order-operation-tools.model.js,PLANLANDI,Takım gereksinimi snapshot model sözleşmesi
+proje/backend/src/models/production-work-order-operations.model.js,PLANLANDI,Rota snapshot operasyonu model sözleşmesi
+proje/backend/src/models/production-work-order-status-history.model.js,PLANLANDI,İş emri durum geçmişi model sözleşmesi
+proje/backend/src/models/production-work-orders.model.js,PLANLANDI,Sipariş kalemi veya stok üretim emri model sözleşmesi
+proje/backend/src/models/purchasing-goods-receipt-lines.model.js,PLANLANDI,Kısmi mal kabul ve oluşan lot model sözleşmesi
+proje/backend/src/models/purchasing-goods-receipts.model.js,PLANLANDI,Mal kabul başlığı model sözleşmesi
+proje/backend/src/models/purchasing-order-lines.model.js,PLANLANDI,Satın alma malzeme/hizmet kalemi model sözleşmesi
+proje/backend/src/models/purchasing-orders.model.js,PLANLANDI,Satın alma veya fason hizmet siparişi model sözleşmesi
+proje/backend/src/models/purchasing-requests.model.js,PLANLANDI,Eksik malzeme satın alma talebi model sözleşmesi
+proje/backend/src/models/purchasing-supplier-approvals.model.js,PLANLANDI,Özel proses onayı model sözleşmesi
+proje/backend/src/models/purchasing-supplier-evaluations.model.js,PLANLANDI,Dönemsel tedarikçi puanı model sözleşmesi
+proje/backend/src/models/purchasing-supplier-quote-lines.model.js,PLANLANDI,Teklif malzeme fiyatı model sözleşmesi
+proje/backend/src/models/purchasing-supplier-quotes.model.js,PLANLANDI,Tedarikçi fiyat teklif başlığı model sözleşmesi
+proje/backend/src/models/purchasing-suppliers.model.js,PLANLANDI,Ortak tarafın tedarikçi profili model sözleşmesi
+proje/backend/src/models/quality-audit-findings.model.js,PLANLANDI,Denetim maddesi ve bulgu model sözleşmesi
+proje/backend/src/models/quality-audits.model.js,PLANLANDI,İç dış kalite denetimi model sözleşmesi
+proje/backend/src/models/quality-capa-evidence.model.js,PLANLANDI,Faaliyet ve etkinlik delili model sözleşmesi
+proje/backend/src/models/quality-certificates.model.js,PLANLANDI,Sertifika tür ve geçerlilik model sözleşmesi
+proje/backend/src/models/quality-characteristics.model.js,PLANLANDI,Balonlu ölçüm gereksinimi model sözleşmesi
+proje/backend/src/models/quality-cmm-programs.model.js,PLANLANDI,Revizyonlu CMM programı model sözleşmesi
+proje/backend/src/models/quality-column-mappings.model.js,PLANLANDI,CMM sütun eşleme şablonu model sözleşmesi
+proje/backend/src/models/quality-control-plans.model.js,PLANLANDI,Revizyona bağlı kalite planı model sözleşmesi
+proje/backend/src/models/quality-corrective-actions.model.js,PLANLANDI,CAPA kök neden ve etkinlik model sözleşmesi
+proje/backend/src/models/quality-document-revisions.model.js,PLANLANDI,Doküman yayın ve yürürlük model sözleşmesi
+proje/backend/src/models/quality-documents.model.js,PLANLANDI,Kontrollü doküman kimliği model sözleşmesi
+proje/backend/src/models/quality-fai-reports.model.js,PLANLANDI,FAI rapor kimliği ve durumu model sözleşmesi
+proje/backend/src/models/quality-inspection-samples.model.js,PLANLANDI,Muayene örnek parça numarası model sözleşmesi
+proje/backend/src/models/quality-inspections.model.js,PLANLANDI,GKK FAI proses final kontrol model sözleşmesi
+proje/backend/src/models/quality-management-reviews.model.js,PLANLANDI,Yönetim gözden geçirmesi model sözleşmesi
+proje/backend/src/models/quality-measurements.model.js,PLANLANDI,Ham ölçüm delili; düzeltme yeni kayıt model sözleşmesi
+proje/backend/src/models/quality-nonconformance-decisions.model.js,PLANLANDI,Onaylı disposition ve müşteri sapması model sözleşmesi
+proje/backend/src/models/quality-nonconformances.model.js,PLANLANDI,Etkilenen lot ve miktarın uygunsuzluğu model sözleşmesi
+proje/backend/src/models/quality-quality-holds.model.js,PLANLANDI,Sevkiyat veya kullanım blokajı model sözleşmesi
+proje/backend/src/models/quality-reports.model.js,PLANLANDI,CMM manuel rapor ve kanıt model sözleşmesi
+proje/backend/src/models/quality-risks.model.js,PLANLANDI,Risk ve azaltıcı eylem model sözleşmesi
+proje/backend/src/models/quality-scrap-records.model.js,PLANLANDI,Hurda bildirimi ve onayı model sözleşmesi
+proje/backend/src/models/quality-signatures.model.js,PLANLANDI,Onaylanmış kayıt sürümünün delili model sözleşmesi
+proje/backend/src/models/quality-suspect-material-cases.model.js,PLANLANDI,Şüpheli sahte malzeme incelemesi model sözleşmesi
+proje/backend/src/models/sales-customer-requirements.model.js,PLANLANDI,Müşteri kalite ve belge şartları model sözleşmesi
+proje/backend/src/models/sales-customers.model.js,PLANLANDI,Ortak tarafın müşteri profili model sözleşmesi
+proje/backend/src/models/sales-delivery-date-changes.model.js,PLANLANDI,Orijinal termini koruyan değişiklik izi model sözleşmesi
+proje/backend/src/models/sales-order-lines.model.js,PLANLANDI,Termin ve revizyonu bağımsız sipariş kalemi model sözleşmesi
+proje/backend/src/models/sales-orders.model.js,PLANLANDI,Müşteri siparişi başlığı model sözleşmesi
+proje/backend/src/models/sales-quote-cost-components.model.js,PLANLANDI,Teklif maliyet bileşenleri model sözleşmesi
+proje/backend/src/models/sales-quote-lines.model.js,PLANLANDI,Teklif parça metni veya revizyon bağı model sözleşmesi
+proje/backend/src/models/sales-quote-price-tiers.model.js,PLANLANDI,Adet kademeli fiyat model sözleşmesi
+proje/backend/src/models/sales-quotes.model.js,PLANLANDI,Revizyonlu müşteri teklifi model sözleşmesi
+proje/backend/src/models/sales-return-lines.model.js,PLANLANDI,İade kaynak sevk ve lot model sözleşmesi
+proje/backend/src/models/sales-returns.model.js,PLANLANDI,Müşteri iade belgesi model sözleşmesi
+proje/backend/src/models/sales-shipment-allocations.model.js,PLANLANDI,Sevk kaleminin mamul lot tahsisi model sözleşmesi
+proje/backend/src/models/sales-shipment-lines.model.js,PLANLANDI,Sipariş kalemine teslim miktarı model sözleşmesi
+proje/backend/src/models/sales-shipment-packages.model.js,PLANLANDI,Paket etiketi ve içeriği model sözleşmesi
+proje/backend/src/models/sales-shipments.model.js,PLANLANDI,Fiziksel sevkiyat başlığı model sözleşmesi
+proje/backend/src/models/stock-calibrations.model.js,PLANLANDI,Kalibrasyon kanıtı model sözleşmesi
+proje/backend/src/models/stock-instruments.model.js,PLANLANDI,Ölçüm cihazı ve kalibrasyon dönemi model sözleşmesi
+proje/backend/src/models/stock-item-suppliers.model.js,PLANLANDI,Stok kartı tedarik eşlemesi model sözleşmesi
+proje/backend/src/models/stock-items.model.js,PLANLANDI,Hammadde takım tutucu ölçü aleti mamul kartı model sözleşmesi
+proje/backend/src/models/stock-locations.model.js,PLANLANDI,Depo raf ve karantina lokasyonu model sözleşmesi
+proje/backend/src/models/stock-lot-genealogy.model.js,PLANLANDI,Mamul ile tüketilen lot miktar bağı model sözleşmesi
+proje/backend/src/models/stock-lots.model.js,PLANLANDI,Hammadde ve mamul partisi model sözleşmesi
+proje/backend/src/models/stock-material-issue-lines.model.js,PLANLANDI,Fiili çıkış miktarı model sözleşmesi
+proje/backend/src/models/stock-material-issues.model.js,PLANLANDI,Malzeme çıkış belgesi model sözleşmesi
+proje/backend/src/models/stock-movements.model.js,PLANLANDI,Eklemeli stok hareket defteri model sözleşmesi
+proje/backend/src/models/stock-reservations.model.js,PLANLANDI,İş emrine ayrılmış kullanılabilir stok model sözleşmesi
+proje/backend/src/models/stock-serialized-assets.model.js,PLANLANDI,Seri numaralı tutucu veya cihaz model sözleşmesi
+proje/backend/src/models/stock-stocktake-lines.model.js,PLANLANDI,Sayım miktarı ve farkı model sözleşmesi
+proje/backend/src/models/stock-stocktakes.model.js,PLANLANDI,Sayım başlığı model sözleşmesi
+proje/backend/src/models/stock-tool-life-events.model.js,PLANLANDI,Takım ömür kullanım bileme geçmişi model sözleşmesi
+proje/backend/src/models/stock-tool-loan-lines.model.js,PLANLANDI,Zimmet takım kalemi model sözleşmesi
+proje/backend/src/models/stock-tool-loans.model.js,PLANLANDI,Operatöre takım zimmeti model sözleşmesi
+proje/backend/src/models/stock-transfer-lines.model.js,PLANLANDI,Transfer kalem miktarı model sözleşmesi
+proje/backend/src/models/stock-transfers.model.js,PLANLANDI,Depolar arası transfer model sözleşmesi
+proje/backend/src/models/stock-unit-conversions.model.js,PLANLANDI,Ürüne özgü birim dönüşümü model sözleşmesi
+proje/backend/src/models/stock-units.model.js,PLANLANDI,Temel ölçü birimleri model sözleşmesi
+proje/backend/src/models/stock-warehouses.model.js,PLANLANDI,Depolar model sözleşmesi
+proje/backend/src/models/system-calendar-shifts.model.js,PLANLANDI,Haftalık takvim çalışma aralıkları model sözleşmesi
+proje/backend/src/models/system-holidays.model.js,PLANLANDI,Tatil ve istisnai çalışma günleri model sözleşmesi
+proje/backend/src/models/system-login-attempts.model.js,PLANLANDI,Giriş denemesi ve sınırlama model sözleşmesi
+proje/backend/src/models/system-machine-groups.model.js,PLANLANDI,Tezgah ve istasyon grupları model sözleşmesi
+proje/backend/src/models/system-machines.model.js,PLANLANDI,CNC veya manuel istasyon model sözleşmesi
+proje/backend/src/models/system-maintenance-orders.model.js,PLANLANDI,Planlı bakım ve arıza emri model sözleşmesi
+proje/backend/src/models/system-maintenance-plans.model.js,PLANLANDI,Periyodik bakım planı model sözleşmesi
+proje/backend/src/models/system-mfa-credentials.model.js,PLANLANDI,Şifrelenmiş TOTP kaydı ve etkinleştirme model sözleşmesi
+proje/backend/src/models/system-mfa-recovery-codes.model.js,PLANLANDI,Tek kullanımlık kurtarma kodu model sözleşmesi
+proje/backend/src/models/system-operator-skills.model.js,PLANLANDI,Operatörün süreli makine grubu yetkinliği model sözleşmesi
+proje/backend/src/models/system-password-reset-tokens.model.js,PLANLANDI,Tek kullanımlık parola sıfırlama model sözleşmesi
+proje/backend/src/models/system-permissions.model.js,PLANLANDI,Eylem ve alan izinleri model sözleşmesi
+proje/backend/src/models/system-refresh-tokens.model.js,PLANLANDI,Hash ve rotation ailesi model sözleşmesi
+proje/backend/src/models/system-role-permissions.model.js,PLANLANDI,Rol izin eşleştirmesi model sözleşmesi
+proje/backend/src/models/system-roles.model.js,PLANLANDI,Rol tanımları model sözleşmesi
+proje/backend/src/models/system-sessions.model.js,PLANLANDI,Ofis ve tablet oturumu model sözleşmesi
+proje/backend/src/models/system-user-roles.model.js,PLANLANDI,Kullanıcı rol ataması model sözleşmesi
+proje/backend/src/models/system-users.model.js,PLANLANDI,Kullanıcı ve operatör kimliği model sözleşmesi
+proje/backend/src/models/system-work-calendars.model.js,PLANLANDI,Çalışma takvimi model sözleşmesi
+proje/backend/src/modules/accounting/README.md,BELGE,Cari kimliği ve genel muhasebe uygulama rehberi
+proje/backend/src/modules/accounting/contract.json,SOZLESME,Cari kimliği ve genel muhasebe API ve kaynak sözleşmesi
+proje/backend/src/modules/accounting/controller.js,PLANLANDI,Cari kimliği ve genel muhasebe HTTP yanıtı
+proje/backend/src/modules/accounting/events.js,SOZLESME,Cari kimliği ve genel muhasebe olay tanımı
+proje/backend/src/modules/accounting/index.js,PLANLANDI,Cari kimliği ve genel muhasebe public servis kapısı
+proje/backend/src/modules/accounting/policies.js,PLANLANDI,Cari kimliği ve genel muhasebe kayıt yetkisi
+proje/backend/src/modules/accounting/presenter.js,PLANLANDI,Cari kimliği ve genel muhasebe yanıt alanları
+proje/backend/src/modules/accounting/repository.js,PLANLANDI,Cari kimliği ve genel muhasebe Sequelize sorguları
+proje/backend/src/modules/accounting/routes.js,PLANLANDI,Cari kimliği ve genel muhasebe route kaydı
+proje/backend/src/modules/accounting/schemas.js,PLANLANDI,Cari kimliği ve genel muhasebe giriş doğrulama
+proje/backend/src/modules/accounting/service.js,PLANLANDI,Cari kimliği ve genel muhasebe iş kuralları
+proje/backend/src/modules/accounting/subscribers.js,PLANLANDI,Cari kimliği ve genel muhasebe olay aboneleri
+proje/backend/src/modules/audit/README.md,BELGE,Değişiklik ve hassas okuma izi uygulama rehberi
+proje/backend/src/modules/audit/contract.json,SOZLESME,Değişiklik ve hassas okuma izi API ve kaynak sözleşmesi
+proje/backend/src/modules/audit/controller.js,PLANLANDI,Değişiklik ve hassas okuma izi HTTP yanıtı
+proje/backend/src/modules/audit/events.js,SOZLESME,Değişiklik ve hassas okuma izi olay tanımı
+proje/backend/src/modules/audit/index.js,PLANLANDI,Değişiklik ve hassas okuma izi public servis kapısı
+proje/backend/src/modules/audit/policies.js,PLANLANDI,Değişiklik ve hassas okuma izi kayıt yetkisi
+proje/backend/src/modules/audit/presenter.js,PLANLANDI,Değişiklik ve hassas okuma izi yanıt alanları
+proje/backend/src/modules/audit/repository.js,PLANLANDI,Değişiklik ve hassas okuma izi Sequelize sorguları
+proje/backend/src/modules/audit/routes.js,PLANLANDI,Değişiklik ve hassas okuma izi route kaydı
+proje/backend/src/modules/audit/schemas.js,PLANLANDI,Değişiklik ve hassas okuma izi giriş doğrulama
+proje/backend/src/modules/audit/service.js,PLANLANDI,Değişiklik ve hassas okuma izi iş kuralları
+proje/backend/src/modules/audit/subscribers.js,PLANLANDI,Değişiklik ve hassas okuma izi olay aboneleri
+proje/backend/src/modules/auth/README.md,BELGE,Kimlik ve oturum uygulama rehberi
+proje/backend/src/modules/auth/contract.json,SOZLESME,Kimlik ve oturum API ve kaynak sözleşmesi
+proje/backend/src/modules/auth/controller.js,PLANLANDI,Kimlik ve oturum HTTP yanıtı
+proje/backend/src/modules/auth/events.js,SOZLESME,Kimlik ve oturum olay tanımı
+proje/backend/src/modules/auth/index.js,PLANLANDI,Kimlik ve oturum public servis kapısı
+proje/backend/src/modules/auth/policies.js,PLANLANDI,Kimlik ve oturum kayıt yetkisi
+proje/backend/src/modules/auth/presenter.js,PLANLANDI,Kimlik ve oturum yanıt alanları
+proje/backend/src/modules/auth/repository.js,PLANLANDI,Kimlik ve oturum Sequelize sorguları
+proje/backend/src/modules/auth/routes.js,PLANLANDI,Kimlik ve oturum route kaydı
+proje/backend/src/modules/auth/schemas.js,PLANLANDI,Kimlik ve oturum giriş doğrulama
+proje/backend/src/modules/auth/service.js,PLANLANDI,Kimlik ve oturum iş kuralları
+proje/backend/src/modules/auth/subscribers.js,PLANLANDI,Kimlik ve oturum olay aboneleri
+proje/backend/src/modules/dashboard/README.md,BELGE,Yetkili özet ve iş takip görünümü uygulama rehberi
+proje/backend/src/modules/dashboard/contract.json,SOZLESME,Yetkili özet ve iş takip görünümü API ve kaynak sözleşmesi
+proje/backend/src/modules/dashboard/controller.js,PLANLANDI,Yetkili özet ve iş takip görünümü HTTP yanıtı
+proje/backend/src/modules/dashboard/events.js,SOZLESME,Yetkili özet ve iş takip görünümü olay tanımı
+proje/backend/src/modules/dashboard/index.js,PLANLANDI,Yetkili özet ve iş takip görünümü public servis kapısı
+proje/backend/src/modules/dashboard/policies.js,PLANLANDI,Yetkili özet ve iş takip görünümü kayıt yetkisi
+proje/backend/src/modules/dashboard/presenter.js,PLANLANDI,Yetkili özet ve iş takip görünümü yanıt alanları
+proje/backend/src/modules/dashboard/repository.js,PLANLANDI,Yetkili özet ve iş takip görünümü Sequelize sorguları
+proje/backend/src/modules/dashboard/routes.js,PLANLANDI,Yetkili özet ve iş takip görünümü route kaydı
+proje/backend/src/modules/dashboard/schemas.js,PLANLANDI,Yetkili özet ve iş takip görünümü giriş doğrulama
+proje/backend/src/modules/dashboard/service.js,PLANLANDI,Yetkili özet ve iş takip görünümü iş kuralları
+proje/backend/src/modules/dashboard/subscribers.js,PLANLANDI,Yetkili özet ve iş takip görünümü olay aboneleri
+proje/backend/src/modules/external/README.md,BELGE,Fason sevk dönüş ve e-posta uygulama rehberi
+proje/backend/src/modules/external/contract.json,SOZLESME,Fason sevk dönüş ve e-posta API ve kaynak sözleşmesi
+proje/backend/src/modules/external/controller.js,PLANLANDI,Fason sevk dönüş ve e-posta HTTP yanıtı
+proje/backend/src/modules/external/events.js,SOZLESME,Fason sevk dönüş ve e-posta olay tanımı
+proje/backend/src/modules/external/index.js,PLANLANDI,Fason sevk dönüş ve e-posta public servis kapısı
+proje/backend/src/modules/external/policies.js,PLANLANDI,Fason sevk dönüş ve e-posta kayıt yetkisi
+proje/backend/src/modules/external/presenter.js,PLANLANDI,Fason sevk dönüş ve e-posta yanıt alanları
+proje/backend/src/modules/external/repository.js,PLANLANDI,Fason sevk dönüş ve e-posta Sequelize sorguları
+proje/backend/src/modules/external/routes.js,PLANLANDI,Fason sevk dönüş ve e-posta route kaydı
+proje/backend/src/modules/external/schemas.js,PLANLANDI,Fason sevk dönüş ve e-posta giriş doğrulama
+proje/backend/src/modules/external/service.js,PLANLANDI,Fason sevk dönüş ve e-posta iş kuralları
+proje/backend/src/modules/external/subscribers.js,PLANLANDI,Fason sevk dönüş ve e-posta olay aboneleri
+proje/backend/src/modules/files/README.md,BELGE,Özel belge ve sürüm erişimi uygulama rehberi
+proje/backend/src/modules/files/contract.json,SOZLESME,Özel belge ve sürüm erişimi API ve kaynak sözleşmesi
+proje/backend/src/modules/files/controller.js,PLANLANDI,Özel belge ve sürüm erişimi HTTP yanıtı
+proje/backend/src/modules/files/events.js,SOZLESME,Özel belge ve sürüm erişimi olay tanımı
+proje/backend/src/modules/files/index.js,PLANLANDI,Özel belge ve sürüm erişimi public servis kapısı
+proje/backend/src/modules/files/policies.js,PLANLANDI,Özel belge ve sürüm erişimi kayıt yetkisi
+proje/backend/src/modules/files/presenter.js,PLANLANDI,Özel belge ve sürüm erişimi yanıt alanları
+proje/backend/src/modules/files/repository.js,PLANLANDI,Özel belge ve sürüm erişimi Sequelize sorguları
+proje/backend/src/modules/files/routes.js,PLANLANDI,Özel belge ve sürüm erişimi route kaydı
+proje/backend/src/modules/files/schemas.js,PLANLANDI,Özel belge ve sürüm erişimi giriş doğrulama
+proje/backend/src/modules/files/service.js,PLANLANDI,Özel belge ve sürüm erişimi iş kuralları
+proje/backend/src/modules/files/subscribers.js,PLANLANDI,Özel belge ve sürüm erişimi olay aboneleri
+proje/backend/src/modules/ingest/README.md,BELGE,Cihaz kimliği ve tezgah veri kabulü uygulama rehberi
+proje/backend/src/modules/ingest/contract.json,SOZLESME,Cihaz kimliği ve tezgah veri kabulü API ve kaynak sözleşmesi
+proje/backend/src/modules/ingest/controller.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü HTTP yanıtı
+proje/backend/src/modules/ingest/events.js,SOZLESME,Cihaz kimliği ve tezgah veri kabulü olay tanımı
+proje/backend/src/modules/ingest/index.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü public servis kapısı
+proje/backend/src/modules/ingest/policies.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü kayıt yetkisi
+proje/backend/src/modules/ingest/presenter.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü yanıt alanları
+proje/backend/src/modules/ingest/repository.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü Sequelize sorguları
+proje/backend/src/modules/ingest/routes.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü route kaydı
+proje/backend/src/modules/ingest/schemas.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü giriş doğrulama
+proje/backend/src/modules/ingest/service.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü iş kuralları
+proje/backend/src/modules/ingest/subscribers.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü olay aboneleri
+proje/backend/src/modules/machines/README.md,BELGE,Tezgah istasyon takvim ve bakım uygulama rehberi
+proje/backend/src/modules/machines/contract.json,SOZLESME,Tezgah istasyon takvim ve bakım API ve kaynak sözleşmesi
+proje/backend/src/modules/machines/controller.js,PLANLANDI,Tezgah istasyon takvim ve bakım HTTP yanıtı
+proje/backend/src/modules/machines/events.js,SOZLESME,Tezgah istasyon takvim ve bakım olay tanımı
+proje/backend/src/modules/machines/index.js,PLANLANDI,Tezgah istasyon takvim ve bakım public servis kapısı
+proje/backend/src/modules/machines/policies.js,PLANLANDI,Tezgah istasyon takvim ve bakım kayıt yetkisi
+proje/backend/src/modules/machines/presenter.js,PLANLANDI,Tezgah istasyon takvim ve bakım yanıt alanları
+proje/backend/src/modules/machines/repository.js,PLANLANDI,Tezgah istasyon takvim ve bakım Sequelize sorguları
+proje/backend/src/modules/machines/routes.js,PLANLANDI,Tezgah istasyon takvim ve bakım route kaydı
+proje/backend/src/modules/machines/schemas.js,PLANLANDI,Tezgah istasyon takvim ve bakım giriş doğrulama
+proje/backend/src/modules/machines/service.js,PLANLANDI,Tezgah istasyon takvim ve bakım iş kuralları
+proje/backend/src/modules/machines/subscribers.js,PLANLANDI,Tezgah istasyon takvim ve bakım olay aboneleri
+proje/backend/src/modules/mes/README.md,BELGE,Operatör vardiya ve canlı üretim uygulama rehberi
+proje/backend/src/modules/mes/contract.json,SOZLESME,Operatör vardiya ve canlı üretim API ve kaynak sözleşmesi
+proje/backend/src/modules/mes/controller.js,PLANLANDI,Operatör vardiya ve canlı üretim HTTP yanıtı
+proje/backend/src/modules/mes/events.js,SOZLESME,Operatör vardiya ve canlı üretim olay tanımı
+proje/backend/src/modules/mes/index.js,PLANLANDI,Operatör vardiya ve canlı üretim public servis kapısı
+proje/backend/src/modules/mes/policies.js,PLANLANDI,Operatör vardiya ve canlı üretim kayıt yetkisi
+proje/backend/src/modules/mes/presenter.js,PLANLANDI,Operatör vardiya ve canlı üretim yanıt alanları
+proje/backend/src/modules/mes/repository.js,PLANLANDI,Operatör vardiya ve canlı üretim Sequelize sorguları
+proje/backend/src/modules/mes/routes.js,PLANLANDI,Operatör vardiya ve canlı üretim route kaydı
+proje/backend/src/modules/mes/schemas.js,PLANLANDI,Operatör vardiya ve canlı üretim giriş doğrulama
+proje/backend/src/modules/mes/service.js,PLANLANDI,Operatör vardiya ve canlı üretim iş kuralları
+proje/backend/src/modules/mes/subscribers.js,PLANLANDI,Operatör vardiya ve canlı üretim olay aboneleri
+proje/backend/src/modules/notifications/README.md,BELGE,Bildirim görev ve iç talepler uygulama rehberi
+proje/backend/src/modules/notifications/contract.json,SOZLESME,Bildirim görev ve iç talepler API ve kaynak sözleşmesi
+proje/backend/src/modules/notifications/controller.js,PLANLANDI,Bildirim görev ve iç talepler HTTP yanıtı
+proje/backend/src/modules/notifications/events.js,SOZLESME,Bildirim görev ve iç talepler olay tanımı
+proje/backend/src/modules/notifications/index.js,PLANLANDI,Bildirim görev ve iç talepler public servis kapısı
+proje/backend/src/modules/notifications/policies.js,PLANLANDI,Bildirim görev ve iç talepler kayıt yetkisi
+proje/backend/src/modules/notifications/presenter.js,PLANLANDI,Bildirim görev ve iç talepler yanıt alanları
+proje/backend/src/modules/notifications/repository.js,PLANLANDI,Bildirim görev ve iç talepler Sequelize sorguları
+proje/backend/src/modules/notifications/routes.js,PLANLANDI,Bildirim görev ve iç talepler route kaydı
+proje/backend/src/modules/notifications/schemas.js,PLANLANDI,Bildirim görev ve iç talepler giriş doğrulama
+proje/backend/src/modules/notifications/service.js,PLANLANDI,Bildirim görev ve iç talepler iş kuralları
+proje/backend/src/modules/notifications/subscribers.js,PLANLANDI,Bildirim görev ve iç talepler olay aboneleri
+proje/backend/src/modules/planning/README.md,BELGE,Kapasite ve çizelgeleme uygulama rehberi
+proje/backend/src/modules/planning/contract.json,SOZLESME,Kapasite ve çizelgeleme API ve kaynak sözleşmesi
+proje/backend/src/modules/planning/controller.js,PLANLANDI,Kapasite ve çizelgeleme HTTP yanıtı
+proje/backend/src/modules/planning/events.js,SOZLESME,Kapasite ve çizelgeleme olay tanımı
+proje/backend/src/modules/planning/index.js,PLANLANDI,Kapasite ve çizelgeleme public servis kapısı
+proje/backend/src/modules/planning/policies.js,PLANLANDI,Kapasite ve çizelgeleme kayıt yetkisi
+proje/backend/src/modules/planning/presenter.js,PLANLANDI,Kapasite ve çizelgeleme yanıt alanları
+proje/backend/src/modules/planning/repository.js,PLANLANDI,Kapasite ve çizelgeleme Sequelize sorguları
+proje/backend/src/modules/planning/routes.js,PLANLANDI,Kapasite ve çizelgeleme route kaydı
+proje/backend/src/modules/planning/schemas.js,PLANLANDI,Kapasite ve çizelgeleme giriş doğrulama
+proje/backend/src/modules/planning/service.js,PLANLANDI,Kapasite ve çizelgeleme iş kuralları
+proje/backend/src/modules/planning/subscribers.js,PLANLANDI,Kapasite ve çizelgeleme olay aboneleri
+proje/backend/src/modules/production/README.md,BELGE,Parça revizyon rota iş emri uygulama rehberi
+proje/backend/src/modules/production/contract.json,SOZLESME,Parça revizyon rota iş emri API ve kaynak sözleşmesi
+proje/backend/src/modules/production/controller.js,PLANLANDI,Parça revizyon rota iş emri HTTP yanıtı
+proje/backend/src/modules/production/events.js,SOZLESME,Parça revizyon rota iş emri olay tanımı
+proje/backend/src/modules/production/index.js,PLANLANDI,Parça revizyon rota iş emri public servis kapısı
+proje/backend/src/modules/production/policies.js,PLANLANDI,Parça revizyon rota iş emri kayıt yetkisi
+proje/backend/src/modules/production/presenter.js,PLANLANDI,Parça revizyon rota iş emri yanıt alanları
+proje/backend/src/modules/production/repository.js,PLANLANDI,Parça revizyon rota iş emri Sequelize sorguları
+proje/backend/src/modules/production/routes.js,PLANLANDI,Parça revizyon rota iş emri route kaydı
+proje/backend/src/modules/production/schemas.js,PLANLANDI,Parça revizyon rota iş emri giriş doğrulama
+proje/backend/src/modules/production/service.js,PLANLANDI,Parça revizyon rota iş emri iş kuralları
+proje/backend/src/modules/production/subscribers.js,PLANLANDI,Parça revizyon rota iş emri olay aboneleri
+proje/backend/src/modules/purchasing/README.md,BELGE,Tedarik satın alma ve mal kabul uygulama rehberi
+proje/backend/src/modules/purchasing/contract.json,SOZLESME,Tedarik satın alma ve mal kabul API ve kaynak sözleşmesi
+proje/backend/src/modules/purchasing/controller.js,PLANLANDI,Tedarik satın alma ve mal kabul HTTP yanıtı
+proje/backend/src/modules/purchasing/events.js,SOZLESME,Tedarik satın alma ve mal kabul olay tanımı
+proje/backend/src/modules/purchasing/index.js,PLANLANDI,Tedarik satın alma ve mal kabul public servis kapısı
+proje/backend/src/modules/purchasing/policies.js,PLANLANDI,Tedarik satın alma ve mal kabul kayıt yetkisi
+proje/backend/src/modules/purchasing/presenter.js,PLANLANDI,Tedarik satın alma ve mal kabul yanıt alanları
+proje/backend/src/modules/purchasing/repository.js,PLANLANDI,Tedarik satın alma ve mal kabul Sequelize sorguları
+proje/backend/src/modules/purchasing/routes.js,PLANLANDI,Tedarik satın alma ve mal kabul route kaydı
+proje/backend/src/modules/purchasing/schemas.js,PLANLANDI,Tedarik satın alma ve mal kabul giriş doğrulama
+proje/backend/src/modules/purchasing/service.js,PLANLANDI,Tedarik satın alma ve mal kabul iş kuralları
+proje/backend/src/modules/purchasing/subscribers.js,PLANLANDI,Tedarik satın alma ve mal kabul olay aboneleri
+proje/backend/src/modules/quality/README.md,BELGE,Kontrol uygunsuzluk ve kalite yönetimi uygulama rehberi
+proje/backend/src/modules/quality/contract.json,SOZLESME,Kontrol uygunsuzluk ve kalite yönetimi API ve kaynak sözleşmesi
+proje/backend/src/modules/quality/controller.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi HTTP yanıtı
+proje/backend/src/modules/quality/events.js,SOZLESME,Kontrol uygunsuzluk ve kalite yönetimi olay tanımı
+proje/backend/src/modules/quality/index.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi public servis kapısı
+proje/backend/src/modules/quality/policies.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi kayıt yetkisi
+proje/backend/src/modules/quality/presenter.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi yanıt alanları
+proje/backend/src/modules/quality/repository.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi Sequelize sorguları
+proje/backend/src/modules/quality/routes.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi route kaydı
+proje/backend/src/modules/quality/schemas.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi giriş doğrulama
+proje/backend/src/modules/quality/service.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi iş kuralları
+proje/backend/src/modules/quality/subscribers.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi olay aboneleri
+proje/backend/src/modules/reports/README.md,BELGE,Yetkili asenkron PDF Excel raporları uygulama rehberi
+proje/backend/src/modules/reports/contract.json,SOZLESME,Yetkili asenkron PDF Excel raporları API ve kaynak sözleşmesi
+proje/backend/src/modules/reports/controller.js,PLANLANDI,Yetkili asenkron PDF Excel raporları HTTP yanıtı
+proje/backend/src/modules/reports/events.js,SOZLESME,Yetkili asenkron PDF Excel raporları olay tanımı
+proje/backend/src/modules/reports/index.js,PLANLANDI,Yetkili asenkron PDF Excel raporları public servis kapısı
+proje/backend/src/modules/reports/policies.js,PLANLANDI,Yetkili asenkron PDF Excel raporları kayıt yetkisi
+proje/backend/src/modules/reports/presenter.js,PLANLANDI,Yetkili asenkron PDF Excel raporları yanıt alanları
+proje/backend/src/modules/reports/repository.js,PLANLANDI,Yetkili asenkron PDF Excel raporları Sequelize sorguları
+proje/backend/src/modules/reports/routes.js,PLANLANDI,Yetkili asenkron PDF Excel raporları route kaydı
+proje/backend/src/modules/reports/schemas.js,PLANLANDI,Yetkili asenkron PDF Excel raporları giriş doğrulama
+proje/backend/src/modules/reports/service.js,PLANLANDI,Yetkili asenkron PDF Excel raporları iş kuralları
+proje/backend/src/modules/reports/subscribers.js,PLANLANDI,Yetkili asenkron PDF Excel raporları olay aboneleri
+proje/backend/src/modules/sales/README.md,BELGE,Müşteri teklif sipariş sevkiyat uygulama rehberi
+proje/backend/src/modules/sales/contract.json,SOZLESME,Müşteri teklif sipariş sevkiyat API ve kaynak sözleşmesi
+proje/backend/src/modules/sales/controller.js,PLANLANDI,Müşteri teklif sipariş sevkiyat HTTP yanıtı
+proje/backend/src/modules/sales/events.js,SOZLESME,Müşteri teklif sipariş sevkiyat olay tanımı
+proje/backend/src/modules/sales/index.js,PLANLANDI,Müşteri teklif sipariş sevkiyat public servis kapısı
+proje/backend/src/modules/sales/policies.js,PLANLANDI,Müşteri teklif sipariş sevkiyat kayıt yetkisi
+proje/backend/src/modules/sales/presenter.js,PLANLANDI,Müşteri teklif sipariş sevkiyat yanıt alanları
+proje/backend/src/modules/sales/repository.js,PLANLANDI,Müşteri teklif sipariş sevkiyat Sequelize sorguları
+proje/backend/src/modules/sales/routes.js,PLANLANDI,Müşteri teklif sipariş sevkiyat route kaydı
+proje/backend/src/modules/sales/schemas.js,PLANLANDI,Müşteri teklif sipariş sevkiyat giriş doğrulama
+proje/backend/src/modules/sales/service.js,PLANLANDI,Müşteri teklif sipariş sevkiyat iş kuralları
+proje/backend/src/modules/sales/subscribers.js,PLANLANDI,Müşteri teklif sipariş sevkiyat olay aboneleri
+proje/backend/src/modules/search/README.md,BELGE,Kayıt ve alan yetkili global arama uygulama rehberi
+proje/backend/src/modules/search/contract.json,SOZLESME,Kayıt ve alan yetkili global arama API ve kaynak sözleşmesi
+proje/backend/src/modules/search/controller.js,PLANLANDI,Kayıt ve alan yetkili global arama HTTP yanıtı
+proje/backend/src/modules/search/events.js,SOZLESME,Kayıt ve alan yetkili global arama olay tanımı
+proje/backend/src/modules/search/index.js,PLANLANDI,Kayıt ve alan yetkili global arama public servis kapısı
+proje/backend/src/modules/search/policies.js,PLANLANDI,Kayıt ve alan yetkili global arama kayıt yetkisi
+proje/backend/src/modules/search/presenter.js,PLANLANDI,Kayıt ve alan yetkili global arama yanıt alanları
+proje/backend/src/modules/search/repository.js,PLANLANDI,Kayıt ve alan yetkili global arama Sequelize sorguları
+proje/backend/src/modules/search/routes.js,PLANLANDI,Kayıt ve alan yetkili global arama route kaydı
+proje/backend/src/modules/search/schemas.js,PLANLANDI,Kayıt ve alan yetkili global arama giriş doğrulama
+proje/backend/src/modules/search/service.js,PLANLANDI,Kayıt ve alan yetkili global arama iş kuralları
+proje/backend/src/modules/search/subscribers.js,PLANLANDI,Kayıt ve alan yetkili global arama olay aboneleri
+proje/backend/src/modules/settings/README.md,BELGE,Platform ayar ve işletim görünümü uygulama rehberi
+proje/backend/src/modules/settings/contract.json,SOZLESME,Platform ayar ve işletim görünümü API ve kaynak sözleşmesi
+proje/backend/src/modules/settings/controller.js,PLANLANDI,Platform ayar ve işletim görünümü HTTP yanıtı
+proje/backend/src/modules/settings/events.js,SOZLESME,Platform ayar ve işletim görünümü olay tanımı
+proje/backend/src/modules/settings/index.js,PLANLANDI,Platform ayar ve işletim görünümü public servis kapısı
+proje/backend/src/modules/settings/policies.js,PLANLANDI,Platform ayar ve işletim görünümü kayıt yetkisi
+proje/backend/src/modules/settings/presenter.js,PLANLANDI,Platform ayar ve işletim görünümü yanıt alanları
+proje/backend/src/modules/settings/repository.js,PLANLANDI,Platform ayar ve işletim görünümü Sequelize sorguları
+proje/backend/src/modules/settings/routes.js,PLANLANDI,Platform ayar ve işletim görünümü route kaydı
+proje/backend/src/modules/settings/schemas.js,PLANLANDI,Platform ayar ve işletim görünümü giriş doğrulama
+proje/backend/src/modules/settings/service.js,PLANLANDI,Platform ayar ve işletim görünümü iş kuralları
+proje/backend/src/modules/settings/subscribers.js,PLANLANDI,Platform ayar ve işletim görünümü olay aboneleri
+proje/backend/src/modules/stock/README.md,BELGE,Stok lot hareket rezerv ve cihaz uygulama rehberi
+proje/backend/src/modules/stock/contract.json,SOZLESME,Stok lot hareket rezerv ve cihaz API ve kaynak sözleşmesi
+proje/backend/src/modules/stock/controller.js,PLANLANDI,Stok lot hareket rezerv ve cihaz HTTP yanıtı
+proje/backend/src/modules/stock/events.js,SOZLESME,Stok lot hareket rezerv ve cihaz olay tanımı
+proje/backend/src/modules/stock/index.js,PLANLANDI,Stok lot hareket rezerv ve cihaz public servis kapısı
+proje/backend/src/modules/stock/policies.js,PLANLANDI,Stok lot hareket rezerv ve cihaz kayıt yetkisi
+proje/backend/src/modules/stock/presenter.js,PLANLANDI,Stok lot hareket rezerv ve cihaz yanıt alanları
+proje/backend/src/modules/stock/repository.js,PLANLANDI,Stok lot hareket rezerv ve cihaz Sequelize sorguları
+proje/backend/src/modules/stock/routes.js,PLANLANDI,Stok lot hareket rezerv ve cihaz route kaydı
+proje/backend/src/modules/stock/schemas.js,PLANLANDI,Stok lot hareket rezerv ve cihaz giriş doğrulama
+proje/backend/src/modules/stock/service.js,PLANLANDI,Stok lot hareket rezerv ve cihaz iş kuralları
+proje/backend/src/modules/stock/subscribers.js,PLANLANDI,Stok lot hareket rezerv ve cihaz olay aboneleri
+proje/backend/src/modules/users/README.md,BELGE,Kullanıcı rol izin ve yetkinlik uygulama rehberi
+proje/backend/src/modules/users/contract.json,SOZLESME,Kullanıcı rol izin ve yetkinlik API ve kaynak sözleşmesi
+proje/backend/src/modules/users/controller.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik HTTP yanıtı
+proje/backend/src/modules/users/events.js,SOZLESME,Kullanıcı rol izin ve yetkinlik olay tanımı
+proje/backend/src/modules/users/index.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik public servis kapısı
+proje/backend/src/modules/users/policies.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik kayıt yetkisi
+proje/backend/src/modules/users/presenter.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik yanıt alanları
+proje/backend/src/modules/users/repository.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik Sequelize sorguları
+proje/backend/src/modules/users/routes.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik route kaydı
+proje/backend/src/modules/users/schemas.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik giriş doğrulama
+proje/backend/src/modules/users/service.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik iş kuralları
+proje/backend/src/modules/users/subscribers.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik olay aboneleri
+proje/backend/src/realtime/gateway.js,PLANLANDI,"Bağlantı ve oda bazlı yetki, iptal edilmiş session kesme"
+proje/backend/src/worker.js,PLANLANDI,"APIden ayrı worker bootstrap; readiness, graceful shutdown, queue/db bağlantıları"
+proje/backend/src/workflows/accept-external-quality.js,PLANLANDI,Fason kalite kabulü ortak transaction akışı
+proje/backend/src/workflows/accept-final-inspection.js,PLANLANDI,Final miktar kabulü ortak transaction akışı
+proje/backend/src/workflows/approve-fai.js,PLANLANDI,İlk parça onayı ortak transaction akışı
+proje/backend/src/workflows/cancel-work-order.js,PLANLANDI,İş emri iptali ortak transaction akışı
+proje/backend/src/workflows/close-period.js,PLANLANDI,Dönem kapanışı ortak transaction akışı
+proje/backend/src/workflows/convert-quote.js,PLANLANDI,Tekliften sipariş ortak transaction akışı
+proje/backend/src/workflows/create-work-order.js,PLANLANDI,İş emri taslağı ortak transaction akışı
+proje/backend/src/workflows/decide-nonconformance.js,PLANLANDI,Uygunsuzluk kararı ortak transaction akışı
+proje/backend/src/workflows/dispatch-external.js,PLANLANDI,Fasona sevk ortak transaction akışı
+proje/backend/src/workflows/dispatch-shipment.js,PLANLANDI,Müşteriye sevkiyat ortak transaction akışı
+proje/backend/src/workflows/post-journal.js,PLANLANDI,Muhasebe fişi ortak transaction akışı
+proje/backend/src/workflows/receive-customer-return.js,PLANLANDI,Müşteri iadesi ortak transaction akışı
+proje/backend/src/workflows/receive-external.js,PLANLANDI,Fason dönüş ortak transaction akışı
+proje/backend/src/workflows/receive-purchase.js,PLANLANDI,Satın alma mal kabulü ortak transaction akışı
+proje/backend/src/workflows/release-work-order.js,PLANLANDI,Üretime serbest bırakma ortak transaction akışı
+proje/backend/src/workflows/report-production.js,PLANLANDI,Adet bildirimi ortak transaction akışı
+proje/backend/src/workflows/start-operation.js,PLANLANDI,Operasyon başlatma ortak transaction akışı
+proje/backend/src/workflows/transfer-operation.js,PLANLANDI,Kısmi aktarım ortak transaction akışı
+proje/docs/v3/acceptance-tests.md,BELGE,İnceleme raporu 16 bölümü
+proje/docs/v3/accounting.md,BELGE,İnceleme raporu 14 bölümü
+proje/docs/v3/api-and-security.md,BELGE,İnceleme raporu 10 bölümü
+proje/docs/v3/architecture.md,BELGE,İnceleme raporu 5 bölümü
+proje/docs/v3/catalogs/coverage.json,SOZLESME,83 sayfa izlenebilirlik kaydı
+proje/docs/v3/catalogs/endpoints.json,SOZLESME,API hedef sözleşmeleri; uygulanmış route değil
+proje/docs/v3/catalogs/events.json,SOZLESME,Olay kataloğu ve teslim kuralları
+proje/docs/v3/catalogs/legacy-map.json,SOZLESME,Eski ZIPteki her proje dosyası için geçiş kaydı
+proje/docs/v3/catalogs/modules.json,SOZLESME,20 alanın sahiplik kataloğu
+proje/docs/v3/catalogs/permissions.json,SOZLESME,İzin kodu önerileri; otomatik seed değil
+proje/docs/v3/catalogs/phase-dependencies.json,SOZLESME,Fazlar arası FK kararları; otomatik çözülmüş sayılmaz
+proje/docs/v3/catalogs/relations.json,SOZLESME,Tüm aday FK bağlantıları
+proje/docs/v3/catalogs/resources.json,SOZLESME,Modül kaynaklarının tablo ve faz eşleşmesi
+proje/docs/v3/catalogs/screens.json,SOZLESME,Frontend ekran eylem ve izin eşleştirmesi
+proje/docs/v3/catalogs/tables.json,SOZLESME,"Önerilen tablolar, alanlar, ilişkiler ve fazlar"
+proje/docs/v3/catalogs/workflows.json,SOZLESME,18 atomik iş akışının yazma sınırları
+proje/docs/v3/constraints.md,BELGE,Migration kısıt ve concurrency planı
+proje/docs/v3/data-dictionary.md,BELGE,"Alan, FK, null ve faz bazlı veri sözlüğü"
+proje/docs/v3/data-model.md,BELGE,İnceleme raporu 7 bölümü
+proje/docs/v3/decisions.md,BELGE,İnceleme raporu 19 bölümü
+proje/docs/v3/deployment.md,BELGE,İnceleme raporu 15 bölümü
+proje/docs/v3/diagrams/accounting-relations.md,BELGE,accounting ER okuma dosyası
+proje/docs/v3/diagrams/accounting-relations.mmd,SOZLESME,accounting Mermaid ilişkileri
+proje/docs/v3/diagrams/core-relations.md,BELGE,core ER okuma dosyası
+proje/docs/v3/diagrams/core-relations.mmd,SOZLESME,core Mermaid ilişkileri
+proje/docs/v3/diagrams/external-relations.md,BELGE,external ER okuma dosyası
+proje/docs/v3/diagrams/external-relations.mmd,SOZLESME,external Mermaid ilişkileri
+proje/docs/v3/diagrams/mes-relations.md,BELGE,mes ER okuma dosyası
+proje/docs/v3/diagrams/mes-relations.mmd,SOZLESME,mes Mermaid ilişkileri
+proje/docs/v3/diagrams/production-relations.md,BELGE,production ER okuma dosyası
+proje/docs/v3/diagrams/production-relations.mmd,SOZLESME,production Mermaid ilişkileri
+proje/docs/v3/diagrams/purchasing-relations.md,BELGE,purchasing ER okuma dosyası
+proje/docs/v3/diagrams/purchasing-relations.mmd,SOZLESME,purchasing Mermaid ilişkileri
+proje/docs/v3/diagrams/quality-relations.md,BELGE,quality ER okuma dosyası
+proje/docs/v3/diagrams/quality-relations.mmd,SOZLESME,quality Mermaid ilişkileri
+proje/docs/v3/diagrams/sales-relations.md,BELGE,sales ER okuma dosyası
+proje/docs/v3/diagrams/sales-relations.mmd,SOZLESME,sales Mermaid ilişkileri
+proje/docs/v3/diagrams/stock-relations.md,BELGE,stock ER okuma dosyası
+proje/docs/v3/diagrams/stock-relations.mmd,SOZLESME,stock Mermaid ilişkileri
+proje/docs/v3/diagrams/system-relations.md,BELGE,system ER okuma dosyası
+proje/docs/v3/diagrams/system-relations.mmd,SOZLESME,system Mermaid ilişkileri
+proje/docs/v3/edge.md,BELGE,İnceleme raporu 12 bölümü
+proje/docs/v3/endpoints.md,BELGE,Tam hedef endpoint listesi
+proje/docs/v3/event-contract.md,BELGE,İnceleme raporu 9 bölümü
+proje/docs/v3/findings.md,BELGE,İnceleme raporu 4 bölümü
+proje/docs/v3/folder-migration.md,BELGE,İnceleme raporu 6 bölümü
+proje/docs/v3/frontend.md,BELGE,İnceleme raporu 11 bölümü
+proje/docs/v3/implementation-plan.md,BELGE,İnceleme raporu 17 bölümü
+proje/docs/v3/implementation-status.md,BELGE,Tamamlanan ve kodlanacak işlerin kesin ayrımı
+proje/docs/v3/karar-raporu.md,BELGE,83 sayfa tam inceleme ve karar geçmişi
+proje/docs/v3/legacy-transition.md,BELGE,Eski mimariyi koruyarak geçiş sınırları
+proje/docs/v3/module-guide.md,BELGE,Her modülün kodlama ve kabul rehberi
+proje/docs/v3/old-new-comparison.md,BELGE,İnceleme raporu 3 bölümü
+proje/docs/v3/open-questions.md,BELGE,İnceleme raporu 18 bölümü
+proje/docs/v3/package-plan.md,BELGE,Bağımlılık kararları ve kurulum sınırı
+proje/docs/v3/permissions.md,BELGE,Rol önerileri ve kayıt/alan yetkisi
+proje/docs/v3/quality-external.md,BELGE,İnceleme raporu 13 bölümü
+proje/docs/v3/screens.md,BELGE,Tüm hedef ekran rotaları
+proje/docs/v3/source-coverage.md,BELGE,İnceleme raporu 20 bölümü
+proje/docs/v3/sources.md,BELGE,İnceleme raporu 21 bölümü
+proje/docs/v3/state-machines.md,BELGE,İnceleme raporu 8 bölümü
+proje/docs/v3/update-order.md,BELGE,İnceleme raporu 22 bölümü
+proje/edge-gateway/.env.example,SOZLESME,Değer içermeyen ortam değişkeni şablonu
+proje/edge-gateway/README.md,BELGE,Cihaz protokolü ve offline davranış
+proje/edge-gateway/src/config.js,PLANLANDI,Cihaz config ve secret dosyası
+proje/edge-gateway/src/connectors/manual.js,PLANLANDI,Yetkili manuel durum bildirimi
+proje/edge-gateway/src/connectors/mtconnect.js,PLANLANDI,MTConnect adaptörü; saha doğrulaması gerekli
+proje/edge-gateway/src/connectors/opcua.js,PLANLANDI,OPC UA adaptörü; sertifika ve node eşleme
+proje/edge-gateway/src/health.js,PLANLANDI,"Spool doluluk, gecikme ve bağlantı durumu"
+proje/edge-gateway/src/index.js,PLANLANDI,Cihaz bootstrap ve shutdown
+proje/edge-gateway/src/normalization/event.js,PLANLANDI,Protokol verisini canonical evente dönüştür
+proje/edge-gateway/src/spool/store.js,PLANLANDI,"SQLite WAL, kalıcı insert/ACK/silme"
+proje/edge-gateway/src/transport/uploader.js,PLANLANDI,Batch gönderim ve kesintisiz ACK
+proje/frontend/.env.example,SOZLESME,Değer içermeyen ortam değişkeni şablonu
+proje/frontend/src/app/providers.jsx,PLANLANDI,Query/session/toast provider birleşimi
+proje/frontend/src/app/router.jsx,PLANLANDI,Ekran rotaları ve izin kontrolü; PLANLANDI sayfalar otomatik açılmaz
+proje/frontend/src/features/accounting/api.js,PLANLANDI,Cari kimliği ve genel muhasebe Yetkili HTTP çağrıları
+proje/frontend/src/features/accounting/forms.js,PLANLANDI,Cari kimliği ve genel muhasebe Komuta özgü form ve doğrulama
+proje/frontend/src/features/accounting/index.js,SOZLESME,Cari kimliği ve genel muhasebe UI kapısı
+proje/frontend/src/features/accounting/offline.js,PLANLANDI,Cari kimliği ve genel muhasebe Çevrimdışı izinli komut listesi
+proje/frontend/src/features/accounting/pages/account-mappings.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe account-mappings ekran yeri
+proje/frontend/src/features/accounting/pages/accounts.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe accounts ekran yeri
+proje/frontend/src/features/accounting/pages/bank-accounts.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe bank-accounts ekran yeri
+proje/frontend/src/features/accounting/pages/bank-transactions.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe bank-transactions ekran yeri
+proje/frontend/src/features/accounting/pages/cheques-notes.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe cheques-notes ekran yeri
+proje/frontend/src/features/accounting/pages/cost-rates.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe cost-rates ekran yeri
+proje/frontend/src/features/accounting/pages/costs.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe costs ekran yeri
+proje/frontend/src/features/accounting/pages/depreciation.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe depreciation ekran yeri
+proje/frontend/src/features/accounting/pages/e-documents.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe e-documents ekran yeri
+proje/frontend/src/features/accounting/pages/fixed-assets.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe fixed-assets ekran yeri
+proje/frontend/src/features/accounting/pages/invoices.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe invoices ekran yeri
+proje/frontend/src/features/accounting/pages/journals.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe journals ekran yeri
+proje/frontend/src/features/accounting/pages/opening-balances.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe opening-balances ekran yeri
+proje/frontend/src/features/accounting/pages/parties.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe parties ekran yeri
+proje/frontend/src/features/accounting/pages/payments.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe payments ekran yeri
+proje/frontend/src/features/accounting/pages/periods.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe periods ekran yeri
+proje/frontend/src/features/accounting/pages/reconciliations.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe reconciliations ekran yeri
+proje/frontend/src/features/accounting/pages/vat-reports.page.jsx,PLANLANDI,Cari kimliği ve genel muhasebe vat-reports ekran yeri
+proje/frontend/src/features/accounting/permissions.js,PLANLANDI,Cari kimliği ve genel muhasebe Ekran eylemi görünürlüğü
+proje/frontend/src/features/accounting/queries.js,PLANLANDI,Cari kimliği ve genel muhasebe TanStack Query anahtar ve invalidation
+proje/frontend/src/features/audit/api.js,PLANLANDI,Değişiklik ve hassas okuma izi Yetkili HTTP çağrıları
+proje/frontend/src/features/audit/forms.js,PLANLANDI,Değişiklik ve hassas okuma izi Komuta özgü form ve doğrulama
+proje/frontend/src/features/audit/index.js,SOZLESME,Değişiklik ve hassas okuma izi UI kapısı
+proje/frontend/src/features/audit/offline.js,PLANLANDI,Değişiklik ve hassas okuma izi Çevrimdışı izinli komut listesi
+proje/frontend/src/features/audit/pages/access-logs.page.jsx,PLANLANDI,Değişiklik ve hassas okuma izi access-logs ekran yeri
+proje/frontend/src/features/audit/pages/audit-logs.page.jsx,PLANLANDI,Değişiklik ve hassas okuma izi audit-logs ekran yeri
+proje/frontend/src/features/audit/permissions.js,PLANLANDI,Değişiklik ve hassas okuma izi Ekran eylemi görünürlüğü
+proje/frontend/src/features/audit/queries.js,PLANLANDI,Değişiklik ve hassas okuma izi TanStack Query anahtar ve invalidation
+proje/frontend/src/features/auth/api.js,PLANLANDI,Kimlik ve oturum Yetkili HTTP çağrıları
+proje/frontend/src/features/auth/forms.js,PLANLANDI,Kimlik ve oturum Komuta özgü form ve doğrulama
+proje/frontend/src/features/auth/index.js,SOZLESME,Kimlik ve oturum UI kapısı
+proje/frontend/src/features/auth/offline.js,PLANLANDI,Kimlik ve oturum Çevrimdışı izinli komut listesi
+proje/frontend/src/features/auth/pages/mfa.page.jsx,PLANLANDI,Kimlik ve oturum mfa ekran yeri
+proje/frontend/src/features/auth/pages/passwords.page.jsx,PLANLANDI,Kimlik ve oturum passwords ekran yeri
+proje/frontend/src/features/auth/pages/sessions.page.jsx,PLANLANDI,Kimlik ve oturum sessions ekran yeri
+proje/frontend/src/features/auth/permissions.js,PLANLANDI,Kimlik ve oturum Ekran eylemi görünürlüğü
+proje/frontend/src/features/auth/queries.js,PLANLANDI,Kimlik ve oturum TanStack Query anahtar ve invalidation
+proje/frontend/src/features/dashboard/api.js,PLANLANDI,Yetkili özet ve iş takip görünümü Yetkili HTTP çağrıları
+proje/frontend/src/features/dashboard/forms.js,PLANLANDI,Yetkili özet ve iş takip görünümü Komuta özgü form ve doğrulama
+proje/frontend/src/features/dashboard/index.js,SOZLESME,Yetkili özet ve iş takip görünümü UI kapısı
+proje/frontend/src/features/dashboard/offline.js,PLANLANDI,Yetkili özet ve iş takip görünümü Çevrimdışı izinli komut listesi
+proje/frontend/src/features/dashboard/pages/job-tracking.page.jsx,PLANLANDI,Yetkili özet ve iş takip görünümü job-tracking ekran yeri
+proje/frontend/src/features/dashboard/pages/preferences.page.jsx,PLANLANDI,Yetkili özet ve iş takip görünümü preferences ekran yeri
+proje/frontend/src/features/dashboard/pages/summary.page.jsx,PLANLANDI,Yetkili özet ve iş takip görünümü summary ekran yeri
+proje/frontend/src/features/dashboard/permissions.js,PLANLANDI,Yetkili özet ve iş takip görünümü Ekran eylemi görünürlüğü
+proje/frontend/src/features/dashboard/queries.js,PLANLANDI,Yetkili özet ve iş takip görünümü TanStack Query anahtar ve invalidation
+proje/frontend/src/features/external/api.js,PLANLANDI,Fason sevk dönüş ve e-posta Yetkili HTTP çağrıları
+proje/frontend/src/features/external/forms.js,PLANLANDI,Fason sevk dönüş ve e-posta Komuta özgü form ve doğrulama
+proje/frontend/src/features/external/index.js,SOZLESME,Fason sevk dönüş ve e-posta UI kapısı
+proje/frontend/src/features/external/offline.js,PLANLANDI,Fason sevk dönüş ve e-posta Çevrimdışı izinli komut listesi
+proje/frontend/src/features/external/pages/dispatches.page.jsx,PLANLANDI,Fason sevk dönüş ve e-posta dispatches ekran yeri
+proje/frontend/src/features/external/pages/emails.page.jsx,PLANLANDI,Fason sevk dönüş ve e-posta emails ekran yeri
+proje/frontend/src/features/external/pages/orders.page.jsx,PLANLANDI,Fason sevk dönüş ve e-posta orders ekran yeri
+proje/frontend/src/features/external/pages/process-types.page.jsx,PLANLANDI,Fason sevk dönüş ve e-posta process-types ekran yeri
+proje/frontend/src/features/external/pages/receipts.page.jsx,PLANLANDI,Fason sevk dönüş ve e-posta receipts ekran yeri
+proje/frontend/src/features/external/pages/unmatched-emails.page.jsx,PLANLANDI,Fason sevk dönüş ve e-posta unmatched-emails ekran yeri
+proje/frontend/src/features/external/permissions.js,PLANLANDI,Fason sevk dönüş ve e-posta Ekran eylemi görünürlüğü
+proje/frontend/src/features/external/queries.js,PLANLANDI,Fason sevk dönüş ve e-posta TanStack Query anahtar ve invalidation
+proje/frontend/src/features/files/api.js,PLANLANDI,Özel belge ve sürüm erişimi Yetkili HTTP çağrıları
+proje/frontend/src/features/files/forms.js,PLANLANDI,Özel belge ve sürüm erişimi Komuta özgü form ve doğrulama
+proje/frontend/src/features/files/index.js,SOZLESME,Özel belge ve sürüm erişimi UI kapısı
+proje/frontend/src/features/files/offline.js,PLANLANDI,Özel belge ve sürüm erişimi Çevrimdışı izinli komut listesi
+proje/frontend/src/features/files/pages/files.page.jsx,PLANLANDI,Özel belge ve sürüm erişimi files ekran yeri
+proje/frontend/src/features/files/permissions.js,PLANLANDI,Özel belge ve sürüm erişimi Ekran eylemi görünürlüğü
+proje/frontend/src/features/files/queries.js,PLANLANDI,Özel belge ve sürüm erişimi TanStack Query anahtar ve invalidation
+proje/frontend/src/features/ingest/api.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü Yetkili HTTP çağrıları
+proje/frontend/src/features/ingest/forms.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü Komuta özgü form ve doğrulama
+proje/frontend/src/features/ingest/index.js,SOZLESME,Cihaz kimliği ve tezgah veri kabulü UI kapısı
+proje/frontend/src/features/ingest/offline.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü Çevrimdışı izinli komut listesi
+proje/frontend/src/features/ingest/permissions.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü Ekran eylemi görünürlüğü
+proje/frontend/src/features/ingest/queries.js,PLANLANDI,Cihaz kimliği ve tezgah veri kabulü TanStack Query anahtar ve invalidation
+proje/frontend/src/features/machines/api.js,PLANLANDI,Tezgah istasyon takvim ve bakım Yetkili HTTP çağrıları
+proje/frontend/src/features/machines/forms.js,PLANLANDI,Tezgah istasyon takvim ve bakım Komuta özgü form ve doğrulama
+proje/frontend/src/features/machines/index.js,SOZLESME,Tezgah istasyon takvim ve bakım UI kapısı
+proje/frontend/src/features/machines/offline.js,PLANLANDI,Tezgah istasyon takvim ve bakım Çevrimdışı izinli komut listesi
+proje/frontend/src/features/machines/pages/calendars.page.jsx,PLANLANDI,Tezgah istasyon takvim ve bakım calendars ekran yeri
+proje/frontend/src/features/machines/pages/machine-groups.page.jsx,PLANLANDI,Tezgah istasyon takvim ve bakım machine-groups ekran yeri
+proje/frontend/src/features/machines/pages/machines.page.jsx,PLANLANDI,Tezgah istasyon takvim ve bakım machines ekran yeri
+proje/frontend/src/features/machines/pages/maintenance-orders.page.jsx,PLANLANDI,Tezgah istasyon takvim ve bakım maintenance-orders ekran yeri
+proje/frontend/src/features/machines/pages/maintenance-plans.page.jsx,PLANLANDI,Tezgah istasyon takvim ve bakım maintenance-plans ekran yeri
+proje/frontend/src/features/machines/permissions.js,PLANLANDI,Tezgah istasyon takvim ve bakım Ekran eylemi görünürlüğü
+proje/frontend/src/features/machines/queries.js,PLANLANDI,Tezgah istasyon takvim ve bakım TanStack Query anahtar ve invalidation
+proje/frontend/src/features/mes/api.js,PLANLANDI,Operatör vardiya ve canlı üretim Yetkili HTTP çağrıları
+proje/frontend/src/features/mes/forms.js,PLANLANDI,Operatör vardiya ve canlı üretim Komuta özgü form ve doğrulama
+proje/frontend/src/features/mes/index.js,SOZLESME,Operatör vardiya ve canlı üretim UI kapısı
+proje/frontend/src/features/mes/offline.js,PLANLANDI,Operatör vardiya ve canlı üretim Çevrimdışı izinli komut listesi
+proje/frontend/src/features/mes/pages/assignments.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim assignments ekran yeri
+proje/frontend/src/features/mes/pages/downtime.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim downtime ekran yeri
+proje/frontend/src/features/mes/pages/machine-state.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim machine-state ekran yeri
+proje/frontend/src/features/mes/pages/oee.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim oee ekran yeri
+proje/frontend/src/features/mes/pages/operation-runs.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim operation-runs ekran yeri
+proje/frontend/src/features/mes/pages/production-reports.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim production-reports ekran yeri
+proje/frontend/src/features/mes/pages/shifts.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim shifts ekran yeri
+proje/frontend/src/features/mes/pages/sync-conflicts.page.jsx,PLANLANDI,Operatör vardiya ve canlı üretim sync-conflicts ekran yeri
+proje/frontend/src/features/mes/permissions.js,PLANLANDI,Operatör vardiya ve canlı üretim Ekran eylemi görünürlüğü
+proje/frontend/src/features/mes/queries.js,PLANLANDI,Operatör vardiya ve canlı üretim TanStack Query anahtar ve invalidation
+proje/frontend/src/features/notifications/api.js,PLANLANDI,Bildirim görev ve iç talepler Yetkili HTTP çağrıları
+proje/frontend/src/features/notifications/forms.js,PLANLANDI,Bildirim görev ve iç talepler Komuta özgü form ve doğrulama
+proje/frontend/src/features/notifications/index.js,SOZLESME,Bildirim görev ve iç talepler UI kapısı
+proje/frontend/src/features/notifications/offline.js,PLANLANDI,Bildirim görev ve iç talepler Çevrimdışı izinli komut listesi
+proje/frontend/src/features/notifications/pages/internal-requests.page.jsx,PLANLANDI,Bildirim görev ve iç talepler internal-requests ekran yeri
+proje/frontend/src/features/notifications/pages/notifications.page.jsx,PLANLANDI,Bildirim görev ve iç talepler notifications ekran yeri
+proje/frontend/src/features/notifications/pages/preferences.page.jsx,PLANLANDI,Bildirim görev ve iç talepler preferences ekran yeri
+proje/frontend/src/features/notifications/pages/tasks.page.jsx,PLANLANDI,Bildirim görev ve iç talepler tasks ekran yeri
+proje/frontend/src/features/notifications/permissions.js,PLANLANDI,Bildirim görev ve iç talepler Ekran eylemi görünürlüğü
+proje/frontend/src/features/notifications/queries.js,PLANLANDI,Bildirim görev ve iç talepler TanStack Query anahtar ve invalidation
+proje/frontend/src/features/planning/api.js,PLANLANDI,Kapasite ve çizelgeleme Yetkili HTTP çağrıları
+proje/frontend/src/features/planning/forms.js,PLANLANDI,Kapasite ve çizelgeleme Komuta özgü form ve doğrulama
+proje/frontend/src/features/planning/index.js,SOZLESME,Kapasite ve çizelgeleme UI kapısı
+proje/frontend/src/features/planning/offline.js,PLANLANDI,Kapasite ve çizelgeleme Çevrimdışı izinli komut listesi
+proje/frontend/src/features/planning/pages/schedule-slots.page.jsx,PLANLANDI,Kapasite ve çizelgeleme schedule-slots ekran yeri
+proje/frontend/src/features/planning/permissions.js,PLANLANDI,Kapasite ve çizelgeleme Ekran eylemi görünürlüğü
+proje/frontend/src/features/planning/queries.js,PLANLANDI,Kapasite ve çizelgeleme TanStack Query anahtar ve invalidation
+proje/frontend/src/features/production/api.js,PLANLANDI,Parça revizyon rota iş emri Yetkili HTTP çağrıları
+proje/frontend/src/features/production/forms.js,PLANLANDI,Parça revizyon rota iş emri Komuta özgü form ve doğrulama
+proje/frontend/src/features/production/index.js,SOZLESME,Parça revizyon rota iş emri UI kapısı
+proje/frontend/src/features/production/offline.js,PLANLANDI,Parça revizyon rota iş emri Çevrimdışı izinli komut listesi
+proje/frontend/src/features/production/pages/boms.page.jsx,PLANLANDI,Parça revizyon rota iş emri boms ekran yeri
+proje/frontend/src/features/production/pages/operations.page.jsx,PLANLANDI,Parça revizyon rota iş emri operations ekran yeri
+proje/frontend/src/features/production/pages/part-revisions.page.jsx,PLANLANDI,Parça revizyon rota iş emri part-revisions ekran yeri
+proje/frontend/src/features/production/pages/parts.page.jsx,PLANLANDI,Parça revizyon rota iş emri parts ekran yeri
+proje/frontend/src/features/production/pages/routings.page.jsx,PLANLANDI,Parça revizyon rota iş emri routings ekran yeri
+proje/frontend/src/features/production/pages/work-orders.page.jsx,PLANLANDI,Parça revizyon rota iş emri work-orders ekran yeri
+proje/frontend/src/features/production/permissions.js,PLANLANDI,Parça revizyon rota iş emri Ekran eylemi görünürlüğü
+proje/frontend/src/features/production/queries.js,PLANLANDI,Parça revizyon rota iş emri TanStack Query anahtar ve invalidation
+proje/frontend/src/features/purchasing/api.js,PLANLANDI,Tedarik satın alma ve mal kabul Yetkili HTTP çağrıları
+proje/frontend/src/features/purchasing/forms.js,PLANLANDI,Tedarik satın alma ve mal kabul Komuta özgü form ve doğrulama
+proje/frontend/src/features/purchasing/index.js,SOZLESME,Tedarik satın alma ve mal kabul UI kapısı
+proje/frontend/src/features/purchasing/offline.js,PLANLANDI,Tedarik satın alma ve mal kabul Çevrimdışı izinli komut listesi
+proje/frontend/src/features/purchasing/pages/evaluations.page.jsx,PLANLANDI,Tedarik satın alma ve mal kabul evaluations ekran yeri
+proje/frontend/src/features/purchasing/pages/goods-receipts.page.jsx,PLANLANDI,Tedarik satın alma ve mal kabul goods-receipts ekran yeri
+proje/frontend/src/features/purchasing/pages/orders.page.jsx,PLANLANDI,Tedarik satın alma ve mal kabul orders ekran yeri
+proje/frontend/src/features/purchasing/pages/requests.page.jsx,PLANLANDI,Tedarik satın alma ve mal kabul requests ekran yeri
+proje/frontend/src/features/purchasing/pages/supplier-approvals.page.jsx,PLANLANDI,Tedarik satın alma ve mal kabul supplier-approvals ekran yeri
+proje/frontend/src/features/purchasing/pages/supplier-quotes.page.jsx,PLANLANDI,Tedarik satın alma ve mal kabul supplier-quotes ekran yeri
+proje/frontend/src/features/purchasing/pages/suppliers.page.jsx,PLANLANDI,Tedarik satın alma ve mal kabul suppliers ekran yeri
+proje/frontend/src/features/purchasing/permissions.js,PLANLANDI,Tedarik satın alma ve mal kabul Ekran eylemi görünürlüğü
+proje/frontend/src/features/purchasing/queries.js,PLANLANDI,Tedarik satın alma ve mal kabul TanStack Query anahtar ve invalidation
+proje/frontend/src/features/quality/api.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi Yetkili HTTP çağrıları
+proje/frontend/src/features/quality/forms.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi Komuta özgü form ve doğrulama
+proje/frontend/src/features/quality/index.js,SOZLESME,Kontrol uygunsuzluk ve kalite yönetimi UI kapısı
+proje/frontend/src/features/quality/offline.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi Çevrimdışı izinli komut listesi
+proje/frontend/src/features/quality/pages/audits.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi audits ekran yeri
+proje/frontend/src/features/quality/pages/cmm-programs.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi cmm-programs ekran yeri
+proje/frontend/src/features/quality/pages/column-mappings.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi column-mappings ekran yeri
+proje/frontend/src/features/quality/pages/control-plans.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi control-plans ekran yeri
+proje/frontend/src/features/quality/pages/corrective-actions.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi corrective-actions ekran yeri
+proje/frontend/src/features/quality/pages/documents.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi documents ekran yeri
+proje/frontend/src/features/quality/pages/fai-reports.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi fai-reports ekran yeri
+proje/frontend/src/features/quality/pages/holds.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi holds ekran yeri
+proje/frontend/src/features/quality/pages/inspections.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi inspections ekran yeri
+proje/frontend/src/features/quality/pages/management-reviews.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi management-reviews ekran yeri
+proje/frontend/src/features/quality/pages/nonconformances.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi nonconformances ekran yeri
+proje/frontend/src/features/quality/pages/risks.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi risks ekran yeri
+proje/frontend/src/features/quality/pages/scrap.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi scrap ekran yeri
+proje/frontend/src/features/quality/pages/suspect-material.page.jsx,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi suspect-material ekran yeri
+proje/frontend/src/features/quality/permissions.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi Ekran eylemi görünürlüğü
+proje/frontend/src/features/quality/queries.js,PLANLANDI,Kontrol uygunsuzluk ve kalite yönetimi TanStack Query anahtar ve invalidation
+proje/frontend/src/features/reports/api.js,PLANLANDI,Yetkili asenkron PDF Excel raporları Yetkili HTTP çağrıları
+proje/frontend/src/features/reports/forms.js,PLANLANDI,Yetkili asenkron PDF Excel raporları Komuta özgü form ve doğrulama
+proje/frontend/src/features/reports/index.js,SOZLESME,Yetkili asenkron PDF Excel raporları UI kapısı
+proje/frontend/src/features/reports/offline.js,PLANLANDI,Yetkili asenkron PDF Excel raporları Çevrimdışı izinli komut listesi
+proje/frontend/src/features/reports/pages/report-jobs.page.jsx,PLANLANDI,Yetkili asenkron PDF Excel raporları report-jobs ekran yeri
+proje/frontend/src/features/reports/permissions.js,PLANLANDI,Yetkili asenkron PDF Excel raporları Ekran eylemi görünürlüğü
+proje/frontend/src/features/reports/queries.js,PLANLANDI,Yetkili asenkron PDF Excel raporları TanStack Query anahtar ve invalidation
+proje/frontend/src/features/sales/api.js,PLANLANDI,Müşteri teklif sipariş sevkiyat Yetkili HTTP çağrıları
+proje/frontend/src/features/sales/forms.js,PLANLANDI,Müşteri teklif sipariş sevkiyat Komuta özgü form ve doğrulama
+proje/frontend/src/features/sales/index.js,SOZLESME,Müşteri teklif sipariş sevkiyat UI kapısı
+proje/frontend/src/features/sales/offline.js,PLANLANDI,Müşteri teklif sipariş sevkiyat Çevrimdışı izinli komut listesi
+proje/frontend/src/features/sales/pages/customer-requirements.page.jsx,PLANLANDI,Müşteri teklif sipariş sevkiyat customer-requirements ekran yeri
+proje/frontend/src/features/sales/pages/customers.page.jsx,PLANLANDI,Müşteri teklif sipariş sevkiyat customers ekran yeri
+proje/frontend/src/features/sales/pages/orders.page.jsx,PLANLANDI,Müşteri teklif sipariş sevkiyat orders ekran yeri
+proje/frontend/src/features/sales/pages/quotes.page.jsx,PLANLANDI,Müşteri teklif sipariş sevkiyat quotes ekran yeri
+proje/frontend/src/features/sales/pages/returns.page.jsx,PLANLANDI,Müşteri teklif sipariş sevkiyat returns ekran yeri
+proje/frontend/src/features/sales/pages/shipments.page.jsx,PLANLANDI,Müşteri teklif sipariş sevkiyat shipments ekran yeri
+proje/frontend/src/features/sales/permissions.js,PLANLANDI,Müşteri teklif sipariş sevkiyat Ekran eylemi görünürlüğü
+proje/frontend/src/features/sales/queries.js,PLANLANDI,Müşteri teklif sipariş sevkiyat TanStack Query anahtar ve invalidation
+proje/frontend/src/features/search/api.js,PLANLANDI,Kayıt ve alan yetkili global arama Yetkili HTTP çağrıları
+proje/frontend/src/features/search/forms.js,PLANLANDI,Kayıt ve alan yetkili global arama Komuta özgü form ve doğrulama
+proje/frontend/src/features/search/index.js,SOZLESME,Kayıt ve alan yetkili global arama UI kapısı
+proje/frontend/src/features/search/offline.js,PLANLANDI,Kayıt ve alan yetkili global arama Çevrimdışı izinli komut listesi
+proje/frontend/src/features/search/pages/saved-filters.page.jsx,PLANLANDI,Kayıt ve alan yetkili global arama saved-filters ekran yeri
+proje/frontend/src/features/search/pages/search.page.jsx,PLANLANDI,Kayıt ve alan yetkili global arama search ekran yeri
+proje/frontend/src/features/search/permissions.js,PLANLANDI,Kayıt ve alan yetkili global arama Ekran eylemi görünürlüğü
+proje/frontend/src/features/search/queries.js,PLANLANDI,Kayıt ve alan yetkili global arama TanStack Query anahtar ve invalidation
+proje/frontend/src/features/settings/api.js,PLANLANDI,Platform ayar ve işletim görünümü Yetkili HTTP çağrıları
+proje/frontend/src/features/settings/forms.js,PLANLANDI,Platform ayar ve işletim görünümü Komuta özgü form ve doğrulama
+proje/frontend/src/features/settings/index.js,SOZLESME,Platform ayar ve işletim görünümü UI kapısı
+proje/frontend/src/features/settings/offline.js,PLANLANDI,Platform ayar ve işletim görünümü Çevrimdışı izinli komut listesi
+proje/frontend/src/features/settings/pages/definitions.page.jsx,PLANLANDI,Platform ayar ve işletim görünümü definitions ekran yeri
+proje/frontend/src/features/settings/pages/failed-deliveries.page.jsx,PLANLANDI,Platform ayar ve işletim görünümü failed-deliveries ekran yeri
+proje/frontend/src/features/settings/pages/retention-policies.page.jsx,PLANLANDI,Platform ayar ve işletim görünümü retention-policies ekran yeri
+proje/frontend/src/features/settings/pages/settings.page.jsx,PLANLANDI,Platform ayar ve işletim görünümü settings ekran yeri
+proje/frontend/src/features/settings/permissions.js,PLANLANDI,Platform ayar ve işletim görünümü Ekran eylemi görünürlüğü
+proje/frontend/src/features/settings/queries.js,PLANLANDI,Platform ayar ve işletim görünümü TanStack Query anahtar ve invalidation
+proje/frontend/src/features/stock/api.js,PLANLANDI,Stok lot hareket rezerv ve cihaz Yetkili HTTP çağrıları
+proje/frontend/src/features/stock/forms.js,PLANLANDI,Stok lot hareket rezerv ve cihaz Komuta özgü form ve doğrulama
+proje/frontend/src/features/stock/index.js,SOZLESME,Stok lot hareket rezerv ve cihaz UI kapısı
+proje/frontend/src/features/stock/offline.js,PLANLANDI,Stok lot hareket rezerv ve cihaz Çevrimdışı izinli komut listesi
+proje/frontend/src/features/stock/pages/calibrations.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz calibrations ekran yeri
+proje/frontend/src/features/stock/pages/instruments.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz instruments ekran yeri
+proje/frontend/src/features/stock/pages/items.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz items ekran yeri
+proje/frontend/src/features/stock/pages/locations.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz locations ekran yeri
+proje/frontend/src/features/stock/pages/lots.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz lots ekran yeri
+proje/frontend/src/features/stock/pages/material-issues.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz material-issues ekran yeri
+proje/frontend/src/features/stock/pages/movements.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz movements ekran yeri
+proje/frontend/src/features/stock/pages/reservations.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz reservations ekran yeri
+proje/frontend/src/features/stock/pages/stocktakes.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz stocktakes ekran yeri
+proje/frontend/src/features/stock/pages/tool-life.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz tool-life ekran yeri
+proje/frontend/src/features/stock/pages/tool-loans.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz tool-loans ekran yeri
+proje/frontend/src/features/stock/pages/transfers.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz transfers ekran yeri
+proje/frontend/src/features/stock/pages/units.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz units ekran yeri
+proje/frontend/src/features/stock/pages/warehouses.page.jsx,PLANLANDI,Stok lot hareket rezerv ve cihaz warehouses ekran yeri
+proje/frontend/src/features/stock/permissions.js,PLANLANDI,Stok lot hareket rezerv ve cihaz Ekran eylemi görünürlüğü
+proje/frontend/src/features/stock/queries.js,PLANLANDI,Stok lot hareket rezerv ve cihaz TanStack Query anahtar ve invalidation
+proje/frontend/src/features/users/api.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik Yetkili HTTP çağrıları
+proje/frontend/src/features/users/forms.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik Komuta özgü form ve doğrulama
+proje/frontend/src/features/users/index.js,SOZLESME,Kullanıcı rol izin ve yetkinlik UI kapısı
+proje/frontend/src/features/users/offline.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik Çevrimdışı izinli komut listesi
+proje/frontend/src/features/users/pages/permissions.page.jsx,PLANLANDI,Kullanıcı rol izin ve yetkinlik permissions ekran yeri
+proje/frontend/src/features/users/pages/roles.page.jsx,PLANLANDI,Kullanıcı rol izin ve yetkinlik roles ekran yeri
+proje/frontend/src/features/users/pages/skills.page.jsx,PLANLANDI,Kullanıcı rol izin ve yetkinlik skills ekran yeri
+proje/frontend/src/features/users/pages/users.page.jsx,PLANLANDI,Kullanıcı rol izin ve yetkinlik users ekran yeri
+proje/frontend/src/features/users/permissions.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik Ekran eylemi görünürlüğü
+proje/frontend/src/features/users/queries.js,PLANLANDI,Kullanıcı rol izin ve yetkinlik TanStack Query anahtar ve invalidation
+proje/frontend/src/shared/api/client.js,PLANLANDI,"API URL, hata normalizasyonu, session süresi; maliyet alanı güvenliği serverda"
+proje/frontend/src/shared/auth/permissions.js,PLANLANDI,UI görünürlüğü; backend yetkisinin yerine geçmez
+proje/frontend/src/shared/auth/session.js,PLANLANDI,Oturum durumu ve logout; token localStorage varsayımı yok
+proje/frontend/src/shared/components/ConfirmDialog.jsx,PLANLANDI,"Kritik işlem, gerekçe, tekrar tıklama önleme"
+proje/frontend/src/shared/components/DataTable.jsx,PLANLANDI,Server sayfalama ve filtre; boş/hata/yükleniyor durumları
+proje/frontend/src/shared/components/PermissionGate.jsx,PLANLANDI,Yetkisiz kontrol gizleme; API ayrıca doğrular
+proje/frontend/src/shared/components/StatusBadge.jsx,PLANLANDI,Tanımlı durumların erişilebilir gösterimi
+proje/frontend/src/shared/offline/command-store.js,PLANLANDI,"IndexedDB komut kuyruğu, actor ve idempotency; offline yetki artırmaz"
+proje/frontend/src/shared/offline/sync.js,PLANLANDI,"Sıralı tekrar, conflict ekranı; sessiz son-yazan-kazan yok"
+proje/infra/README.md,BELGE,Üretim topolojisi ve yayın/kurtarma planı
+proje/packages/shared/README.md,BELGE,Ortak paket sınırı
+proje/packages/shared/contracts/machine-event.schema.json,SOZLESME,Edge event envelope; kinde özgü payload ayrıca doğrulanır
+proje/packages/shared/src/event-names.js,SOZLESME,Ortak olay adı listesi
+proje/tests/README.md,BELGE,Birim/entegrasyon/e2e kabul kapsamı
+tests/package.test.mjs,UYGULANDI,Paket aracı ve teknik yardımcı davranış testleri

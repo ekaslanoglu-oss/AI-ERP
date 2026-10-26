@@ -1,0 +1,1855 @@
+[
+  {
+    "module": "auth",
+    "resource": "sessions",
+    "route": "/auth/sessions",
+    "component": "AuthSessionsPage",
+    "permission": "auth.sessions.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "auth",
+    "resource": "passwords",
+    "route": "/auth/passwords",
+    "component": "AuthPasswordsPage",
+    "permission": "auth.passwords.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "auth",
+    "resource": "mfa",
+    "route": "/auth/mfa",
+    "component": "AuthMfaPage",
+    "permission": "auth.mfa.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "users",
+    "resource": "users",
+    "route": "/users/users",
+    "component": "UsersUsersPage",
+    "permission": "users.users.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "users",
+    "resource": "roles",
+    "route": "/users/roles",
+    "component": "UsersRolesPage",
+    "permission": "users.roles.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "users",
+    "resource": "permissions",
+    "route": "/users/permissions",
+    "component": "UsersPermissionsPage",
+    "permission": "users.permissions.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "users",
+    "resource": "skills",
+    "route": "/users/skills",
+    "component": "UsersSkillsPage",
+    "permission": "users.skills.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "machines",
+    "resource": "machines",
+    "route": "/machines/machines",
+    "component": "MachinesMachinesPage",
+    "permission": "machines.machines.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "machines",
+    "resource": "machine-groups",
+    "route": "/machines/machine-groups",
+    "component": "MachinesMachineGroupsPage",
+    "permission": "machines.machine-groups.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "machines",
+    "resource": "calendars",
+    "route": "/machines/calendars",
+    "component": "MachinesCalendarsPage",
+    "permission": "machines.calendars.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "machines",
+    "resource": "maintenance-plans",
+    "route": "/machines/maintenance-plans",
+    "component": "MachinesMaintenancePlansPage",
+    "permission": "machines.maintenance-plans.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "machines",
+    "resource": "maintenance-orders",
+    "route": "/machines/maintenance-orders",
+    "component": "MachinesMaintenanceOrdersPage",
+    "permission": "machines.maintenance-orders.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "production",
+    "resource": "parts",
+    "route": "/production/parts",
+    "component": "ProductionPartsPage",
+    "permission": "production.parts.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "production",
+    "resource": "part-revisions",
+    "route": "/production/part-revisions",
+    "component": "ProductionPartRevisionsPage",
+    "permission": "production.part-revisions.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "production",
+    "resource": "routings",
+    "route": "/production/routings",
+    "component": "ProductionRoutingsPage",
+    "permission": "production.routings.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "production",
+    "resource": "boms",
+    "route": "/production/boms",
+    "component": "ProductionBomsPage",
+    "permission": "production.boms.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "production",
+    "resource": "work-orders",
+    "route": "/production/work-orders",
+    "component": "ProductionWorkOrdersPage",
+    "permission": "production.work-orders.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "production",
+    "resource": "operations",
+    "route": "/production/operations",
+    "component": "ProductionOperationsPage",
+    "permission": "production.operations.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "planning",
+    "resource": "schedule-slots",
+    "route": "/planning/schedule-slots",
+    "component": "PlanningScheduleSlotsPage",
+    "permission": "planning.schedule-slots.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "shifts",
+    "route": "/mes/shifts",
+    "component": "MesShiftsPage",
+    "permission": "mes.shifts.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "assignments",
+    "route": "/mes/assignments",
+    "component": "MesAssignmentsPage",
+    "permission": "mes.assignments.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "operation-runs",
+    "route": "/mes/operation-runs",
+    "component": "MesOperationRunsPage",
+    "permission": "mes.operation-runs.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "production-reports",
+    "route": "/mes/production-reports",
+    "component": "MesProductionReportsPage",
+    "permission": "mes.production-reports.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "downtime",
+    "route": "/mes/downtime",
+    "component": "MesDowntimePage",
+    "permission": "mes.downtime.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "machine-state",
+    "route": "/mes/machine-state",
+    "component": "MesMachineStatePage",
+    "permission": "mes.machine-state.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "oee",
+    "route": "/mes/oee",
+    "component": "MesOeePage",
+    "permission": "mes.oee.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "mes",
+    "resource": "sync-conflicts",
+    "route": "/mes/sync-conflicts",
+    "component": "MesSyncConflictsPage",
+    "permission": "mes.sync-conflicts.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "items",
+    "route": "/stock/items",
+    "component": "StockItemsPage",
+    "permission": "stock.items.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "units",
+    "route": "/stock/units",
+    "component": "StockUnitsPage",
+    "permission": "stock.units.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "warehouses",
+    "route": "/stock/warehouses",
+    "component": "StockWarehousesPage",
+    "permission": "stock.warehouses.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "locations",
+    "route": "/stock/locations",
+    "component": "StockLocationsPage",
+    "permission": "stock.locations.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "lots",
+    "route": "/stock/lots",
+    "component": "StockLotsPage",
+    "permission": "stock.lots.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "movements",
+    "route": "/stock/movements",
+    "component": "StockMovementsPage",
+    "permission": "stock.movements.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "reservations",
+    "route": "/stock/reservations",
+    "component": "StockReservationsPage",
+    "permission": "stock.reservations.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "material-issues",
+    "route": "/stock/material-issues",
+    "component": "StockMaterialIssuesPage",
+    "permission": "stock.material-issues.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "stocktakes",
+    "route": "/stock/stocktakes",
+    "component": "StockStocktakesPage",
+    "permission": "stock.stocktakes.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "transfers",
+    "route": "/stock/transfers",
+    "component": "StockTransfersPage",
+    "permission": "stock.transfers.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "instruments",
+    "route": "/stock/instruments",
+    "component": "StockInstrumentsPage",
+    "permission": "stock.instruments.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "calibrations",
+    "route": "/stock/calibrations",
+    "component": "StockCalibrationsPage",
+    "permission": "stock.calibrations.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "tool-loans",
+    "route": "/stock/tool-loans",
+    "component": "StockToolLoansPage",
+    "permission": "stock.tool-loans.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "stock",
+    "resource": "tool-life",
+    "route": "/stock/tool-life",
+    "component": "StockToolLifePage",
+    "permission": "stock.tool-life.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "control-plans",
+    "route": "/quality/control-plans",
+    "component": "QualityControlPlansPage",
+    "permission": "quality.control-plans.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "inspections",
+    "route": "/quality/inspections",
+    "component": "QualityInspectionsPage",
+    "permission": "quality.inspections.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "fai-reports",
+    "route": "/quality/fai-reports",
+    "component": "QualityFaiReportsPage",
+    "permission": "quality.fai-reports.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "nonconformances",
+    "route": "/quality/nonconformances",
+    "component": "QualityNonconformancesPage",
+    "permission": "quality.nonconformances.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "holds",
+    "route": "/quality/holds",
+    "component": "QualityHoldsPage",
+    "permission": "quality.holds.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "scrap",
+    "route": "/quality/scrap",
+    "component": "QualityScrapPage",
+    "permission": "quality.scrap.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "corrective-actions",
+    "route": "/quality/corrective-actions",
+    "component": "QualityCorrectiveActionsPage",
+    "permission": "quality.corrective-actions.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "cmm-programs",
+    "route": "/quality/cmm-programs",
+    "component": "QualityCmmProgramsPage",
+    "permission": "quality.cmm-programs.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "column-mappings",
+    "route": "/quality/column-mappings",
+    "component": "QualityColumnMappingsPage",
+    "permission": "quality.column-mappings.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "documents",
+    "route": "/quality/documents",
+    "component": "QualityDocumentsPage",
+    "permission": "quality.documents.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "audits",
+    "route": "/quality/audits",
+    "component": "QualityAuditsPage",
+    "permission": "quality.audits.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "risks",
+    "route": "/quality/risks",
+    "component": "QualityRisksPage",
+    "permission": "quality.risks.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "management-reviews",
+    "route": "/quality/management-reviews",
+    "component": "QualityManagementReviewsPage",
+    "permission": "quality.management-reviews.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "quality",
+    "resource": "suspect-material",
+    "route": "/quality/suspect-material",
+    "component": "QualitySuspectMaterialPage",
+    "permission": "quality.suspect-material.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "purchasing",
+    "resource": "suppliers",
+    "route": "/purchasing/suppliers",
+    "component": "PurchasingSuppliersPage",
+    "permission": "purchasing.suppliers.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "purchasing",
+    "resource": "supplier-approvals",
+    "route": "/purchasing/supplier-approvals",
+    "component": "PurchasingSupplierApprovalsPage",
+    "permission": "purchasing.supplier-approvals.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "purchasing",
+    "resource": "evaluations",
+    "route": "/purchasing/evaluations",
+    "component": "PurchasingEvaluationsPage",
+    "permission": "purchasing.evaluations.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "purchasing",
+    "resource": "requests",
+    "route": "/purchasing/requests",
+    "component": "PurchasingRequestsPage",
+    "permission": "purchasing.requests.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "purchasing",
+    "resource": "supplier-quotes",
+    "route": "/purchasing/supplier-quotes",
+    "component": "PurchasingSupplierQuotesPage",
+    "permission": "purchasing.supplier-quotes.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "purchasing",
+    "resource": "orders",
+    "route": "/purchasing/orders",
+    "component": "PurchasingOrdersPage",
+    "permission": "purchasing.orders.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "purchasing",
+    "resource": "goods-receipts",
+    "route": "/purchasing/goods-receipts",
+    "component": "PurchasingGoodsReceiptsPage",
+    "permission": "purchasing.goods-receipts.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "sales",
+    "resource": "customers",
+    "route": "/sales/customers",
+    "component": "SalesCustomersPage",
+    "permission": "sales.customers.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "sales",
+    "resource": "customer-requirements",
+    "route": "/sales/customer-requirements",
+    "component": "SalesCustomerRequirementsPage",
+    "permission": "sales.customer-requirements.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "sales",
+    "resource": "quotes",
+    "route": "/sales/quotes",
+    "component": "SalesQuotesPage",
+    "permission": "sales.quotes.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "sales",
+    "resource": "orders",
+    "route": "/sales/orders",
+    "component": "SalesOrdersPage",
+    "permission": "sales.orders.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "sales",
+    "resource": "shipments",
+    "route": "/sales/shipments",
+    "component": "SalesShipmentsPage",
+    "permission": "sales.shipments.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "sales",
+    "resource": "returns",
+    "route": "/sales/returns",
+    "component": "SalesReturnsPage",
+    "permission": "sales.returns.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "external",
+    "resource": "process-types",
+    "route": "/external/process-types",
+    "component": "ExternalProcessTypesPage",
+    "permission": "external.process-types.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "external",
+    "resource": "orders",
+    "route": "/external/orders",
+    "component": "ExternalOrdersPage",
+    "permission": "external.orders.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "external",
+    "resource": "dispatches",
+    "route": "/external/dispatches",
+    "component": "ExternalDispatchesPage",
+    "permission": "external.dispatches.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "external",
+    "resource": "receipts",
+    "route": "/external/receipts",
+    "component": "ExternalReceiptsPage",
+    "permission": "external.receipts.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "external",
+    "resource": "emails",
+    "route": "/external/emails",
+    "component": "ExternalEmailsPage",
+    "permission": "external.emails.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "external",
+    "resource": "unmatched-emails",
+    "route": "/external/unmatched-emails",
+    "component": "ExternalUnmatchedEmailsPage",
+    "permission": "external.unmatched-emails.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "parties",
+    "route": "/accounting/parties",
+    "component": "AccountingPartiesPage",
+    "permission": "accounting.parties.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "accounts",
+    "route": "/accounting/accounts",
+    "component": "AccountingAccountsPage",
+    "permission": "accounting.accounts.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "periods",
+    "route": "/accounting/periods",
+    "component": "AccountingPeriodsPage",
+    "permission": "accounting.periods.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "journals",
+    "route": "/accounting/journals",
+    "component": "AccountingJournalsPage",
+    "permission": "accounting.journals.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "account-mappings",
+    "route": "/accounting/account-mappings",
+    "component": "AccountingAccountMappingsPage",
+    "permission": "accounting.account-mappings.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "opening-balances",
+    "route": "/accounting/opening-balances",
+    "component": "AccountingOpeningBalancesPage",
+    "permission": "accounting.opening-balances.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "invoices",
+    "route": "/accounting/invoices",
+    "component": "AccountingInvoicesPage",
+    "permission": "accounting.invoices.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "payments",
+    "route": "/accounting/payments",
+    "component": "AccountingPaymentsPage",
+    "permission": "accounting.payments.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "bank-accounts",
+    "route": "/accounting/bank-accounts",
+    "component": "AccountingBankAccountsPage",
+    "permission": "accounting.bank-accounts.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "bank-transactions",
+    "route": "/accounting/bank-transactions",
+    "component": "AccountingBankTransactionsPage",
+    "permission": "accounting.bank-transactions.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "cheques-notes",
+    "route": "/accounting/cheques-notes",
+    "component": "AccountingChequesNotesPage",
+    "permission": "accounting.cheques-notes.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "reconciliations",
+    "route": "/accounting/reconciliations",
+    "component": "AccountingReconciliationsPage",
+    "permission": "accounting.reconciliations.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "costs",
+    "route": "/accounting/costs",
+    "component": "AccountingCostsPage",
+    "permission": "accounting.costs.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "cost-rates",
+    "route": "/accounting/cost-rates",
+    "component": "AccountingCostRatesPage",
+    "permission": "accounting.cost-rates.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "fixed-assets",
+    "route": "/accounting/fixed-assets",
+    "component": "AccountingFixedAssetsPage",
+    "permission": "accounting.fixed-assets.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "depreciation",
+    "route": "/accounting/depreciation",
+    "component": "AccountingDepreciationPage",
+    "permission": "accounting.depreciation.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "vat-reports",
+    "route": "/accounting/vat-reports",
+    "component": "AccountingVatReportsPage",
+    "permission": "accounting.vat-reports.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "accounting",
+    "resource": "e-documents",
+    "route": "/accounting/e-documents",
+    "component": "AccountingEDocumentsPage",
+    "permission": "accounting.e-documents.read",
+    "phase": "V3",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "dashboard",
+    "resource": "summary",
+    "route": "/dashboard/summary",
+    "component": "DashboardSummaryPage",
+    "permission": "dashboard.summary.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "dashboard",
+    "resource": "job-tracking",
+    "route": "/dashboard/job-tracking",
+    "component": "DashboardJobTrackingPage",
+    "permission": "dashboard.job-tracking.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "dashboard",
+    "resource": "preferences",
+    "route": "/dashboard/preferences",
+    "component": "DashboardPreferencesPage",
+    "permission": "dashboard.preferences.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "notifications",
+    "resource": "notifications",
+    "route": "/notifications/notifications",
+    "component": "NotificationsNotificationsPage",
+    "permission": "notifications.notifications.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "notifications",
+    "resource": "preferences",
+    "route": "/notifications/preferences",
+    "component": "NotificationsPreferencesPage",
+    "permission": "notifications.preferences.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "notifications",
+    "resource": "tasks",
+    "route": "/notifications/tasks",
+    "component": "NotificationsTasksPage",
+    "permission": "notifications.tasks.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "notifications",
+    "resource": "internal-requests",
+    "route": "/notifications/internal-requests",
+    "component": "NotificationsInternalRequestsPage",
+    "permission": "notifications.internal-requests.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "files",
+    "resource": "files",
+    "route": "/files/files",
+    "component": "FilesFilesPage",
+    "permission": "files.files.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "audit",
+    "resource": "audit-logs",
+    "route": "/audit/audit-logs",
+    "component": "AuditAuditLogsPage",
+    "permission": "audit.audit-logs.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "audit",
+    "resource": "access-logs",
+    "route": "/audit/access-logs",
+    "component": "AuditAccessLogsPage",
+    "permission": "audit.access-logs.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "reports",
+    "resource": "report-jobs",
+    "route": "/reports/report-jobs",
+    "component": "ReportsReportJobsPage",
+    "permission": "reports.report-jobs.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "search",
+    "resource": "search",
+    "route": "/search/search",
+    "component": "SearchSearchPage",
+    "permission": "search.search.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "search",
+    "resource": "saved-filters",
+    "route": "/search/saved-filters",
+    "component": "SearchSavedFiltersPage",
+    "permission": "search.saved-filters.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "settings",
+    "resource": "settings",
+    "route": "/settings/settings",
+    "component": "SettingsSettingsPage",
+    "permission": "settings.settings.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "settings",
+    "resource": "definitions",
+    "route": "/settings/definitions",
+    "component": "SettingsDefinitionsPage",
+    "permission": "settings.definitions.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "settings",
+    "resource": "failed-deliveries",
+    "route": "/settings/failed-deliveries",
+    "component": "SettingsFailedDeliveriesPage",
+    "permission": "settings.failed-deliveries.read",
+    "phase": "V1",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  },
+  {
+    "module": "settings",
+    "resource": "retention-policies",
+    "route": "/settings/retention-policies",
+    "component": "SettingsRetentionPoliciesPage",
+    "permission": "settings.retention-policies.read",
+    "phase": "V2",
+    "status": "PLANLANDI",
+    "requiredStates": [
+      "loading",
+      "empty",
+      "error",
+      "forbidden",
+      "pending",
+      "success"
+    ]
+  }
+]

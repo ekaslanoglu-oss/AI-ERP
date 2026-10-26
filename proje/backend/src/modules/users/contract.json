@@ -1,0 +1,237 @@
+{
+  "module": "users",
+  "resources": [
+    {
+      "module": "users",
+      "resource": "users",
+      "table": "system.users",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update",
+        "deactivate"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "users",
+      "resource": "roles",
+      "table": "system.roles",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update",
+        "assign-permissions"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "users",
+      "resource": "permissions",
+      "table": "system.permissions",
+      "phase": "V1",
+      "actions": [],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "users",
+      "resource": "skills",
+      "table": "system.operator_skills",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update",
+        "revoke"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/users/users",
+      "permission": "users.users.read",
+      "module": "users",
+      "resource": "users",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/users/:id",
+      "permission": "users.users.read",
+      "module": "users",
+      "resource": "users",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/users",
+      "permission": "users.users.create",
+      "module": "users",
+      "resource": "users",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/users/:id/actions/update",
+      "permission": "users.users.update",
+      "module": "users",
+      "resource": "users",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/users/:id/actions/deactivate",
+      "permission": "users.users.deactivate",
+      "module": "users",
+      "resource": "users",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/roles",
+      "permission": "users.roles.read",
+      "module": "users",
+      "resource": "roles",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/roles/:id",
+      "permission": "users.roles.read",
+      "module": "users",
+      "resource": "roles",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/roles",
+      "permission": "users.roles.create",
+      "module": "users",
+      "resource": "roles",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/roles/:id/actions/update",
+      "permission": "users.roles.update",
+      "module": "users",
+      "resource": "roles",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/roles/:id/actions/assign-permissions",
+      "permission": "users.roles.assign-permissions",
+      "module": "users",
+      "resource": "roles",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/permissions",
+      "permission": "users.permissions.read",
+      "module": "users",
+      "resource": "permissions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/permissions/:id",
+      "permission": "users.permissions.read",
+      "module": "users",
+      "resource": "permissions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/skills",
+      "permission": "users.skills.read",
+      "module": "users",
+      "resource": "skills",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/skills/:id",
+      "permission": "users.skills.read",
+      "module": "users",
+      "resource": "skills",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/skills",
+      "permission": "users.skills.create",
+      "module": "users",
+      "resource": "skills",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/skills/:id/actions/update",
+      "permission": "users.skills.update",
+      "module": "users",
+      "resource": "skills",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/skills/:id/actions/revoke",
+      "permission": "users.skills.revoke",
+      "module": "users",
+      "resource": "skills",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "users.users.read",
+    "users.users.create",
+    "users.users.update",
+    "users.users.deactivate",
+    "users.roles.read",
+    "users.roles.create",
+    "users.roles.update",
+    "users.roles.assign-permissions",
+    "users.permissions.read",
+    "users.skills.read",
+    "users.skills.create",
+    "users.skills.update",
+    "users.skills.revoke"
+  ]
+}

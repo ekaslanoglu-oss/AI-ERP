@@ -1,0 +1,10 @@
+{
+  "tables": 183,
+  "relations": 292,
+  "modules": 20,
+  "screens": 109,
+  "endpoints": 474,
+  "permissions": 378,
+  "workflows": 18,
+  "events": 30
+}
