@@ -1,0 +1,13 @@
+import express from "express";
+import cors from "cors";
+import { env } from "./config/environment.js";
+import { checkDatabase } from "./config/database-sequelize.js";
+export const app = express();
+app.disable("x-powered-by");
+app.use(cors({ origin: env.clientUrl.split(",").map(x => x.trim()) }));
+app.use(express.json({ limit: "1mb" }));
+app.get("/api/health", (_req, res) => res.json({ status: "ok", service: "erp-mes-backend" }));
+app.get("/api/health/db", async (_req, res) => { const db = await checkDatabase(); res.status(db.connected ? 200 : 503).json({ database: db }); });
+app.use("/api", (_req, res) => res.status(501).json({ error: "NOT_IMPLEMENTED", message: "ERP modül endpointleri henüz uygulanmadı." }));
+app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND" }));
+app.use((err, _req, res, _next) => { console.error(err); res.status(500).json({ error: "INTERNAL_SERVER_ERROR" }); });
