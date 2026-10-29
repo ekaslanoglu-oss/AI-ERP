@@ -1,0 +1,17 @@
+# 29 Ekim 2026 — Adım 02
+
+7 model ve 2 migration uygulandı. İlk yönetici, giriş/çıkış, sunucu oturumu, izin denetimi ve React giriş/hesap ekranı eklendi. Canlı DB/deploy değiştirilmedi. Güncel kapsam: [Adım 02](../implementation/002-auth-six-features.md). Aşağıdaki kayıtlar tarihsel durumdur.
+
+# 29 Ekim 2026 — Adım 01 güncellemesi
+
+İlk 5 kimlik modeli, ilişkileri ve migration artık gerçek uygulamadır. DB'ye otomatik uygulanmadı. Güncel kapsam ve testler: [Adım 01](../implementation/001-identity-foundation.md). Aşağıdaki metin önceki mimari teslimin tarihsel durumudur; bu beş model için güncel değildir.
+
+# Teslim ve uygulama sınırı
+
+Bu mimari paketinde çalışan parçalar: ekle.mjs, kontrol.mjs, paket davranış testleri, PlannedFeatureError ve transaction taşıma yardımcısı. Event sabitleri, JSON şeması, model tanımlayıcıları ve kataloglar sözleşmedir. HTTP auth, iş servisleri, SQL repository, gerçek Sequelize Model.init, migration SQL, ekran veri bağlantıları, worker/Edge adaptörleri ve deploy pipeline henüz kodlanmamıştır.
+
+Tablo sayısı model sözleşmesi sayısıdır; kurulmuş DB tablosu değildir. Endpoint sayısı hedef eylem envanteridir; OpenAPI body/response şemaları tamamlanmış değildir. 109 sayfa taslağı kaynak bazlı ekran envanteridir; login, tablet ve dashboard için gerçek UX tasarımı ayrıca uygulanır. Fazlar ve muhasebenin V3e ayrılması öneridir; V1 müşteri onayı anlamına gelmez.
+
+Mevcut çalışan backend/src/app.js, server.js, config/database.js ve frontend App.jsx/main.jsx dosyaları bu pakette yeniden üretilmedi; mevcut projeden korunur. Yeni worker.js taslağı tek başına çalıştırıldığında worker başlatmaz; bootstrap kodlanana kadar deploy start komutu yapılmaz. Gerçek paketler incelenmeden sürüm ve lock üretmek yerine package planı verildi.
+
+Aday veri sözlüğü bütün iş alanlarının son onayı değildir. Çok amaçlı polymorphic entity_id alanlarında normal FK yok; servis owner/varlık/sürüm kontrolünü yapar. Listelenen 292 FK yalnız açık ilişki alanlarıdır; common created_by politikası ayrıca migrationda tanımlanır. Ölçüm hassasiyetleri, vergi ve muhasebe hesap kuralları açık kararlardır.

@@ -1,0 +1,238 @@
+{
+  "module": "notifications",
+  "resources": [
+    {
+      "module": "notifications",
+      "resource": "notifications",
+      "table": "core.notifications",
+      "phase": "V1",
+      "actions": [
+        "mark-read"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "notifications",
+      "resource": "preferences",
+      "table": "core.notification_preferences",
+      "phase": "V1",
+      "actions": [
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "notifications",
+      "resource": "tasks",
+      "table": "core.tasks",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "assign",
+        "complete",
+        "cancel"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "notifications",
+      "resource": "internal-requests",
+      "table": "core.internal_requests",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "assign",
+        "resolve"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/notifications",
+      "permission": "notifications.notifications.read",
+      "module": "notifications",
+      "resource": "notifications",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/notifications/:id",
+      "permission": "notifications.notifications.read",
+      "module": "notifications",
+      "resource": "notifications",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/notifications/:id/actions/mark-read",
+      "permission": "notifications.notifications.mark-read",
+      "module": "notifications",
+      "resource": "notifications",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/preferences",
+      "permission": "notifications.preferences.read",
+      "module": "notifications",
+      "resource": "preferences",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/preferences/:id",
+      "permission": "notifications.preferences.read",
+      "module": "notifications",
+      "resource": "preferences",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/preferences/:id/actions/update",
+      "permission": "notifications.preferences.update",
+      "module": "notifications",
+      "resource": "preferences",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/tasks",
+      "permission": "notifications.tasks.read",
+      "module": "notifications",
+      "resource": "tasks",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/tasks/:id",
+      "permission": "notifications.tasks.read",
+      "module": "notifications",
+      "resource": "tasks",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/tasks",
+      "permission": "notifications.tasks.create",
+      "module": "notifications",
+      "resource": "tasks",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/tasks/:id/actions/assign",
+      "permission": "notifications.tasks.assign",
+      "module": "notifications",
+      "resource": "tasks",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/tasks/:id/actions/complete",
+      "permission": "notifications.tasks.complete",
+      "module": "notifications",
+      "resource": "tasks",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/tasks/:id/actions/cancel",
+      "permission": "notifications.tasks.cancel",
+      "module": "notifications",
+      "resource": "tasks",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/internal-requests",
+      "permission": "notifications.internal-requests.read",
+      "module": "notifications",
+      "resource": "internal-requests",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/internal-requests/:id",
+      "permission": "notifications.internal-requests.read",
+      "module": "notifications",
+      "resource": "internal-requests",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/internal-requests",
+      "permission": "notifications.internal-requests.create",
+      "module": "notifications",
+      "resource": "internal-requests",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/internal-requests/:id/actions/assign",
+      "permission": "notifications.internal-requests.assign",
+      "module": "notifications",
+      "resource": "internal-requests",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/internal-requests/:id/actions/resolve",
+      "permission": "notifications.internal-requests.resolve",
+      "module": "notifications",
+      "resource": "internal-requests",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "notifications.notifications.read",
+    "notifications.notifications.mark-read",
+    "notifications.preferences.read",
+    "notifications.preferences.update",
+    "notifications.tasks.read",
+    "notifications.tasks.create",
+    "notifications.tasks.assign",
+    "notifications.tasks.complete",
+    "notifications.tasks.cancel",
+    "notifications.internal-requests.read",
+    "notifications.internal-requests.create",
+    "notifications.internal-requests.assign",
+    "notifications.internal-requests.resolve"
+  ]
+}

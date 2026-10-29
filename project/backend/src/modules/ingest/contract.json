@@ -1,0 +1,122 @@
+{
+  "module": "ingest",
+  "resources": [
+    {
+      "module": "ingest",
+      "resource": "devices",
+      "table": "mes.edge_devices",
+      "phase": "V2",
+      "actions": [
+        "create",
+        "rotate-key",
+        "revoke"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "ingest",
+      "resource": "machine-events",
+      "table": "mes.machine_events",
+      "phase": "V2",
+      "actions": [
+        "ingest"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "ingest",
+      "resource": "heartbeats",
+      "table": "mes.edge_devices",
+      "phase": "V2",
+      "actions": [
+        "heartbeat"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/ingest/devices",
+      "permission": "ingest.devices.read",
+      "module": "ingest",
+      "resource": "devices",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ingest/devices/:id",
+      "permission": "ingest.devices.read",
+      "module": "ingest",
+      "resource": "devices",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ingest/devices",
+      "permission": "ingest.devices.create",
+      "module": "ingest",
+      "resource": "devices",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ingest/devices/:id/actions/rotate-key",
+      "permission": "ingest.devices.rotate-key",
+      "module": "ingest",
+      "resource": "devices",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ingest/devices/:id/actions/revoke",
+      "permission": "ingest.devices.revoke",
+      "module": "ingest",
+      "resource": "devices",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/ingest/v1/machine-events",
+      "permission": "ingest.machine-events.ingest",
+      "module": "ingest",
+      "resource": "machine-events",
+      "auth": "device",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/ingest/v1/heartbeats",
+      "permission": "ingest.heartbeats.heartbeat",
+      "module": "ingest",
+      "resource": "heartbeats",
+      "auth": "device",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "ingest.devices.read",
+    "ingest.devices.create",
+    "ingest.devices.rotate-key",
+    "ingest.devices.revoke",
+    "ingest.machine-events.read",
+    "ingest.machine-events.ingest",
+    "ingest.heartbeats.read",
+    "ingest.heartbeats.heartbeat"
+  ]
+}

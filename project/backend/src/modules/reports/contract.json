@@ -1,0 +1,63 @@
+{
+  "module": "reports",
+  "resources": [
+    {
+      "module": "reports",
+      "resource": "report-jobs",
+      "table": "core.report_jobs",
+      "phase": "V1",
+      "actions": [
+        "request",
+        "download"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/report-jobs",
+      "permission": "reports.report-jobs.read",
+      "module": "reports",
+      "resource": "report-jobs",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/report-jobs/:id",
+      "permission": "reports.report-jobs.read",
+      "module": "reports",
+      "resource": "report-jobs",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/report-jobs",
+      "permission": "reports.report-jobs.request",
+      "module": "reports",
+      "resource": "report-jobs",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/reports/report-jobs/:id/actions/download",
+      "permission": "reports.report-jobs.download",
+      "module": "reports",
+      "resource": "report-jobs",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "reports.report-jobs.read",
+    "reports.report-jobs.request",
+    "reports.report-jobs.download"
+  ]
+}
