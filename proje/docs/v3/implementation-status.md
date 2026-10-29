@@ -1,3 +1,11 @@
+# 29 Ekim 2026 — Adım 02
+
+7 model ve 2 migration uygulandı. İlk yönetici, giriş/çıkış, sunucu oturumu, izin denetimi ve React giriş/hesap ekranı eklendi. Canlı DB/deploy değiştirilmedi. Güncel kapsam: [Adım 02](../implementation/002-auth-six-features.md). Aşağıdaki kayıtlar tarihsel durumdur.
+
+# 29 Ekim 2026 — Adım 01 güncellemesi
+
+İlk 5 kimlik modeli, ilişkileri ve migration artık gerçek uygulamadır. DB'ye otomatik uygulanmadı. Güncel kapsam ve testler: [Adım 01](../implementation/001-identity-foundation.md). Aşağıdaki metin önceki mimari teslimin tarihsel durumudur; bu beş model için güncel değildir.
+
 # Teslim ve uygulama sınırı
 
 Bu mimari paketinde çalışan parçalar: ekle.mjs, kontrol.mjs, paket davranış testleri, PlannedFeatureError ve transaction taşıma yardımcısı. Event sabitleri, JSON şeması, model tanımlayıcıları ve kataloglar sözleşmedir. HTTP auth, iş servisleri, SQL repository, gerçek Sequelize Model.init, migration SQL, ekran veri bağlantıları, worker/Edge adaptörleri ve deploy pipeline henüz kodlanmamıştır.

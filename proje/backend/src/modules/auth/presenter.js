@@ -1,3 +1,3 @@
-/** PLANLANDI: fiyat/maliyet ve kişisel alanlar allowlist ile seçilecek. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export function present() { throw new PlannedFeatureError('auth güvenli yanıt alanları uygulanmadı'); }
+export function presentUser(user) {
+ return {id:String(user.id),email:user.email,full_name:user.full_name,roles:user.roles,permissions:user.permissions};
+}

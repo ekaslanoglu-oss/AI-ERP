@@ -2,32 +2,38 @@
   {
     "name": "system.users",
     "file": "./system-users.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "name": "system.roles",
     "file": "./system-roles.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "name": "system.permissions",
     "file": "./system-permissions.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "name": "system.user_roles",
     "file": "./system-user-roles.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "name": "system.role_permissions",
     "file": "./system-role-permissions.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "name": "system.sessions",
     "file": "./system-sessions.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000200-create-auth-sessions.js"
   },
   {
     "name": "system.refresh_tokens",
@@ -37,7 +43,8 @@
   {
     "name": "system.login_attempts",
     "file": "./system-login-attempts.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000200-create-auth-sessions.js"
   },
   {
     "name": "system.password_reset_tokens",

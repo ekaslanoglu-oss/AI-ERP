@@ -1,15 +1,13 @@
-/** TASARIM_ADAYI: Eylem ve alan izinleri.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: permissions Model.init eşdeğeri. Tabloyu yalnız migration oluşturur. */
+import { DataTypes } from 'sequelize';
+import { commonAttributes, idField, modelOptions } from './identity-common.js';
 export const modelPlan = Object.freeze({
   "schema": "system",
   "table": "permissions",
   "model": "Permissions",
   "purpose": "Eylem ve alan izinleri",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -42,6 +40,15 @@ export const modelPlan = Object.freeze({
   "modelPath": "backend/src/models/system-permissions.model.js",
   "ownerModules": [
     "users"
-  ]
+  ],
+  "migration": "20261029000100-create-system-identity.js"
 });
-export function defineModel() { throw new PlannedFeatureError("system.permissions Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize) {
+  if (sequelize.models.Permission) return sequelize.models.Permission;
+  const options = modelOptions('permissions', sequelize);
+  const model = sequelize.define('Permission', { ...commonAttributes(),
+    code: { type: DataTypes.TEXT, allowNull: false, unique: true, validate: { is: /^[a-z][a-z0-9_.-]*$/ } },
+    description: { type: DataTypes.TEXT, allowNull: false, validate: { notEmpty: true } },
+  }, options);
+  return model;
+}

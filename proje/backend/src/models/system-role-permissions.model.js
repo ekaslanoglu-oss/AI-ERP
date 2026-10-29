@@ -1,15 +1,13 @@
-/** TASARIM_ADAYI: Rol izin eşleştirmesi.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: role_permissions Model.init eşdeğeri. Tabloyu yalnız migration oluşturur. */
+import { DataTypes } from 'sequelize';
+import { commonAttributes, idField, modelOptions } from './identity-common.js';
 export const modelPlan = Object.freeze({
   "schema": "system",
   "table": "role_permissions",
   "model": "RolePermissions",
   "purpose": "Rol izin eşleştirmesi",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -46,6 +44,16 @@ export const modelPlan = Object.freeze({
   "modelPath": "backend/src/models/system-role-permissions.model.js",
   "ownerModules": [
     "users"
-  ]
+  ],
+  "migration": "20261029000100-create-system-identity.js"
 });
-export function defineModel() { throw new PlannedFeatureError("system.role_permissions Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize) {
+  if (sequelize.models.RolePermission) return sequelize.models.RolePermission;
+  const options = modelOptions('role_permissions', sequelize);
+  options.indexes = [{ unique: true, name: 'role_permissions_pair_unique', fields: ['role_id','permission_id'] }];
+
+  const model = sequelize.define('RolePermission', { ...commonAttributes(),
+    role_id: idField('role_id'), permission_id: idField('permission_id'),
+  }, options);
+  return model;
+}

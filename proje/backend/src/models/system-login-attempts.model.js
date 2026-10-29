@@ -1,15 +1,12 @@
-/** TASARIM_ADAYI: Giriş denemesi ve sınırlama.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import { DataTypes } from 'sequelize';
+import { commonAttributes,idField,modelOptions } from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "system",
   "table": "login_attempts",
   "model": "LoginAttempts",
   "purpose": "Giriş denemesi ve sınırlama",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": true,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -36,7 +33,7 @@ export const modelPlan = Object.freeze({
     {
       "name": "ip_hash",
       "type": "text",
-      "nullable": true
+      "nullable": false
     }
   ],
   "relations": [],
@@ -49,6 +46,17 @@ export const modelPlan = Object.freeze({
   "modelPath": "backend/src/models/system-login-attempts.model.js",
   "ownerModules": [
     "auth"
-  ]
+  ],
+  "migration": "20261029000200-create-auth-sessions.js"
 });
-export function defineModel() { throw new PlannedFeatureError("system.login_attempts Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize) {
+ if(sequelize.models.LoginAttempt) return sequelize.models.LoginAttempt;
+ return sequelize.define('LoginAttempt',{
+ id:{...idField('id'),primaryKey:true,autoIncrement:true},
+ created_by:{...idField('created_by'),allowNull:true},
+ subject_hash:{type:DataTypes.TEXT,allowNull:false},
+ occurred_at:{type:DataTypes.DATE,allowNull:false,defaultValue:DataTypes.NOW},
+ outcome:{type:DataTypes.TEXT,allowNull:false},
+ ip_hash:{type:DataTypes.TEXT,allowNull:false}
+ },{sequelize,schema:'system',tableName:'login_attempts',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:false});
+}

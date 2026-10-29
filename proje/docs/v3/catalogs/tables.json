@@ -5,7 +5,7 @@
     "model": "Users",
     "purpose": "Kullanıcı ve operatör kimliği",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -78,7 +78,8 @@
     "modelPath": "backend/src/models/system-users.model.js",
     "ownerModules": [
       "users"
-    ]
+    ],
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "schema": "system",
@@ -86,7 +87,7 @@
     "model": "Roles",
     "purpose": "Rol tanımları",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -124,7 +125,8 @@
     "modelPath": "backend/src/models/system-roles.model.js",
     "ownerModules": [
       "users"
-    ]
+    ],
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "schema": "system",
@@ -132,7 +134,7 @@
     "model": "Permissions",
     "purpose": "Eylem ve alan izinleri",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -165,7 +167,8 @@
     "modelPath": "backend/src/models/system-permissions.model.js",
     "ownerModules": [
       "users"
-    ]
+    ],
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "schema": "system",
@@ -173,7 +176,7 @@
     "model": "UserRoles",
     "purpose": "Kullanıcı rol ataması",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -210,7 +213,8 @@
     "modelPath": "backend/src/models/system-user-roles.model.js",
     "ownerModules": [
       "users"
-    ]
+    ],
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "schema": "system",
@@ -218,7 +222,7 @@
     "model": "RolePermissions",
     "purpose": "Rol izin eşleştirmesi",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -255,7 +259,8 @@
     "modelPath": "backend/src/models/system-role-permissions.model.js",
     "ownerModules": [
       "users"
-    ]
+    ],
+    "migration": "20261029000100-create-system-identity.js"
   },
   {
     "schema": "system",
@@ -263,7 +268,7 @@
     "model": "Sessions",
     "purpose": "Ofis ve tablet oturumu",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -289,6 +294,21 @@
         "name": "expires_at",
         "type": "time",
         "nullable": false
+      },
+      {
+        "name": "token_hash",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "permission_version",
+        "type": "int",
+        "nullable": false
+      },
+      {
+        "name": "last_seen_at",
+        "type": "time",
+        "nullable": false
       }
     ],
     "relations": [
@@ -309,7 +329,8 @@
     "modelPath": "backend/src/models/system-sessions.model.js",
     "ownerModules": [
       "auth"
-    ]
+    ],
+    "migration": "20261029000200-create-auth-sessions.js"
   },
   {
     "schema": "system",
@@ -383,7 +404,7 @@
     "model": "LoginAttempts",
     "purpose": "Giriş denemesi ve sınırlama",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
     "immutable": true,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -410,7 +431,7 @@
       {
         "name": "ip_hash",
         "type": "text",
-        "nullable": true
+        "nullable": false
       }
     ],
     "relations": [],
@@ -423,7 +444,8 @@
     "modelPath": "backend/src/models/system-login-attempts.model.js",
     "ownerModules": [
       "auth"
-    ]
+    ],
+    "migration": "20261029000200-create-auth-sessions.js"
   },
   {
     "schema": "system",
