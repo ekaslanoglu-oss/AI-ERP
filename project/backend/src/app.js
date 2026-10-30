@@ -33,7 +33,7 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   // Sürümlü canlılık adresi.
   app.get('/api/v1/health/live', live);
   // DB bağlantı kontrolü: bağlıysa 200, değilse 503.
-  app.get('/api/health/db', async (_req, res, next) => {
+  app.get('/api/health/d', async (_req, res, next) => {
     // Kontrol yapılır ve sonuç döner.
     try { const db = await databaseCheck(); res.set('Cache-Control', 'no-store'); res.status(db.connected ? 200 : 503).json({ database: db }); }
     // Beklenmeyen hata genel hata işleyicisine gider.
