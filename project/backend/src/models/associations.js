@@ -1,19 +1,49 @@
 // Yalnız uygulanmış modeller ilişkilendirilir. Taslakların glob ile yüklenmesi yok.
+// Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
 export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt }) {
+  // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
+  // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
   Session.belongsTo(User,{as:'user',foreignKey:'user_id',onDelete:'RESTRICT'});
+  // Bir kullanıcının birden çok oturumu olabilir.
   User.hasMany(Session,{as:'sessions',foreignKey:'user_id',onDelete:'RESTRICT'});
+  // Giriş denemesi kaydını oluşturan kullanıcı (isteğe bağlı).
   LoginAttempt.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
+  // Kullanıcı ↔ rol çoka-çok ilişkisi user_roles ara tablosu üzerinden.
   User.belongsToMany(Role, { as: 'roles', through: UserRole, foreignKey: 'user_id', otherKey: 'role_id', onDelete: 'RESTRICT' });
+  // Aynı ilişkinin rol tarafından görünümü.
   Role.belongsToMany(User, { as: 'users', through: UserRole, foreignKey: 'role_id', otherKey: 'user_id', onDelete: 'RESTRICT' });
+  // Rol ↔ izin çoka-çok ilişkisi role_permissions ara tablosu üzerinden.
   Role.belongsToMany(Permission, { as: 'permissions', through: RolePermission, foreignKey: 'role_id', otherKey: 'permission_id', onDelete: 'RESTRICT' });
+  // Aynı ilişkinin izin tarafından görünümü.
   Permission.belongsToMany(Role, { as: 'roles', through: RolePermission, foreignKey: 'permission_id', otherKey: 'role_id', onDelete: 'RESTRICT' });
+  // Kullanıcı-rol satırından kullanıcıya erişim.
   UserRole.belongsTo(User, { as: 'user', foreignKey: 'user_id', onDelete: 'RESTRICT' });
+  // Kullanıcı-rol satırından role erişim.
   UserRole.belongsTo(Role, { as: 'role', foreignKey: 'role_id', onDelete: 'RESTRICT' });
+  // Rol-izin satırından role erişim.
   RolePermission.belongsTo(Role, { as: 'role', foreignKey: 'role_id', onDelete: 'RESTRICT' });
+  // Rol-izin satırından izne erişim.
   RolePermission.belongsTo(Permission, { as: 'permission', foreignKey: 'permission_id', onDelete: 'RESTRICT' });
+  // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session]) {
+    // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
+    // Kaydı son güncelleyen kullanıcı (boş olabilir).
     model.belongsTo(User, { as: 'updater', foreignKey: { name: 'updated_by', allowNull: true }, onDelete: 'RESTRICT' });
+  // Döngü sonu.
   }
+// registerAssociations sonu.
 }
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Veri modeli / ilişki kayıt noktası.
+ * Mimari kural: "association tek noktada". Modeller arası tüm Sequelize ilişkileri yalnız bu dosyada tanımlanır;
+ * model dosyaları birbirini import etmez, böylece döngüsel bağımlılık oluşmaz.
+ * Yalnız gerçekten uygulanmış (migration'ı olan) modeller ilişkilendirilir; taslak model dosyaları glob ile yüklenmez.
+ * Tüm ilişkiler onDelete RESTRICT'tir: ilişkili kaydı olan satır silinemez (kör cascade delete yok). Bu, migration'daki
+ * FOREIGN KEY ... ON DELETE RESTRICT kısıtlarıyla birebir eşleşir.
+ * Çift kayıt koruması sayesinde initModels birden çok kez çağrılsa da ilişkiler çoğalmaz.
+ */

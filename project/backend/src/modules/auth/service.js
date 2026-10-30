@@ -1,43 +1,99 @@
+// SHA-256 özet, HMAC ve kriptografik rastgele bayt üretimi.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
+// Parola doğrulama (sabit süreli).
 import { verifyPassword } from './password.js';
+// Giriş gövdesi doğrulama.
 import { loginInput } from './schemas.js';
+// HTTP kodlu hata sınıfı.
 import { AuthError } from './errors.js';
+// Oturum belirtecinin DB'de saklanan SHA-256 özeti (belirtecin kendisi saklanmaz).
 export const tokenHash=token=>createHash('sha256').update(token).digest('hex');
+// Auth iş kurallarını içeren servis.
 export function createAuthService(repository,secret) {
+ // E-posta ve IP'yi gizli anahtarlı HMAC ile özetler; deneme kayıtlarında kişisel veri düz tutulmaz.
  const subjectHash=value=>createHmac('sha256',secret).update(value).digest('hex');
+ // Servis fonksiyonları.
  return {
+  // Giriş: hız sınırı, parola doğrulama, oturum oluşturma.
   async login(body,ip,oldToken) {
+   // Gövde doğrulanır.
    const {email,password}=loginInput(body);
+   // Hesap ve IP için ayrı önekli özetler.
    const subject=subjectHash('email:'+email), address=subjectHash('ip:'+ip);
+   // Deneme hakkı yoksa 429 Çok Fazla İstek.
    if(!await repository.reserveAttempt(subject,address)) throw new AuthError(429,'TOO_MANY_ATTEMPTS');
+   // Doğrulama ve oturum oluşturma tek transaction'da.
    const result=await repository.transaction(async transaction=>{
+    // Kullanıcı satırı kilitlenerek okunur (yoksa undefined).
     const user=await repository.findUser(email,transaction);
+    // Kullanıcı yoksa da sahte özetle aynı sürede doğrulama yapılır.
     const valid=await verifyPassword(password,user?.password_hash);
+    // Parola yanlış, hesap pasif veya kilitliyse:
     if(!valid || !user?.active || (user.locked_until && user.locked_until>new Date())) {
+     // Başarısız sonuç kaydedilir.
      await repository.recordOutcome(subject,address,'failure',transaction);
+     // Null dönülür; hangi nedenle başarısız olduğu istemciye söylenmez.
      return null; // Hata transaction dışından atılır: deneme kaydı korunur.
+    // Başarısız giriş dalı sonu.
     }
+    // 32 baytlık rastgele yeni belirteç (64 onaltılık karakter).
     const token=randomBytes(32).toString('hex');
+    // Tarayıcıda eski oturum çerezi varsa o oturum iptal edilir (oturum sabitleme koruması).
     if(oldToken) await repository.revoke(tokenHash(oldToken),transaction);
+    // Yeni oturum belirteç özetiyle kaydedilir.
     await repository.createSession(user,tokenHash(token),transaction);
+    // Başarılı sonuç kaydedilir.
     await repository.recordOutcome(subject,address,'success',transaction);
+    // Kullanıcının rolleri ve izinleri okunur.
     const access=await repository.access(user.id,transaction);
+    // Belirteç (çereze yazılacak) ve kullanıcı bilgisi döner.
     return {token,user:{id:user.id,email:user.email,full_name:user.full_name,...access}};
+   // Transaction sonu (COMMIT).
    });
+   // Başarısız girişte tek tip hata: 401 INVALID_CREDENTIALS.
    if(!result) throw new AuthError(401,'INVALID_CREDENTIALS');
+   // Başarılı sonuç döner.
    return result;
+  // login sonu.
   },
+  // Belirtece ait geçerli oturumun kullanıcısını, rollerini ve izinlerini döndürür.
   async authenticate(token) {
+   // Belirteç yoksa veya biçimi yanlışsa DB'ye gitmeden 401.
    if(!token || !/^[a-f0-9]{64}$/.test(token)) throw new AuthError(401,'SESSION_REQUIRED');
+   // Oturum kontrolü ve izin okuma tek transaction'da.
    return repository.transaction(async transaction=>{
+    // Geçerli oturum bulunur ve son görülme yenilenir.
     const user=await repository.current(tokenHash(token),transaction);
+    // Oturum yok/süresi dolmuş/iptal/izinler değişmişse 401.
     if(!user) throw new AuthError(401,'SESSION_EXPIRED');
+    // Kullanıcı bilgisi + güncel roller ve izinler.
     return {...user,...await repository.access(user.id,transaction)};
+   // Transaction sonu.
    });
+  // authenticate sonu.
   },
+  // Çıkış: belirteç geçerli biçimdeyse oturumu iptal eder; değilse sessizce bir şey yapmaz.
   async logout(token) {
+   // İptal kendi transaction'ında yapılır.
    if(token && /^[a-f0-9]{64}$/.test(token)) await repository.transaction(t=>repository.revoke(tokenHash(token),t));
+  // logout sonu.
   },
+  // Tüm izin kataloğunu okur.
   permissionCatalog:()=>repository.transaction(t=>repository.permissionCatalog(t)),
+ // Servis nesnesi sonu.
  };
+// createAuthService sonu.
 }
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: auth modülü / servis (iş kuralları).
+ * Mimari kural: "iş kuralı service/workflow". Giriş, oturum doğrulama, çıkış ve izin kataloğu kuralları buradadır.
+ * Giriş akışı: girdi doğrula → hız sınırı hakkı ayır → transaction içinde kullanıcıyı kilitle → parolayı sabit sürede doğrula
+ * → etkin/kilitli kontrolü → eski oturumu iptal et (oturum sabitleme koruması) → yeni oturum oluştur → sonucu kaydet → izinleri oku.
+ * Başarısız girişin tüm nedenleri tek tip 401 INVALID_CREDENTIALS döner (hesap var mı bilgisi sızmaz). Başarısız sonuç
+ * kaydı transaction içinde kalsın diye hata transaction dışında fırlatılır.
+ * Belirteç kriptografik rastgele 32 bayttır; DB'ye yalnız SHA-256 özeti gider. E-posta/IP kayıtları HMAC ile anonimleşir.
+ * Servis DB'yi bilmez; repository arayüzü üzerinden çalışır (test edilebilirlik).
+ */

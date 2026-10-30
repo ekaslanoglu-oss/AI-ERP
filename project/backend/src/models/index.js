@@ -1,22 +1,55 @@
+// Oturum modeli tanımı.
 import { defineModel as defineSession } from './system-sessions.model.js';
+// Giriş denemesi (hız sınırı) modeli tanımı.
 import { defineModel as defineLoginAttempt } from './system-login-attempts.model.js';
+// Kullanıcı modeli tanımı.
 import { defineModel as defineUser } from './system-users.model.js';
+// Rol modeli tanımı.
 import { defineModel as defineRole } from './system-roles.model.js';
+// İzin modeli tanımı.
 import { defineModel as definePermission } from './system-permissions.model.js';
+// Kullanıcı-rol ara tablosu modeli.
 import { defineModel as defineUserRole } from './system-user-roles.model.js';
+// Rol-izin ara tablosu modeli.
 import { defineModel as defineRolePermission } from './system-role-permissions.model.js';
+// Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
+// Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
 export function initModels(sequelize) {
+  // Bağlantı nesnesi zorunlu.
   if (!sequelize) throw new TypeError('Sequelize instance gerekli.');
+  // Modeller kısa adlarıyla tek nesnede toplanır.
   const models = {
+    // system.sessions tablosu.
     Session: defineSession(sequelize),
+    // system.login_attempts tablosu.
     LoginAttempt: defineLoginAttempt(sequelize),
+    // system.users tablosu.
     User: defineUser(sequelize),
+    // system.roles tablosu.
     Role: defineRole(sequelize),
+    // system.permissions tablosu.
     Permission: definePermission(sequelize),
+    // system.user_roles tablosu.
     UserRole: defineUserRole(sequelize),
+    // system.role_permissions tablosu.
     RolePermission: defineRolePermission(sequelize),
+  // Model listesi sonu.
   };
+  // Modeller arası ilişkiler kurulur.
   registerAssociations(models);
+  // Model listesi değiştirilemez olarak döner.
   return Object.freeze(models);
+// initModels sonu.
 }
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Veri modeli / merkezi model kayıt noktası.
+ * Mimari kural: "src/models merkezi". Uygulamanın kullandığı tüm modeller yalnız buradan kaydedilir ve tek bir
+ * dondurulmuş nesne olarak döner; modüller modelleri bu nesne üzerinden alır.
+ * Şu an yalnız 7 kimlik modeli (system şeması) uygulanmıştır; diğer yaklaşık 175 tablo *.model.js dosyalarında
+ * TASARIM_ADAYI olarak durur ve buraya eklenmez. Yeni bir model, migration'ı yazıldığında buraya ve associations.js'e eklenir.
+ * initModels DB bağlantısı açmaz, tablo oluşturmaz; yalnız tanımları bağlantıya kaydeder.
+ */

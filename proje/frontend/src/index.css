@@ -1,6 +1,0 @@
-@import "tailwindcss";
-@layer components {
- .field { @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-3.5 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-stone-100; }
-}
-button { cursor: pointer; }
-button:disabled { cursor: wait; }

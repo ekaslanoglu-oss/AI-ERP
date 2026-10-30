@@ -1,34 +1,67 @@
+// Ham SQL sorgusunun SELECT olarak satır listesi döndürmesi için.
 import { QueryTypes } from 'sequelize';
+// Auth modülünün tüm DB erişimi; SQL yalnız bu katmanda bulunur.
 export function createAuthRepository(db, models) {
+ // Parametreli sorgu yardımcısı: değerler :ad yer tutucularına güvenli şekilde konur, satırlar döner.
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
+ // Servisin kullandığı fonksiyonlar.
  return {
+  // Verilen işi yeni bir transaction içinde çalıştırır.
   transaction:work=>db.transaction(work),
+  // Giriş denemesi hakkı ayırır: son 15 dk'da sınır aşılmışsa false, değilse denemeyi kaydedip true.
   async reserveAttempt(subject,ip) {
+   // Deneme kaydı giriş transaction'ından bağımsız kendi transaction'ında yapılır (başarısız giriş de sayılır).
    return db.transaction(async transaction=>{
     // Aynı hesap/IP için farklı API instance'ları da aynı DB kilidini alır.
+    // Kilitler hep aynı sırada alınır (sort), böylece kilitlenme (deadlock) olmaz.
     for(const key of [subject,ip].sort())
+     // Anahtarın özetine göre transaction sonuna kadar süren danışma kilidi.
      await query('SELECT pg_advisory_xact_lock(hashtextextended(:key,0))',{key},transaction);
+    // Sorgu satırları: (1) bu hesabın deneme sayısı, (2) bu IP'nin deneme sayısı,
+    // (3) login_attempts tablosundan, (4) yalnız 'attempt' kayıtları ve son 15 dakika,
+    // (5) hesap veya IP eşleşenler.
     const [row]=await query(`SELECT
      count(*) FILTER(WHERE subject_hash=:subject)::int AS account_count,
      count(*) FILTER(WHERE ip_hash=:ip)::int AS ip_count
      FROM system.login_attempts
      WHERE outcome='attempt' AND occurred_at>now()-interval '15 minutes'
       AND (subject_hash=:subject OR ip_hash=:ip)`,{subject,ip},transaction);
+    // Hesap başına 10, IP başına 50 deneme sınırı aşıldıysa hak verilmez.
     if(row.account_count>=10 || row.ip_count>=50) return false;
+    // Deneme kaydedilir (sayaçlar bunu sayar).
     await query(`INSERT INTO system.login_attempts(subject_hash,ip_hash,outcome) VALUES(:subject,:ip,'attempt') RETURNING id`,{subject,ip},transaction);
+    // Deneme hakkı verildi.
     return true;
+   // Transaction sonu.
    });
+  // reserveAttempt sonu.
   },
+  // Girişin sonucunu (success/failure) çağıranın transaction'ında kaydeder.
   async recordOutcome(subject,ip,outcome,transaction) {
+   // Sonuç satırı eklenir.
    await query('INSERT INTO system.login_attempts(subject_hash,ip_hash,outcome) VALUES(:subject,:ip,:outcome) RETURNING id',{subject,ip,outcome},transaction);
+  // recordOutcome sonu.
   },
+  // Kullanıcıyı parola özetiyle birlikte bulur ve satırı kilitler (eşzamanlı girişler sıraya girer).
   findUser:(email,transaction)=>models.User.scope('withCredentials').findOne({where:{email},transaction,lock:transaction.LOCK.UPDATE}),
+  // Yeni oturum kaydı oluşturur.
   async createSession(user,hash,transaction) {
+   // Belirteç özeti, kullanıcının o anki izin sürümü, 8 saat sonra bitiş ve şimdiki son görülme zamanı yazılır.
    return models.Session.create({user_id:user.id,token_hash:hash,permission_version:user.permission_version,
+    // Bitiş: şimdi + 8 saat; son görülme: şimdi.
     expires_at:new Date(Date.now()+8*60*60*1000),last_seen_at:new Date()}, {transaction});
+  // createSession sonu.
   },
+  // Belirteç özetine ait geçerli oturumu bulur, son görülme zamanını yeniler ve kullanıcıyı döndürür.
   async current(hash,transaction) {
    // UPDATE koşulu iptal/süre/izin sürümü ve pasif kullanıcıyı tek SQL'de denetler.
+   // Sorgu satırları: (1) son görülme ve güncelleme zamanını şimdi yap,
+   // (2) kullanıcı tablosuyla birleştir, belirteç özeti eşleşsin,
+   // (3) oturum iptal edilmemiş ve süresi dolmamış olsun,
+   // (4) son 30 dakika içinde etkinlik olmuş olsun (boşta kalma sınırı),
+   // (5) izin sürümü değişmemiş ve kullanıcı etkin olsun,
+   // (6) kullanıcı kilitli olmasın,
+   // (7) oturum ID'si ile kullanıcı bilgilerini döndür.
    const rows=await query(`UPDATE system.sessions s SET last_seen_at=now(),updated_at=now()
     FROM system.users u WHERE s.token_hash=:hash AND u.id=s.user_id
     AND s.revoked_at IS NULL AND s.expires_at>now()
@@ -36,21 +69,50 @@ export function createAuthRepository(db, models) {
     AND s.permission_version=u.permission_version AND u.active=true
     AND (u.locked_until IS NULL OR u.locked_until<=now())
     RETURNING s.id::text AS session_id,u.id::text AS id,u.email,u.full_name,u.permission_version`,{hash},transaction);
+   // Satır yoksa oturum geçersiz: null.
    return rows[0]??null;
+  // current sonu.
   },
+  // Kullanıcının etkin rollerini ve bu rollerden gelen izinleri döndürür.
   async access(userId,transaction) {
+   // Roller: kullanıcıya atanmış ve etkin olan rollerin kodları, alfabetik.
    const roles=await query(`SELECT r.code FROM system.roles r JOIN system.user_roles ur ON ur.role_id=r.id
     WHERE ur.user_id=:userId AND r.active=true ORDER BY r.code`,{userId},transaction);
+   // İzinler: etkin rollerin izin kodları, tekrarsız ve alfabetik
+   // (izin → rol-izin → rol → kullanıcı-rol zinciriyle birleştirilir).
    const permissions=await query(`SELECT DISTINCT p.code FROM system.permissions p
     JOIN system.role_permissions rp ON rp.permission_id=p.id JOIN system.roles r ON r.id=rp.role_id
     JOIN system.user_roles ur ON ur.role_id=r.id WHERE ur.user_id=:userId AND r.active=true ORDER BY p.code`,{userId},transaction);
+   // Yalnız kod listeleri döner.
    return {roles:roles.map(x=>x.code),permissions:permissions.map(x=>x.code)};
+  // access sonu.
   },
+  // Oturumu iptal eder; zaten iptalse ilk iptal zamanı korunur (tekrar çağırmak güvenli).
   async revoke(hash,transaction) {
+   // revoked_at boşsa şimdi yapılır, doluysa aynen kalır.
    await query('UPDATE system.sessions SET revoked_at=coalesce(revoked_at,now()),updated_at=now() WHERE token_hash=:hash RETURNING id',{hash},transaction);
+  // revoke sonu.
   },
+  // Tüm izinlerin kod ve açıklamalarını alfabetik döndürür.
   async permissionCatalog(transaction) {
+   // İzin tablosu okunur.
    return query('SELECT code,description FROM system.permissions ORDER BY code',{},transaction);
+  // permissionCatalog sonu.
   },
+ // Repository nesnesi sonu.
  };
+// createAuthRepository sonu.
 }
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: auth modülü / repository (veri erişimi).
+ * Mimari kural: "SQL repository". Auth'un tüm SQL'i ve model çağrıları yalnız buradadır; servis SQL bilmez.
+ * Tüm sorgular parametrelidir (:ad yer tutucuları); SQL enjeksiyonu mümkün değildir.
+ * reserveAttempt: hesap ve IP için danışma kilidi (sıralı alınır, deadlock olmaz) alıp son 15 dakikadaki denemeleri sayar;
+ * sınır aşılmamışsa denemeyi kendi transaction'ında kaydeder (giriş başarısız olsa da sayaç korunur).
+ * current: oturum doğrulamasını tek bir atomik UPDATE ... RETURNING ile yapar; iptal, süre, boşta kalma, izin sürümü,
+ * kullanıcı etkinliği ve kilit durumunu aynı anda denetler ve son görülme zamanını yeniler (yarış durumu yok).
+ * access: etkin rollerden gelen izinleri her istekte DB'den okur. findUser satırı FOR UPDATE ile kilitler.
+ */

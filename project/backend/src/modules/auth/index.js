@@ -1,9 +1,29 @@
+// Auth HTTP route'larını kuran fonksiyon.
 import { createAuthRouter } from './routes.js';
+// DB erişim katmanını kuran fonksiyon.
 import { createAuthRepository } from './repository.js';
+// İş kurallarını içeren servis katmanını kuran fonksiyon.
 import { createAuthService } from './service.js';
+// Hata sınıfı dışa açılır (app.js hata işleyicisi kullanır).
 export { AuthError } from './errors.js';
+// İzin denetimi ara katmanı diğer modüllere açılır.
 export { requirePermission } from './policies.js';
+// Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → router.
 export function buildAuthRouter({db,models,secret,origins,production=false,crossSite=false}) {
+ // Repository DB'yi, servis repository'yi, router servisi kullanır.
  return createAuthRouter(createAuthService(createAuthRepository(db,models),secret),{origins,production,crossSite});
+// buildAuthRouter sonu.
 }
+// İlk yönetici kurulumu (scripts/create-admin.js kullanır).
 export { bootstrapAdmin } from './bootstrap.js';
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: auth modülü / public arayüz (modülün tek giriş kapısı).
+ * Mimari kural: modüller arası erişim yalnız public index.js üzerinden. Diğer modüller ve app.js auth'un iç dosyalarını
+ * (repository, service) doğrudan import etmez; yalnız burada dışa açılanları kullanır.
+ * buildAuthRouter katmanları birbirine bağlar (bağımlılık enjeksiyonu): repository(db, models) → service(repository, secret)
+ * → router(service, origins). Bu sayede testler her katmanı ayrı ayrı veya sahte bağımlılıklarla kurabilir.
+ * requirePermission diğer modüllerin route'larında izin denetimi için kullanılacak ortak araçtır.
+ */

@@ -1,53 +1,115 @@
+// Auth route'larını kuran fonksiyon ve auth hata sınıfı.
 import { buildAuthRouter, AuthError } from './modules/auth/index.js';
+// Express web çatısı.
 import express from 'express';
+// Farklı kökenden (frontend) gelen istekler için CORS ara katmanı.
 import cors from 'cors';
+// Her isteğe benzersiz kimlik üretmek için.
 import { randomUUID } from 'node:crypto';
+// Doğrulanmış ortam ayarları.
 import { env } from './config/environment.js';
+// DB bağlantısı, modeller ve sağlık kontrolleri.
 import { sequelize, models, checkDatabase, checkReadiness } from './config/database-sequelize.js';
+// Uygulamayı kurar; testler DB kontrolünü ve auth router'ı sahteleriyle değiştirebilir.
 export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter } = {}) {
+  // Yeni Express uygulaması.
   const app = express();
+  // 'X-Powered-By: Express' başlığı gizlenir (sunucu teknolojisi sızmasın).
   app.disable('x-powered-by');
+  // Önündeki proxy sayısı kadar X-Forwarded-For güvenilir sayılır (req.ip doğru olsun).
   app.set('trust proxy',env.trustProxy);
+  // Tarayıcı içerik tipini tahmin etmesin (MIME sniffing koruması).
   app.use((_req,res,next)=>{res.set('X-Content-Type-Options','nosniff');next();});
+  // Her isteğe UUID verilir ve yanıt başlığına yazılır (hata takibi için).
   app.use((req, res, next) => { req.requestId = randomUUID(); res.set('X-Request-ID', req.requestId); next(); });
+  // Yalnız izinli frontend kökenleri; çerez gönderimine izin; yalnız iki başlığa izin.
   app.use(cors({ origin: env.clientOrigins, credentials:true, allowedHeaders:['Content-Type','X-ERP-Request'] }));
+  // JSON gövde ayrıştırıcı; 1 MB üstü reddedilir.
   app.use(express.json({ limit: '1mb' }));
+  // Canlılık yanıtı: süreç ayakta mı (DB'ye bakmaz); önbelleğe alınmaz.
   const live = (_req, res) => { res.set('Cache-Control', 'no-store'); res.json({ status: 'ok', service: 'erp-mes-backend' }); };
+  // Eski canlılık adresi.
   app.get('/api/health', live);
+  // Sürümlü canlılık adresi.
   app.get('/api/v1/health/live', live);
+  // DB bağlantı kontrolü: bağlıysa 200, değilse 503.
   app.get('/api/health/db', async (_req, res, next) => {
+    // Kontrol yapılır ve sonuç döner.
     try { const db = await databaseCheck(); res.set('Cache-Control', 'no-store'); res.status(db.connected ? 200 : 503).json({ database: db }); }
+    // Beklenmeyen hata genel hata işleyicisine gider.
     catch (error) { next(error); }
+  // /api/health/db sonu.
   });
+  // Hazırlık kontrolü: DB bağlı ve migration'lar tamamsa 200 (yük dengeleyici trafiği buna göre verir).
   app.get('/api/v1/health/ready', async (_req, res, next) => {
+    // Hata genel işleyiciye gider.
     try {
+      // DB ve migration durumu okunur; ikisi de tamamsa hazır.
       const db = await readinessCheck(); const ready = db.connected && db.migrationsReady;
+      // Yanıt önbelleğe alınmaz.
       res.set('Cache-Control', 'no-store');
+      // Hazırsa 200 'ok', değilse 503 'not_ready'.
       res.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'not_ready', service: 'erp-mes-backend', database: db });
+    // Hata yakalama.
     } catch (error) { next(error); }
+  // /api/v1/health/ready sonu.
   });
+  // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek auth router kurulur, yoksa null.
   const auth = authRouter || (sequelize && env.authSecret ? buildAuthRouter({
+    // DB bağlantısı, modeller, gizli anahtar, izinli kökenler,
     db:sequelize,models,secret:env.authSecret,origins:env.clientOrigins,
+    // üretim modu (çerez adı/Secure) ve farklı site modu (SameSite=None).
     production:env.nodeEnv==='production',crossSite:env.sessionSameSite==='none',
+  // buildAuthRouter çağrısı sonu.
   }) : null);
+  // Auth hazırsa /api/v1/auth altına bağlanır.
   if(auth) app.use('/api/v1/auth',auth);
+  // Değilse auth adresleri 503 'yapılandırılmadı' döner (sahte başarı yok).
   else app.use('/api/v1/auth',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
   // ERP route'ları henüz uygulanmadı. Kullanıcı/rol tablolarını public CRUD olarak açmıyoruz.
   app.use('/api', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED', message: 'ERP modül endpointleri henüz uygulanmadı.' }));
+  // Hiçbir route eşleşmezse 404.
   app.use((_req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
+  // Genel hata işleyici (Express 4 parametreli imzadan tanır).
   app.use((err, req, res, _next) => {
+    // Yanıt zaten gönderilmeye başladıysa Express'in varsayılan işleyicisine bırakılır.
     if (res.headersSent) return _next(err);
+    // Auth hataları kendi HTTP koduyla döner.
     if(err instanceof AuthError) {
+      // Hız sınırı hatasında istemciye 15 dk (900 sn) sonra tekrar denemesi söylenir.
       if(err.status===429) res.set('Retry-After','900');
+      // Hata kodu ve istek kimliği döner.
       return res.status(err.status).json({error:err.code,requestId:req.requestId});
+    // AuthError dalı sonu.
     }
+    // Bozuk JSON mu, çok büyük gövde mi?
     const badJson = err.type === 'entity.parse.failed'; const tooLarge = err.type === 'entity.too.large';
+    // Bozuk JSON 400, büyük gövde 413, diğer her şey 500.
     const status = badJson ? 400 : tooLarge ? 413 : 500;
+    // Durumla eşleşen hata kodu.
     const code = badJson ? 'INVALID_JSON' : tooLarge ? 'PAYLOAD_TOO_LARGE' : 'INTERNAL_SERVER_ERROR';
     // Error nesnesi SQL, URL veya parola taşıyabilir. Ham hata/istek gövdesi loglanmaz.
     console.error(JSON.stringify({ level: 'error', code, requestId: req.requestId }));
+    // İstemciye yalnız hata kodu ve istek kimliği gider.
     res.status(status).json({ error: code, requestId: req.requestId });
+  // Hata işleyici sonu.
   });
+  // Kurulmuş uygulama döner.
   return app;
+// createApp sonu.
 }
+// Varsayılan ayarlarla kurulmuş uygulama (server.js kullanır).
 export const app = createApp();
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: HTTP uygulama kabuğu (Express) — tüm isteklerin geçtiği ortak boru hattı.
+ * Sıra: güvenlik başlıkları → istek kimliği → CORS → JSON ayrıştırma → sağlık uçları → modül router'ları → 501/404 → hata işleyici.
+ * Sağlık uçları: /api/health ve /api/v1/health/live süreç canlılığı; /api/health/db bağlantı; /api/v1/health/ready DB ve
+ * migration hazırlığı (yük dengeleyici trafiği buna göre verir).
+ * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an yalnız auth). Uygulanmamış tüm /api adresleri 501 döner:
+ * "sahte başarı dönme, PLANLANDI iş fail-closed" kuralı. Kullanıcı/rol tabloları genel CRUD olarak açılmaz.
+ * Hata işleyici ham hatayı (SQL, adres, parola içerebilir) asla istemciye veya loga yazmaz; yalnız kod ve istek kimliği döner.
+ * createApp bağımlılık enjeksiyonu alır; testler DB kontrolünü ve auth router'ı sahteleriyle değiştirebilir.
+ */
