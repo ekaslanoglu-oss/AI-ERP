@@ -51,12 +51,18 @@ function readEnvironment(source = process.env) {
   if(sessionSameSite==='none' && nodeEnv!=='production') throw new Error('SameSite none yalnız HTTPS production ortamında kullanılabilir.');
   // Üretimde frontend adreslerinin hepsi HTTPS olmalı.
   if(nodeEnv==='production' && clientOrigins.some(x=>!x.startsWith('https://'))) throw new Error('Production CLIENT_URL HTTPS olmalı.');
+  // Netlify imzalı proxy anahtarı (x-nf-sign doğrulaması); verilmişse en az 32 karakter.
+  const proxySigningSecret=source.PROXY_SIGNING_SECRET || '';
+  // Kısa anahtar tahmin edilebilir; reddedilir.
+  if(proxySigningSecret && proxySigningSecret.length<32) throw new Error('PROXY_SIGNING_SECRET en az 32 karakter olmalı.');
+  // Üretimde zorunlu: API yalnız imzalı Netlify proxy'si üzerinden çağrılabilir (doğrudan erişim ve sahte IP kapalı).
+  if(nodeEnv==='production' && !proxySigningSecret) throw new Error('Production için PROXY_SIGNING_SECRET gerekli.');
   // Önde kaç ters vekil (proxy) olduğu; istemci IP'sinin doğru okunması için.
   const trustProxy=source.TRUST_PROXY_HOPS?Number(source.TRUST_PROXY_HOPS):0;
   // 0–5 arası tam sayı olmalı; fazlası IP sahteciliğine açık kapı bırakır.
   if(!Number.isInteger(trustProxy)||trustProxy<0||trustProxy>5) throw new Error('TRUST_PROXY_HOPS geçersiz.');
   // Doğrulanmış ayarlar değiştirilemez (frozen) nesne olarak döner.
-  return Object.freeze({ authSecret,sessionSameSite,trustProxy,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
+  return Object.freeze({ authSecret,sessionSameSite,trustProxy,proxySigningSecret,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
     // DB bağlantısında SSL kullanılıp kullanılmayacağı.
     ssl: source.DB_SSL === 'true' });
 // readEnvironment sonu.
@@ -101,7 +107,8 @@ module.exports = { readEnvironment, validateDatabaseUrl, connectionOptions };
  * Ortam değişkenlerinin (.env) okunduğu ve doğrulandığı tek yerdir. Hem ESM uygulaması (environment.js) hem CommonJS
  * migration CLI'si (sequelize.cjs) bu dosyayı kullanır; böylece iki taraf farklı kurallarla çalışamaz.
  * "Hızlı başarısız ol" ilkesi: hatalı/eksik ayarda uygulama hiç ayağa kalkmaz; yanlış yapılandırmayla sessizce çalışmaz.
- * Güvenlik rolü: üretimde HTTPS frontend, en az 32 karakterlik AUTH_SECRET, geçerli SameSite ve sınırlı proxy güveni zorunludur.
+ * Güvenlik rolü: üretimde HTTPS frontend, en az 32 karakterlik AUTH_SECRET ve PROXY_SIGNING_SECRET, geçerli SameSite ve
+ * sınırlı proxy güveni zorunludur.
  * Hata mesajları bağlantı adresini (parola içerebilir) asla tekrar etmez.
  * connectionOptions tüm DB bağlantılarının ortak havuz, zaman aşımı ve SSL politikasıdır (tek havuz kuralı: ikinci pg pool yok).
  */

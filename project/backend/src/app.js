@@ -4,6 +4,8 @@ import { buildAuthRouter, buildAuthenticator, requestGuard, requirePermission } 
 import { buildAuditRouter } from './modules/audit/index.js';
 // İstemciye gösterilebilir ortak hata sınıfı (AuthError da bundan türer).
 import { HttpError } from './core/http-error.js';
+// Netlify imzalı proxy doğrulaması ve istemci IP'si.
+import { proxySignatureGuard } from './core/proxy-signature.js';
 // Express web çatısı.
 import express from 'express';
 // Farklı kökenden (frontend) gelen istekler için CORS ara katmanı.
@@ -15,7 +17,9 @@ import { env } from './config/environment.js';
 // DB bağlantısı, modeller ve sağlık kontrolleri.
 import { sequelize, models, checkDatabase, checkReadiness } from './config/database-sequelize.js';
 // Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
-export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter } = {}) {
+export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter,
+  // Proxy imza ayarı; testler kendi anahtarını verebilir. Anahtar yoksa imza istenmez (yerel/test).
+  proxySigning = { secret: env.proxySigningSecret, siteOrigins: env.clientOrigins } } = {}) {
   // Yeni Express uygulaması.
   const app = express();
   // 'X-Powered-By: Express' başlığı gizlenir (sunucu teknolojisi sızmasın).
@@ -58,6 +62,8 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
     } catch (error) { next(error); }
   // /api/v1/health/ready sonu.
   });
+  // Sağlık uçlarından sonraki bütün /api istekleri imzalı Netlify proxy'sinden gelmeli (production); req.clientIp burada belirlenir.
+  app.use('/api', proxySignatureGuard(proxySigning));
   // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek auth router kurulur, yoksa null.
   const auth = authRouter || (sequelize && env.authSecret ? buildAuthRouter({
     // DB bağlantısı, modeller, gizli anahtar, izinli kökenler,
@@ -121,7 +127,8 @@ export const app = createApp();
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: HTTP uygulama kabuğu (Express) — tüm isteklerin geçtiği ortak boru hattı.
- * Sıra: güvenlik başlıkları → istek kimliği → CORS → JSON ayrıştırma → sağlık uçları → modül router'ları → 501/404 → hata işleyici.
+ * Sıra: güvenlik başlıkları → istek kimliği → CORS → JSON ayrıştırma → sağlık uçları → Netlify imza denetimi → modül
+ * router'ları → 501/404 → hata işleyici. Sağlık uçları imzasız çalışır (Render kontrolleri için).
  * Sağlık uçları: /api/health ve /api/v1/health/live süreç canlılığı; /api/health/db bağlantı; /api/v1/health/ready DB ve
  * migration hazırlığı (yük dengeleyici trafiği buna göre verir).
  * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an auth ve audit). Uygulanmamış tüm /api adresleri 501 döner:

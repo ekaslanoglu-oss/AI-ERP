@@ -1,0 +1,11 @@
+# Netlify yapılandırması (base directory: project/frontend).
+# /api/* istekleri Render backend'ine proxy edilir; tarayıcı yalnız bu siteyi görür (oturum çerezi birinci taraf kalır).
+# signed: Netlify her isteğe API_PROXY_SIGNING_SECRET ortam değişkeniyle HS256 imzalı x-nf-sign başlığı ekler.
+# Backend aynı değeri PROXY_SIGNING_SECRET olarak bilir ve imzasız isteği 403 ile reddeder (doğrudan Render erişimi kapalı).
+# Netlify'da değişkenin kapsamı (scope) Runtime içermeli. İmzalama _redirects dosyasıyla yapılamaz; kural burada durur.
+[[redirects]]
+  from = "/api/*"
+  to = "https://ai-erp-cl93.onrender.com/api/:splat"
+  status = 200
+  force = true
+  signed = "API_PROXY_SIGNING_SECRET"

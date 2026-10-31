@@ -6,6 +6,8 @@ import { verifyPassword } from './password.js';
 import { loginInput } from './schemas.js';
 // HTTP kodlu hata sınıfı.
 import { AuthError } from './errors.js';
+// Giriş sınırı için IP grubu (IPv6 → /64).
+import { ipBucket } from '../../core/proxy-signature.js';
 // Oturum belirtecinin DB'de saklanan SHA-256 özeti (belirtecin kendisi saklanmaz).
 export const tokenHash=token=>createHash('sha256').update(token).digest('hex');
 // Auth iş kurallarını içeren servis.
@@ -18,8 +20,8 @@ export function createAuthService(repository,secret) {
   async login(body,ip,oldToken,requestId) {
    // Gövde doğrulanır.
    const {email,password}=loginInput(body);
-   // Hesap ve IP için ayrı önekli özetler.
-   const subject=subjectHash('email:'+email), address=subjectHash('ip:'+ip);
+   // Hesap ve IP grubu için ayrı önekli özetler (IPv6 kullanıcı aynı /64 blokta adres değiştirerek sınırı aşamaz).
+   const subject=subjectHash('email:'+email), address=subjectHash('ip:'+ipBucket(ip));
    // Deneme hakkı yoksa 429 Çok Fazla İstek.
    if(!await repository.reserveAttempt(subject,address)) throw new AuthError(429,'TOO_MANY_ATTEMPTS');
    // Doğrulama ve oturum oluşturma tek transaction'da.
