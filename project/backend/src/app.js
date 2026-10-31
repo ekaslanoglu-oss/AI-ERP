@@ -1,5 +1,9 @@
-// Auth route'larını kuran fonksiyon ve auth hata sınıfı.
-import { buildAuthRouter, AuthError } from './modules/auth/index.js';
+// Auth route'larını kuran fonksiyon ve diğer modüllere açılan oturum/CSRF/izin ara katmanları.
+import { buildAuthRouter, buildAuthenticator, requestGuard, requirePermission } from './modules/auth/index.js';
+// Denetim izi okuma route'larını kuran fonksiyon.
+import { buildAuditRouter } from './modules/audit/index.js';
+// İstemciye gösterilebilir ortak hata sınıfı (AuthError da bundan türer).
+import { HttpError } from './core/http-error.js';
 // Express web çatısı.
 import express from 'express';
 // Farklı kökenden (frontend) gelen istekler için CORS ara katmanı.
@@ -10,8 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { env } from './config/environment.js';
 // DB bağlantısı, modeller ve sağlık kontrolleri.
 import { sequelize, models, checkDatabase, checkReadiness } from './config/database-sequelize.js';
-// Uygulamayı kurar; testler DB kontrolünü ve auth router'ı sahteleriyle değiştirebilir.
-export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter } = {}) {
+// Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
+export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter } = {}) {
   // Yeni Express uygulaması.
   const app = express();
   // 'X-Powered-By: Express' başlığı gizlenir (sunucu teknolojisi sızmasın).
@@ -66,6 +70,18 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   if(auth) app.use('/api/v1/auth',auth);
   // Değilse auth adresleri 503 'yapılandırılmadı' döner (sahte başarı yok).
   else app.use('/api/v1/auth',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
+  // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek audit router (auth ara katmanlarıyla) kurulur.
+  const audit = auditRouter || (sequelize && env.authSecret ? buildAuditRouter({
+    // DB bağlantısı ve auth route'larıyla aynı CSRF kuralı.
+    db:sequelize,guard:requestGuard(env.clientOrigins),requirePermission,
+    // Oturum doğrulaması auth modülünün kuralıyla yapılır.
+    authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}),
+  // buildAuditRouter çağrısı sonu.
+  }) : null);
+  // Audit hazırsa /api/v1/audit altına bağlanır; değilse auth gibi 503 döner (sahte başarı yok).
+  if(audit) app.use('/api/v1/audit',audit);
+  // Yapılandırılmamış durum.
+  else app.use('/api/v1/audit',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
   // ERP route'ları henüz uygulanmadı. Kullanıcı/rol tablolarını public CRUD olarak açmıyoruz.
   app.use('/api', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED', message: 'ERP modül endpointleri henüz uygulanmadı.' }));
   // Hiçbir route eşleşmezse 404.
@@ -74,13 +90,13 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   app.use((err, req, res, _next) => {
     // Yanıt zaten gönderilmeye başladıysa Express'in varsayılan işleyicisine bırakılır.
     if (res.headersSent) return _next(err);
-    // Auth hataları kendi HTTP koduyla döner.
-    if(err instanceof AuthError) {
+    // Modül hataları (AuthError dahil) kendi HTTP koduyla döner.
+    if(err instanceof HttpError) {
       // Hız sınırı hatasında istemciye 15 dk (900 sn) sonra tekrar denemesi söylenir.
       if(err.status===429) res.set('Retry-After','900');
       // Hata kodu ve istek kimliği döner.
       return res.status(err.status).json({error:err.code,requestId:req.requestId});
-    // AuthError dalı sonu.
+    // HttpError dalı sonu.
     }
     // Bozuk JSON mu, çok büyük gövde mi?
     const badJson = err.type === 'entity.parse.failed'; const tooLarge = err.type === 'entity.too.large';
@@ -108,7 +124,7 @@ export const app = createApp();
  * Sıra: güvenlik başlıkları → istek kimliği → CORS → JSON ayrıştırma → sağlık uçları → modül router'ları → 501/404 → hata işleyici.
  * Sağlık uçları: /api/health ve /api/v1/health/live süreç canlılığı; /api/health/db bağlantı; /api/v1/health/ready DB ve
  * migration hazırlığı (yük dengeleyici trafiği buna göre verir).
- * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an yalnız auth). Uygulanmamış tüm /api adresleri 501 döner:
+ * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an auth ve audit). Uygulanmamış tüm /api adresleri 501 döner:
  * "sahte başarı dönme, PLANLANDI iş fail-closed" kuralı. Kullanıcı/rol tabloları genel CRUD olarak açılmaz.
  * Hata işleyici ham hatayı (SQL, adres, parola içerebilir) asla istemciye veya loga yazmaz; yalnız kod ve istek kimliği döner.
  * createApp bağımlılık enjeksiyonu alır; testler DB kontrolünü ve auth router'ı sahteleriyle değiştirebilir.

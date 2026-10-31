@@ -1,6 +1,6 @@
 // Yalnız uygulanmış modeller ilişkilendirilir. Taslakların glob ile yüklenmesi yok.
 // Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
-export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt }) {
+export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -25,6 +25,14 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   RolePermission.belongsTo(Role, { as: 'role', foreignKey: 'role_id', onDelete: 'RESTRICT' });
   // Rol-izin satırından izne erişim.
   RolePermission.belongsTo(Permission, { as: 'permission', foreignKey: 'permission_id', onDelete: 'RESTRICT' });
+  // Denetim kaydını yapan kullanıcı (sistem işlemlerinde boş).
+  AuditLog.belongsTo(User,{as:'actor',foreignKey:{name:'actor_id',allowNull:true},onDelete:'RESTRICT'});
+  // Denetim kaydını oluşturan kullanıcı (aktörle aynı; ortak kolon sözleşmesi).
+  AuditLog.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
+  // Hassas okumayı yapan kullanıcı (zorunlu).
+  AccessLog.belongsTo(User,{as:'user',foreignKey:'user_id',onDelete:'RESTRICT'});
+  // Okuma kaydını oluşturan kullanıcı.
+  AccessLog.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).

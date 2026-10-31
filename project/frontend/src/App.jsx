@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 // Backend'e istek atan yardımcı (çerez, başlık ve hata mesajlarını yönetir).
 import { api } from './lib/api.js';
+// Denetim izi ekranları ve menü görünürlüğü yardımcıları.
+import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 
 // Logo işareti: turkuaz kare içinde 'A' harfi; ekran okuyucudan gizli.
 function Mark() {
@@ -121,6 +123,12 @@ function Workspace({user,onLogout,onRefresh}) {
  const [error,setError]=useState('');
  // Sunucudan getirilen izin kataloğu (henüz getirilmediyse null).
  const [catalog,setCatalog]=useState(null);
+ // Açık sekme: hesap, denetim kayıtları veya hassas okuma kayıtları.
+ const [view,setView]=useState('account');
+ // Kullanıcının görebileceği sekmeler (yalnız arayüz; asıl denetim sunucuda).
+ const tabs=[['account','Hesap & erişim'],...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[])];
+ // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
+ const expired=()=>onLogout('Oturumunuz sona erdi. Yeniden giriş yapın.');
  // Katalog düğmesi yalnız bu izni olan kullanıcıya gösterilir (asıl denetim sunucuda).
  const allowed=user.permissions.includes('system.permissions.read');
  // Çıkış işlemi.
@@ -159,6 +167,16 @@ function Workspace({user,onLogout,onRefresh}) {
   </div></header>
   {/* Ana içerik. */}
   <main className="mx-auto max-w-6xl px-6 py-12 sm:px-10">
+   {/* Sekme çubuğu (birden çok sekme varsa). */}
+   {tabs.length>1&&<nav aria-label="Çalışma alanı bölümleri" className="mb-10 flex flex-wrap gap-2">{tabs.map(([key,label])=>
+    <button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>setView(key)}
+     className={'rounded-full px-4 py-2 text-sm font-medium '+(view===key?'bg-slate-950 text-white':'border border-stone-300 text-slate-700 hover:bg-white')}>{label}</button>)}</nav>}
+   {/* Denetim kayıtları sekmesi. */}
+   {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
+   {/* Hassas okuma kayıtları sekmesi. */}
+   {view==='access'&&<AccessLogsPage onSessionExpired={expired}/>}
+   {/* Hesap sekmesi. */}
+   {view==='account'&&<>
    {/* Bölüm etiketi. */}
    <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Hesap & erişim</p>
    {/* Kullanıcıya selam. */}
@@ -205,8 +223,10 @@ function Workspace({user,onLogout,onRefresh}) {
     {catalog&&<div className="mt-5 border-t border-stone-200 pt-5"><h3 className="text-sm font-semibold">Sistem izin kataloğu</h3>{catalog.map(x=><p key={x.code} className="mt-3 text-sm"><span className="font-medium">{x.description}</span><span className="mt-1 block break-all text-xs text-slate-500">{x.code}</span></p>)}</div>}
    {/* İzin listesi bölümü sonu. */}
    </section>
+   {/* Hesap sekmesi sonu. */}
+   </>}
    {/* Sürüm kapsamı bilgisi. */}
-   <p className="mt-8 text-sm leading-6 text-slate-500">Bu sürümde hesap ve erişim altyapısı açıktır. Sipariş, üretim, stok ve sevkiyat ekranları henüz kullanıma açılmadı.</p>
+   <p className="mt-8 text-sm leading-6 text-slate-500">Bu sürümde hesap, erişim ve denetim kaydı altyapısı açıktır. Sipariş, üretim, stok ve sevkiyat ekranları henüz kullanıma açılmadı.</p>
   {/* Ana içerik sonu. */}
   </main>
  {/* Sayfa sonu. */}
@@ -252,6 +272,7 @@ export default function App() {
  * Mimari karar: oturum durumu frontend'de saklanmaz (localStorage/belirteç yok); HttpOnly çerez sunucuda doğrulanır ve
  * sayfa her açıldığında /auth/me ile sorulur. Girişten sonra da /me çağrılarak çerezin gerçekten kabul edildiği doğrulanır.
  * Frontend yetki kararı vermez; düğmeleri izin listesine göre gizlemek yalnız kullanıcı deneyimidir, asıl denetim backend'dedir.
+ * Çalışma alanında izne göre sekmeler vardır: hesap, denetim kayıtları, hassas okumalar (features/audit).
  * Henüz router yoktur; hedef mimaride ekranlar frontend/src/features/<modül>/pages altına taşınacak ve bir router
  * (yaklaşık 109 ekran) eklenecektir. Stil Tailwind 4 ile yazılmıştır.
  */

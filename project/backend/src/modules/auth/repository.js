@@ -1,5 +1,7 @@
 // Ham SQL sorgusunun SELECT olarak satır listesi döndürmesi için.
 import { QueryTypes } from 'sequelize';
+// Denetim izi yazıcısı (çağıranın transaction'ında).
+import { appendAudit } from '../../core/audit/append.js';
 // Auth modülünün tüm DB erişimi; SQL yalnız bu katmanda bulunur.
 export function createAuthRepository(db, models) {
  // Parametreli sorgu yardımcısı: değerler :ad yer tutucularına güvenli şekilde konur, satırlar döner.
@@ -87,12 +89,17 @@ export function createAuthRepository(db, models) {
    return {roles:roles.map(x=>x.code),permissions:permissions.map(x=>x.code)};
   // access sonu.
   },
-  // Oturumu iptal eder; zaten iptalse ilk iptal zamanı korunur (tekrar çağırmak güvenli).
+  // Oturumu iptal eder; zaten iptalse dokunmaz ve null döner (tekrar çağırmak güvenli, ikinci audit üretmez).
   async revoke(hash,transaction) {
-   // revoked_at boşsa şimdi yapılır, doluysa aynen kalır.
-   await query('UPDATE system.sessions SET revoked_at=coalesce(revoked_at,now()),updated_at=now() WHERE token_hash=:hash RETURNING id',{hash},transaction);
+   // Yalnız henüz iptal edilmemiş oturum güncellenir; ilk iptal zamanı korunur.
+   const rows=await query(`UPDATE system.sessions SET revoked_at=now(),updated_at=now() WHERE token_hash=:hash AND revoked_at IS NULL
+    RETURNING id::text AS id,user_id::text AS user_id,revoked_at`,{hash},transaction);
+   // Yeni iptal edilen oturum veya null.
+   return rows[0]??null;
   // revoke sonu.
   },
+  // Denetim izine kayıt ekler (iş transaction'ında).
+  audit:(entry,transaction)=>appendAudit(transaction,entry),
   // Tüm izinlerin kod ve açıklamalarını alfabetik döndürür.
   async permissionCatalog(transaction) {
    // İzin tablosu okunur.

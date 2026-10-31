@@ -20,6 +20,10 @@ const messages={
  CSRF_REJECTED:'Site adresi doğrulanamadı. Sistem yöneticiniz bağlantı ayarlarını kontrol etmeli.',
  // Backend'de auth yapılandırılmamış.
  AUTH_NOT_CONFIGURED:'Giriş hizmeti henüz yapılandırılmadı. Sistem yöneticinize bildirin.',
+ // Liste süzgeci geçersiz (bilinmeyen alan, hatalı tarih vb.).
+ INVALID_FILTER:'Süzgeç değerlerini kontrol edin.',
+ // Kayıt bulunamadı.
+ NOT_FOUND:'Kayıt bulunamadı.',
 // Mesaj tablosu sonu.
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.

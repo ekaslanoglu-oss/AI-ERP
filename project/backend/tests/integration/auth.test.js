@@ -2,16 +2,10 @@
 import test from 'node:test';
 // Katı karşılaştırmalı doğrulama fonksiyonları.
 import assert from 'node:assert/strict';
-// Migration CLI'yi ayrı süreç olarak çalıştırmak için.
-import { spawn } from 'node:child_process';
-// file:// URL'sini dosya yoluna çevirmek için.
-import { fileURLToPath } from 'node:url';
 // Test verisine benzersiz ek üretmek için.
 import { randomUUID } from 'node:crypto';
-// Gerçek test DB bağlantısı ve sorgu operatörleri.
-import { Sequelize,Op } from 'sequelize';
-// .env dosyasını yüklemek için.
-import dotenv from 'dotenv';
+// Gerçek test DB bağlantısı.
+import { Sequelize } from 'sequelize';
 // Ortak bağlantı ayarları.
 import settings from '../../config/values.cjs';
 // Model kayıt fonksiyonu.
@@ -22,71 +16,26 @@ import { createApp } from '../../src/app.js';
 import { buildAuthRouter,bootstrapAdmin } from '../../src/modules/auth/index.js';
 // Ek test kullanıcısı için parola özetleme.
 import { hashPassword } from '../../src/modules/auth/password.js';
-// backend klasörünün yolu bulunur ve oradaki .env yüklenir.
-const backend=fileURLToPath(new URL('../../',import.meta.url));dotenv.config({path:backend+'.env'});
-// Test DB adresi.
-const url=process.env.TEST_DATABASE_URL;
-// Güvenlik kilidi: DB adı '_test' ile bitmeli, yazma izni açıkça verilmeli, üretim ortamı olmamalı.
-if(!url||!decodeURIComponent(new URL(url).pathname).endsWith('_test')||process.env.ALLOW_TEST_DB_WRITES!=='1'||process.env.NODE_ENV==='production')
- // Koşullar sağlanmazsa test hiç başlamaz.
- throw new Error('Ayrı *_test DB ve ALLOW_TEST_DB_WRITES=1 gerekli.');
-// Test DB'si uygulama veya migration DB'siyle aynıysa test yasak.
-if(url===process.env.DATABASE_URL||url===process.env.MIGRATION_DATABASE_URL)throw new Error('Uygulama DB üzerinde test yasak.');
-// Test DB'sine migration'ları uygular.
-function migrate(){
- // CLI bitince çözülen Promise.
- return new Promise((resolve,reject)=>{
-  // sequelize-cli db:migrate ayrı süreçte, backend klasöründe çalıştırılır.
-  const child=spawn(process.execPath,['node_modules/sequelize-cli/lib/sequelize','db:migrate'],{cwd:backend,
-   // Test modu; uygulama/migration adresleri boşaltılır ki yanlışlıkla gerçek DB'ye gidilmesin. Çıktı gizlenir.
-   env:{...process.env,NODE_ENV:'test',DATABASE_URL:'',MIGRATION_DATABASE_URL:''},stdio:'ignore'});
-  // Süreç başlatılamazsa veya hata koduyla biterse test başarısız.
-  child.on('error',reject);child.on('close',code=>code===0?resolve():reject(new Error('Test migration başarısız.')));
- // Promise sonu.
- });
-// migrate sonu.
-}
+// Test DB adresi (güvenlik kilidi yardımcıda), sıfırlama ve migration yardımcısı.
+import { url,resetTestDatabase } from './test-db.js';
 // Ana test: altı kimlik doğrulama özelliği, gerçek SQL ve HTTP ile.
 test('Six authentication features: SQL and HTTP integration',async t=>{
- // Önce şema güncellenir.
- await migrate();
+ // Test DB'si sıfırlanır ve migration'lar baştan uygulanır (denetim izi satır silmeye izin vermez).
+ await resetTestDatabase();
  // Tek bağlantılı havuzla test DB'sine bağlanılır.
  const db=new Sequelize(url,{...settings.connectionOptions(process.env.DB_SSL==='true'),pool:{max:1,min:0}});
  // Modeller kaydedilir; sunucu değişkeni sonra atanır.
  const models=initModels(db);let server;
  // Benzersiz ek, yönetici e-postası ve test parolası.
  const suffix=randomUUID().slice(0,8),email='admin-'+suffix+'@example.test',password='Integration-test-password-2026!';
- // Temizlik için oluşturulan kayıtların ID'leri tutulur.
- const createdUsers=[];const createdRoles=[];const createdPermissions=[];
- // Test sonunda: sunucu kapatılır ve oluşturulan kayıtlar FK sırasına göre silinir.
+ // Test sonunda sunucu ve bağlantı kapatılır. Kayıtlar silinmez: kullanıcılar audit'e FK ile bağlıdır,
+ // temiz durum bir sonraki çalıştırmanın başında resetTestDatabase ile sağlanır.
  t.after(async()=>{
   // Sunucu açıksa kapatılır.
   if(server) await new Promise(resolve=>{server.close(resolve);server.closeIdleConnections();});
-  // Silme hatası olsa da bağlantı kapatılır.
-  try {
-  // Kullanıcılar varsa önce onların oturumları ve rol atamaları silinir.
-  if(createdUsers.length){
-   // Oturumlar.
-   await models.Session.destroy({where:{user_id:{[Op.in]:createdUsers}}});
-   // Rol atamaları.
-   await models.UserRole.destroy({where:{user_id:{[Op.in]:createdUsers}}});
-  // Kullanıcı bağımlılıkları sonu.
-  }
-  // Roller varsa önce rol-izin bağları, sonra roller silinir.
-  if(createdRoles.length){
-   // Rol-izin bağları.
-   await models.RolePermission.destroy({where:{role_id:{[Op.in]:createdRoles}}});
-   // Roller.
-   await models.Role.destroy({where:{id:{[Op.in]:createdRoles}}});
-  // Rol temizliği sonu.
-  }
-  // İzinler silinir.
-  if(createdPermissions.length)await models.Permission.destroy({where:{id:{[Op.in]:createdPermissions}}});
-  // En son kullanıcılar silinir.
-  if(createdUsers.length)await models.User.destroy({where:{id:{[Op.in]:createdUsers}}});
   // DB bağlantısı kapatılır.
-  } finally {await db.close();}
- // Temizlik sonu.
+  await db.close();
+ // Kapanış sonu.
  });
  // Test yalnız boş kullanıcı tablosunda çalışır (gerçek veriye dokunmamak için).
  assert.equal(await models.User.count(),0,'Yalnız boş test kullanıcı tabloları kullanılabilir.');
@@ -98,14 +47,8 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
  let admin;
  // Alt test: ilk yönetici hesap/rol/izni tek seferde oluşturur; ikinci çağrı reddedilir.
  await t.test('First admin creates account, role and permission atomically; second call refused',async()=>{
-  // Yönetici oluşturulur ve temizlik listesine eklenir.
+  // Yönetici oluşturulur.
   admin=await bootstrapAdmin(db,models,{email,fullName:'Test yönetici',password});
-  // Kullanıcı ID'si kaydedilir.
-  createdUsers.push(admin.id);
-  // Oluşan roller kaydedilir.
-  createdRoles.push(...(await models.Role.findAll()).map(x=>x.id));
-  // Oluşan izinler kaydedilir.
-  createdPermissions.push(...(await models.Permission.findAll()).map(x=>x.id));
   // İkinci kurulum 'zaten var' hatasıyla reddedilmeli.
   await assert.rejects(bootstrapAdmin(db,models,{email:'another@example.test',fullName:'Another',password}),/zaten var/);
   // Yalnız bir kullanıcı olmalı.
@@ -157,8 +100,8 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
   const me=await request('/me',{cookie:adminCookie});
   // 200 ve doğru e-posta dönmeli.
   assert.equal(me.res.status,200);assert.equal(me.data.user.email,email);
-  // Yöneticinin izinleri beklenen tek izin olmalı.
-  assert.deepEqual(me.data.user.permissions,['system.permissions.read']);
+  // Yöneticinin izinleri ilk kurulumda verilen üç izin olmalı (alfabetik).
+  assert.deepEqual(me.data.user.permissions,['audit.access-logs.read','audit.audit-logs.read','system.permissions.read']);
   // DB'deki oturum satırı (özet dahil) okunur.
   const row=await models.Session.unscoped().findOne({where:{user_id:admin.id}});
   // DB'de 64 karakterlik özet olmalı ve çerezdeki ham belirteçle aynı olmamalı.
@@ -203,8 +146,10 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
   assert.equal((await request('/permissions')).res.status,401);
   // Yönetici çereziyle 200.
   assert.equal((await request('/permissions',{cookie:adminCookie})).res.status,200);
-  // Rol-izin bağı bulunur ve ID'leri saklanır.
-  const link=await models.RolePermission.findOne();const roleId=link.role_id,permissionId=link.permission_id;
+  // İzin kataloğu izninin rol bağı bulunur ve ID'leri saklanır.
+  const catalog=await models.Permission.findOne({where:{code:'system.permissions.read'}});
+  // Bağ okunur.
+  const link=await models.RolePermission.findOne({where:{permission_id:catalog.id}});const roleId=link.role_id,permissionId=link.permission_id;
   // Bağ silinir.
   await link.destroy();
   // Artık 403 olmalı (aynı oturumda bile).
@@ -215,8 +160,6 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
   assert.equal((await request('/permissions',{cookie:adminCookie})).res.status,200);
   // Rolü olmayan operatör kullanıcı oluşturulur.
   const user=await models.User.create({email:'operator-'+suffix+'@example.test',full_name:'Operatör',password_hash:await hashPassword(password)});
-  // Temizlik listesine eklenir.
-  createdUsers.push(user.id);
   // Operatör giriş yapar.
   const login=await request('/login',{method:'POST',body:{email:user.email,password}});
   // İzni olmadığı için 403.
@@ -288,5 +231,6 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
  * çerezli giriş ve /me ile oturum geri yükleme, başarısız girişlerde tek tip yanıt, CSRF reddi, güncel atamalara dayalı izin
  * denetimi, izin sürümü/kesin bitiş/boşta kalma ile oturum sonlanması, oturum yenileme ve çıkış, DB tabanlı hız sınırı.
  * Güvenlik kilidi: yalnız adı _test ile biten, uygulama DB'sinden farklı, ALLOW_TEST_DB_WRITES=1 verilmiş DB'de çalışır;
- * boş tablo şartı vardır ve oluşturduğu kayıtları sonunda FK sırasına göre siler. Asla üretim DB'sine karşı çalıştırılmaz.
+ * başlangıçta test DB'si sıfırlanır (tests/integration/test-db.js) ve boş tablo şartı denetlenir. Kayıtlar sonda silinmez:
+ * denetim izi salt-eklemedir ve kullanıcılara bağlıdır. Asla üretim DB'sine karşı çalıştırılmaz.
  */

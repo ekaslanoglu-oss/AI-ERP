@@ -31,7 +31,7 @@ export function createAuthController(service,{production,crossSite}) {
   // POST /login: giriş yapar ve oturum çerezini yazar.
   login:asyncHandler(async(req,res)=>{
    // Gövde, istemci IP'si ve (varsa) eski belirteçle giriş denenir; eski oturum iptal edilir.
-   const result=await service.login(req.body,req.ip,readToken(req,name));
+   const result=await service.login(req.body,req.ip,readToken(req,name),req.requestId);
    // Yeni belirteç 8 saat geçerli çereze yazılır.
    res.cookie(name,result.token,{...options,maxAge:8*60*60*1000});
    // Belirteç gövdede dönmez; yalnız kullanıcı bilgisi.
@@ -41,7 +41,7 @@ export function createAuthController(service,{production,crossSite}) {
   // POST /logout: oturumu iptal eder ve çerezi siler.
   logout:asyncHandler(async(req,res)=>{
    // Çerezdeki belirtecin oturumu DB'de iptal edilir.
-   await service.logout(readToken(req,name));
+   await service.logout(readToken(req,name),req.requestId);
    // Çerez silinir; 204 İçerik Yok döner.
    res.clearCookie(name,options); res.status(204).end();
   // logout sonu.

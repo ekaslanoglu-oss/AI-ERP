@@ -1,9 +1,23 @@
+// İstek kimliği verilmezse komut için benzersiz kimlik üretmek.
+import { randomUUID } from 'node:crypto';
 // Parolayı scrypt ile özetleyen fonksiyon.
 import { hashPassword } from './password.js';
 // E-postayı doğrulayıp normalleştiren fonksiyon.
 import { emailValue } from './schemas.js';
+// Denetim izi yazıcısı (kurulum transaction'ında).
+import { appendAudit } from '../../core/audit/append.js';
+// İlk yönetici rolüne verilen izinler. Denetim okuma izinleri geçicidir; rol matrisi (Q13) kesinleşince gözden geçirilir.
+export const ADMIN_PERMISSIONS=Object.freeze([
+ // Yetki kataloğunu görme.
+ ['system.permissions.read','Yetki kataloğunu görüntüleme'],
+ // Değişiklik denetim izini görme.
+ ['audit.audit-logs.read','Denetim kayıtlarını görüntüleme'],
+ // Hassas okuma izini görme.
+ ['audit.access-logs.read','Hassas okuma kayıtlarını görüntüleme'],
+// İzin listesi sonu.
+]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.
-export async function bootstrapAdmin(db,models,{email,fullName,password}) {
+export async function bootstrapAdmin(db,models,{email,fullName,password},{requestId='cli:'+randomUUID()}={}) {
  // E-posta doğrulanır, kırpılır, küçük harfe çevrilir.
  email=emailValue(email);
  // Ad soyad metin olmalı, boş olmamalı, en çok 120 karakter.
@@ -12,22 +26,40 @@ export async function bootstrapAdmin(db,models,{email,fullName,password}) {
  const passwordHash=await hashPassword(password);
  // Tüm kayıtlar tek transaction'da: biri başarısızsa hiçbiri yazılmaz.
  return db.transaction(async transaction=>{
+  // Kurulum adımlarının ortak audit alanları: sistem aktörü, komut kimliği, neden.
+  const audit=entry=>appendAudit(transaction,{actorKind:'system',requestId,reason:'İlk yönetici kurulumu',...entry});
   // Sabit anahtarlı DB kilidi: iki kurulum aynı anda çalışırsa ikincisi bekler.
   await db.query("SELECT pg_advisory_xact_lock(741930021)",{transaction});
   // Kilit alındıktan sonra kontrol: herhangi bir kullanıcı varsa kurulum reddedilir.
   if(await models.User.count({transaction})) throw new Error('İlk kullanıcı zaten var; ilk yönetici kurulumu tekrar çalıştırılamaz.');
   // Yönetici kullanıcı kaydı oluşturulur.
   const user=await models.User.create({email,full_name:fullName.trim(),password_hash:passwordHash},{transaction});
+  // Kullanıcı oluşturma yazılır; parola özeti yazılmaz.
+  await audit({action:'auth.user.created',entityType:'system.users',entityId:user.id,after:{email:user.email,full_name:user.full_name,active:user.active}});
   // system_admin rolü yoksa oluşturulur, varsa mevcut olan alınır.
-  const [role]=await models.Role.findOrCreate({where:{code:'system_admin'},defaults:{name:'Sistem yöneticisi',active:true},transaction});
+  const [role,roleCreated]=await models.Role.findOrCreate({where:{code:'system_admin'},defaults:{name:'Sistem yöneticisi',active:true},transaction});
   // Rol pasifse yönetici işe yaramaz; kurulum iptal edilir (transaction geri alınır).
   if(!role.active) throw new Error('Mevcut yönetici rolü pasif; kurulum iptal edildi.');
-  // Yetki kataloğunu görme izni yoksa oluşturulur.
-  const [permission]=await models.Permission.findOrCreate({where:{code:'system.permissions.read'},defaults:{description:'Yetki kataloğunu görüntüleme'},transaction});
-  // İzin role bağlanır (zaten bağlıysa tekrar eklenmez).
-  await models.RolePermission.findOrCreate({where:{role_id:role.id,permission_id:permission.id},transaction});
+  // Yeni oluşturulan rol yazılır.
+  if(roleCreated) await audit({action:'system.role.created',entityType:'system.roles',entityId:role.id,after:{code:role.code,name:role.name,active:role.active}});
+  // Her izin için: yoksa oluşturulur, role bağlanır, yeni olanlar yazılır.
+  for(const [code,description] of ADMIN_PERMISSIONS) {
+   // İzin yoksa oluşturulur.
+   const [permission,permissionCreated]=await models.Permission.findOrCreate({where:{code},defaults:{description},transaction});
+   // Yeni izin yazılır.
+   if(permissionCreated) await audit({action:'system.permission.created',entityType:'system.permissions',entityId:permission.id,after:{code,description}});
+   // İzin role bağlanır (zaten bağlıysa tekrar eklenmez).
+   const [link,linkCreated]=await models.RolePermission.findOrCreate({where:{role_id:role.id,permission_id:permission.id},transaction});
+   // Yeni bağ yazılır.
+   if(linkCreated) await audit({action:'system.role-permission.granted',entityType:'system.role_permissions',entityId:link.id,
+    // Rol, izin ve izin kodu.
+    after:{role_id:role.id,permission_id:permission.id,permission_code:code}});
+  // İzin döngüsü sonu.
+  }
   // Rol kullanıcıya atanır.
-  await models.UserRole.create({user_id:user.id,role_id:role.id},{transaction});
+  const assignment=await models.UserRole.create({user_id:user.id,role_id:role.id},{transaction});
+  // Rol ataması yazılır.
+  await audit({action:'system.user-role.assigned',entityType:'system.user_roles',entityId:assignment.id,after:{user_id:user.id,role_id:role.id,role_code:role.code}});
   // Yalnız ID ve e-posta döner (parola özeti dönmez).
   return {id:user.id,email:user.email};
  // Transaction sonu.
@@ -39,8 +71,9 @@ export async function bootstrapAdmin(db,models,{email,fullName,password}) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: auth modülü / servis — ilk kurulum iş kuralı.
- * Boş sisteme ilk yöneticiyi kurar: kullanıcı + system_admin rolü + system.permissions.read izni + bağlar, hepsi tek
- * transaction'da (biri başarısızsa hiçbiri yazılmaz).
+ * Boş sisteme ilk yöneticiyi kurar: kullanıcı + system_admin rolü + ADMIN_PERMISSIONS izinleri + bağlar, hepsi tek
+ * transaction'da (biri başarısızsa hiçbiri yazılmaz). Her adım aynı transaction'da core.audit_logs'a 'system' aktörüyle
+ * ve 'cli:<uuid>' istek kimliğiyle yazılır; parola özeti audit'e girmez.
  * Eşzamanlılık: sabit anahtarlı pg_advisory_xact_lock ile iki kurulum aynı anda çalışamaz; kilitten sonra kullanıcı sayısı
  * kontrol edilir, böylece "iki ilk yönetici" yarış durumu oluşmaz.
  * Yalnız scripts/create-admin.js tarafından çağrılır; HTTP üzerinden erişilemez (uzaktan yönetici oluşturma yolu yok).

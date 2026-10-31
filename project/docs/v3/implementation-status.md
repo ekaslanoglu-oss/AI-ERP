@@ -1,3 +1,7 @@
+# 30 Ekim 2026 — Adım 03
+
+Audit modülü uygulandı: `core.audit_logs` ve `core.access_logs` (salt-ekleme, DB trigger), iş transaction'ında yazan `appendAudit`/`appendAccess`, okuma API'si (`/api/v1/audit/*`) ve frontend "Denetim kayıtları" / "Hassas okumalar" sekmeleri. İlk yönetici kurulumu, giriş ve çıkış audit'e yazılıyor. Testler gerçek PostgreSQL'de (Neon test branch) çalıştırıldı. Kapsam ve sınırlar: [Adım 03](../implementation/003-audit.md).
+
 # 29 Ekim 2026 — Adım 02
 
 7 model ve 2 migration uygulandı. İlk yönetici, giriş/çıkış, sunucu oturumu, izin denetimi ve React giriş/hesap ekranı eklendi. Canlı DB/deploy değiştirilmedi. Güncel kapsam: [Adım 02](../implementation/002-auth-six-features.md). Aşağıdaki kayıtlar tarihsel durumdur.

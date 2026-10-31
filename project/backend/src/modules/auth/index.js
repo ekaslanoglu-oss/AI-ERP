@@ -1,5 +1,7 @@
 // Auth HTTP route'larını kuran fonksiyon.
 import { createAuthRouter } from './routes.js';
+// Oturum doğrulama ara katmanını üreten controller.
+import { createAuthController } from './controller.js';
 // DB erişim katmanını kuran fonksiyon.
 import { createAuthRepository } from './repository.js';
 // İş kurallarını içeren servis katmanını kuran fonksiyon.
@@ -14,6 +16,14 @@ export function buildAuthRouter({db,models,secret,origins,production=false,cross
  return createAuthRouter(createAuthService(createAuthRepository(db,models),secret),{origins,production,crossSite});
 // buildAuthRouter sonu.
 }
+// Diğer modüllerin route'ları için oturum doğrulama ara katmanı (req.auth'u doldurur; geçersizse 401).
+export function buildAuthenticator({db,models,secret,production=false}) {
+ // Auth route'larıyla aynı servis ve çerez adı kuralı kullanılır.
+ return createAuthController(createAuthService(createAuthRepository(db,models),secret),{production}).authenticate;
+// buildAuthenticator sonu.
+}
+// Diğer modüllerin route'ları için CSRF ara katmanı.
+export { requestGuard } from './routes.js';
 // İlk yönetici kurulumu (scripts/create-admin.js kullanır).
 export { bootstrapAdmin } from './bootstrap.js';
 
@@ -25,5 +35,6 @@ export { bootstrapAdmin } from './bootstrap.js';
  * (repository, service) doğrudan import etmez; yalnız burada dışa açılanları kullanır.
  * buildAuthRouter katmanları birbirine bağlar (bağımlılık enjeksiyonu): repository(db, models) → service(repository, secret)
  * → router(service, origins). Bu sayede testler her katmanı ayrı ayrı veya sahte bağımlılıklarla kurabilir.
- * requirePermission diğer modüllerin route'larında izin denetimi için kullanılacak ortak araçtır.
+ * requirePermission, buildAuthenticator ve requestGuard diğer modüllerin route'larında izin, oturum ve CSRF denetimi için
+ * kullanılan ortak araçlardır; böylece her modül auth kurallarını kopyalamadan aynı denetimi uygular.
  */

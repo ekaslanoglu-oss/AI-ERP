@@ -7,7 +7,7 @@
       "table": "core.audit_logs",
       "phase": "V1",
       "actions": [],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "audit",
@@ -15,7 +15,7 @@
       "table": "core.access_logs",
       "phase": "V1",
       "actions": [],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     }
   ],
   "endpoints": [
@@ -26,7 +26,7 @@
       "module": "audit",
       "resource": "audit-logs",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -35,7 +35,7 @@
       "module": "audit",
       "resource": "audit-logs",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -44,7 +44,7 @@
       "module": "audit",
       "resource": "access-logs",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -53,7 +53,7 @@
       "module": "audit",
       "resource": "access-logs",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     }
   ],
   "permissions": [

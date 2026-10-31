@@ -1,11 +1,20 @@
 # Değişiklik ve hassas okuma izi
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Durum: UYGULANDI (30 Ekim 2026, Adım 03). Ayrıntı: `docs/implementation/003-audit.md`.
 
-Schema: `core`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
+Schema: `core`. Faz: `V1`. Tablolar: `core.audit_logs`, `core.access_logs` (migration `20261030000100-create-core-audit.js`).
 
-Kaynaklar: `audit-logs`, `access-logs`.
+## Yazma (diğer modüller)
+Veri değiştiren her işlem, kendi transaction'ında `appendAudit(transaction, {...})` çağırır (`index.js` üzerinden). Hassas okuma için `appendAccess`. Transaction'sız çağrı reddedilir; parola/belirteç/özet/PIN/OTP alanları `[MASKED]` yazılır; geçersiz veya 64 KB üstü veri işi de durdurur.
 
-İş kuralları için docs/v3/module-guide.md; eylem/izinler için contract.json; tablo alan ve FK için docs/v3/catalogs/tables.json; ekranlar için docs/v3/catalogs/screens.json.
+## Okuma (HTTP)
+| Yöntem ve adres | İzin |
+|---|---|
+| GET /api/v1/audit/audit-logs | audit.audit-logs.read |
+| GET /api/v1/audit/audit-logs/:id | audit.audit-logs.read |
+| GET /api/v1/audit/access-logs | audit.access-logs.read |
+| GET /api/v1/audit/access-logs/:id | audit.access-logs.read |
 
-Diğer modüle yalnız index.js servis kapısından eriş. Çapraz transaction workflow tarafından yönetilir. Model erişimi yalnız sahibi repository'de. İzin kontrolü bitmeden route mount edilmez. Tamamlanma: gerçek model+migration+service+API+ekran+yetki+audit/outbox+bağımlı etkiler+kabul testi.
+Değiştiren/silen uç yoktur (404). Tablolar DB trigger'ıyla salt-eklemedir (UPDATE/DELETE/TRUNCATE → 42501).
+
+`subscribers.js` ve `events.js` taslak/katalogdur; outbox uygulanınca bağlanacak.

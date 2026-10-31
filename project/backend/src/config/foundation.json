@@ -1,5 +1,5 @@
 {
-  "migration": "20261029000200-create-auth-sessions.js",
+  "migration": "20261030000100-create-core-audit.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -7,6 +7,8 @@
     "system.user_roles",
     "system.role_permissions",
     "system.sessions",
-    "system.login_attempts"
+    "system.login_attempts",
+    "core.audit_logs",
+    "core.access_logs"
   ]
 }

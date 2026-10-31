@@ -1,7 +1,9 @@
+// Ortak HTTP hata sınıfı; app.js hata işleyicisi bunu tanır.
+import { HttpError } from '../../core/http-error.js';
 // Auth modülünün HTTP durum kodu ve makine okunur hata kodu taşıyan hata sınıfı.
-export class AuthError extends Error {
+export class AuthError extends HttpError {
  // status: HTTP kodu (401, 403, 429...), code: istemciye dönen hata kodu (ör. INVALID_CREDENTIALS).
- constructor(status, code) { super(code); this.name='AuthError'; this.status=status; this.code=code; }
+ constructor(status, code) { super(status, code); this.name='AuthError'; }
 // AuthError sonu.
 }
 

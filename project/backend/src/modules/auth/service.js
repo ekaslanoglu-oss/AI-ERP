@@ -14,8 +14,8 @@ export function createAuthService(repository,secret) {
  const subjectHash=value=>createHmac('sha256',secret).update(value).digest('hex');
  // Servis fonksiyonları.
  return {
-  // Giriş: hız sınırı, parola doğrulama, oturum oluşturma.
-  async login(body,ip,oldToken) {
+  // Giriş: hız sınırı, parola doğrulama, oturum oluşturma ve denetim izi.
+  async login(body,ip,oldToken,requestId) {
    // Gövde doğrulanır.
    const {email,password}=loginInput(body);
    // Hesap ve IP için ayrı önekli özetler.
@@ -39,9 +39,17 @@ export function createAuthService(repository,secret) {
     // 32 baytlık rastgele yeni belirteç (64 onaltılık karakter).
     const token=randomBytes(32).toString('hex');
     // Tarayıcıda eski oturum çerezi varsa o oturum iptal edilir (oturum sabitleme koruması).
-    if(oldToken) await repository.revoke(tokenHash(oldToken),transaction);
+    const replaced=oldToken?await repository.revoke(tokenHash(oldToken),transaction):null;
+    // Gerçekten iptal edilen eski oturum denetim izine yazılır.
+    if(replaced) await repository.audit({action:'auth.session.revoked',entityType:'system.sessions',entityId:replaced.id,actorId:user.id,
+     // İstek kimliği, neden ve iptal zamanı.
+     requestId,reason:'Yeni giriş eski oturumu kapattı',after:{user_id:replaced.user_id,revoked_at:replaced.revoked_at}},transaction);
     // Yeni oturum belirteç özetiyle kaydedilir.
-    await repository.createSession(user,tokenHash(token),transaction);
+    const session=await repository.createSession(user,tokenHash(token),transaction);
+    // Başarılı giriş denetim izine yazılır; belirteç ve özeti yazılmaz.
+    await repository.audit({action:'auth.session.created',entityType:'system.sessions',entityId:session.id,actorId:user.id,requestId,
+     // Oturumun sahibi, bitiş zamanı ve izin sürümü.
+     after:{user_id:String(user.id),expires_at:session.expires_at,permission_version:session.permission_version}},transaction);
     // Başarılı sonuç kaydedilir.
     await repository.recordOutcome(subject,address,'success',transaction);
     // Kullanıcının rolleri ve izinleri okunur.
@@ -73,9 +81,19 @@ export function createAuthService(repository,secret) {
   // authenticate sonu.
   },
   // Çıkış: belirteç geçerli biçimdeyse oturumu iptal eder; değilse sessizce bir şey yapmaz.
-  async logout(token) {
-   // İptal kendi transaction'ında yapılır.
-   if(token && /^[a-f0-9]{64}$/.test(token)) await repository.transaction(t=>repository.revoke(tokenHash(token),t));
+  async logout(token,requestId) {
+   // Biçimi geçersiz belirteçte DB'ye gidilmez.
+   if(!token || !/^[a-f0-9]{64}$/.test(token)) return;
+   // İptal ve denetim izi aynı transaction'da.
+   await repository.transaction(async transaction=>{
+    // Oturum iptal edilir; zaten iptalse null döner.
+    const revoked=await repository.revoke(tokenHash(token),transaction);
+    // Yalnız yeni iptal edilen oturum yazılır (tekrar çıkış ikinci kayıt üretmez).
+    if(revoked) await repository.audit({action:'auth.session.revoked',entityType:'system.sessions',entityId:revoked.id,actorId:revoked.user_id,
+     // İstek kimliği, neden ve iptal zamanı.
+     requestId,reason:'Çıkış',after:{user_id:revoked.user_id,revoked_at:revoked.revoked_at}},transaction);
+   // Transaction sonu.
+   });
   // logout sonu.
   },
   // Tüm izin kataloğunu okur.
@@ -92,6 +110,8 @@ export function createAuthService(repository,secret) {
  * Mimari kural: "iş kuralı service/workflow". Giriş, oturum doğrulama, çıkış ve izin kataloğu kuralları buradadır.
  * Giriş akışı: girdi doğrula → hız sınırı hakkı ayır → transaction içinde kullanıcıyı kilitle → parolayı sabit sürede doğrula
  * → etkin/kilitli kontrolü → eski oturumu iptal et (oturum sabitleme koruması) → yeni oturum oluştur → sonucu kaydet → izinleri oku.
+ * Başarılı giriş ve çıkış, oturum değişikliğiyle aynı transaction'da core.audit_logs'a yazılır (belirteç/özet yazılmaz).
+ * Başarısız denemeler audit'e yazılmaz; e-posta düz metin kayda girmesin diye yalnız login_attempts'te özetlenir.
  * Başarısız girişin tüm nedenleri tek tip 401 INVALID_CREDENTIALS döner (hesap var mı bilgisi sızmaz). Başarısız sonuç
  * kaydı transaction içinde kalsın diye hata transaction dışında fırlatılır.
  * Belirteç kriptografik rastgele 32 bayttır; DB'ye yalnız SHA-256 özeti gider. E-posta/IP kayıtları HMAC ile anonimleşir.
