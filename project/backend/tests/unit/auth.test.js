@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 // Parola özetleme ve doğrulama.
 import { hashPassword,verifyPassword } from '../../src/modules/auth/password.js';
-// Çerez ayarları ve çerezden belirteç okuma.
-import { cookieOptions,readToken } from '../../src/modules/auth/controller.js';
+// Çerez ayarları, çerezden belirteç okuma ve geçici proxy ölçümü.
+import { cookieOptions,readToken,proxyHopReport } from '../../src/modules/auth/controller.js';
 // İzin denetimi ara katmanı.
 import { requirePermission } from '../../src/modules/auth/policies.js';
 // Giriş gövdesi doğrulama.
@@ -61,6 +61,18 @@ test('Policy denies anonymous/missing permission and does not bypass administrat
  let error='not-called';
  // İzni olan kullanıcıda next hatasız (undefined ile) çağrılmalı.
  requirePermission('system.permissions.read')({auth:{permissions:['system.permissions.read']}},{},e=>{error=e;});assert.equal(error,undefined);
+// Test sonu.
+});
+// Test: geçici proxy ölçümü Express'in güven sayısı kuralını izler.
+test('Proxy hop report follows Express trust-count selection',()=>{
+ // İstemci → Netlify → Render zinciri: XFF 'istemci, netlify', soket Render proxy'si.
+ const headers={'x-forwarded-for':'203.0.113.7, 198.51.100.2','x-nf-client-connection-ip':'203.0.113.7'};
+ // Sahte istek.
+ const report=proxyHopReport({ip:'10.0.0.1',socket:{remoteAddress:'10.0.0.1'},get:name=>headers[name.toLowerCase()]});
+ // 0 → soket, 1 → son proxy, 2 → istemci, fazlası en soldaki adreste kalır.
+ assert.deepEqual(report.by_hops,{0:'10.0.0.1',1:'198.51.100.2',2:'203.0.113.7',3:'203.0.113.7',4:'203.0.113.7',5:'203.0.113.7'});
+ // Zincir uzunluğu ve Netlify başlığı.
+ assert.equal(report.forwarded_count,2);assert.equal(report.nf_client_connection_ip,'203.0.113.7');
 // Test sonu.
 });
 // Test: giriş gövdesi fazla alanları (ör. role) reddeder ve e-postayı normalleştirir.

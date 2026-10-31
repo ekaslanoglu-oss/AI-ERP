@@ -44,6 +44,8 @@ export function createAuthRouter(service,config) {
  router.get('/me',controller.authenticate,controller.me);
  // İzin kataloğu; oturum + system.permissions.read izni gerekir.
  router.get('/permissions',controller.authenticate,requirePermission('system.permissions.read'),controller.permissions);
+ // GEÇİCİ: TRUST_PROXY_HOPS ölçümü; oturum + system.permissions.read gerekir. Karar sonrası kaldırılacak.
+ router.get('/network-debug',controller.authenticate,requirePermission('system.permissions.read'),controller.networkDebug);
  // Hazır route grubu döner.
  return router;
 // createAuthRouter sonu.

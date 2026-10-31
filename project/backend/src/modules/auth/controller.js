@@ -20,6 +20,20 @@ export function readToken(req,name) {
  return /^[a-f0-9]{64}$/.test(token)?token:null;
 // readToken sonu.
 }
+// GEÇİCİ (TRUST_PROXY_HOPS ölçümü): her güven sayısı (0–5) için Express'in seçeceği istemci IP'sini hesaplar.
+export function proxyHopReport(req) {
+ // X-Forwarded-For girdileri (soldan sağa: ilk istemci → son proxy).
+ const forwarded=(req.get('X-Forwarded-For')||'').split(',').map(x=>x.trim()).filter(Boolean);
+ // Express sırası: önce soket adresi, sonra zincir sağdan sola; N güvenilen adım sonrası adres seçilir.
+ const chain=[req.socket?.remoteAddress||null,...forwarded.slice().reverse()];
+ // 0–5 için seçilecek adres (zincir kısaysa en soldaki).
+ const byHops=Object.fromEntries([0,1,2,3,4,5].map(n=>[n,chain[Math.min(n,chain.length-1)]]));
+ // Ölçüm sonucu; hiçbir yere yazılmaz.
+ return {current_ip:req.ip,forwarded_count:forwarded.length,by_hops:byHops,
+  // Netlify'ın istemci IP başlığı gelip gelmediği ve değeri.
+  nf_client_connection_ip:req.get('x-nf-client-connection-ip')||null,x_real_ip:req.get('X-Real-IP')||null};
+// proxyHopReport sonu.
+}
 // HTTP isteklerini servis çağrılarına çeviren controller fonksiyonlarını üretir.
 export function createAuthController(service,{production,crossSite}) {
  // Üretimde __Host- önekli çerez (Secure, Domain'siz, path=/ zorunlu); geliştirmede düz ad.
@@ -56,6 +70,8 @@ export function createAuthController(service,{production,crossSite}) {
   me:(req,res)=>res.json({user:presentUser(req.auth)}),
   // GET /permissions: tüm izin kataloğunu döndürür.
   permissions:asyncHandler(async(_req,res)=>res.json({permissions:await service.permissionCatalog()})),
+  // GEÇİCİ GET /network-debug: proxy zinciri ölçümü (TRUST_PROXY_HOPS kararı sonrası kaldırılacak).
+  networkDebug:(req,res)=>res.json(proxyHopReport(req)),
  // Controller nesnesi sonu.
  };
 // createAuthController sonu.
