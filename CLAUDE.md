@@ -5,10 +5,19 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır, uygulama başlangıçta. Gerçekten çalışan: auth (giriş/çıkış/oturum/izin), 7 kimlik tablosu, 2 migration, React giriş ve hesap ekranı. Diğer modüller, modeller (`*.model.js`), workflow'lar, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/`.
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (canlıda, 4 migration):
+- `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
+- `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
+- `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17).
+- Çekirdek: `core/idempotency/execute.js` (Idempotency-Key, `core.idempotency_records`), `core/proxy-signature.js` (imzalı Netlify proxy), `core/http-error.js`.
+- Frontend: giriş, hesap, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar sekmeleri (router yok).
+
+Diğer modüller, modeller (`*.model.js`), workflow'lar, outbox, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–005).
+
+Canlı ortam: frontend Netlify (`admasol-erp.netlify.app`), backend Render, DB Neon. Tarayıcı yalnız Netlify'a istek atar; `/api/*` imzalı proxy ile Render'a gider, doğrudan Render erişimi 403. Canlıya alma sırası: önce Neon migration, sonra push.
 
 ## Yapı
-- `project/backend` — Express 4 + Sequelize 6 + PostgreSQL, ESM. Akış: routes → controller → service → repository. Örnek alınacak gerçek modül: `src/modules/auth/`.
+- `project/backend` — Express 4 + Sequelize 6 + PostgreSQL, ESM. Akış: routes → controller → service → repository. Örnek alınacak gerçek modül: komut/idempotency/audit için `src/modules/users/`, salt okuma için `src/modules/audit/`.
 - `project/frontend` — React 19 + Vite 7 + Tailwind 4.
 - `project/edge-gateway`, `project/packages`, `project/infra` — taslak.
 - `project/docs/v3` — hedef mimari. Önce `architecture.md`, `data-model.md`, `findings.md` (B01–B24 bulguları ve kabul kriterleri), `decisions.md`, `open-questions.md` (Q01–Q13).
@@ -17,8 +26,8 @@ Mimari v3 belgede hazır, uygulama başlangıçta. Gerçekten çalışan: auth (
 
 ## Komutlar
 Backend (`project/backend`):
-- `npm test` — birim/HTTP testleri
-- `npm run test:integration` — SQL testleri; ayrı `*_test` DB gerekir: `TEST_DATABASE_URL`, `NODE_ENV=test`, `ALLOW_TEST_DB_WRITES=1`. Asla üretim DB'sine karşı çalıştırma.
+- `npm test` — birim/HTTP testleri. Yerel `.env` `NODE_ENV=production` içeriyorsa `NODE_ENV=test` ile çalıştır.
+- `npm run test:integration` — SQL testleri; ayrı `*_test` DB gerekir (Neon `test` branch'i, `neondb_test`): `TEST_DATABASE_URL`, `NODE_ENV=test`, `ALLOW_TEST_DB_WRITES=1`, `DB_SSL=true`. Her test dosyası başta test DB'sini sıfırlar. Asla üretim DB'sine karşı çalıştırma.
 - `npm run models:check`
 - `npm run db:migrate:status` / `npm run db:migrate` — hedef DB'yi değiştirir, çalıştırmadan önce sor.
 - `npm run admin:create` — etkileşimli, terminalde kullanıcı çalıştırır.
@@ -30,6 +39,9 @@ Frontend (`project/frontend`): `npm run dev`, `npm run build`.
 - Her yeni migration'da `project/backend/src/config/foundation.json` güncellenir: `migration` alanı en son migration dosyasının adı, `tables` listesi yeni tabloları içerir. Güncellenmezse `/api/v1/health/ready` eksik migration'ı fark etmez.
 - Belirsiz iş kuralı `open-questions.md`'de açıksa uydurma; varsayımı açıkça söyle veya sor.
 - Yeni özellik için `findings.md`'deki ilgili "Kabul" maddelerini test olarak yaz.
+- Veri değiştiren POST komutları `Idempotency-Key` ister, iş + audit + idempotency kaydı tek transaction'dadır (örnek: `users/service.js` `command`). Güncellemeler `version` ile iyimser kilitlidir (409 `VERSION_CONFLICT`).
+- İzin gerektiren her uç auth'un `requirePermission`'ını kullanır (zorunlu parola değişikliği de orada denetlenir); yeni izinler migration'da yalnız `system_admin` varsa eklenir ve `auth/bootstrap.js` `ADMIN_PERMISSIONS`'a da yazılır.
+- Audit `before/after` anahtar adında `password`, `token`, `hash`, `secret`, `pin` vb. geçerse değer `[MASKED]` olur; maskelenmemesi gereken bayraklara bu kelimeleri içermeyen ad ver.
 - Taslak dosyayı uygularken başındaki `PLANLANDI` yorumunu kaldır, `implementation-status.md`'yi güncelle.
 - Windows PowerShell 5.1: dosyalar UTF-8; `Get-Content` kullanırken `-Encoding UTF8` ver.
 - `.env`, gerçek müşteri verisi ve teknik resimler Git'e girmez.
