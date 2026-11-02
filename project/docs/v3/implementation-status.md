@@ -1,3 +1,15 @@
+# 3 Kasım 2026 — Adım 06
+
+Outbox altyapısı uygulandı:
+- Tablolar: `core.outbox_events` ve `core.processed_events` salt-eklemedir; `core.event_deliveries` abone başına teslim tutar.
+- Olay yazma: `appendEvent`, olayı iş transaction'ında yazar. Payload'da hassas anahtar varsa olayı reddeder.
+- İşleme: PostgreSQL kuyruğu kullanılır (`FOR UPDATE SKIP LOCKED`, kiralama ve `lease_token`). Abonenin etkisi ve işlenme kanıtı tek transaction'dadır. 8 denemeden sonra teslim `dead` olur. Sıra koruması (B10) vardır.
+- İşleyici API sürecinde çalışır; `OUTBOX_RUNNER=off` ile kapatılabilir.
+- `settings` modülü "başarısız teslimler" uçlarını sunar: liste, ayrıntı ve gerekçeli, idempotent, audit'li yeniden deneme.
+- Frontend: "Teslim hataları" sekmesi.
+
+Gerçek abone yok: olay üreten modüller henüz yazılmadı. `external_deliveries`, `worker.js` ve Redis kapsam dışı. Kapsam ve sınırlar: [Adım 06](../implementation/006-outbox.md).
+
 # 2 Kasım 2026 — Adım 05
 
 Kullanıcı, rol ve izin yönetimi uygulandı:

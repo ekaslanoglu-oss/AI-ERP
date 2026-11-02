@@ -18,6 +18,10 @@ import { defineModel as defineAuditLog } from './core-audit-logs.model.js';
 import { defineModel as defineAccessLog } from './core-access-logs.model.js';
 // Tekrar istek koruması modeli.
 import { defineModel as defineIdempotencyRecord } from './core-idempotency-records.model.js';
+// Outbox olay, teslim ve işlenme kanıtı modelleri.
+import { defineModel as defineOutboxEvent } from './core-outbox-events.model.js';
+import { defineModel as defineEventDelivery } from './core-event-deliveries.model.js';
+import { defineModel as defineProcessedEvent } from './core-processed-events.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -46,6 +50,10 @@ export function initModels(sequelize) {
     AccessLog: defineAccessLog(sequelize),
     // core.idempotency_records tablosu.
     IdempotencyRecord: defineIdempotencyRecord(sequelize),
+    // core.outbox_events, core.event_deliveries, core.processed_events tabloları.
+    OutboxEvent: defineOutboxEvent(sequelize),
+    EventDelivery: defineEventDelivery(sequelize),
+    ProcessedEvent: defineProcessedEvent(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.
@@ -61,7 +69,7 @@ export function initModels(sequelize) {
  * Katman: Veri modeli / merkezi model kayıt noktası.
  * Mimari kural: "src/models merkezi". Uygulamanın kullandığı tüm modeller yalnız buradan kaydedilir ve tek bir
  * dondurulmuş nesne olarak döner; modüller modelleri bu nesne üzerinden alır.
- * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli ve tekrar istek koruması modeli (core şeması) uygulanmıştır; diğer tablolar *.model.js dosyalarında
+ * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli, tekrar istek koruması modeli ve 3 outbox modeli (core şeması) uygulanmıştır; diğer tablolar *.model.js dosyalarında
  * TASARIM_ADAYI olarak durur ve buraya eklenmez. Yeni bir model, migration'ı yazıldığında buraya ve associations.js'e eklenir.
  * initModels DB bağlantısı açmaz, tablo oluşturmaz; yalnız tanımları bağlantıya kaydeder.
  */

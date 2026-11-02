@@ -1,5 +1,5 @@
 {
-  "migration": "20261102000100-users-admin.js",
+  "migration": "20261103000100-core-outbox.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -10,6 +10,9 @@
     "system.login_attempts",
     "core.audit_logs",
     "core.access_logs",
-    "core.idempotency_records"
+    "core.idempotency_records",
+    "core.outbox_events",
+    "core.event_deliveries",
+    "core.processed_events"
   ]
 }

@@ -1,2 +1,24 @@
-/** PLANLANDI: Platform ayar ve işletim görünümü; Yetkili HTTP çağrıları. Backend kontrolünün yerine geçmez. */
-export const status = "PLANLANDI";
+// Backend'e istek atan ortak yardımcı.
+import { api } from '../../lib/api.js';
+// Liste sorgu metni üretir; boş alanlar gönderilmez.
+function queryString(filters,beforeId) {
+ // Yalnız dolu değerler parametre olur.
+ const params=new URLSearchParams(Object.entries({...filters,before_id:beforeId}).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='').map(([key,value])=>[key,String(value).trim()]));
+ // Parametre varsa '?' ile döner.
+ const text=params.toString(); return text?'?'+text:'';
+// queryString sonu.
+}
+// Teslim sayfası: {items, next_before_id}.
+export const listFailedDeliveries=(filters,beforeId)=>api('/settings/failed-deliveries'+queryString(filters,beforeId));
+// Tek teslim ve olay payload'ı: {item}.
+export const getFailedDelivery=id=>api('/settings/failed-deliveries/'+encodeURIComponent(id));
+// Başarısız teslimi yeniden başlatır: {item}. Aynı içerik tekrar gönderilirse aynı anahtar kullanılır.
+export const retryFailedDelivery=(id,body,idempotencyKey)=>api('/settings/failed-deliveries/'+encodeURIComponent(id)+'/actions/retry',{method:'POST',body,idempotencyKey});
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / settings özelliği — HTTP çağrıları (şimdilik olay teslimleri).
+ * Liste anahtar tabanlı sayfalanır (before_id). Yeniden deneme komutu Idempotency-Key ile gider. Yetki kararı burada
+ * verilmez; backend her çağrıda oturum ve izin denetler.
+ */

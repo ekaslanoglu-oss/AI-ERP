@@ -1,3 +1,35 @@
-/** PLANLANDI: contract.json eylemleri ayrı validation/auth/permission ile mount edilecek. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export function registerRoutes() { throw new PlannedFeatureError('settings routes hazır değil; auth olmadan mount etmeyin'); }
+// Express'in route grubu sınıfı.
+import { Router } from 'express';
+// Ortak HTTP hata sınıfı.
+import { HttpError } from '../../core/http-error.js';
+// Endpoint izin kodları.
+import { SETTINGS_PERMISSIONS as P } from './policies.js';
+// /api/v1/settings altındaki route'ları kurar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
+export function createSettingsRouter(controller,{guard,authenticate,requirePermission}) {
+ // Yeni route grubu.
+ const router=Router();
+ // Teslim ve payload verisi önbelleğe alınmaz.
+ router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+ // Önce CSRF başlık/köken kontrolü, sonra oturum doğrulaması.
+ router.use(guard,authenticate);
+ // Olay teslimleri: liste, ayrıntı, yeniden deneme.
+ router.get('/failed-deliveries',requirePermission(P.failedDeliveriesRead),controller.listFailedDeliveries);
+ router.get('/failed-deliveries/:id',requirePermission(P.failedDeliveriesRead),controller.getFailedDelivery);
+ router.post('/failed-deliveries/:id/actions/retry',requirePermission(P.failedDeliveriesRetry),controller.retryFailedDelivery);
+ // Henüz uygulanmamış kaynaklar: sahte başarı yok.
+ for(const path of ['/settings','/definitions','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Diğer her yöntem ve adres 404 (teslim silinmez/düzenlenmez).
+ router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
+ // Hazır route grubu.
+ return router;
+// createSettingsRouter sonu.
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: settings modülü / route tanımları. app.js bunu /api/v1/settings altına bağlar.
+ * Sıra: no-store → CSRF (X-ERP-Request + Origin) → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
+ * failed-deliveries: GET liste/ayrıntı (settings.failed-deliveries.read), POST .../actions/retry
+ * (settings.failed-deliveries.retry, Idempotency-Key). settings, definitions, retention-policies 501 döner.
+ */

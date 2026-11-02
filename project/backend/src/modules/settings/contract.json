@@ -30,7 +30,7 @@
       "actions": [
         "retry"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "settings",
@@ -121,7 +121,7 @@
       "module": "settings",
       "resource": "failed-deliveries",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -130,7 +130,7 @@
       "module": "settings",
       "resource": "failed-deliveries",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -140,8 +140,8 @@
       "resource": "failed-deliveries",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",

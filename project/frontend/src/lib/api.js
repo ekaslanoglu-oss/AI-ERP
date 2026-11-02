@@ -67,6 +67,9 @@ const messages={
  INVALID_REASON:'Açıklama en çok 500 karakter olabilir.',
  INVALID_ACTIVE:'Durum değeri geçersiz.',
  NO_CHANGES:'Değiştirilecek bir bilgi girilmedi.',
+ // Olay teslimleri.
+ REASON_REQUIRED:'Yeniden başlatma gerekçesini yazın.',
+ DELIVERY_NOT_DEAD:'Bu teslim artık başarısız durumda değil; yeniden başlatılamaz. Güncel durum yüklendi.',
 // Mesaj tablosu sonu.
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.

@@ -116,17 +116,20 @@
   {
     "name": "core.outbox_events",
     "file": "./core-outbox-events.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261103000100-core-outbox.js"
   },
   {
     "name": "core.event_deliveries",
     "file": "./core-event-deliveries.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261103000100-core-outbox.js"
   },
   {
     "name": "core.processed_events",
     "file": "./core-processed-events.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261103000100-core-outbox.js"
   },
   {
     "name": "core.external_deliveries",

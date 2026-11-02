@@ -26,6 +26,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['users.roles.update','Rol adını ve etkinliğini güncelleme'],
  ['users.roles.assign-permissions','Role izin atama'],
  ['users.permissions.read','İzin kataloğunu görüntüleme'],
+ // Olay teslimi yönetimi (migration 20261103000100 ile aynı kod ve açıklamalar).
+ ['settings.failed-deliveries.read','Olay teslimlerini ve teslim hatalarını görüntüleme'],
+ ['settings.failed-deliveries.retry','Başarısız olay teslimini yeniden başlatma'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

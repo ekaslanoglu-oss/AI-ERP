@@ -6,6 +6,8 @@ import { api } from './lib/api.js';
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
 import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
+// Olay teslimleri (teslim hataları) ekranı ve sekme görünürlüğü.
+import { FailedDeliveriesPage,canReadFailedDeliveries,canRetryFailedDeliveries } from './features/settings/index.js';
 // Kendi parolasını değiştirme formu.
 import { ChangePasswordForm } from './features/auth/index.js';
 
@@ -132,7 +134,9 @@ function Workspace({user,onLogout,onRefresh}) {
  // Kullanıcının görebileceği sekmeler (yalnız arayüz; asıl denetim sunucuda).
  const tabs=[['account','Hesap & erişim'],...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
   // Denetim sekmeleri.
-  ...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[])];
+  ...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[]),
+  // Olay teslimleri sekmesi.
+  ...(canReadFailedDeliveries(user)?[['deliveries','Teslim hataları']]:[])];
  // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen sekme yerine hesap sekmesi açılır.
  const view=tabs.some(([key])=>key===selectedView)?selectedView:'account';
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
@@ -183,6 +187,8 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
    {/* Hassas okuma kayıtları sekmesi. */}
    {view==='access'&&<AccessLogsPage onSessionExpired={expired}/>}
+   {/* Teslim hataları sekmesi; yeniden deneme formu izne göre. */}
+   {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
    {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}
    {view==='users'&&<UsersPage user={user} onSessionExpired={expired} onSelfChanged={onRefresh}/>}
    {/* Roller sekmesi. */}
@@ -315,7 +321,8 @@ export default function App() {
  * sayfa her açıldığında /auth/me ile sorulur. Girişten sonra da /me çağrılarak çerezin gerçekten kabul edildiği doğrulanır.
  * Frontend yetki kararı vermez; düğmeleri izin listesine göre gizlemek yalnız kullanıcı deneyimidir, asıl denetim backend'dedir.
  * Çalışma alanında izne göre sekmeler vardır: hesap (parola değiştirme dahil), kullanıcılar ve roller (features/users),
- * denetim kayıtları ve hassas okumalar (features/audit). İzin kaybedilen sekme yerine hesap sekmesi açılır.
+ * denetim kayıtları ve hassas okumalar (features/audit), teslim hataları (features/settings). İzin kaybedilen sekme yerine
+ * hesap sekmesi açılır.
  * Henüz router yoktur; hedef mimaride ekranlar frontend/src/features/<modül>/pages altına taşınacak ve bir router
  * (yaklaşık 109 ekran) eklenecektir. Stil Tailwind 4 ile yazılmıştır.
  */

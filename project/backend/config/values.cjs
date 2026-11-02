@@ -61,8 +61,12 @@ function readEnvironment(source = process.env) {
   const trustProxy=source.TRUST_PROXY_HOPS?Number(source.TRUST_PROXY_HOPS):0;
   // 0–5 arası tam sayı olmalı; fazlası IP sahteciliğine açık kapı bırakır.
   if(!Number.isInteger(trustProxy)||trustProxy<0||trustProxy>5) throw new Error('TRUST_PROXY_HOPS geçersiz.');
+  // Outbox çalıştırıcısı API sürecinde çalışsın mı? Varsayılan 'on'; yalnız 'on' / 'off'.
+  const outboxRunnerValue=source.OUTBOX_RUNNER || 'on';
+  // Bilinmeyen değer reddedilir (yanlış yazım sessizce kapatmasın/açmasın).
+  if(!['on','off'].includes(outboxRunnerValue)) throw new Error('OUTBOX_RUNNER on veya off olmalı.');
   // Doğrulanmış ayarlar değiştirilemez (frozen) nesne olarak döner.
-  return Object.freeze({ authSecret,sessionSameSite,trustProxy,proxySigningSecret,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
+  return Object.freeze({ outboxRunner:outboxRunnerValue==='on',authSecret,sessionSameSite,trustProxy,proxySigningSecret,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
     // DB bağlantısında SSL kullanılıp kullanılmayacağı.
     ssl: source.DB_SSL === 'true' });
 // readEnvironment sonu.
@@ -108,7 +112,7 @@ module.exports = { readEnvironment, validateDatabaseUrl, connectionOptions };
  * migration CLI'si (sequelize.cjs) bu dosyayı kullanır; böylece iki taraf farklı kurallarla çalışamaz.
  * "Hızlı başarısız ol" ilkesi: hatalı/eksik ayarda uygulama hiç ayağa kalkmaz; yanlış yapılandırmayla sessizce çalışmaz.
  * Güvenlik rolü: üretimde HTTPS frontend, en az 32 karakterlik AUTH_SECRET ve PROXY_SIGNING_SECRET, geçerli SameSite ve
- * sınırlı proxy güveni zorunludur.
+ * sınırlı proxy güveni zorunludur. OUTBOX_RUNNER=off, API sürecindeki outbox çalıştırıcısını kapatır (varsayılan açık).
  * Hata mesajları bağlantı adresini (parola içerebilir) asla tekrar etmez.
  * connectionOptions tüm DB bağlantılarının ortak havuz, zaman aşımı ve SSL politikasıdır (tek havuz kuralı: ikinci pg pool yok).
  */

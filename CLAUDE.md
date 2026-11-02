@@ -5,14 +5,15 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (canlıda, 4 migration):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (canlıda 4 migration; 5. migration `20261103000100-core-outbox` yazıldı, Neon'a uygulanmadı):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17).
 - Çekirdek: `core/idempotency/execute.js` (Idempotency-Key, `core.idempotency_records`), `core/proxy-signature.js` (imzalı Netlify proxy), `core/http-error.js`.
-- Frontend: giriş, hesap, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar sekmeleri (router yok).
+- Outbox (Adım 06): `core/outbox/` (`appendEvent` iş transaction'ında; PostgreSQL kuyruğu, işleyici API sürecinde, `OUTBOX_RUNNER=off` kapatır). Gerçek abone yok. `settings` modülünde yalnız `failed-deliveries` uygulandı.
+- Frontend: giriş, hesap, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar, Teslim hataları sekmeleri (router yok).
 
-Diğer modüller, modeller (`*.model.js`), workflow'lar, outbox, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–005).
+Diğer modüller, modeller (`*.model.js`), workflow'lar, `worker.js`, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–006).
 
 Canlı ortam: frontend Netlify (`admasol-erp.netlify.app`), backend Render, DB Neon. Tarayıcı yalnız Netlify'a istek atar; `/api/*` imzalı proxy ile Render'a gider, doğrudan Render erişimi 403. Canlıya alma sırası: önce Neon migration, sonra push.
 
