@@ -1,3 +1,53 @@
-/** PLANLANDI: contract.json eylemleri ayrı validation/auth/permission ile mount edilecek. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export function registerRoutes() { throw new PlannedFeatureError('users routes hazır değil; auth olmadan mount etmeyin'); }
+// Express'in route grubu sınıfı.
+import { Router } from 'express';
+// Ortak HTTP hata sınıfı.
+import { HttpError } from '../../core/http-error.js';
+// Endpoint izin kodları.
+import { USERS_PERMISSIONS as P } from './policies.js';
+// /api/v1/users altındaki route'ları kurar; CSRF, oturum ve izin ara katmanları dışarıdan (auth modülünden) gelir.
+export function createUsersRouter(controller,{guard,authenticate,requirePermission}) {
+ // Yeni route grubu.
+ const router=Router();
+ // Kullanıcı ve yetki verisi tarayıcı veya proxy tarafından önbelleğe alınmaz.
+ router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+ // Önce CSRF başlık/köken kontrolü, sonra oturum doğrulaması.
+ router.use(guard,authenticate);
+ // Kullanıcılar: liste ve ayrıntı.
+ router.get('/users',requirePermission(P.usersRead),controller.listUsers);
+ router.get('/users/:id',requirePermission(P.usersRead),controller.getUser);
+ // Kullanıcı oluşturma.
+ router.post('/users',requirePermission(P.usersCreate),controller.createUser);
+ // Kullanıcı komutları.
+ router.post('/users/:id/actions/update',requirePermission(P.usersUpdate),controller.updateUser);
+ router.post('/users/:id/actions/deactivate',requirePermission(P.usersDeactivate),controller.deactivateUser);
+ // Yeniden etkinleştirme, pasife alma ile aynı yetkidir.
+ router.post('/users/:id/actions/reactivate',requirePermission(P.usersDeactivate),controller.reactivateUser);
+ router.post('/users/:id/actions/reset-password',requirePermission(P.usersResetPassword),controller.resetPassword);
+ // Roller: liste, ayrıntı, oluşturma ve komutlar.
+ router.get('/roles',requirePermission(P.rolesRead),controller.listRoles);
+ router.get('/roles/:id',requirePermission(P.rolesRead),controller.getRole);
+ router.post('/roles',requirePermission(P.rolesCreate),controller.createRole);
+ router.post('/roles/:id/actions/update',requirePermission(P.rolesUpdate),controller.updateRole);
+ router.post('/roles/:id/actions/assign-permissions',requirePermission(P.rolesAssignPermissions),controller.assignPermissions);
+ // İzin kataloğu (salt okuma).
+ router.get('/permissions',requirePermission(P.permissionsRead),controller.listPermissions);
+ router.get('/permissions/:id',requirePermission(P.permissionsRead),controller.getPermission);
+ // Operatör yetkinlikleri henüz uygulanmadı (MES ile gelecek): sahte başarı yok.
+ router.use('/skills',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Diğer her yöntem ve adres 404 (ör. DELETE yok: kullanıcı/rol silinmez, pasife alınır).
+ router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
+ // Hazır route grubu.
+ return router;
+// createUsersRouter sonu.
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: users modülü / route tanımları (HTTP yüzeyi). app.js bunu /api/v1/users altına bağlar.
+ * Sıra: no-store → CSRF (X-ERP-Request + Origin) → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
+ * Komutlar contract.json'daki "POST .../actions/<eylem>" biçimindedir ve Idempotency-Key başlığı ister.
+ * DELETE ucu yoktur: kullanıcı ve roller denetim izine FK ile bağlıdır; silinmez, pasife alınır.
+ * /skills (operatör yetkinlikleri) bilinçli olarak 501 döner; MES modülüyle uygulanacak.
+ * Ara katmanlar auth modülünden enjekte edilir; böylece testlerde sahteleriyle kurulabilir.
+ */

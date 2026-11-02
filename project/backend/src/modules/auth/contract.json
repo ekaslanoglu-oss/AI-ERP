@@ -21,7 +21,8 @@
       "phase": "V1",
       "actions": [
         "request-reset",
-        "reset"
+        "reset",
+        "change"
       ],
       "status": "PLANLANDI"
     },
@@ -128,6 +129,18 @@
       "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
       "security": "Rate limit; no secret/token in cached command response; anti-enumeration; own-session checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/password/change",
+      "permission": null,
+      "module": "auth",
+      "resource": "passwords",
+      "auth": "user",
+      "idempotency": false,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI",
+      "security": "Own session only; current password required; rate limit; other sessions revoked; allowed while must_change_password"
     },
     {
       "method": "POST",

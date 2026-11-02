@@ -16,6 +16,8 @@ import { createApp } from '../../src/app.js';
 import { buildAuthRouter,bootstrapAdmin } from '../../src/modules/auth/index.js';
 // Ek test kullanıcısı için parola özetleme.
 import { hashPassword } from '../../src/modules/auth/password.js';
+// İlk yöneticiye verilen izin listesi.
+import { ADMIN_PERMISSIONS } from '../../src/modules/auth/bootstrap.js';
 // Test DB adresi (güvenlik kilidi yardımcıda), sıfırlama ve migration yardımcısı.
 import { url,resetTestDatabase } from './test-db.js';
 // Ana test: altı kimlik doğrulama özelliği, gerçek SQL ve HTTP ile.
@@ -100,8 +102,10 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
   const me=await request('/me',{cookie:adminCookie});
   // 200 ve doğru e-posta dönmeli.
   assert.equal(me.res.status,200);assert.equal(me.data.user.email,email);
-  // Yöneticinin izinleri ilk kurulumda verilen üç izin olmalı (alfabetik).
-  assert.deepEqual(me.data.user.permissions,['audit.access-logs.read','audit.audit-logs.read','system.permissions.read']);
+  // Yöneticinin izinleri ilk kurulumda verilen izinler olmalı (sıra DB collation'ına bağlı; küme karşılaştırılır).
+  assert.deepEqual([...me.data.user.permissions].sort(),ADMIN_PERMISSIONS.map(([code])=>code).sort());
+  // İlk yönetici geçici parolayla kurulmaz; parola değişikliği beklenmez.
+  assert.equal(me.data.user.must_change_password,false);
   // DB'deki oturum satırı (özet dahil) okunur.
   const row=await models.Session.unscoped().findOne({where:{user_id:admin.id}});
   // DB'de 64 karakterlik özet olmalı ve çerezdeki ham belirteçle aynı olmamalı.

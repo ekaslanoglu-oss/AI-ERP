@@ -8,8 +8,10 @@ import { hashPassword,verifyPassword } from '../../src/modules/auth/password.js'
 import { cookieOptions,readToken } from '../../src/modules/auth/controller.js';
 // İzin denetimi ara katmanı.
 import { requirePermission } from '../../src/modules/auth/policies.js';
-// Giriş gövdesi doğrulama.
-import { loginInput } from '../../src/modules/auth/schemas.js';
+// Giriş ve parola değiştirme gövdesi doğrulama.
+import { loginInput,passwordChangeInput } from '../../src/modules/auth/schemas.js';
+// Kullanıcı yanıt alan filtresi.
+import { presentUser } from '../../src/modules/auth/presenter.js';
 // Ortam değişkeni doğrulayıcısı.
 import settings from '../../config/values.cjs';
 
@@ -59,8 +61,44 @@ test('Policy denies anonymous/missing permission and does not bypass administrat
  }
  // next'in çağrılıp çağrılmadığını anlamak için başlangıç değeri.
  let error='not-called';
- // İzni olan kullanıcıda next hatasız (undefined ile) çağrılmalı.
- requirePermission('system.permissions.read')({auth:{permissions:['system.permissions.read']}},{},e=>{error=e;});assert.equal(error,undefined);
+ // İzni olan ve parolasını değiştirmiş kullanıcıda next hatasız (undefined ile) çağrılmalı.
+ requirePermission('system.permissions.read')({auth:{must_change_password:false,permissions:['system.permissions.read']}},{},e=>{error=e;});assert.equal(error,undefined);
+// Test sonu.
+});
+// Test: geçici parolalı kullanıcı izni olsa da işlem yapamaz; bayrak bilinmiyorsa da kapalı kalır (fail-closed).
+test('Pending password change blocks every permissioned endpoint, including unknown flag',()=>{
+ // Bayrak true ve bayrak hiç yok.
+ for(const flag of [true,undefined]){
+  // İzni var ama parola değişikliği bekliyor.
+  let error;requirePermission('system.permissions.read')({auth:{must_change_password:flag,permissions:['system.permissions.read']}},{},e=>{error=e;});
+  // 403 PASSWORD_CHANGE_REQUIRED.
+  assert.equal(error.status,403);assert.equal(error.code,'PASSWORD_CHANGE_REQUIRED');
+ // Döngü sonu.
+ }
+// Test sonu.
+});
+// Test: parola değiştirme gövdesi; fazla alan, kurala uymayan ve aynı parola reddedilir.
+test('Password change payload enforces policy and rejects reuse',()=>{
+ // Geçerli gövde.
+ assert.deepEqual(passwordChangeInput({current_password:'eski-parola-2026',new_password:'Yeni-parola-2026!'}),{currentPassword:'eski-parola-2026',newPassword:'Yeni-parola-2026!'});
+ // Biçim hataları 400.
+ for(const value of [null,[],{current_password:'x',new_password:'Yeni-parola-2026!',role:'admin'},{current_password:'',new_password:'Yeni-parola-2026!'},{current_password:'x'}])
+  // Her biri INVALID_INPUT.
+  assert.throws(()=>passwordChangeInput(value),error=>error.status===400&&error.code==='INVALID_INPUT');
+ // Kısa yeni parola 422 PASSWORD_POLICY.
+ assert.throws(()=>passwordChangeInput({current_password:'x',new_password:'kisa'}),error=>error.status===422&&error.code==='PASSWORD_POLICY');
+ // Aynı parola 422 PASSWORD_REUSED.
+ assert.throws(()=>passwordChangeInput({current_password:'Ayni-parola-2026!',new_password:'Ayni-parola-2026!'}),error=>error.status===422&&error.code==='PASSWORD_REUSED');
+// Test sonu.
+});
+// Test: kullanıcı yanıtı must_change_password'ü mantıksal olarak taşır; ek alan sızmaz.
+test('Auth presenter exposes password change flag and nothing else',()=>{
+ // Fazladan alanlı kullanıcı.
+ const user=presentUser({id:7,email:'a@b.test',full_name:'Ad',must_change_password:true,roles:[],permissions:[],password_hash:'x',session_id:'9',permission_version:3});
+ // Yalnız izinli alanlar.
+ assert.deepEqual(Object.keys(user),['id','email','full_name','must_change_password','roles','permissions']);assert.equal(user.must_change_password,true);
+ // Bayrak yoksa false.
+ assert.equal(presentUser({id:1,email:'a@b.test',full_name:'Ad',roles:[],permissions:[]}).must_change_password,false);
 // Test sonu.
 });
 // Test: giriş gövdesi fazla alanları (ör. role) reddeder ve e-postayı normalleştirir.
@@ -99,7 +137,8 @@ test('Production config requires strong secret, HTTPS and explicit same-site set
  * --------------------------
  * Katman: Test / birim testleri (npm test; DB gerektirmez).
  * Auth modülünün DB'siz test edilebilen güvenlik kurallarını doğrular: parola özetinde rastgele tuz ve birebir eşleşme,
- * güvenli çerez ayarları ve çift çerez reddi, izin politikasının rol adıyla atlatılamaması, giriş gövdesinde fazla alan reddi,
- * üretim yapılandırmasının güçlü anahtar/HTTPS/SameSite zorunluluğu.
+ * güvenli çerez ayarları ve çift çerez reddi, izin politikasının rol adıyla atlatılamaması, zorunlu parola değişikliğinde
+ * izinli uçların kapanması (bayrak bilinmiyorsa da), parola değiştirme gövdesi kuralları, presenter alan listesi,
+ * giriş gövdesinde fazla alan reddi, üretim yapılandırmasının güçlü anahtar/HTTPS/SameSite zorunluluğu.
  * Proje kuralı: her yeni özellik için findings.md'deki "Kabul" maddeleri bu tür testlerle yazılır.
  */

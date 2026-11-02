@@ -41,8 +41,10 @@ test('Only implemented models register; multiple calls do not duplicate associat
   try {
     // Modeller iki kez kaydedilir.
     const first = initModels(db), second = initModels(db);
-    // Tam olarak 7 kimlik modeli ve 2 denetim izi modeli olmalı.
-    assert.deepEqual(Object.keys(first).sort(), ['AccessLog', 'AuditLog', 'LoginAttempt', 'Permission', 'Role', 'RolePermission', 'Session', 'User', 'UserRole']);
+    // Tam olarak 7 kimlik modeli, 2 denetim izi modeli ve tekrar istek koruması modeli olmalı.
+    assert.deepEqual(Object.keys(first).sort(), ['AccessLog', 'AuditLog', 'IdempotencyRecord', 'LoginAttempt', 'Permission', 'Role', 'RolePermission', 'Session', 'User', 'UserRole']);
+    // Tekrar koruması core şemasında olmalı.
+    assert.equal(first.IdempotencyRecord.getTableName().schema, 'core'); assert.equal(first.IdempotencyRecord.associations.creator.target, first.User);
     // Denetim kaydı core şemasında olmalı ve aktör ilişkisi kullanıcıya gitmeli.
     assert.equal(first.AuditLog.getTableName().schema, 'core'); assert.equal(first.AuditLog.associations.actor.target, first.User);
     // İkinci çağrı aynı model nesnesini döndürmeli.
@@ -99,7 +101,7 @@ test('Workflow joins caller transaction; rollback error propagates', async () =>
  * --------------------------
  * Katman: Test / birim testleri — temel altyapı (npm test; DB gerektirmez).
  * Yapılandırma doğrulamasının hatalı değerleri reddettiğini ve gizli adresleri mesajlarda tekrar etmediğini,
- * SSL ayarında sertifika doğrulamasının açık olduğunu, yalnız uygulanmış 9 modelin (7 kimlik + 2 denetim) kaydolduğunu ve ilişkilerin
+ * SSL ayarında sertifika doğrulamasının açık olduğunu, yalnız uygulanmış 10 modelin (7 kimlik + 2 denetim + tekrar koruması) kaydolduğunu ve ilişkilerin
  * çoğalmadığını, BIGINT'in string kaldığını ve özetlerin JSON'a sızmadığını, withTransaction'ın çağıranın transaction'ına
  * katılıp hatayı ilettiğini doğrular. Mimari kuralların (tek model kayıt noktası, string ID, transaction taşıma) güvencesidir.
  */

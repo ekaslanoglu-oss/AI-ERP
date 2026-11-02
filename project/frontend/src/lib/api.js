@@ -6,10 +6,10 @@ const base=(configured||(import.meta.env.DEV?'http://localhost:3000/api/v1':''))
 const messages={
  // Yanlış e-posta/parola.
  INVALID_CREDENTIALS:'E-posta veya parola hatalı.',
- // Biçimsiz giriş.
- INVALID_INPUT:'E-posta ve parola alanlarını kontrol edin.',
+ // Biçimsiz istek (giriş, parola değiştirme vb.).
+ INVALID_INPUT:'Girilen bilgileri kontrol edin.',
  // Hız sınırı aşıldı.
- TOO_MANY_ATTEMPTS:'Çok fazla giriş denemesi yapıldı. 15 dakika sonra tekrar deneyin.',
+ TOO_MANY_ATTEMPTS:'Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.',
  // Çerez yok.
  SESSION_REQUIRED:'Oturum bulunamadı. Yeniden giriş yapın. Çerezler engelleniyorsa sistem yöneticinize bildirin.',
  // Oturum süresi doldu / iptal edildi.
@@ -24,18 +24,64 @@ const messages={
  INVALID_FILTER:'Süzgeç değerlerini kontrol edin.',
  // Kayıt bulunamadı.
  NOT_FOUND:'Kayıt bulunamadı.',
+ // Henüz uygulanmamış özellik.
+ NOT_IMPLEMENTED:'Bu özellik henüz kullanıma açılmadı.',
+ // Parola işlemleri.
+ PASSWORD_CHANGE_REQUIRED:'Devam etmek için önce parolanızı değiştirmeniz gerekiyor.',
+ PASSWORD_POLICY:'Parola 12 ile 128 karakter arasında olmalı.',
+ PASSWORD_REUSED:'Yeni parola mevcut paroladan farklı olmalı.',
+ CURRENT_PASSWORD_INVALID:'Mevcut parola hatalı.',
+ // Tekrar istek koruması.
+ IDEMPOTENCY_KEY_REQUIRED:'İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin.',
+ IDEMPOTENCY_KEY_INVALID:'İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin.',
+ IDEMPOTENCY_KEY_REUSED:'Bu işlem farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar deneyin.',
+ IDEMPOTENCY_IN_PROGRESS:'İşlem hâlâ sürüyor. Birkaç saniye sonra tekrar deneyin.',
+ // Eşzamanlı düzenleme.
+ VERSION_CONFLICT:'Kayıt siz düzenlerken başka biri tarafından değiştirildi. Güncel hâlini yükleyip tekrar deneyin.',
+ // Tekillik.
+ EMAIL_TAKEN:'Bu e-posta adresiyle kayıtlı bir kullanıcı zaten var.',
+ EMPLOYEE_NO_TAKEN:'Bu sicil numarası başka bir kullanıcıda kayıtlı.',
+ ROLE_CODE_TAKEN:'Bu rol kodu zaten kullanılıyor.',
+ DUPLICATE_VALUE:'Aynı değerle kayıtlı başka bir kayıt var.',
+ // Rol ve izin kuralları.
+ UNKNOWN_ROLE:'Seçilen rollerden biri bulunamadı. Listeyi yenileyin.',
+ ROLE_INACTIVE:'Pasif bir rol yeni atanamaz.',
+ UNKNOWN_PERMISSION:'Seçilen izinlerden biri bulunamadı. Listeyi yenileyin.',
+ LAST_ADMIN:'Son etkin sistem yöneticisi pasife alınamaz ve yönetici rolü kaldırılamaz.',
+ PROTECTED_ROLE:'Sistem yöneticisi rolü pasife alınamaz.',
+ PROTECTED_PERMISSIONS:'Kullanıcı ve rol yönetimi izinleri sistem yöneticisi rolünden kaldırılamaz.',
+ SELF_DEACTIVATION:'Kendi hesabınızı pasife alamazsınız.',
+ SELF_PASSWORD_RESET:'Kendi parolanızı "Hesap & erişim" bölümünden değiştirin.',
+ USER_ALREADY_INACTIVE:'Kullanıcı zaten pasif.',
+ USER_ALREADY_ACTIVE:'Kullanıcı zaten etkin.',
+ // Alan bazlı biçim hataları.
+ UNKNOWN_FIELD:'İstekte izin verilmeyen bir alan var.',
+ INVALID_EMAIL:'E-posta adresini kontrol edin.',
+ INVALID_FULL_NAME:'Ad soyad 1–120 karakter olmalı.',
+ INVALID_EMPLOYEE_NO:'Sicil numarası harf veya rakamla başlamalı; en çok 50 karakter olabilir.',
+ INVALID_ROLE_CODES:'Rol seçimini kontrol edin.',
+ INVALID_ROLE_CODE:'Rol kodu küçük harfle başlamalı; yalnız küçük harf, rakam, ".", "_" ve "-" içerebilir (2–64 karakter).',
+ INVALID_ROLE_NAME:'Rol adı 1–120 karakter olmalı.',
+ INVALID_PERMISSION_CODES:'İzin seçimini kontrol edin.',
+ INVALID_VERSION:'Kayıt sürümü okunamadı. Sayfayı yenileyin.',
+ INVALID_REASON:'Açıklama en çok 500 karakter olabilir.',
+ INVALID_ACTIVE:'Durum değeri geçersiz.',
+ NO_CHANGES:'Değiştirilecek bir bilgi girilmedi.',
 // Mesaj tablosu sonu.
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.
-export async function api(path,{method='GET',body}={}) {
+// idempotencyKey: veri değiştiren komutlarda tekrar koruması anahtarı (aynı işlem tekrar gönderilirse aynı anahtar).
+export async function api(path,{method='GET',body,idempotencyKey}={}) {
  // API adresi yoksa istek atılmaz.
  if(!base)throw new Error('Uygulamanın API adresi ayarlanmamış. Sistem yöneticinize bildirin.');
  // Sunucu yanıtı.
  let response;
  // Ağ hatası yakalanır.
  try{
-  // Çerezler gönderilir (credentials), CSRF başlığı eklenir, gövde varsa JSON tipi belirtilir.
-  response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{})},
+  // Çerezler gönderilir (credentials), CSRF başlığı eklenir, gövde varsa JSON tipi, anahtar varsa Idempotency-Key.
+  response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{}),
+   // Tekrar koruması başlığı.
+   ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},
    // Gövde JSON'a çevrilir; 30 sn'de yanıt gelmezse istek iptal edilir.
    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)});
  // Sunucuya ulaşılamadı veya zaman aşımı.
@@ -46,11 +92,33 @@ export async function api(path,{method='GET',body}={}) {
  let data;
  // JSON olmayan yanıt (ör. proxy hata sayfası) anlaşılır mesaja çevrilir.
  try{data=await response.json();}catch{throw new Error('Sunucudan beklenmeyen yanıt alındı.');}
- // Başarısız durum kodunda Türkçe mesajlı ve HTTP kodlu hata fırlatılır.
- if(!response.ok){const error=new Error(messages[data.error]||'İşlem tamamlanamadı. Lütfen tekrar deneyin.');error.status=response.status;throw error;}
+ // Başarısız durum kodunda Türkçe mesajlı, HTTP kodlu ve makine okunur kodlu hata fırlatılır.
+ if(!response.ok){const error=new Error(messages[data.error]||'İşlem tamamlanamadı. Lütfen tekrar deneyin.');error.status=response.status;error.code=data.error;throw error;}
  // Başarılı veri döner.
  return data;
 // api sonu.
+}
+// Komut anahtarı üretici: aynı içerik tekrar gönderilirse (ör. ağ hatası sonrası) aynı anahtar, içerik değişirse yeni anahtar.
+export function commandKeys() {
+ // Son gönderilen içerik ve anahtarı.
+ let last=null;
+ // Anahtar yönetimi.
+ return {
+  // İçerik için anahtar: değişmediyse öncekini kullanır.
+  keyFor(payload) {
+   // İçerik metni.
+   const text=JSON.stringify(payload);
+   // Yeni içerik → yeni anahtar.
+   if(!last||last.text!==text) last={text,key:crypto.randomUUID()};
+   // Anahtar.
+   return last.key;
+  // keyFor sonu.
+  },
+  // Başarılı işlemden sonra sıfırlanır (sonraki işlem yeni anahtar alır).
+  reset(){last=null;},
+ // Nesne sonu.
+ };
+// commandKeys sonu.
 }
 
 /*
@@ -59,7 +127,10 @@ export async function api(path,{method='GET',body}={}) {
  * Katman: Frontend / API istemcisi (backend ile tek iletişim noktası).
  * Tüm ekranlar backend'e yalnız bu fonksiyonla istek atar. Görevleri: API adresini belirlemek (VITE_API_BASE_URL veya
  * geliştirmede localhost:3000), oturum çerezini göndermek (credentials: include), CSRF için X-ERP-Request başlığını eklemek,
- * 30 sn zaman aşımı uygulamak ve backend hata kodlarını kullanıcıya gösterilecek Türkçe mesajlara çevirmek.
- * Hata nesnesi HTTP kodunu (error.status) taşır; ekranlar 401'de giriş ekranına dönmek gibi kararları buna göre verir.
+ * veri değiştiren komutlarda Idempotency-Key başlığını eklemek, 30 sn zaman aşımı uygulamak ve backend hata kodlarını
+ * kullanıcıya gösterilecek Türkçe mesajlara çevirmek.
+ * Hata nesnesi HTTP kodunu (error.status) ve backend kodunu (error.code) taşır; ekranlar 401'de giriş ekranına döner.
+ * commandKeys: istemci tekrarı yeni kimlik üretmemeli (docs/v3/api-and-security.md). Aynı içerik yeniden gönderilirse
+ * (ör. zaman aşımı sonrası) aynı anahtar kullanılır ve sunucu işi ikinci kez yapmaz; içerik değişirse yeni anahtar üretilir.
  * Yeni bir backend hata kodu eklendiğinde Türkçe karşılığı buraya yazılmalıdır.
  */

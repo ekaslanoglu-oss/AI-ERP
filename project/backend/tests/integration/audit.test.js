@@ -16,6 +16,8 @@ import { buildAuthRouter,bootstrapAdmin,buildAuthenticator,requestGuard,requireP
 import { buildAuditRouter,appendAudit,appendAccess } from '../../src/modules/audit/index.js';
 // Ek test kullanıcısı için parola özetleme.
 import { hashPassword } from '../../src/modules/auth/password.js';
+// İlk yöneticiye verilen izin listesi (kurulum kaydı sayısı buna bağlı).
+import { ADMIN_PERMISSIONS } from '../../src/modules/auth/bootstrap.js';
 // Test DB adresi (güvenlik kilidi yardımcıda) ve sıfırlama.
 import { url,resetTestDatabase } from './test-db.js';
 // Ana test: denetim izinin gerçek PostgreSQL ve HTTP davranışı.
@@ -42,10 +44,11 @@ test('Audit trail: SQL immutability, atomicity and HTTP read API',async t=>{
   admin=await bootstrapAdmin(db,models,{email,fullName:'Denetim yönetici',password});
   // Kurulum kayıtları.
   const logs=await rows('SELECT action,actor_kind,actor_id,request_id,before,after FROM core.audit_logs ORDER BY id');
-  // Beklenen eylemler: kullanıcı, rol, 3 izin + 3 bağ, rol ataması.
-  assert.deepEqual(logs.map(x=>x.action).sort(),['auth.user.created','system.permission.created','system.permission.created','system.permission.created',
+  // Beklenen eylemler: kullanıcı, rol, her izin için izin + bağ kaydı, rol ataması.
+  const count=ADMIN_PERMISSIONS.length;
+  assert.deepEqual(logs.map(x=>x.action).sort(),['auth.user.created',...Array(count).fill('system.permission.created'),
    // Bağlar ve atama.
-   'system.role-permission.granted','system.role-permission.granted','system.role-permission.granted','system.role.created','system.user-role.assigned'].sort());
+   ...Array(count).fill('system.role-permission.granted'),'system.role.created','system.user-role.assigned'].sort());
   // Hepsi sistem aktörü, aynı 'cli:' istek kimliği.
   assert.ok(logs.every(x=>x.actor_kind==='system'&&x.actor_id===null&&x.request_id.startsWith('cli:')));assert.equal(new Set(logs.map(x=>x.request_id)).size,1);
   // Gerçek parola özeti hiçbir kayıtta geçmemeli.

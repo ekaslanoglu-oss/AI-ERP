@@ -1,6 +1,6 @@
 // Yalnız uygulanmış modeller ilişkilendirilir. Taslakların glob ile yüklenmesi yok.
 // Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
-export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog }) {
+export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -34,7 +34,7 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   // Okuma kaydını oluşturan kullanıcı.
   AccessLog.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
-  for (const model of [User, Role, Permission, UserRole, RolePermission, Session]) {
+  for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).

@@ -10,6 +10,10 @@ import { createAuthService } from './service.js';
 export { AuthError } from './errors.js';
 // İzin denetimi ara katmanı diğer modüllere açılır.
 export { requirePermission } from './policies.js';
+// Parola kuralı ve özetleme: users modülü geçici parola verirken auth ile aynı kuralı kullanır.
+export { validPassword, hashPassword } from './password.js';
+// E-posta normalleştirme kuralı (users modülü kullanıcı oluştururken aynı kuralı kullanır).
+export { emailValue } from './schemas.js';
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → router.
 export function buildAuthRouter({db,models,secret,origins,production=false,crossSite=false}) {
  // Repository DB'yi, servis repository'yi, router servisi kullanır.
@@ -37,4 +41,6 @@ export { bootstrapAdmin } from './bootstrap.js';
  * → router(service, origins). Bu sayede testler her katmanı ayrı ayrı veya sahte bağımlılıklarla kurabilir.
  * requirePermission, buildAuthenticator ve requestGuard diğer modüllerin route'larında izin, oturum ve CSRF denetimi için
  * kullanılan ortak araçlardır; böylece her modül auth kurallarını kopyalamadan aynı denetimi uygular.
+ * validPassword, hashPassword ve emailValue users modülüne açılır: yönetici kullanıcı oluştururken veya geçici parola verirken
+ * giriş ile birebir aynı e-posta ve parola kuralları uygulanır (kural kopyası yok).
  */

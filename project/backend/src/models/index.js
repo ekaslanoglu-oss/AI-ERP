@@ -16,6 +16,8 @@ import { defineModel as defineRolePermission } from './system-role-permissions.m
 import { defineModel as defineAuditLog } from './core-audit-logs.model.js';
 // Hassas okuma izi modeli.
 import { defineModel as defineAccessLog } from './core-access-logs.model.js';
+// Tekrar istek koruması modeli.
+import { defineModel as defineIdempotencyRecord } from './core-idempotency-records.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -42,6 +44,8 @@ export function initModels(sequelize) {
     AuditLog: defineAuditLog(sequelize),
     // core.access_logs tablosu.
     AccessLog: defineAccessLog(sequelize),
+    // core.idempotency_records tablosu.
+    IdempotencyRecord: defineIdempotencyRecord(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.
@@ -57,7 +61,7 @@ export function initModels(sequelize) {
  * Katman: Veri modeli / merkezi model kayıt noktası.
  * Mimari kural: "src/models merkezi". Uygulamanın kullandığı tüm modeller yalnız buradan kaydedilir ve tek bir
  * dondurulmuş nesne olarak döner; modüller modelleri bu nesne üzerinden alır.
- * Şu an 7 kimlik modeli (system şeması) ve 2 denetim izi modeli (core şeması) uygulanmıştır; diğer tablolar *.model.js dosyalarında
+ * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli ve tekrar istek koruması modeli (core şeması) uygulanmıştır; diğer tablolar *.model.js dosyalarında
  * TASARIM_ADAYI olarak durur ve buraya eklenmez. Yeni bir model, migration'ı yazıldığında buraya ve associations.js'e eklenir.
  * initModels DB bağlantısı açmaz, tablo oluşturmaz; yalnız tanımları bağlantıya kaydeder.
  */

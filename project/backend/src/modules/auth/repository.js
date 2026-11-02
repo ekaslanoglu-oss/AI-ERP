@@ -46,6 +46,22 @@ export function createAuthRepository(db, models) {
   },
   // Kullanıcıyı parola özetiyle birlikte bulur ve satırı kilitler (eşzamanlı girişler sıraya girer).
   findUser:(email,transaction)=>models.User.scope('withCredentials').findOne({where:{email},transaction,lock:transaction.LOCK.UPDATE}),
+  // Oturumdaki kullanıcıyı parola özetiyle bulur ve satırı kilitler (eşzamanlı parola değişiklikleri sıraya girer).
+  findUserById:(id,transaction)=>models.User.scope('withCredentials').findOne({where:{id},transaction,lock:transaction.LOCK.UPDATE}),
+  // Kullanıcının kendi parolasını değiştirir; bu oturum dışındaki açık oturumları kapatır.
+  async changePassword(userId,passwordHash,keepSessionId,transaction) {
+   // Yeni özet yazılır, zorunlu değişiklik bayrağı kalkar, sürüm artar. Satırlar: (1) alanlar, (2) koşul, (3) dönüş.
+   const [user]=await query(`UPDATE system.users SET password_hash=:passwordHash,must_change_password=false,version=version+1,
+    updated_at=now(),updated_by=:userId WHERE id=CAST(:userId AS bigint) AND active=true RETURNING id::text AS id,version`,{userId,passwordHash},transaction);
+   // Kullanıcı arada pasife alındıysa hiçbir şey değişmez.
+   if(!user) return null;
+   // Diğer açık oturumlar kapatılır (parola başka cihazda biliniyorsa o oturum düşer). Bu oturum açık kalır.
+   const revoked=await query(`UPDATE system.sessions SET revoked_at=now(),updated_at=now()
+    WHERE user_id=CAST(:userId AS bigint) AND revoked_at IS NULL AND id<>CAST(:keepSessionId AS bigint) RETURNING id::text AS id`,{userId,keepSessionId},transaction);
+   // Yeni sürüm ve kapatılan oturum sayısı.
+   return {version:user.version,revokedSessions:revoked.length};
+  // changePassword sonu.
+  },
   // Yeni oturum kaydı oluşturur.
   async createSession(user,hash,transaction) {
    // Belirteç özeti, kullanıcının o anki izin sürümü, 8 saat sonra bitiş ve şimdiki son görülme zamanı yazılır.
@@ -63,14 +79,14 @@ export function createAuthRepository(db, models) {
    // (4) son 30 dakika içinde etkinlik olmuş olsun (boşta kalma sınırı),
    // (5) izin sürümü değişmemiş ve kullanıcı etkin olsun,
    // (6) kullanıcı kilitli olmasın,
-   // (7) oturum ID'si ile kullanıcı bilgilerini döndür.
+   // (7) oturum ID'si ile kullanıcı bilgilerini (zorunlu parola değişikliği bayrağı dahil) döndür.
    const rows=await query(`UPDATE system.sessions s SET last_seen_at=now(),updated_at=now()
     FROM system.users u WHERE s.token_hash=:hash AND u.id=s.user_id
     AND s.revoked_at IS NULL AND s.expires_at>now()
     AND s.last_seen_at>now()-interval '30 minutes'
     AND s.permission_version=u.permission_version AND u.active=true
     AND (u.locked_until IS NULL OR u.locked_until<=now())
-    RETURNING s.id::text AS session_id,u.id::text AS id,u.email,u.full_name,u.permission_version`,{hash},transaction);
+    RETURNING s.id::text AS session_id,u.id::text AS id,u.email,u.full_name,u.permission_version,u.must_change_password`,{hash},transaction);
    // Satır yoksa oturum geçersiz: null.
    return rows[0]??null;
   // current sonu.
@@ -121,5 +137,6 @@ export function createAuthRepository(db, models) {
  * sınır aşılmamışsa denemeyi kendi transaction'ında kaydeder (giriş başarısız olsa da sayaç korunur).
  * current: oturum doğrulamasını tek bir atomik UPDATE ... RETURNING ile yapar; iptal, süre, boşta kalma, izin sürümü,
  * kullanıcı etkinliği ve kilit durumunu aynı anda denetler ve son görülme zamanını yeniler (yarış durumu yok).
- * access: etkin rollerden gelen izinleri her istekte DB'den okur. findUser satırı FOR UPDATE ile kilitler.
+ * access: etkin rollerden gelen izinleri her istekte DB'den okur. findUser/findUserById satırı FOR UPDATE ile kilitler.
+ * changePassword: yeni özeti yazar, must_change_password'ü kaldırır ve işlemi yapan oturum dışındaki oturumları kapatır.
  */

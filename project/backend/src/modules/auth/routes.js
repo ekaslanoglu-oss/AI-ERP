@@ -42,6 +42,8 @@ export function createAuthRouter(service,config) {
  router.post('/logout',controller.logout); // Tekrar çağırmak güvenli.
  // Oturumdaki kullanıcı; önce oturum doğrulanır.
  router.get('/me',controller.authenticate,controller.me);
+ // Kendi parolasını değiştirme; yalnız oturum gerekir (zorunlu parola değişikliğinde de açık kalan tek işlem ucu).
+ router.post('/password/change',controller.authenticate,controller.changePassword);
  // İzin kataloğu; oturum + system.permissions.read izni gerekir.
  router.get('/permissions',controller.authenticate,requirePermission('system.permissions.read'),controller.permissions); // Hazır route grubu döner.
  return router;
@@ -51,7 +53,8 @@ export function createAuthRouter(service,config) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: auth modülü / route tanımları (HTTP yüzeyi): POST /login, POST /logout, GET /me, GET /permissions.
+ * Katman: auth modülü / route tanımları (HTTP yüzeyi): POST /login, POST /logout, GET /me, POST /password/change,
+ * GET /permissions.
  * app.js bunu /api/v1/auth altına bağlar.
  * CSRF koruması: her istek X-ERP-Request: 1 özel başlığını taşımalıdır (tarayıcı bunu başka siteden önce CORS izni
  * almadan gönderemez); veri değiştiren isteklerde ayrıca Origin başlığı izinli frontend adreslerinden biri olmalıdır.

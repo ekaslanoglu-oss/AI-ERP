@@ -98,6 +98,12 @@ export const modelPlan = Object.freeze({
       "name": "notice_read_at",
       "type": "time",
       "nullable": true
+    },
+    // Yönetici geçici parola verdiyse kullanıcı ilk girişte parolasını değiştirmek zorunda (migration 20261102000100).
+    {
+      "name": "must_change_password",
+      "type": "bool",
+      "nullable": false
     }
   // Sütunlar sonu.
   ],
@@ -124,7 +130,9 @@ export const modelPlan = Object.freeze({
   // Sahip modüller sonu.
   ],
   // Tabloyu oluşturan migration.
-  "migration": "20261029000100-create-system-identity.js"
+  "migration": "20261029000100-create-system-identity.js",
+  // Tabloyu değiştiren migration'lar (sırayla).
+  "migrations": ["20261029000100-create-system-identity.js", "20261102000100-users-admin.js"]
 // modelPlan sonu.
 });
 // User modelini bağlantıya kaydeder (tablo oluşturmaz).
@@ -160,6 +168,8 @@ export function defineModel(sequelize) {
     permission_version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1, validate: { min: 1 } },
     // Bilgilendirme sürümü ve okunma zamanı (isteğe bağlı).
     notice_version: { type: DataTypes.TEXT, allowNull: true }, notice_read_at: { type: DataTypes.DATE, allowNull: true },
+    // Geçici parola verildiyse true; kullanıcı parolasını değiştirince false (varsayılan false).
+    must_change_password: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   // Sütunlar sonu; seçenekler uygulanır.
   }, options);
   // JSON'a çevrilirken özetler her durumda çıkarılır (withCredentials ile okunmuş olsa bile).
@@ -188,4 +198,6 @@ export function defineModel(sequelize) {
  * kapsamıyla okur. toJSON yine de özetleri siler; özetin API yanıtına sızması iki katmanda engellenir.
  * permission_version: rol/izin değiştiğinde artırılır; eski izinlerle açılmış tüm oturumlar bir sonraki istekte geçersizleşir.
  * active ve locked_until hesabı giriş ve oturum kontrolünde devre dışı bırakır.
+ * must_change_password (migration 20261102000100): yönetici geçici parola verdiğinde true olur; kullanıcı parolasını
+ * değiştirene kadar izin gerektiren bütün uçlar 403 PASSWORD_CHANGE_REQUIRED döner (auth/policies.js).
  */

@@ -2,6 +2,8 @@
 import { buildAuthRouter, buildAuthenticator, requestGuard, requirePermission } from './modules/auth/index.js';
 // Denetim izi okuma route'larını kuran fonksiyon.
 import { buildAuditRouter } from './modules/audit/index.js';
+// Kullanıcı, rol ve izin yönetimi route'larını kuran fonksiyon.
+import { buildUsersRouter } from './modules/users/index.js';
 // İstemciye gösterilebilir ortak hata sınıfı (AuthError da bundan türer).
 import { HttpError } from './core/http-error.js';
 // Netlify imzalı proxy doğrulaması ve istemci IP'si.
@@ -17,7 +19,7 @@ import { env } from './config/environment.js';
 // DB bağlantısı, modeller ve sağlık kontrolleri.
 import { sequelize, models, checkDatabase, checkReadiness } from './config/database-sequelize.js';
 // Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
-export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter,
+export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter,
   // Proxy imza ayarı; testler kendi anahtarını verebilir. Anahtar yoksa imza istenmez (yerel/test).
   proxySigning = { secret: env.proxySigningSecret, siteOrigins: env.clientOrigins } } = {}) {
   // Yeni Express uygulaması.
@@ -30,8 +32,8 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   app.use((_req,res,next)=>{res.set('X-Content-Type-Options','nosniff');next();});
   // Her isteğe UUID verilir ve yanıt başlığına yazılır (hata takibi için).
   app.use((req, res, next) => { req.requestId = randomUUID(); res.set('X-Request-ID', req.requestId); next(); });
-  // Yalnız izinli frontend kökenleri; çerez gönderimine izin; yalnız iki başlığa izin.
-  app.use(cors({ origin: env.clientOrigins, credentials:true, allowedHeaders:['Content-Type','X-ERP-Request'] }));
+  // Yalnız izinli frontend kökenleri; çerez gönderimine izin; yalnız üç istek başlığına izin; tekrar yanıtı başlığı okunabilir.
+  app.use(cors({ origin: env.clientOrigins, credentials:true, allowedHeaders:['Content-Type','X-ERP-Request','Idempotency-Key'], exposedHeaders:['Idempotency-Replayed'] }));
   // JSON gövde ayrıştırıcı; 1 MB üstü reddedilir.
   app.use(express.json({ limit: '1mb' }));
   // Canlılık yanıtı: süreç ayakta mı (DB'ye bakmaz); önbelleğe alınmaz.
@@ -88,7 +90,19 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   if(audit) app.use('/api/v1/audit',audit);
   // Yapılandırılmamış durum.
   else app.use('/api/v1/audit',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
-  // ERP route'ları henüz uygulanmadı. Kullanıcı/rol tablolarını public CRUD olarak açmıyoruz.
+  // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek users router (auth ara katmanlarıyla) kurulur.
+  const users = usersRouter || (sequelize && env.authSecret ? buildUsersRouter({
+    // DB bağlantısı, geçici parola parmak izi anahtarı ve auth route'larıyla aynı CSRF kuralı.
+    db:sequelize,secret:env.authSecret,guard:requestGuard(env.clientOrigins),requirePermission,
+    // Oturum doğrulaması auth modülünün kuralıyla yapılır.
+    authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}),
+  // buildUsersRouter çağrısı sonu.
+  }) : null);
+  // Users hazırsa /api/v1/users altına bağlanır; değilse 503 (sahte başarı yok).
+  if(users) app.use('/api/v1/users',users);
+  // Yapılandırılmamış durum.
+  else app.use('/api/v1/users',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
+  // Diğer ERP route'ları henüz uygulanmadı.
   app.use('/api', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED', message: 'ERP modül endpointleri henüz uygulanmadı.' }));
   // Hiçbir route eşleşmezse 404.
   app.use((_req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
@@ -131,8 +145,10 @@ export const app = createApp();
  * router'ları → 501/404 → hata işleyici. Sağlık uçları imzasız çalışır (Render kontrolleri için).
  * Sağlık uçları: /api/health ve /api/v1/health/live süreç canlılığı; /api/health/db bağlantı; /api/v1/health/ready DB ve
  * migration hazırlığı (yük dengeleyici trafiği buna göre verir).
- * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an auth ve audit). Uygulanmamış tüm /api adresleri 501 döner:
- * "sahte başarı dönme, PLANLANDI iş fail-closed" kuralı. Kullanıcı/rol tabloları genel CRUD olarak açılmaz.
+ * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an auth, audit ve users). Uygulanmamış tüm /api adresleri 501
+ * döner: "sahte başarı dönme, PLANLANDI iş fail-closed" kuralı. Kullanıcı/rol tabloları genel CRUD olarak açılmaz; users
+ * modülü yalnız izinli, idempotent ve audit'li komutlar sunar.
+ * CORS: Idempotency-Key istek başlığına izin verilir (yerel geliştirmede farklı köken); canlıda Netlify proxy'si aynı kökendir.
  * Hata işleyici ham hatayı (SQL, adres, parola içerebilir) asla istemciye veya loga yazmaz; yalnız kod ve istek kimliği döner.
  * createApp bağımlılık enjeksiyonu alır; testler DB kontrolünü ve auth router'ı sahteleriyle değiştirebilir.
  */

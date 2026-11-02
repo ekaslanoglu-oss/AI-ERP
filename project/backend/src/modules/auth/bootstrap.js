@@ -6,7 +6,7 @@ import { hashPassword } from './password.js';
 import { emailValue } from './schemas.js';
 // Denetim izi yazıcısı (kurulum transaction'ında).
 import { appendAudit } from '../../core/audit/append.js';
-// İlk yönetici rolüne verilen izinler. Denetim okuma izinleri geçicidir; rol matrisi (Q13) kesinleşince gözden geçirilir.
+// İlk yönetici rolüne verilen izinler. Denetim ve kullanıcı yönetimi izinleri geçicidir; rol matrisi (Q13) kesinleşince gözden geçirilir.
 export const ADMIN_PERMISSIONS=Object.freeze([
  // Yetki kataloğunu görme.
  ['system.permissions.read','Yetki kataloğunu görüntüleme'],
@@ -14,6 +14,18 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['audit.audit-logs.read','Denetim kayıtlarını görüntüleme'],
  // Hassas okuma izini görme.
  ['audit.access-logs.read','Hassas okuma kayıtlarını görüntüleme'],
+ // Kullanıcı yönetimi (migration 20261102000100 ile aynı kod ve açıklamalar).
+ ['users.users.read','Kullanıcıları görüntüleme'],
+ ['users.users.create','Kullanıcı oluşturma'],
+ ['users.users.update','Kullanıcı bilgilerini ve rollerini güncelleme'],
+ ['users.users.deactivate','Kullanıcıyı pasife alma ve yeniden etkinleştirme'],
+ ['users.users.reset-password','Kullanıcıya geçici parola verme'],
+ // Rol ve izin yönetimi.
+ ['users.roles.read','Rolleri görüntüleme'],
+ ['users.roles.create','Rol oluşturma'],
+ ['users.roles.update','Rol adını ve etkinliğini güncelleme'],
+ ['users.roles.assign-permissions','Role izin atama'],
+ ['users.permissions.read','İzin kataloğunu görüntüleme'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

@@ -1,3 +1,20 @@
+# 2 Kasım 2026 — Adım 05
+
+Kullanıcı, rol ve izin yönetimi uygulandı:
+- Kullanıcı tarafı: `/api/v1/users/*` ile kullanıcı oluşturma, güncelleme, pasife alma, yeniden etkinleştirme ve geçici parola verme.
+- Rol tarafı: rol oluşturma, güncelleme ve izin atama; izin kataloğu.
+- Ortak altyapı: `core.idempotency_records` ile `Idempotency-Key` tekrar koruması.
+- Parola: `system.users.must_change_password` ve `POST /api/v1/auth/password/change`. Geçici parolayla giren kullanıcı, parolasını değiştirene kadar izinli işlem yapamaz.
+- Oturumlar: rol veya izin değişince ilgili oturumlar anında düşer (B17).
+- Korumalar: son yönetici ve korunan `system_admin` rolü.
+- Frontend: "Kullanıcılar" ve "Roller" sekmeleri.
+
+Operatör yetkinlikleri (skills) PLANLANDI. Kapsam ve sınırlar: [Adım 05](../implementation/005-users.md).
+
+# 31 Ekim 2026 — Adım 04
+
+İmzalı Netlify proxy: doğrudan Render erişimi kapalı, istemci IP'si imzalı başlıktan okunuyor. Ayrıntı: [Adım 04](../implementation/004-proxy-signature.md).
+
 # 30 Ekim 2026 — Adım 03
 
 Audit modülü uygulandı: `core.audit_logs` ve `core.access_logs` (salt-ekleme, DB trigger), iş transaction'ında yazan `appendAudit`/`appendAccess`, okuma API'si (`/api/v1/audit/*`) ve frontend "Denetim kayıtları" / "Hassas okumalar" sekmeleri. İlk yönetici kurulumu, giriş ve çıkış audit'e yazılıyor. Testler gerçek PostgreSQL'de (Neon test branch) çalıştırıldı. Kapsam ve sınırlar: [Adım 03](../implementation/003-audit.md).

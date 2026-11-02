@@ -1,17 +1,28 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
+// DB erişim katmanı.
+import { createUsersRepository } from './repository.js';
+// İş kuralları.
+import { createUsersService } from './service.js';
+// HTTP işleyicileri.
+import { createUsersController } from './controller.js';
+// Route tanımları.
+import { createUsersRouter } from './routes.js';
+// Endpoint izin kodları ve korunan yönetici rolü.
+export { USERS_PERMISSIONS, ADMIN_ROLE, PROTECTED_ADMIN_PERMISSIONS } from './policies.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → controller → router.
+export function buildUsersRouter({db,secret,guard,authenticate,requirePermission}) {
+ // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir.
+ return createUsersRouter(createUsersController(createUsersService(createUsersRepository(db),{secret})),{guard,authenticate,requirePermission});
+// buildUsersRouter sonu.
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: users modülü / public arayüz (modülün tek giriş kapısı) — Kullanıcı rol izin ve yetkinlik.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller users modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "system" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: users, roles, permissions, skills.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: users modülü / public arayüz (modülün tek giriş kapısı) — Kullanıcı, rol ve izin yönetimi.
+ * Mimari kural: modüller arası erişim yalnız public index.js üzerinden. app.js buildUsersRouter ile /api/v1/users'ı kurar.
+ * Durum: UYGULANDI (2 Kasım 2026, Adım 05) — users, roles, permissions. skills (operatör yetkinlikleri) PLANLANDI; 501 döner.
+ * Tablolar "system" şemasındadır (sahibi bu modül); yazma komutları core.idempotency_records ve core.audit_logs'u aynı
+ * transaction'da kullanır. secret: geçici parola parmak izi için auth gizli anahtarı.
  */

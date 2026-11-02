@@ -1,9 +1,9 @@
 // SHA-256 özet, HMAC ve kriptografik rastgele bayt üretimi.
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-// Parola doğrulama (sabit süreli).
-import { verifyPassword } from './password.js';
-// Giriş gövdesi doğrulama.
-import { loginInput } from './schemas.js';
+// Parola doğrulama (sabit süreli) ve özetleme.
+import { verifyPassword, hashPassword } from './password.js';
+// Giriş ve parola değiştirme gövdesi doğrulama.
+import { loginInput, passwordChangeInput } from './schemas.js';
 // HTTP kodlu hata sınıfı.
 import { AuthError } from './errors.js';
 // Giriş sınırı için IP grubu (IPv6 → /64).
@@ -56,8 +56,8 @@ export function createAuthService(repository,secret) {
     await repository.recordOutcome(subject,address,'success',transaction);
     // Kullanıcının rolleri ve izinleri okunur.
     const access=await repository.access(user.id,transaction);
-    // Belirteç (çereze yazılacak) ve kullanıcı bilgisi döner.
-    return {token,user:{id:user.id,email:user.email,full_name:user.full_name,...access}};
+    // Belirteç (çereze yazılacak) ve kullanıcı bilgisi (zorunlu parola değişikliği bayrağı dahil) döner.
+    return {token,user:{id:user.id,email:user.email,full_name:user.full_name,must_change_password:user.must_change_password,...access}};
    // Transaction sonu (COMMIT).
    });
    // Başarısız girişte tek tip hata: 401 INVALID_CREDENTIALS.
@@ -98,6 +98,50 @@ export function createAuthService(repository,secret) {
    });
   // logout sonu.
   },
+  // Oturumdaki kullanıcının kendi parolasını değiştirmesi (geçici parolayı değiştirme zorunluluğu dahil).
+  async changePassword(auth,body,ip,requestId) {
+   // Gövde doğrulanır (biçim 400, kural 422).
+   const {currentPassword,newPassword}=passwordChangeInput(body);
+   // Deneme sınırı girişle aynı tabloda, ayrı önekli hesap özetiyle tutulur (mevcut parola tahminine karşı).
+   const subject=subjectHash('password:'+auth.id), address=subjectHash('ip:'+ipBucket(ip));
+   // Hak yoksa 429.
+   if(!await repository.reserveAttempt(subject,address)) throw new AuthError(429,'TOO_MANY_ATTEMPTS');
+   // Yeni özet transaction dışında hesaplanır (yavaş işlem satır kilidini uzun tutmasın).
+   const passwordHash=await hashPassword(newPassword);
+   // Doğrulama, güncelleme, oturum kapatma ve audit tek transaction'da.
+   const result=await repository.transaction(async transaction=>{
+    // Kullanıcı satırı kilitlenerek okunur.
+    const user=await repository.findUserById(auth.id,transaction);
+    // Kullanıcı yok/pasifse oturum geçersiz sayılır.
+    if(!user || !user.active) return {status:'session'};
+    // Mevcut parola sabit sürede doğrulanır.
+    if(!await verifyPassword(currentPassword,user.password_hash)) {
+     // Başarısız deneme kaydedilir; hata transaction dışında atılır ki kayıt kalsın.
+     await repository.recordOutcome(subject,address,'failure',transaction); return {status:'invalid'};
+    // Yanlış parola dalı sonu.
+    }
+    // Özet yazılır, bayrak kalkar, diğer oturumlar kapanır.
+    const changed=await repository.changePassword(auth.id,passwordHash,auth.session_id,transaction);
+    // Arada pasife alınmışsa oturum geçersiz.
+    if(!changed) return {status:'session'};
+    // Denetim izi: özet veya parola yazılmaz; yalnız sonuç.
+    await repository.audit({action:'auth.password.changed',entityType:'system.users',entityId:auth.id,actorId:auth.id,requestId,
+     // Önceki ve sonraki bayrak (anahtar adı 'password' içermez; içerseydi audit maskeleyicisi değeri gizlerdi), kapatılan oturum sayısı.
+     before:{change_on_next_login:Boolean(user.must_change_password)},after:{change_on_next_login:false,version:changed.version,other_sessions_revoked:changed.revokedSessions}},transaction);
+    // Başarılı sonuç kaydedilir.
+    await repository.recordOutcome(subject,address,'success',transaction);
+    // Başarılı.
+    return {status:'ok'};
+   // Transaction sonu.
+   });
+   // Oturum geçersizse 401 (frontend giriş ekranına döner).
+   if(result.status==='session') throw new AuthError(401,'SESSION_EXPIRED');
+   // Mevcut parola yanlışsa 422 (401 değil: oturum hâlâ geçerli).
+   if(result.status==='invalid') throw new AuthError(422,'CURRENT_PASSWORD_INVALID');
+   // Güncel kullanıcı bilgisi: bayrak kalktı.
+   return {...auth,must_change_password:false};
+  // changePassword sonu.
+  },
   // Tüm izin kataloğunu okur.
   permissionCatalog:()=>repository.transaction(t=>repository.permissionCatalog(t)),
  // Servis nesnesi sonu.
@@ -117,5 +161,8 @@ export function createAuthService(repository,secret) {
  * Başarısız girişin tüm nedenleri tek tip 401 INVALID_CREDENTIALS döner (hesap var mı bilgisi sızmaz). Başarısız sonuç
  * kaydı transaction içinde kalsın diye hata transaction dışında fırlatılır.
  * Belirteç kriptografik rastgele 32 bayttır; DB'ye yalnız SHA-256 özeti gider. E-posta/IP kayıtları HMAC ile anonimleşir.
+ * Parola değiştirme: deneme sınırı (girişle aynı tablo, 'password:' önekli hesap özeti) → yeni özet transaction dışında →
+ * kullanıcıyı kilitle → mevcut parolayı doğrula (yanlışsa 422 CURRENT_PASSWORD_INVALID) → özet + bayrak + diğer oturumları kapat
+ * → audit 'auth.password.changed'. İşlemi yapan oturum açık kalır.
  * Servis DB'yi bilmez; repository arayüzü üzerinden çalışır (test edilebilirlik).
  */

@@ -9,9 +9,11 @@
       "actions": [
         "create",
         "update",
-        "deactivate"
+        "deactivate",
+        "reactivate",
+        "reset-password"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "users",
@@ -23,7 +25,7 @@
         "update",
         "assign-permissions"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "users",
@@ -31,7 +33,7 @@
       "table": "system.permissions",
       "phase": "V1",
       "actions": [],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "users",
@@ -54,7 +56,7 @@
       "module": "users",
       "resource": "users",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -63,7 +65,7 @@
       "module": "users",
       "resource": "users",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -73,8 +75,8 @@
       "resource": "users",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -84,8 +86,8 @@
       "resource": "users",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -95,8 +97,30 @@
       "resource": "users",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/users/:id/actions/reactivate",
+      "permission": "users.users.deactivate",
+      "module": "users",
+      "resource": "users",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/users/:id/actions/reset-password",
+      "permission": "users.users.reset-password",
+      "module": "users",
+      "resource": "users",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -105,7 +129,7 @@
       "module": "users",
       "resource": "roles",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -114,7 +138,7 @@
       "module": "users",
       "resource": "roles",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -124,8 +148,8 @@
       "resource": "roles",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -135,8 +159,8 @@
       "resource": "roles",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -146,8 +170,8 @@
       "resource": "roles",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -156,7 +180,7 @@
       "module": "users",
       "resource": "permissions",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -165,7 +189,7 @@
       "module": "users",
       "resource": "permissions",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -224,6 +248,7 @@
     "users.users.create",
     "users.users.update",
     "users.users.deactivate",
+    "users.users.reset-password",
     "users.roles.read",
     "users.roles.create",
     "users.roles.update",

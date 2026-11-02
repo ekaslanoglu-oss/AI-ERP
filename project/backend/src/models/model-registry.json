@@ -104,12 +104,14 @@
   {
     "name": "core.audit_logs",
     "file": "./core-audit-logs.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261030000100-create-core-audit.js"
   },
   {
     "name": "core.access_logs",
     "file": "./core-access-logs.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261030000100-create-core-audit.js"
   },
   {
     "name": "core.outbox_events",
@@ -134,7 +136,8 @@
   {
     "name": "core.idempotency_records",
     "file": "./core-idempotency-records.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261102000100-users-admin.js"
   },
   {
     "name": "core.files",

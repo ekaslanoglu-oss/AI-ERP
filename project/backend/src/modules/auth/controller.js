@@ -54,6 +54,14 @@ export function createAuthController(service,{production,crossSite}) {
   }),
   // GET /me: oturumdaki kullanıcıyı döndürür.
   me:(req,res)=>res.json({user:presentUser(req.auth)}),
+  // POST /password/change: oturumdaki kullanıcı kendi parolasını değiştirir; güncel kullanıcı bilgisi döner.
+  changePassword:asyncHandler(async(req,res)=>{
+   // Oturum, gövde, istemci IP'si ve istek kimliğiyle servis çağrılır.
+   const user=await service.changePassword(req.auth,req.body,req.clientIp??req.ip,req.requestId);
+   // Parola veya özet dönmez; yalnız kullanıcı bilgisi.
+   res.json({user:presentUser(user)});
+  // changePassword sonu.
+  }),
   // GET /permissions: tüm izin kataloğunu döndürür.
   permissions:asyncHandler(async(_req,res)=>res.json({permissions:await service.permissionCatalog()})),
  // Controller nesnesi sonu.

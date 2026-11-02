@@ -131,7 +131,7 @@ test('Audit routes enforce CSRF, session and permission; no mutating endpoint ex
  // Çerezdeki değere göre kullanıcı belirleyen sahte oturum doğrulaması.
  const authenticate=(req,_res,next)=>{const cookie=req.get('Cookie');if(!cookie)return next(new AuthError(401,'SESSION_REQUIRED'));
   // 'reader' çerezi okuma iznine sahip; diğerleri izinsiz (yönetici rolü olsa da).
-  req.auth={roles:['system_admin'],permissions:cookie==='reader'?['audit.audit-logs.read']:[]};next();};
+  req.auth={roles:['system_admin'],must_change_password:false,permissions:cookie==='reader'?['audit.audit-logs.read']:[]};next();};
  // Gerçek CSRF ve izin ara katmanlarıyla router.
  const router=createAuditRouter({listAuditLogs:ok,getAuditLog:ok,listAccessLogs:ok,getAccessLog:ok},{guard:requestGuard(['http://app.test']),authenticate,requirePermission});
  // Test uygulaması: router ve basit hata işleyici.

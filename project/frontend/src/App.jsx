@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import { api } from './lib/api.js';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
+// Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
+import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
+// Kendi parolasını değiştirme formu.
+import { ChangePasswordForm } from './features/auth/index.js';
 
 // Logo işareti: turkuaz kare içinde 'A' harfi; ekran okuyucudan gizli.
 function Mark() {
@@ -123,10 +127,14 @@ function Workspace({user,onLogout,onRefresh}) {
  const [error,setError]=useState('');
  // Sunucudan getirilen izin kataloğu (henüz getirilmediyse null).
  const [catalog,setCatalog]=useState(null);
- // Açık sekme: hesap, denetim kayıtları veya hassas okuma kayıtları.
- const [view,setView]=useState('account');
+ // Seçilen sekme: hesap, kullanıcılar, roller, denetim kayıtları veya hassas okuma kayıtları.
+ const [selectedView,setView]=useState('account');
  // Kullanıcının görebileceği sekmeler (yalnız arayüz; asıl denetim sunucuda).
- const tabs=[['account','Hesap & erişim'],...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[])];
+ const tabs=[['account','Hesap & erişim'],...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
+  // Denetim sekmeleri.
+  ...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[])];
+ // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen sekme yerine hesap sekmesi açılır.
+ const view=tabs.some(([key])=>key===selectedView)?selectedView:'account';
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
  const expired=()=>onLogout('Oturumunuz sona erdi. Yeniden giriş yapın.');
  // Katalog düğmesi yalnız bu izni olan kullanıcıya gösterilir (asıl denetim sunucuda).
@@ -175,6 +183,10 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
    {/* Hassas okuma kayıtları sekmesi. */}
    {view==='access'&&<AccessLogsPage onSessionExpired={expired}/>}
+   {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}
+   {view==='users'&&<UsersPage user={user} onSessionExpired={expired} onSelfChanged={onRefresh}/>}
+   {/* Roller sekmesi. */}
+   {view==='roles'&&<RolesPage user={user} onSessionExpired={expired} onSelfChanged={onRefresh}/>}
    {/* Hesap sekmesi. */}
    {view==='account'&&<>
    {/* Bölüm etiketi. */}
@@ -223,15 +235,40 @@ function Workspace({user,onLogout,onRefresh}) {
     {catalog&&<div className="mt-5 border-t border-stone-200 pt-5"><h3 className="text-sm font-semibold">Sistem izin kataloğu</h3>{catalog.map(x=><p key={x.code} className="mt-3 text-sm"><span className="font-medium">{x.description}</span><span className="mt-1 block break-all text-xs text-slate-500">{x.code}</span></p>)}</div>}
    {/* İzin listesi bölümü sonu. */}
    </section>
+   {/* Parola değiştirme bölümü (isteğe bağlı). */}
+   <section className="mt-6 max-w-xl rounded-2xl border border-stone-200 bg-white p-6">
+    <h2 className="font-semibold">Parolamı değiştir</h2>
+    <p className="mt-2 mb-5 text-sm text-slate-500">Parolanız değişince diğer cihazlardaki oturumlarınız kapanır; bu oturum açık kalır.</p>
+    <ChangePasswordForm onSessionExpired={expired}/>
+   </section>
    {/* Hesap sekmesi sonu. */}
    </>}
    {/* Sürüm kapsamı bilgisi. */}
-   <p className="mt-8 text-sm leading-6 text-slate-500">Bu sürümde hesap, erişim ve denetim kaydı altyapısı açıktır. Sipariş, üretim, stok ve sevkiyat ekranları henüz kullanıma açılmadı.</p>
+   <p className="mt-8 text-sm leading-6 text-slate-500">Bu sürümde hesap, erişim, kullanıcı/rol yönetimi ve denetim kaydı altyapısı açıktır. Sipariş, üretim, stok ve sevkiyat ekranları henüz kullanıma açılmadı.</p>
   {/* Ana içerik sonu. */}
   </main>
  {/* Sayfa sonu. */}
  </div>;
 // Workspace sonu.
+}
+// Geçici parolayla giriş yapan kullanıcının zorunlu parola değiştirme ekranı (başka işlem yapılamaz).
+function ForcedPasswordChange({user,onChanged,onLogout}) {
+ // Çıkış isteği sürüyor mu.
+ const [busy,setBusy]=useState(false);
+ // Çıkış: hata olsa da giriş ekranına dönülür (oturum sunucuda zaten kısıtlı).
+ async function logout(){setBusy(true);try{await api('/auth/logout',{method:'POST'});}catch{/* çıkış hatası önemsiz */}finally{setBusy(false);onLogout();}}
+ // Ekran.
+ return <main className="min-h-screen bg-stone-50 px-6 py-12 text-slate-900"><div className="mx-auto max-w-lg">
+  {/* Logo ve çıkış. */}
+  <div className="flex items-center justify-between gap-4"><div className="flex items-center gap-3"><Mark/><span className="font-bold">ADMASOL</span></div>
+   <button type="button" disabled={busy} onClick={logout} className="rounded-lg border border-stone-300 px-4 py-2 text-sm hover:bg-stone-100 disabled:opacity-50">Çıkış</button></div>
+  {/* Başlık. */}
+  <h1 className="mt-10 text-2xl font-semibold">Yeni parola belirleyin</h1>
+  <p className="mt-2 text-sm text-slate-500 break-all">{user.email}</p>
+  {/* Form. */}
+  <div className="mt-8 rounded-2xl border border-stone-200 bg-white p-6"><ChangePasswordForm forced onChanged={onChanged} onSessionExpired={()=>onLogout('Oturumunuz sona erdi. Yeniden giriş yapın.')}/></div>
+ </div></main>;
+// ForcedPasswordChange sonu.
 }
 // Kök bileşen: oturum durumuna göre yükleniyor / giriş / çalışma alanı ekranını gösterir.
 export default function App() {
@@ -259,8 +296,12 @@ export default function App() {
  if(loading)return <main className="grid min-h-screen place-items-center bg-stone-50"><p role="status" className="text-slate-600">Oturum kontrol ediliyor…</p></main>;
  // Oturum yoksa giriş ekranı.
  if(!user)return <Login onLogin={setUser} initialError={error}/>;
- // Oturum varsa çalışma alanı; çıkışta kullanıcı silinir ve varsa mesaj aktarılır.
- return <Workspace user={user} onRefresh={refresh} onLogout={message=>{setUser(null);setError(message||'');}}/>;
+ // Çıkış/oturum düşmesi: kullanıcı silinir ve varsa mesaj giriş ekranına aktarılır.
+ const logout=message=>{setUser(null);setError(message||'');};
+ // Geçici parolayla girildiyse önce parola değiştirilir; başarıda güncel kullanıcıyla çalışma alanına geçilir.
+ if(user.must_change_password)return <ForcedPasswordChange user={user} onChanged={setUser} onLogout={logout}/>;
+ // Oturum varsa çalışma alanı.
+ return <Workspace user={user} onRefresh={refresh} onLogout={logout}/>;
 // App sonu.
 }
 
@@ -268,11 +309,13 @@ export default function App() {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: Frontend / kök bileşen ve şimdilik tek ekran dosyası (React 19).
- * Üç durum yönetir: oturum kontrol ediliyor → giriş ekranı (Login) → çalışma alanı (Workspace).
+ * Dört durum yönetir: oturum kontrol ediliyor → giriş ekranı (Login) → [geçici parolayla girildiyse zorunlu parola
+ * değiştirme (ForcedPasswordChange)] → çalışma alanı (Workspace). Zorunlu adımda backend de izinli uçları 403 ile kapatır.
  * Mimari karar: oturum durumu frontend'de saklanmaz (localStorage/belirteç yok); HttpOnly çerez sunucuda doğrulanır ve
  * sayfa her açıldığında /auth/me ile sorulur. Girişten sonra da /me çağrılarak çerezin gerçekten kabul edildiği doğrulanır.
  * Frontend yetki kararı vermez; düğmeleri izin listesine göre gizlemek yalnız kullanıcı deneyimidir, asıl denetim backend'dedir.
- * Çalışma alanında izne göre sekmeler vardır: hesap, denetim kayıtları, hassas okumalar (features/audit).
+ * Çalışma alanında izne göre sekmeler vardır: hesap (parola değiştirme dahil), kullanıcılar ve roller (features/users),
+ * denetim kayıtları ve hassas okumalar (features/audit). İzin kaybedilen sekme yerine hesap sekmesi açılır.
  * Henüz router yoktur; hedef mimaride ekranlar frontend/src/features/<modül>/pages altına taşınacak ve bir router
  * (yaklaşık 109 ekran) eklenecektir. Stil Tailwind 4 ile yazılmıştır.
  */
