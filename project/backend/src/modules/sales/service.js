@@ -1,5 +1,193 @@
-/** PLANLANDI: Müşteri teklif sipariş sevkiyat. Transaction sahibi workflow veya bu servisin public komutudur. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export async function executeCommand(command, input, context) {
-  throw new PlannedFeatureError('sales.' + command + ': iş kuralları henüz uygulanmadı');
+// İstemciye gösterilebilir ortak hata sınıfı.
+import { HttpError } from '../../core/http-error.js';
+// Komut çatısı ve kayıt yardımcıları.
+import { runCommand,found,sameVersion,updated } from '../../core/command.js';
+// Kayıt kimliği doğrulaması.
+import { recordId,bad } from '../../core/validation.js';
+// Numara sayacı.
+import { nextNumber } from '../../core/numbering/index.js';
+// Cari tekillik eşlemesi (accounting public index).
+import { PARTY_CONFLICTS } from '../accounting/index.js';
+// Girdi doğrulayıcıları ve kod yardımcıları.
+import { customerListQuery,codePreviewQuery,customerCreateInput,customerUpdateInput,requirementListQuery,requirementCreateInput,requirementUpdateInput,
+ // Kod.
+ customerCodePrefix,formatCustomerCode } from './schemas.js';
+// Yanıt filtreleri.
+import { presentCustomer,presentRequirement,presentPage } from './presenter.js';
+// Tekillik kısıtı → hata kodu (eşzamanlı yarışta).
+const CUSTOMER_CONFLICTS=Object.freeze({...PARTY_CONFLICTS,customers_party_unique:'PARTY_ALREADY_CUSTOMER',customers_code_unique:'DUPLICATE_VALUE'});
+const REQUIREMENT_CONFLICTS=Object.freeze({customer_requirements_customer_code_unique:'REQUIREMENT_CODE_TAKEN'});
+// Müşteri kodu sayacının türü (ön ek başına).
+const counterKind=prefix=>'sales.customer:'+prefix;
+// Müşteri ve müşteri şartı iş kuralları. parties: accounting taraf işlemleri; peek: sayaç ön izlemesi.
+export function createSalesService(repository,{parties,peek}) {
+ // Audit: aktör ve istek kimliği bağlamdan.
+ const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
+ // Müşteri ayrıntısı: profil + taraf (adres/yetkili) + şartlar.
+ async function customerDetail(transaction,id) {
+  // Profil.
+  const row=found(await repository.getCustomer(id,transaction));
+  // Taraf ve şartlar.
+  const party=await parties.get(transaction,row.party_id), requirements=await repository.customerRequirements(id,transaction);
+  // Yanıt.
+  return presentCustomer(row,{partyDetail:party,requirements});
+ // customerDetail sonu.
+ }
+ // Servis fonksiyonları.
+ return {
+  // GET /customers.
+  async listCustomers(query) {
+   // Süzgeç ve sayfa.
+   const filter=customerListQuery(query);
+   return presentPage(await repository.transaction(t=>repository.listCustomers(filter,t)),row=>presentCustomer(row),filter);
+  // listCustomers sonu.
+  },
+  // GET /customers/:id.
+  async getCustomer(id) {
+   // Kimlik ve ayrıntı.
+   const value=recordId(id); return {item:await repository.transaction(t=>customerDetail(t,value))};
+  // getCustomer sonu.
+  },
+  // GET /customers/code-preview: ön ek (verilen veya unvandan) ve sıradaki kod. Kesin numara kayıt anında verilir.
+  async codePreview(query) {
+   // Ön ek.
+   const {prefix}=codePreviewQuery(query);
+   // Öneri yoksa kod da yok.
+   if(!prefix) return {prefix:null,code:null};
+   // Sıradaki değer.
+   return {prefix,code:formatCustomerCode(prefix,await peek({kind:counterKind(prefix)}))};
+  // codePreview sonu.
+  },
+  // POST /customers: yeni veya var olan taraf + müşteri profili + kod + audit tek transaction.
+  async createCustomer(context,body) {
+   // Girdi; yeni tarafta ön ek önceden belirlenebilir olmalı.
+   const input=customerCreateInput(body);
+   if(input.party && !input.codePrefix && !customerCodePrefix(input.party.legal_name)) throw bad('CODE_PREFIX_REQUIRED');
+   // Komut.
+   return runCommand(repository.transaction,context,{name:'sales.customers.create',parts:{body:input},conflicts:CUSTOMER_CONFLICTS},async transaction=>{
+    // Taraf: yeni oluşturulur veya var olan kilitlenip denetlenir.
+    let partyId,legalName;
+    if(input.party){partyId=await parties.create(transaction,input.party,context);legalName=input.party.legal_name;}
+    else {
+     // Var olan taraf (yoksa 422).
+     const party=await parties.get(transaction,input.partyId,{lock:true}); if(!party) throw new HttpError(422,'UNKNOWN_PARTY');
+     // Pasif tarafa müşteri profili açılmaz; tarafın zaten profili varsa 409.
+     if(!party.active) throw new HttpError(422,'PARTY_INACTIVE');
+     if(await repository.partyIsCustomer(party.id,transaction)) throw new HttpError(409,'PARTY_ALREADY_CUSTOMER');
+     // Kimlik ve unvan.
+     partyId=party.id;legalName=party.legal_name;
+    // Taraf dalı sonu.
+    }
+    // Ön ek: verilen veya unvandan.
+    const prefix=input.codePrefix??customerCodePrefix(legalName); if(!prefix) throw bad('CODE_PREFIX_REQUIRED');
+    // Ön ek başına sıra numarası (aynı transaction; geri alınırsa numara harcanmaz).
+    const code=formatCustomerCode(prefix,await nextNumber(transaction,{kind:counterKind(prefix),actorId:context.actor.id}));
+    // Profil.
+    const id=await repository.insertCustomer({partyId,code,paymentTermDays:input.paymentTermDays,actorId:context.actor.id},transaction);
+    // Audit.
+    await audit(transaction,context,{action:'sales.customer.created',entityType:'sales.customers',entityId:id,after:{code,party_id:partyId,payment_term_days:input.paymentTermDays}});
+    // 201 ve ayrıntı.
+    return {status:201,body:{item:await customerDetail(transaction,id)}};
+   // Komut sonu.
+   });
+  // createCustomer sonu.
+  },
+  // POST /customers/:id/actions/update: vade ve/veya taraf (unvan, vergi, etkinlik, adres, yetkili).
+  async updateCustomer(context,id,body) {
+   // Kimlik ve girdi.
+   const targetId=recordId(id), input=customerUpdateInput(body);
+   // Komut.
+   return runCommand(repository.transaction,context,{name:'sales.customers.update',parts:{id:targetId,body:input},conflicts:CUSTOMER_CONFLICTS},async transaction=>{
+    // Profil kilitlenir; müşteri sürümü.
+    const current=found(await repository.getCustomer(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    // Taraf değişikliği (kendi sürümüyle; accounting kurallarıyla).
+    const partyChanged=input.party?(await parties.update(transaction,current.party_id,input.party,context)).changed:false;
+    // Vade değişikliği.
+    const termChanged=input.paymentTermDays!==undefined && input.paymentTermDays!==current.payment_term_days;
+    // Hiçbir şey değişmediyse sürüm değişmez.
+    if(!partyChanged && !termChanged) return {status:200,body:{item:await customerDetail(transaction,targetId)}};
+    // Müşteri sürümü artar (yalnız taraf değişse de; ekran tek sürümle çalışır).
+    updated(await repository.updateCustomer(targetId,input.version,termChanged?{paymentTermDays:input.paymentTermDays}:{},context.actor.id,transaction));
+    // Vade audit'i (taraf değişiklikleri accounting tarafında yazıldı).
+    if(termChanged) await audit(transaction,context,{action:'sales.customer.updated',entityType:'sales.customers',entityId:targetId,
+     before:{payment_term_days:current.payment_term_days},after:{payment_term_days:input.paymentTermDays}});
+    // Güncel ayrıntı.
+    return {status:200,body:{item:await customerDetail(transaction,targetId)}};
+   // Komut sonu.
+   });
+  // updateCustomer sonu.
+  },
+  // GET /customer-requirements.
+  async listRequirements(query) {
+   // Süzgeç ve sayfa.
+   const filter=requirementListQuery(query);
+   return presentPage(await repository.transaction(t=>repository.listRequirements(filter,t)),presentRequirement,filter);
+  // listRequirements sonu.
+  },
+  // GET /customer-requirements/:id.
+  async getRequirement(id) {
+   // Kimlik ve kayıt.
+   const value=recordId(id); return {item:presentRequirement(found(await repository.transaction(t=>repository.getRequirement(value,t))))};
+  // getRequirement sonu.
+  },
+  // POST /customer-requirements.
+  async createRequirement(context,body) {
+   // Girdi.
+   const input=requirementCreateInput(body);
+   // Komut.
+   return runCommand(repository.transaction,context,{name:'sales.customer-requirements.create',parts:{body:input},conflicts:REQUIREMENT_CONFLICTS},async transaction=>{
+    // Müşteri var olmalı.
+    if(!await repository.getCustomer(input.customerId,transaction)) throw new HttpError(422,'UNKNOWN_CUSTOMER');
+    // Aynı müşteride aynı kod olamaz.
+    if(await repository.requirementCodeTaken(input.customerId,input.code,transaction)) throw new HttpError(409,'REQUIREMENT_CODE_TAKEN');
+    // Şart.
+    const id=await repository.insertRequirement({...input,actorId:context.actor.id},transaction);
+    // Audit.
+    await audit(transaction,context,{action:'sales.customer-requirement.created',entityType:'sales.customer_requirements',entityId:id,
+     after:{customer_id:input.customerId,code:input.code,description:input.description,required:input.required,active:true}});
+    // 201.
+    return {status:201,body:{item:presentRequirement(await repository.getRequirement(id,transaction))}};
+   // Komut sonu.
+   });
+  // createRequirement sonu.
+  },
+  // POST /customer-requirements/:id/actions/update.
+  async updateRequirement(context,id,body) {
+   // Kimlik ve girdi.
+   const targetId=recordId(id), input=requirementUpdateInput(body);
+   // Komut.
+   return runCommand(repository.transaction,context,{name:'sales.customer-requirements.update',parts:{id:targetId,body:input}},async transaction=>{
+    // Kilitli okuma ve sürüm.
+    const current=found(await repository.getRequirement(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    // Değişen alanlar.
+    const fields={},before={},after={};
+    for(const key of ['description','required','active']) if(input[key]!==undefined && input[key]!==current[key]){fields[key]=input[key];before[key]=current[key];after[key]=input[key];}
+    // Değişiklik yoksa kayıt aynen.
+    if(!Object.keys(fields).length) return {status:200,body:{item:presentRequirement(current)}};
+    // Güncelleme ve audit.
+    updated(await repository.updateRequirement(targetId,input.version,fields,context.actor.id,transaction));
+    await audit(transaction,context,{action:'sales.customer-requirement.updated',entityType:'sales.customer_requirements',entityId:targetId,before,after});
+    // Güncel şart.
+    return {status:200,body:{item:presentRequirement(await repository.getRequirement(targetId,transaction))}};
+   // Komut sonu.
+   });
+  // updateRequirement sonu.
+  },
+ // Servis nesnesi sonu.
+ };
+// createSalesService sonu.
 }
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: sales modülü / servis. Uygulanan kaynaklar: customers, customer-requirements (Adım 07). quotes (K-031: V1),
+ * orders, shipments, returns PLANLANDI.
+ * Müşteri oluşturma tek transaction'dır: idempotency kaydı → taraf (accounting public işlemleri; yeni veya var olan, kilitli)
+ * → ön ek başına sayaç (core/numbering) → profil → audit. Herhangi bir adım hata verirse taraf, numara ve audit geri alınır.
+ * Kod: 'ASE-001'; ön ek verilmezse unvandan önerilir, öneri yoksa 400 CODE_PREFIX_REQUIRED. Bir tarafın tek müşteri profili
+ * olur (409 PARTY_ALREADY_CUSTOMER); pasif tarafa profil açılmaz (422 PARTY_INACTIVE).
+ * Güncelleme: müşteri sürümü + taraf sürümü (party.version) ayrı kontrol edilir; taraf accounting tarafından başka uçtan
+ * değiştirildiyse eski ekran onu ezemez. Pasife alma taraf üzerinden yapılır (party.active=false).
+ * Şartlar silinmez, pasife alınır; kod müşteri içinde tekildir ve değişmez.
+ */

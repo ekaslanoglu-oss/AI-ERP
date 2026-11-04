@@ -27,17 +27,17 @@
     "from": "sales.orders",
     "phase": "V1",
     "target": "sales.quotes",
-    "targetPhase": "V3",
+    "targetPhase": "V1",
     "nullable": true,
-    "resolution": "Temel tabloyu erken kur veya bu özelliği ertele; migration öncesi karar"
+    "resolution": "Çözüldü (2 Kasım 2026): teklif V1 kapsamına alındı; teklif tabloları siparişten önce kurulur."
   },
   {
     "from": "sales.order_lines",
     "phase": "V1",
     "target": "sales.quote_lines",
-    "targetPhase": "V3",
+    "targetPhase": "V1",
     "nullable": true,
-    "resolution": "Temel tabloyu erken kur veya bu özelliği ertele; migration öncesi karar"
+    "resolution": "Çözüldü (2 Kasım 2026): teklif V1 kapsamına alındı; teklif tabloları siparişten önce kurulur."
   },
   {
     "from": "purchasing.goods_receipts",

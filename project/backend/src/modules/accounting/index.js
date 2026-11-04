@@ -1,17 +1,32 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
+// DB erişim katmanı.
+import { createAccountingRepository } from './repository.js';
+// İş kuralları.
+import { createAccountingService,createPartyOperations } from './service.js';
+// HTTP işleyicileri.
+import { createAccountingController } from './controller.js';
+// Route tanımları.
+import { createAccountingRouter } from './routes.js';
+// Uç izinleri.
+export { ACCOUNTING_PERMISSIONS } from './policies.js';
+// Diğer modüllerin kullanacağı cari girdi doğrulayıcıları, yanıt filtresi ve tekillik eşlemesi.
+export { partyCreateInput,partyUpdateInput } from './schemas.js';
+export { presentParty } from './presenter.js';
+export { PARTY_CONFLICTS } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// Çağıranın transaction'ında çalışan taraf işlemleri (ör. sales müşteri oluşturma): {get, create, update}.
+export const buildPartyOperations=db=>createPartyOperations(createAccountingRepository(db));
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildAccountingRouter({db,guard,authenticate,requirePermission}) {
+ // Ara katmanlar auth modülünden enjekte edilir.
+ return createAccountingRouter(createAccountingController(createAccountingService(createAccountingRepository(db))),{guard,authenticate,requirePermission});
+// buildAccountingRouter sonu.
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: accounting modülü / public arayüz (modülün tek giriş kapısı) — Cari kimliği ve genel muhasebe.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller accounting modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "accounting" şemasındaki tablolara sahiptir; hedef faz V3.
- * Hedef kaynaklar: parties, accounts, periods, journals, account-mappings, opening-balances, invoices, payments, bank-accounts, bank-transactions, cheques-notes, reconciliations, costs, cost-rates, fixed-assets, depreciation, vat-reports, e-documents.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: accounting modülü / public arayüz. Durum: parties (cari) UYGULANDI (Adım 07); diğer muhasebe kaynakları PLANLANDI (501).
+ * Diğer modüller cariye yalnız buradan erişir: buildPartyOperations(db) çağıranın transaction'ında taraf okur, oluşturur,
+ * günceller; doğrulayıcılar ve presenter aynı kuralları paylaşır. Tablolar accounting şemasındadır.
  */

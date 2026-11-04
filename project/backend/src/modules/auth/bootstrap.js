@@ -29,6 +29,16 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Olay teslimi yönetimi (migration 20261103000100 ile aynı kod ve açıklamalar).
  ['settings.failed-deliveries.read','Olay teslimlerini ve teslim hatalarını görüntüleme'],
  ['settings.failed-deliveries.retry','Başarısız olay teslimini yeniden başlatma'],
+ // Cari ve müşteri (migration 20261104000100 ile aynı kod ve açıklamalar).
+ ['accounting.parties.read','Cari (ticari taraf) kayıtlarını görüntüleme'],
+ ['accounting.parties.create','Cari (ticari taraf) oluşturma'],
+ ['accounting.parties.update','Cari bilgilerini, adreslerini ve yetkililerini güncelleme'],
+ ['sales.customers.read','Müşterileri görüntüleme'],
+ ['sales.customers.create','Müşteri oluşturma'],
+ ['sales.customers.update','Müşteri bilgilerini güncelleme ve pasife alma'],
+ ['sales.customer-requirements.read','Müşteri kalite/belge şartlarını görüntüleme'],
+ ['sales.customer-requirements.create','Müşteri kalite/belge şartı ekleme'],
+ ['sales.customer-requirements.update','Müşteri kalite/belge şartını güncelleme'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

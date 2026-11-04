@@ -1,6 +1,7 @@
 // Yalnız uygulanmış modeller ilişkilendirilir. Taslakların glob ile yüklenmesi yok.
 // Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
-export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent }) {
+export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent,
+  NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -41,8 +42,18 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   OutboxEvent.hasMany(EventDelivery,{as:'deliveries',foreignKey:'event_id',sourceKey:'event_id',onDelete:'RESTRICT'});
   ProcessedEvent.belongsTo(OutboxEvent,{as:'event',foreignKey:'event_id',targetKey:'event_id',onDelete:'RESTRICT'});
   ProcessedEvent.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
+  // Cari: taraf → adresler ve yetkililer; taraf ↔ tek müşteri profili; müşteri → şartlar.
+  Party.hasMany(PartyAddress,{as:'addresses',foreignKey:'party_id',onDelete:'RESTRICT'});
+  PartyAddress.belongsTo(Party,{as:'party',foreignKey:'party_id',onDelete:'RESTRICT'});
+  Party.hasMany(PartyContact,{as:'contacts',foreignKey:'party_id',onDelete:'RESTRICT'});
+  PartyContact.belongsTo(Party,{as:'party',foreignKey:'party_id',onDelete:'RESTRICT'});
+  Party.hasOne(Customer,{as:'customer',foreignKey:'party_id',onDelete:'RESTRICT'});
+  Customer.belongsTo(Party,{as:'party',foreignKey:'party_id',onDelete:'RESTRICT'});
+  Customer.hasMany(CustomerRequirement,{as:'requirements',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  CustomerRequirement.belongsTo(Customer,{as:'customer',foreignKey:'customer_id',onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
-  for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery]) {
+  for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery,
+    NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).

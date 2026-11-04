@@ -165,7 +165,8 @@
   {
     "name": "core.number_counters",
     "file": "./core-number-counters.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
   },
   {
     "name": "core.settings",
@@ -615,12 +616,14 @@
   {
     "name": "sales.customers",
     "file": "./sales-customers.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
   },
   {
     "name": "sales.customer_requirements",
     "file": "./sales-customer-requirements.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
   },
   {
     "name": "sales.quotes",
@@ -790,17 +793,20 @@
   {
     "name": "accounting.parties",
     "file": "./accounting-parties.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
   },
   {
     "name": "accounting.party_addresses",
     "file": "./accounting-party-addresses.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
   },
   {
     "name": "accounting.party_contacts",
     "file": "./accounting-party-contacts.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
   },
   {
     "name": "accounting.accounts",

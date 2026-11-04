@@ -1093,7 +1093,7 @@
     "route": "/sales/quotes",
     "component": "SalesQuotesPage",
     "permission": "sales.quotes.read",
-    "phase": "V3",
+    "phase": "V1",
     "status": "PLANLANDI",
     "requiredStates": [
       "loading",

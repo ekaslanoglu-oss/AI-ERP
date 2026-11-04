@@ -770,7 +770,7 @@
     "module": "sales",
     "resource": "quotes",
     "table": "sales.quotes",
-    "phase": "V3",
+    "phase": "V1",
     "actions": [
       "create",
       "revise",

@@ -10,7 +10,7 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "sales",
@@ -21,13 +21,13 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "sales",
       "resource": "quotes",
       "table": "sales.quotes",
-      "phase": "V3",
+      "phase": "V1",
       "actions": [
         "create",
         "revise",
@@ -85,7 +85,7 @@
       "module": "sales",
       "resource": "customers",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -94,7 +94,7 @@
       "module": "sales",
       "resource": "customers",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -104,8 +104,8 @@
       "resource": "customers",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -115,8 +115,8 @@
       "resource": "customers",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -125,7 +125,7 @@
       "module": "sales",
       "resource": "customer-requirements",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -134,7 +134,7 @@
       "module": "sales",
       "resource": "customer-requirements",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -144,8 +144,8 @@
       "resource": "customer-requirements",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -155,8 +155,8 @@
       "resource": "customer-requirements",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",

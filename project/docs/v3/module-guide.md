@@ -54,6 +54,7 @@ Doğrulama: endpoint izni + kayıt yetkisi + alan filtresi; her mutasyonda audit
 
 ## sales — Müşteri teklif sipariş sevkiyat
 Schema: sales; faz V1. Kaynaklar: customers, customer-requirements, quotes, orders, shipments, returns.
+Akış: teklif → sipariş. quotes V1 kapsamındadır (K-031, 2 Kasım 2026; önceden V3); sipariş kabul edilmiş tekliften `convert-quote` workflow'u ile doğar ve teklif snapshot'ı korunur.
 API: backend/src/modules/sales/contract.json. UI: frontend/src/features/sales/pages/. Veri: data-dictionary.md.
 Doğrulama: endpoint izni + kayıt yetkisi + alan filtresi; her mutasyonda audit; business olayında outbox. Dosya/rapor indirmelerinde tekrar yetki kontrolü.
 

@@ -1,3 +1,16 @@
+# 3 Kasım 2026 — Adım 07
+
+Cari ve müşteri uygulandı (3. dilimin ilk adımı):
+- Tablolar: `accounting.parties` (ortak ticari taraf, K-021), adresler ve yetkililer; `sales.customers`, `sales.customer_requirements`; `core.number_counters`.
+- Müşteri kodu `ASE-001` biçiminde. Ön ek unvandan önerilir ve düzenlenebilir; sıra numarası ön ek başına ve boşluksuzdur.
+- Ülke + vergi no tekildir; TR'de VKN/TCKN biçim kuralı vardır.
+- Müşteri oluşturma tek transaction'dadır: taraf, kod, profil ve audit birlikte yazılır.
+- Güncellemede müşteri ve taraf sürümü ayrı kontrol edilir; müşteri silinmez, pasife alınır.
+- Frontend: "Müşteriler" sekmesi.
+- Teklif (K-031) bu adımın ardından gelecek.
+
+Kapsam ve sınırlar: [Adım 07](../implementation/007-cari.md).
+
 # 3 Kasım 2026 — Adım 06
 
 Outbox altyapısı uygulandı:

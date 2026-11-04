@@ -42,7 +42,7 @@ test('Only implemented models register; multiple calls do not duplicate associat
     // Modeller iki kez kaydedilir.
     const first = initModels(db), second = initModels(db);
     // Tam olarak 7 kimlik modeli, 2 denetim izi modeli, tekrar istek koruması modeli ve 3 outbox modeli olmalı.
-    assert.deepEqual(Object.keys(first).sort(), ['AccessLog', 'AuditLog', 'EventDelivery', 'IdempotencyRecord', 'LoginAttempt', 'OutboxEvent', 'Permission', 'ProcessedEvent', 'Role', 'RolePermission', 'Session', 'User', 'UserRole']);
+    assert.deepEqual(Object.keys(first).sort(), ['AccessLog', 'AuditLog', 'Customer', 'CustomerRequirement', 'EventDelivery', 'IdempotencyRecord', 'LoginAttempt', 'NumberCounter', 'OutboxEvent', 'Party', 'PartyAddress', 'PartyContact', 'Permission', 'ProcessedEvent', 'Role', 'RolePermission', 'Session', 'User', 'UserRole']);
     // Teslim ve kanıt olaya UUID event_id ile bağlanır.
     assert.equal(first.EventDelivery.associations.event.target, first.OutboxEvent); assert.equal(first.EventDelivery.associations.event.targetKey, 'event_id');
     assert.equal(first.ProcessedEvent.associations.event.target, first.OutboxEvent); assert.equal(first.OutboxEvent.getTableName().schema, 'core');

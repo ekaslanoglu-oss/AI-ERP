@@ -22,6 +22,13 @@ import { defineModel as defineIdempotencyRecord } from './core-idempotency-recor
 import { defineModel as defineOutboxEvent } from './core-outbox-events.model.js';
 import { defineModel as defineEventDelivery } from './core-event-deliveries.model.js';
 import { defineModel as defineProcessedEvent } from './core-processed-events.model.js';
+// Numara sayacı, cari (taraf, adres, yetkili) ve müşteri modelleri.
+import { defineModel as defineNumberCounter } from './core-number-counters.model.js';
+import { defineModel as defineParty } from './accounting-parties.model.js';
+import { defineModel as definePartyAddress } from './accounting-party-addresses.model.js';
+import { defineModel as definePartyContact } from './accounting-party-contacts.model.js';
+import { defineModel as defineCustomer } from './sales-customers.model.js';
+import { defineModel as defineCustomerRequirement } from './sales-customer-requirements.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -54,6 +61,13 @@ export function initModels(sequelize) {
     OutboxEvent: defineOutboxEvent(sequelize),
     EventDelivery: defineEventDelivery(sequelize),
     ProcessedEvent: defineProcessedEvent(sequelize),
+    // core.number_counters, accounting.parties/party_addresses/party_contacts, sales.customers/customer_requirements.
+    NumberCounter: defineNumberCounter(sequelize),
+    Party: defineParty(sequelize),
+    PartyAddress: definePartyAddress(sequelize),
+    PartyContact: definePartyContact(sequelize),
+    Customer: defineCustomer(sequelize),
+    CustomerRequirement: defineCustomerRequirement(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.
@@ -69,7 +83,8 @@ export function initModels(sequelize) {
  * Katman: Veri modeli / merkezi model kayıt noktası.
  * Mimari kural: "src/models merkezi". Uygulamanın kullandığı tüm modeller yalnız buradan kaydedilir ve tek bir
  * dondurulmuş nesne olarak döner; modüller modelleri bu nesne üzerinden alır.
- * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli, tekrar istek koruması modeli ve 3 outbox modeli (core şeması) uygulanmıştır; diğer tablolar *.model.js dosyalarında
+ * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli, tekrar istek koruması modeli, 3 outbox modeli, numara sayacı (core şeması), 3 cari modeli (accounting) ve 2 müşteri modeli
+ * (sales) uygulanmıştır; diğer tablolar *.model.js dosyalarında
  * TASARIM_ADAYI olarak durur ve buraya eklenmez. Yeni bir model, migration'ı yazıldığında buraya ve associations.js'e eklenir.
  * initModels DB bağlantısı açmaz, tablo oluşturmaz; yalnız tanımları bağlantıya kaydeder.
  */

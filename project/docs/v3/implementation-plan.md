@@ -12,11 +12,13 @@ Bu V1, yeni PRD’ye göre temel kaliteyi öne alan bir öneridir. Sebep: canlı
 | 1 | Express/Sequelize altyapısı, migration, config, hata/log | Temiz DB kurulumu, health, transaction ve kapanış çalışıyor |
 | 2 | Kullanıcı/rol/izin/session, audit/outbox, dosya temeli | Yetki ve kayıt değişmezliği testleri; worker tekrar güvenliği |
 | 3 | Cari/tezgâh/takvim, parça/revizyon/rota/BOM/kontrol | Yayınlanan revizyon ve snapshot sözleşmesi |
-| 4 | Sipariş → iş emri → rezerv → operatör | İlk çalışan dikey akış; API+ekran+DB birlikte |
+| 4 | Teklif → sipariş → iş emri → rezerv → operatör | İlk çalışan dikey akış; sipariş kabul edilmiş tekliften doğar; API+ekran+DB birlikte |
 | 5 | Temel kalite, kısmi aktarım, gerekli temel fason | FAI/NCR/kabul miktarları senaryoları |
 | 6 | Mamul/lot → sevkiyat → dashboard | Kısmi sevkiyat ve uçtan uca izlenebilirlik |
 | 7 | Pilot, veri devri, restore ve UAT | Kabul senaryoları ve işletim sorumlusu onayı |
 | Sonraki | Geniş QMS/tedarik/e-posta, gerçek Edge, tam muhasebe, ileri planlama | Her paket kendi kabul ve uzman doğrulamasıyla |
+
+**Karar K-031 (2 Kasım 2026):** Tekliflendirme (`sales/quotes`) V3'ten V1'e alındı ve 4. dilimde siparişten önce gelir. Teklif kalemi müşteri ve parça/revizyona bağlandığı için 3. dilimin (cari, parça/revizyon) ardından yazılır. Maliyet yöntemi (Q06) ve fiyat/maliyet görünürlüğü (Q13) teklif tasarımında karar gerektirir.
 
 Bu sıralama süre taahhüdü değildir. İlk iki çalışan dilimde gerçek geliştirme hızı ölçülmeli, kalan kapsam buna göre azaltılmalı veya tarih/kaynak değiştirilmeli. Edge PoC, kalite formu ve muhasebe sağlayıcı hazırlıkları yazılım fazını beklemeden iş sahipleri tarafından ilerletilebilir.
 

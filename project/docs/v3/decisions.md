@@ -34,4 +34,5 @@
 | K-028 | E-belge, muhasebe eşleme, standart/saklama uyumu uzman onayıyla | Açık bağımlılık |
 | K-029 | DB+dosya restore testi ve iş niyeti mutabakatı yayın kapısı | Öneri |
 | K-030 | Belgeler ve boş ZIP tamamlanmış ürün/şema kabul edilmez | İnceleme bulgusu |
+| K-031 | Tekliflendirme V1'de, siparişten önce; sipariş kabul edilmiş tekliften doğar (sales/quotes V3 → V1) | Kullanıcı kararı, 2 Kasım 2026; Q06/Q13 teklif tasarımında |
 

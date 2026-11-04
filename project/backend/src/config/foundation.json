@@ -1,5 +1,5 @@
 {
-  "migration": "20261103000100-core-outbox.js",
+  "migration": "20261104000100-parties-customers.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -13,6 +13,12 @@
     "core.idempotency_records",
     "core.outbox_events",
     "core.event_deliveries",
-    "core.processed_events"
+    "core.processed_events",
+    "core.number_counters",
+    "accounting.parties",
+    "accounting.party_addresses",
+    "accounting.party_contacts",
+    "sales.customers",
+    "sales.customer_requirements"
   ]
 }

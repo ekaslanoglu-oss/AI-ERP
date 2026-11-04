@@ -1,17 +1,33 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
+// DB erişim katmanı.
+import { createSalesRepository } from './repository.js';
+// İş kuralları.
+import { createSalesService } from './service.js';
+// HTTP işleyicileri.
+import { createSalesController } from './controller.js';
+// Route tanımları.
+import { createSalesRouter } from './routes.js';
+// Cari taraf işlemleri (accounting public index).
+import { buildPartyOperations } from '../accounting/index.js';
+// Sayaç ön izlemesi.
+import { peekNumber } from '../../core/numbering/index.js';
+// Uç izinleri.
+export { SALES_PERMISSIONS } from './policies.js';
+// Kod yardımcıları (ekran ve testler).
+export { customerCodePrefix,formatCustomerCode } from './schemas.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
+ // Taraf işlemleri ve ön izleme aynı DB bağlantısıyla.
+ const service=createSalesService(createSalesRepository(db),{parties:buildPartyOperations(db),peek:options=>peekNumber(db,options)});
+ // Ara katmanlar auth modülünden.
+ return createSalesRouter(createSalesController(service),{guard,authenticate,requirePermission});
+// buildSalesRouter sonu.
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: sales modülü / public arayüz (modülün tek giriş kapısı) — Müşteri teklif sipariş sevkiyat.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller sales modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "sales" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: customers, customer-requirements, quotes, orders, shipments, returns.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: sales modülü / public arayüz. Durum: customers ve customer-requirements UYGULANDI (Adım 07); quotes (V1, K-031),
+ * orders, shipments, returns PLANLANDI (501). Cari tarafı accounting modülünün public index'i üzerinden yazılır.
  */

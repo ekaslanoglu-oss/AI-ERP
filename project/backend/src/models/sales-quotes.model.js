@@ -8,7 +8,7 @@ export const modelPlan = Object.freeze({
   "table": "quotes",
   "model": "Quotes",
   "purpose": "Revizyonlu müşteri teklifi",
-  "phase": "V3",
+  "phase": "V1",
   "status": "TASARIM_ADAYI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
