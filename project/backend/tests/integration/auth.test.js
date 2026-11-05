@@ -224,6 +224,63 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
   assert.equal(blocked.res.status,429);assert.equal(blocked.res.headers.get('retry-after'),'900');
  // Alt test sonu.
  });
+ // Sınır sayaçlarını sıfırlar (yalnız test DB'si); testler aynı IP'den (127.0.0.1) gelir.
+ const resetThrottle=()=>db.query('DELETE FROM system.login_attempts');
+ // Giriş yardımcısı.
+ const login=(target,secret)=>request('/login',{method:'POST',body:{email:target,password:secret}});
+ // Alt test: başarılı girişler sınırı doldurmaz (vardiya başında ortak fabrika IP'si).
+ await t.test('Successful logins do not consume account or IP throttle',async()=>{
+  // Temiz sayaç.
+  await resetThrottle();
+  // Aynı hesap ve IP'den 51 başarılı giriş: hesap (10) ve IP (50) sınırının üstünde, hepsi 200.
+  for(let i=0;i<51;i++)assert.equal((await login(email,password)).res.status,200,'giriş '+(i+1));
+ // Alt test sonu.
+ });
+ // Alt test: başarılı giriş önceki başarısız denemeleri sıfırlamaz.
+ await t.test('Successful login does not reset earlier failures',async()=>{
+  // Temiz sayaç.
+  await resetThrottle();
+  // 5 hatalı deneme, 1 başarılı giriş, 5 hatalı deneme daha: toplam 10 başarısız, hepsi 401.
+  for(let i=0;i<5;i++)assert.equal((await login(email,'bad')).res.status,401);
+  assert.equal((await login(email,password)).res.status,200);
+  for(let i=0;i<5;i++)assert.equal((await login(email,'bad')).res.status,401);
+  // 11. başarısız denemede hesap kilitlenir; doğru parola da 15 dk boyunca reddedilir.
+  assert.equal((await login(email,'bad')).res.status,429);
+  assert.equal((await login(email,password)).res.status,429);
+ // Alt test sonu.
+ });
+ // Alt test: IP sınırı farklı hesaplardaki başarısız denemeleri birlikte sayar.
+ await t.test('IP throttle counts failures across accounts',async()=>{
+  // Temiz sayaç.
+  await resetThrottle();
+  // 10 farklı hesapta 5'er hatalı deneme (hesap sınırına takılmadan) = IP'den 50 başarısız deneme.
+  for(let a=0;a<10;a++)for(let i=0;i<5;i++)assert.equal((await login('ip-'+a+'-'+suffix+'@example.test','bad')).res.status,401);
+  // 51. deneme yeni bir hesapla da olsa 429; aynı IP'den doğru parola da reddedilir.
+  assert.equal((await login('ip-new-'+suffix+'@example.test','bad')).res.status,429);
+  assert.equal((await login(email,password)).res.status,429);
+ // Alt test sonu.
+ });
+ // Alt test: eşzamanlı hatalı denemeler hesap sınırını aşamaz (deneme parola kontrolünden önce sayılır).
+ await t.test('Concurrent failures cannot exceed account limit',async()=>{
+  // Temiz sayaç.
+  await resetThrottle();
+  // Gerçek eşzamanlılık için çok bağlantılı ayrı havuz ve sunucu.
+  const wide=new Sequelize(url,{...settings.connectionOptions(process.env.DB_SSL==='true'),pool:{max:12,min:0}});
+  const parallel=createApp({authRouter:buildAuthRouter({db:wide,models:initModels(wide),secret:'integration-secret-'.repeat(4),origins:[origin]})}).listen(0,'127.0.0.1');
+  // Kapanış garanti.
+  try {
+   // Dinlemenin başlaması beklenir.
+   await new Promise(resolve=>parallel.once('listening',resolve));
+   // Aynı hesaba aynı anda 20 hatalı deneme.
+   const target='parallel-'+suffix+'@example.test';
+   const statuses=await Promise.all(Array.from({length:20},()=>fetch('http://127.0.0.1:'+parallel.address().port+'/api/v1/auth/login',{method:'POST',
+    headers:{Origin:origin,'X-ERP-Request':'1','Content-Type':'application/json'},body:JSON.stringify({email:target,password:'bad'})}).then(res=>res.status)));
+   // Tam 10'u parola kontrolüne ulaşır (401), kalan 10'u 429.
+   assert.deepEqual([statuses.filter(s=>s===401).length,statuses.filter(s=>s===429).length],[10,10]);
+  // Sunucu ve havuz kapatılır.
+  } finally { await new Promise(resolve=>{parallel.close(resolve);parallel.closeIdleConnections();}); await wide.close(); }
+ // Alt test sonu.
+ });
 // Ana test sonu.
 });
 

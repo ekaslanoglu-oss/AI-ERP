@@ -19,16 +19,19 @@ export function createAuthRepository(db, models) {
     for(const key of [subject,ip].sort())
      // Anahtarın özetine göre transaction sonuna kadar süren danışma kilidi.
      await query('SELECT pg_advisory_xact_lock(hashtextextended(:key,0))',{key},transaction);
-    // Sorgu satırları: (1) bu hesabın deneme sayısı, (2) bu IP'nin deneme sayısı,
-    // (3) login_attempts tablosundan, (4) yalnız 'attempt' kayıtları ve son 15 dakika,
-    // (5) hesap veya IP eşleşenler.
+    // Sayılan deneme = 'attempt' − 'success' (son 15 dk): başarısız ve henüz sonuçlanmamış denemeler sayılır,
+    // başarılı giriş kendi denemesini düşürür (vardiya başında ortak IP'den giren tabletler sınırı doldurmaz).
+    // Sonuçlanmamış deneme sayıldığı için eşzamanlı istek seli de sınıra takılır. Pencere sınırında bir başarılı
+    // girişin denemesi pencereden önce düşebilir; sayaç en çok bir eksik sayar, GREATEST eksiye inmesini önler.
     const [row]=await query(`SELECT
-     count(*) FILTER(WHERE subject_hash=:subject)::int AS account_count,
-     count(*) FILTER(WHERE ip_hash=:ip)::int AS ip_count
+     GREATEST(count(*) FILTER(WHERE subject_hash=:subject AND outcome='attempt')
+      -count(*) FILTER(WHERE subject_hash=:subject AND outcome='success'),0)::int AS account_count,
+     GREATEST(count(*) FILTER(WHERE ip_hash=:ip AND outcome='attempt')
+      -count(*) FILTER(WHERE ip_hash=:ip AND outcome='success'),0)::int AS ip_count
      FROM system.login_attempts
-     WHERE outcome='attempt' AND occurred_at>now()-interval '15 minutes'
+     WHERE outcome IN ('attempt','success') AND occurred_at>now()-interval '15 minutes'
       AND (subject_hash=:subject OR ip_hash=:ip)`,{subject,ip},transaction);
-    // Hesap başına 10, IP başına 50 deneme sınırı aşıldıysa hak verilmez.
+    // Hesap başına 10, IP başına 50 başarısız/süren deneme sınırı aşıldıysa hak verilmez.
     if(row.account_count>=10 || row.ip_count>=50) return false;
     // Deneme kaydedilir (sayaçlar bunu sayar).
     await query(`INSERT INTO system.login_attempts(subject_hash,ip_hash,outcome) VALUES(:subject,:ip,'attempt') RETURNING id`,{subject,ip},transaction);
@@ -133,8 +136,9 @@ export function createAuthRepository(db, models) {
  * Katman: auth modülü / repository (veri erişimi).
  * Mimari kural: "SQL repository". Auth'un tüm SQL'i ve model çağrıları yalnız buradadır; servis SQL bilmez.
  * Tüm sorgular parametrelidir (:ad yer tutucuları); SQL enjeksiyonu mümkün değildir.
- * reserveAttempt: hesap ve IP için danışma kilidi (sıralı alınır, deadlock olmaz) alıp son 15 dakikadaki denemeleri sayar;
- * sınır aşılmamışsa denemeyi kendi transaction'ında kaydeder (giriş başarısız olsa da sayaç korunur).
+ * reserveAttempt: hesap ve IP için danışma kilidi (sıralı alınır, deadlock olmaz) alıp son 15 dakikadaki başarısız ve
+ * süren denemeleri sayar (attempt − success; başarılı giriş sınırı doldurmaz); sınır aşılmamışsa denemeyi kendi
+ * transaction'ında kaydeder (giriş başarısız olsa da sayaç korunur).
  * current: oturum doğrulamasını tek bir atomik UPDATE ... RETURNING ile yapar; iptal, süre, boşta kalma, izin sürümü,
  * kullanıcı etkinliği ve kilit durumunu aynı anda denetler ve son görülme zamanını yeniler (yarış durumu yok).
  * access: etkin rollerden gelen izinleri her istekte DB'den okur. findUser/findUserById satırı FOR UPDATE ile kilitler.
