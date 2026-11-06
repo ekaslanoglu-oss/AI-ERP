@@ -3,4 +3,14 @@
  .field { @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-3.5 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-stone-100; }
 }
 button { cursor: pointer; }
+/* Teklif çıktısı: yazdırırken yalnız .print-area görünür, A4 kenar boşluğu 8 mm. */
+@media print {
+ @page { size: A4; margin: 8mm; }
+ body * { visibility: hidden; }
+ .print-area, .print-area * { visibility: visible; }
+ .print-area { position: absolute; inset: 0; overflow: visible; padding: 0; background: white; }
+ .print-area article { max-width: none; padding: 0; }
+ .no-print { display: none !important; }
+ * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 button:disabled { cursor: wait; }

@@ -81,12 +81,12 @@ function childList(value,map,code) {
 // Taraf oluşturma girdisi (accounting ucu ve müşteri oluşturma ortak kullanır).
 export function partyCreateInput(body) {
  // İzinli alanlar.
- plainBody(body,['kind','legal_name','country_code','tax_id','addresses','contacts']);
+ plainBody(body,['kind','legal_name','country_code','tax_id','tax_office','addresses','contacts']);
  // Tür (varsayılan şirket), ülke (varsayılan TR).
  const kind=body.kind??'company'; if(!PARTY_KINDS.includes(kind)) throw bad('INVALID_PARTY_KIND');
  const country=body.country_code===undefined?'TR':countryValue(body.country_code);
  // Alanlar.
- const input={kind,legal_name:requiredText(body.legal_name,200,'INVALID_LEGAL_NAME'),country_code:country,tax_id:taxIdValue(body.tax_id),
+ const input={kind,legal_name:requiredText(body.legal_name,200,'INVALID_LEGAL_NAME'),country_code:country,tax_id:taxIdValue(body.tax_id),tax_office:optionalText(body.tax_office,100,'INVALID_TAX_OFFICE'),
   // Adres ve yetkili listeleri (yeni kayıtta id olamaz).
   addresses:childList(body.addresses??[],item=>addressValue(item,country),'INVALID_ADDRESS'),contacts:childList(body.contacts??[],contactValue,'INVALID_CONTACT')};
  // Yeni kayıtta mevcut satır kimliği verilemez.
@@ -100,15 +100,16 @@ export function partyCreateInput(body) {
 // Taraf güncelleme girdisi: sürüm + verilen alanlar; listeler tam liste olarak verilir.
 export function partyUpdateInput(body) {
  // İzinli alanlar.
- plainBody(body,['version','kind','legal_name','country_code','tax_id','active','addresses','contacts']);
+ plainBody(body,['version','kind','legal_name','country_code','tax_id','tax_office','active','addresses','contacts']);
  // En az bir değişiklik alanı.
- if(!['kind','legal_name','country_code','tax_id','active','addresses','contacts'].some(key=>body[key]!==undefined)) throw bad('NO_CHANGES');
+ if(!['kind','legal_name','country_code','tax_id','tax_office','active','addresses','contacts'].some(key=>body[key]!==undefined)) throw bad('NO_CHANGES');
  // Tür.
  if(body.kind!==undefined && !PARTY_KINDS.includes(body.kind)) throw bad('INVALID_PARTY_KIND');
  // Yalnız verilen alanlar (adres ülkesi verilmezse taraf ülkesi sonra uygulanır).
  return {version:versionValue(body.version),
   ...(body.kind!==undefined?{kind:body.kind}:{}),...(body.legal_name!==undefined?{legal_name:requiredText(body.legal_name,200,'INVALID_LEGAL_NAME')}:{}),
   ...(body.country_code!==undefined?{country_code:countryValue(body.country_code)}:{}),...(body.tax_id!==undefined?{tax_id:taxIdValue(body.tax_id)}:{}),
+  ...(body.tax_office!==undefined?{tax_office:optionalText(body.tax_office,100,'INVALID_TAX_OFFICE')}:{}),
   ...(body.active!==undefined?{active:booleanValue(body.active,'INVALID_ACTIVE')}:{}),
   ...(body.addresses!==undefined?{addresses:childList(body.addresses,item=>addressValue(item,undefined),'INVALID_ADDRESS')}:{}),
   ...(body.contacts!==undefined?{contacts:childList(body.contacts,contactValue,'INVALID_CONTACT')}:{})};

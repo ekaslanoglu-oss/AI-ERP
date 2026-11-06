@@ -8,7 +8,7 @@ import { requireTransaction } from '../../core/transaction.js';
 import { likePattern } from '../../core/validation.js';
 // Müşteri listesi sütunları: profil + tarafın özet alanları (okuma amaçlı birleşim; taraf yazımı accounting modülündedir).
 const CUSTOMER_COLUMNS=`c.id::text AS id,c.code,c.payment_term_days,c.version,c.created_at,c.updated_at,c.party_id::text AS party_id,
- p.kind AS party_kind,p.legal_name AS party_legal_name,p.country_code AS party_country_code,p.tax_id AS party_tax_id,p.active AS party_active,
+ p.kind AS party_kind,p.legal_name AS party_legal_name,p.country_code AS party_country_code,p.tax_id AS party_tax_id,p.tax_office AS party_tax_office,p.active AS party_active,
  p.version AS party_version,p.created_at AS party_created_at,p.updated_at AS party_updated_at,
  (SELECT count(*)::int FROM sales.customer_requirements r WHERE r.customer_id=c.id AND r.active) AS requirement_count`;
 // Şart satırı sütunları.

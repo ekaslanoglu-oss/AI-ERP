@@ -19,6 +19,15 @@ export const createCustomer=(body,key)=>api('/sales/customers',{method:'POST',bo
 export const updateCustomer=(id,body,key)=>api('/sales/customers/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey:key});
 // Şart komutları.
 export const createRequirement=(body,key)=>api('/sales/customer-requirements',{method:'POST',body,idempotencyKey:key});
+// Teklif (Adım 08).
+export const listQuotes=filters=>api('/sales/quotes'+queryString(filters));
+export const getQuote=id=>api('/sales/quotes/'+encodeURIComponent(id));
+export const listQuoteRevisions=id=>api('/sales/quotes/'+encodeURIComponent(id)+'/revisions');
+export const getQuoteRevision=(id,revision)=>api('/sales/quotes/'+encodeURIComponent(id)+'/revisions/'+encodeURIComponent(revision));
+export const getQuoteDocument=id=>api('/sales/quotes/'+encodeURIComponent(id)+'/document');
+export const createQuote=(body,key)=>api('/sales/quotes',{method:'POST',body,idempotencyKey:key});
+// Durum ve düzenleme eylemleri: update, send, revise, accept, reject, cancel.
+export const quoteAction=(id,action,body,key)=>api('/sales/quotes/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 export const updateRequirement=(id,body,key)=>api('/sales/customer-requirements/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey:key});
 
 /*

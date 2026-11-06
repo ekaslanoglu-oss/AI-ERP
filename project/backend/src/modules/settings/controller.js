@@ -5,9 +5,16 @@ const asyncHandler=work=>(req,res,next)=>Promise.resolve(work(req,res,next)).cat
 // Komut bağlamı: işlemi yapan oturum, istek kimliği ve tekrar anahtarı.
 const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(IDEMPOTENCY_HEADER)});
 // HTTP isteklerini servis çağrılarına çeviren controller fonksiyonlarını üretir.
-export function createSettingsController(service) {
+export function createSettingsController(service,companyProfile) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
+  // Firma profili okuma ve güncelleme (Adım 08).
+  getCompanyProfile:asyncHandler(async(_req,res)=>res.json(await companyProfile.get())),
+  updateCompanyProfile:asyncHandler(async(req,res)=>{
+   const result=await companyProfile.update(context(req),req.body);
+   if(result.replayed) res.set('Idempotency-Replayed','true');
+   res.status(result.status).json(result.body);
+  }),
   // GET /failed-deliveries.
   listFailedDeliveries:asyncHandler(async(req,res)=>res.json(await service.listFailedDeliveries(req.query))),
   // GET /failed-deliveries/:id.

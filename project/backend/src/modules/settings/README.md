@@ -2,6 +2,7 @@
 
 Durum:
 - `failed-deliveries` **UYGULANDI** (Adım 06, 3 Kasım 2026).
+- `company-profile` **UYGULANDI** (Adım 08, 5 Kasım 2026).
 - `settings`, `definitions`, `retention-policies` **PLANLANDI**; uçları 501 döner.
 
 Schema: `core`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
@@ -22,6 +23,20 @@ Kurallar:
 - Çift etki yok: olay bu abone için zaten işlendiyse (`core.processed_events`), işleyici etkiyi tekrarlamaz; teslimi yalnız `done` yapar.
 - `blocked_by`: sıralı abonenin bekleyen teslimi, aynı kaydın daha eski bir olayı `done` olmadığı için bekliyorsa önündeki teslimin kimliği (B10).
 - Yanıtta `lease_token` yoktur. Teslim silinmez, düzenlenmez (DELETE/PATCH 404).
+
+## company-profile (firma bilgileri)
+Teklif çıktısındaki (FRM-04) yüklenici bilgileri. `core.company_profile` tek satırdır (id = 1); `core.company_bank_accounts` para birimi (TRY/USD/EUR) başına bir hesaptır.
+
+| Uç | İzin |
+|---|---|
+| `GET /api/v1/settings/company-profile` (profil yoksa `item: null`) | `settings.company-profile.read` |
+| `POST /api/v1/settings/company-profile/actions/update` | `settings.company-profile.update` |
+
+Kurallar:
+- Gövde tam belgedir (gönderilmeyen isteğe bağlı alan boşaltılır); banka hesapları tam liste olarak eşitlenir. İlk kayıt `version: 0` ile yapılır.
+- IBAN boşluksuz saklanır ve mod-97 ile denetlenir (TR 26 karakter). Aynı para biriminde ikinci hesap 400 `DUPLICATE_CURRENCY`.
+- Profil ve her hesap değişikliği ayrı audit kaydıdır; yalnız hesap değişse de profil sürümü artar.
+- sales modülü teklifi gönderirken profili `index.js` → `buildCompanyProfileReader(db)` ile kendi transaction'ında okur ve teklife kopyalar.
 
 ## Genel
 İş kuralları için docs/v3/module-guide.md; eylem/izinler için contract.json; tablo alan ve FK için docs/v3/catalogs/tables.json; ekranlar için docs/v3/catalogs/screens.json.

@@ -28,6 +28,7 @@ Kurallar:
   - Yetkili ad, e-posta ve telefonu yalnız ayrıntıda döner.
   - Şahıs tarafın kimlik numarası listede `null` gelir, ayrıntıda görünür.
   - Okumalar `access_logs`'a yazılmaz (A-009, Q12 açık).
+- **Vergi dairesi** (`tax_office`, Adım 08) isteğe bağlıdır; teklif çıktısına basılır.
 - **Silme yok:** Taraf `active=false` ile pasife alınır.
 - **Komutlar:** `Idempotency-Key`, iyimser kilit (409 `VERSION_CONFLICT`) ve audit. Alan, adres ve yetkili değişikliklerinin her biri ayrı audit kaydıdır.
 - **Diğer modüllerin erişimi:** `index.js` → `buildPartyOperations(db)`, çağıranın transaction'ında `get` / `create` / `update` sağlar. Doğrulayıcılar (`partyCreateInput`, `partyUpdateInput`) ve `presentParty` de buradan açılır.

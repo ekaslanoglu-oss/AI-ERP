@@ -7,9 +7,9 @@ import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from 
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
 import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
 // Olay teslimleri (teslim hataları) ekranı ve sekme görünürlüğü.
-import { FailedDeliveriesPage,canReadFailedDeliveries,canRetryFailedDeliveries } from './features/settings/index.js';
+import { FailedDeliveriesPage,CompanyProfilePage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
-import { CustomersPage,canReadCustomers } from './features/sales/index.js';
+import { CustomersPage,QuotesPage,canReadCustomers,canReadQuotes } from './features/sales/index.js';
 // Kendi parolasını değiştirme formu.
 import { ChangePasswordForm } from './features/auth/index.js';
 
@@ -134,11 +134,13 @@ function Workspace({user,onLogout,onRefresh}) {
  // Seçilen sekme: hesap, kullanıcılar, roller, denetim kayıtları veya hassas okuma kayıtları.
  const [selectedView,setView]=useState('account');
  // Kullanıcının görebileceği sekmeler (yalnız arayüz; asıl denetim sunucuda).
- const tabs=[['account','Hesap & erişim'],...(canReadCustomers(user)?[['customers','Müşteriler']]:[]),...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
+ const tabs=[['account','Hesap & erişim'],...(canReadQuotes(user)?[['quotes','Teklifler']]:[]),...(canReadCustomers(user)?[['customers','Müşteriler']]:[]),...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
   // Denetim sekmeleri.
   ...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[]),
   // Olay teslimleri sekmesi.
-  ...(canReadFailedDeliveries(user)?[['deliveries','Teslim hataları']]:[])];
+  ...(canReadFailedDeliveries(user)?[['deliveries','Teslim hataları']]:[]),
+  // Firma bilgileri (teklif çıktısındaki yüklenici bilgileri).
+  ...(canReadCompanyProfile(user)?[['company','Firma bilgileri']]:[])];
  // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen sekme yerine hesap sekmesi açılır.
  const view=tabs.some(([key])=>key===selectedView)?selectedView:'account';
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
@@ -192,6 +194,9 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Teslim hataları sekmesi; yeniden deneme formu izne göre. */}
    {/* Müşteriler sekmesi. */}
    {view==='customers'&&<CustomersPage user={user} onSessionExpired={expired}/>}
+   {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}
+   {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired}/>}
+   {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
    {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}
    {view==='users'&&<UsersPage user={user} onSessionExpired={expired} onSelfChanged={onRefresh}/>}

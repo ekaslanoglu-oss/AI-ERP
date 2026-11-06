@@ -24,7 +24,20 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.post('/customer-requirements',requirePermission(P.requirementsCreate),controller.createRequirement);
  router.post('/customer-requirements/:id/actions/update',requirePermission(P.requirementsUpdate),controller.updateRequirement);
  // Henüz uygulanmamış kaynaklar (teklif: K-031 ile V1, sıradaki dilim).
- for(const path of ['/quotes','/orders','/shipments','/returns']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Teklif (Adım 08). Durum eylemleri her biri kendi izniyle.
+ router.get('/quotes',requirePermission(P.quotesRead),controller.listQuotes);
+ router.get('/quotes/:id',requirePermission(P.quotesRead),controller.getQuote);
+ router.get('/quotes/:id/revisions',requirePermission(P.quotesRead),controller.listQuoteRevisions);
+ router.get('/quotes/:id/revisions/:revision',requirePermission(P.quotesRead),controller.getQuoteRevision);
+ router.get('/quotes/:id/document',requirePermission(P.quotesRead),controller.getQuoteDocument);
+ router.post('/quotes',requirePermission(P.quotesCreate),controller.createQuote);
+ router.post('/quotes/:id/actions/update',requirePermission(P.quotesUpdate),controller.updateQuote);
+ router.post('/quotes/:id/actions/send',requirePermission(P.quotesSend),controller.sendQuote);
+ router.post('/quotes/:id/actions/revise',requirePermission(P.quotesRevise),controller.reviseQuote);
+ router.post('/quotes/:id/actions/accept',requirePermission(P.quotesAccept),controller.acceptQuote);
+ router.post('/quotes/:id/actions/reject',requirePermission(P.quotesReject),controller.rejectQuote);
+ router.post('/quotes/:id/actions/cancel',requirePermission(P.quotesCancel),controller.cancelQuote);
+ for(const path of ['/orders','/shipments','/returns']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her şey 404 (müşteri silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.

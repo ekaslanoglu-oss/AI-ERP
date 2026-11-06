@@ -428,6 +428,39 @@ Dosya tarama sonucu. Faz: V1. Sahip: files. Append-only: True.
 
 Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.
 
+## core.company_profile
+
+Teklif çıktısındaki yüklenici firma bilgileri (tek satır). Faz: V1. Sahip: settings. Append-only: False. Migration: 20261105000100-quotes.js (Adım 08). Tek satır (id = 1).
+
+| Alan | Tip | Null |
+|---|---|---|
+| legal_name | text | Hayır |
+| short_name | text | Hayır |
+| address | text | Hayır |
+| tax_office | text | Evet |
+| tax_id | text | Evet |
+| email | text | Evet |
+| phone | text | Evet |
+| form_code | text | Evet |
+| form_published_on | date | Evet |
+| form_revision | text | Evet |
+| default_quote_notes | text | Evet |
+
+Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.
+
+## core.company_bank_accounts
+
+Para birimi başına firma banka hesabı. Faz: V1. Sahip: settings. Append-only: False. Migration: 20261105000100-quotes.js (Adım 08). Para birimi başına bir hesap.
+
+| Alan | Tip | Null |
+|---|---|---|
+| currency | text | Hayır |
+| bank_name | text | Hayır |
+| branch | text | Evet |
+| iban | text | Hayır |
+
+Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.
+
 ## core.number_counters
 
 Belge türü ve yıl sayacı. Faz: V1. Sahip: platform. Append-only: False.
@@ -1738,51 +1771,93 @@ Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlan
 
 ## sales.quotes
 
-Revizyonlu müşteri teklifi. Faz: V3. Sahip: sales. Append-only: False.
+Revizyonlu müşteri teklifi (revizyon aynı kayıt üzerinde). Faz: V1. Sahip: sales. Append-only: False. Migration: 20261105000100-quotes.js (Adım 08).
 
 | Alan | Tip | Null |
 |---|---|---|
 | number | text | Hayır |
+| year | int | Hayır |
+| sequence | int | Hayır |
 | revision | int | Hayır |
 | status | text | Hayır |
 | currency | text | Hayır |
-| valid_until | date | Hayır |
+| vat_rate | decimal | Hayır |
+| validity_days | int | Hayır |
+| quote_date | date | Evet |
+| valid_until | date | Evet |
+| lead_time_value | int | Evet |
+| lead_time_unit | text | Evet |
+| delivery_place | text | Evet |
+| freight_by | text | Evet |
+| payment_terms | text | Evet |
+| customer_rfq_no | text | Evet |
+| contact_name | text | Evet |
+| contact_email | text | Evet |
+| notes | text | Evet |
+| decided_at | timestamptz | Evet |
+| decision_reference | text | Evet |
+| decision_reason | text | Evet |
 | customer_id | FK → sales.customers | Hayır |
+| prepared_by | FK → system.users | Hayır |
+| decided_by | FK → system.users | Evet |
 
 Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.
 
 ## sales.quote_lines
 
-Teklif parça metni veya revizyon bağı. Faz: V3. Sahip: sales. Append-only: False.
+Teklif kalemi (serbest metin parça; parça revizyonu bağı sonraki adımda). Faz: V1. Sahip: sales. Append-only: False. Migration: 20261105000100-quotes.js (Adım 08). Parça revizyonu bağı (`part_revision_id`) parça adımında eklenir.
 
 | Alan | Tip | Null |
 |---|---|---|
+| line_no | int | Hayır |
 | part_no | text | Hayır |
-| part_name | text | Hayır |
-| revision_text | text | Hayır |
+| description | text | Evet |
+| drawing_revision | text | Evet |
 | quantity | decimal | Hayır |
 | unit_price | money | Hayır |
+| price_source | text | Hayır |
+| margin_percent | decimal | Evet |
 | quote_id | FK → sales.quotes | Hayır |
-| part_revision_id | FK → production.part_revisions | Evet |
 
 Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.
 
 ## sales.quote_cost_components
 
-Teklif maliyet bileşenleri. Faz: V3. Sahip: sales. Append-only: False.
+Teklif kalemi fiyat oluşturma satırı (isteğe bağlı). Faz: V1. Sahip: sales. Append-only: False. Migration: 20261105000100-quotes.js (Adım 08).
 
 | Alan | Tip | Null |
 |---|---|---|
+| sort_order | int | Hayır |
 | kind | text | Hayır |
-| amount | money | Hayır |
-| basis | json | Hayır |
+| description | text | Evet |
+| basis | text | Hayır |
+| quantity | decimal | Hayır |
+| unit_cost | money | Hayır |
 | quote_line_id | FK → sales.quote_lines | Hayır |
+
+Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.
+
+## sales.quote_revisions
+
+Müşteriye gönderilen teklif sürümünün değiştirilemez kopyası. Faz: V1. Sahip: sales. Append-only: True. Migration: 20261105000100-quotes.js (Adım 08). UPDATE/DELETE/TRUNCATE trigger ile reddedilir.
+
+| Alan | Tip | Null |
+|---|---|---|
+| revision | int | Hayır |
+| sent_at | timestamptz | Hayır |
+| currency | text | Hayır |
+| subtotal | money | Hayır |
+| vat_amount | money | Hayır |
+| total | money | Hayır |
+| snapshot | json | Hayır |
+| quote_id | FK → sales.quotes | Hayır |
+| sent_by | FK → system.users | Hayır |
 
 Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.
 
 ## sales.quote_price_tiers
 
-Adet kademeli fiyat. Faz: V3. Sahip: sales. Append-only: False.
+Adet kademeli fiyat. **Gerekmez** (5 Kasım 2026, Adım 08): tablo kurulmaz. Faz: —. Sahip: sales. Append-only: False.
 
 | Alan | Tip | Null |
 |---|---|---|
@@ -2205,6 +2280,7 @@ Ortak ticari taraf kimliği; V1 ana veri. Faz: V1. Sahip: accounting. Append-onl
 | legal_name | text | Hayır |
 | country_code | text | Hayır |
 | tax_id | text | Evet |
+| tax_office | text | Evet |
 | active | bool | Hayır |
 
 Ortak kolonlar yukarıdaki sözleşmeden gelir. FK davranışı RESTRICT başlangıç adayıdır; kanıt/history silinmez. Unique/check/indeks planı constraints.md ile birlikte uygulanır.

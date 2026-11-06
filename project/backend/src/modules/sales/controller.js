@@ -13,7 +13,7 @@ function send(res,result) {
 // send sonu.
 }
 // Müşteri ve şart uçlarının controller fonksiyonları.
-export function createSalesController(service) {
+export function createSalesController(service,quotes) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
   // Müşteriler.
@@ -27,6 +27,19 @@ export function createSalesController(service) {
   getRequirement:asyncHandler(async(req,res)=>res.json(await service.getRequirement(req.params.id))),
   createRequirement:asyncHandler(async(req,res)=>send(res,await service.createRequirement(context(req),req.body))),
   updateRequirement:asyncHandler(async(req,res)=>send(res,await service.updateRequirement(context(req),req.params.id,req.body))),
+  // Teklif (Adım 08).
+  listQuotes:asyncHandler(async(req,res)=>res.json(await quotes.listQuotes(req.query))),
+  getQuote:asyncHandler(async(req,res)=>res.json(await quotes.getQuote(context(req),req.params.id))),
+  listQuoteRevisions:asyncHandler(async(req,res)=>res.json(await quotes.listRevisions(req.params.id))),
+  getQuoteRevision:asyncHandler(async(req,res)=>res.json(await quotes.getRevision(context(req),req.params.id,req.params.revision))),
+  getQuoteDocument:asyncHandler(async(req,res)=>res.json(await quotes.getDocument(context(req),req.params.id))),
+  createQuote:asyncHandler(async(req,res)=>send(res,await quotes.createQuote(context(req),req.body))),
+  updateQuote:asyncHandler(async(req,res)=>send(res,await quotes.updateQuote(context(req),req.params.id,req.body))),
+  sendQuote:asyncHandler(async(req,res)=>send(res,await quotes.sendQuote(context(req),req.params.id,req.body))),
+  reviseQuote:asyncHandler(async(req,res)=>send(res,await quotes.reviseQuote(context(req),req.params.id,req.body))),
+  acceptQuote:asyncHandler(async(req,res)=>send(res,await quotes.acceptQuote(context(req),req.params.id,req.body))),
+  rejectQuote:asyncHandler(async(req,res)=>send(res,await quotes.rejectQuote(context(req),req.params.id,req.body))),
+  cancelQuote:asyncHandler(async(req,res)=>send(res,await quotes.cancelQuote(context(req),req.params.id,req.body))),
  // Controller sonu.
  };
 // createSalesController sonu.

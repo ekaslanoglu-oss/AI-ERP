@@ -1,3 +1,15 @@
+# 6 Kasım 2026 — Adım 08
+
+Teklif uygulandı (K-031, 4. dilimin ilk adımı):
+- Tablolar: `sales.quotes`, `quote_lines`, `quote_cost_components`, `quote_revisions` (salt-ekleme); firma profili `core.company_profile` ve `core.company_bank_accounts`; cariye vergi dairesi.
+- Numara müşteri ön eki + yıl + ön ek başına sıra (`ABC20260001`); çıktıda `-R1-9KLM`.
+- Revizyon aynı teklif üzerinde; gönderilen her sürüm değiştirilemez olarak saklanır. İç onay yok; kabul/ret müşteri kararıdır.
+- İsteğe bağlı fiyat oluşturma (CNC hazırlık/işleme, malzeme, dış proses, kâr oranı); maliyetler ayrı izinle görünür.
+- Frontend: "Teklifler" ve "Firma bilgileri" sekmeleri; FRM-04 düzeninde yazdırılabilir çıktı.
+- Kademeli fiyat gerekmez. Siparişe dönüşüm, sunucuda PDF ve imzalı form yükleme sonraki adımlarda.
+
+Kapsam ve sınırlar: [Adım 08](../implementation/008-teklif.md).
+
 # 5 Kasım 2026 — Giriş sınırı düzeltmesi
 
 Giriş ve parola değiştirme sınırı artık yalnız başarısız ve henüz sonuçlanmamış denemeleri sayar (15 dakikada hesap başına 10, IP başına 50). Başarılı girişler sınırı doldurmaz; böylece fabrikada tek IP'den giren tabletler vardiya başında kilitlenmez. Eşzamanlı deneme koruması korunur. Migration yok. Testler: başarılı girişlerin sınırı aşabilmesi, başarılı girişin önceki hataları sıfırlamaması, IP sınırının hesaplar arası sayımı, 20 eşzamanlı denemeden tam 10'unun parola kontrolüne ulaşması. Boşta kalma süresi ve tablet oturumu Q13 ile operatör ekranında ele alınacak. Ayrıntı: [Adım 02](../implementation/002-auth-six-features.md).
@@ -11,7 +23,7 @@ Cari ve müşteri uygulandı (3. dilimin ilk adımı):
 - Müşteri oluşturma tek transaction'dadır: taraf, kod, profil ve audit birlikte yazılır.
 - Güncellemede müşteri ve taraf sürümü ayrı kontrol edilir; müşteri silinmez, pasife alınır.
 - Frontend: "Müşteriler" sekmesi.
-- Teklif (K-031) bu adımın ardından gelecek.
+- Teklif (K-031) Adım 08'de uygulandı.
 
 Kapsam ve sınırlar: [Adım 07](../implementation/007-cari.md).
 

@@ -2,6 +2,8 @@
 export const SETTINGS_PERMISSIONS=Object.freeze({
  // Olay teslimlerini görme ve başarısız teslimi yeniden başlatma.
  failedDeliveriesRead:'settings.failed-deliveries.read',failedDeliveriesRetry:'settings.failed-deliveries.retry',
+ // Firma profili (teklif çıktısındaki yüklenici bilgileri; migration 20261105000100).
+ companyProfileRead:'settings.company-profile.read',companyProfileUpdate:'settings.company-profile.update',
 // İzin kodları sonu.
 });
 

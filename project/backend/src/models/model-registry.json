@@ -169,6 +169,18 @@
     "migration": "20261104000100-parties-customers.js"
   },
   {
+    "name": "core.company_profile",
+    "file": "./core-company-profile.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "core.company_bank_accounts",
+    "file": "./core-company-bank-accounts.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
     "name": "core.settings",
     "file": "./core-settings.model.js",
     "status": "TASARIM_ADAYI"
@@ -628,17 +640,26 @@
   {
     "name": "sales.quotes",
     "file": "./sales-quotes.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
   },
   {
     "name": "sales.quote_lines",
     "file": "./sales-quote-lines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
   },
   {
     "name": "sales.quote_cost_components",
     "file": "./sales-quote-cost-components.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "sales.quote_revisions",
+    "file": "./sales-quote-revisions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
   },
   {
     "name": "sales.quote_price_tiers",

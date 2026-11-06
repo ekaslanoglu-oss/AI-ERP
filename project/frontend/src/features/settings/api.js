@@ -13,6 +13,9 @@ export const listFailedDeliveries=(filters,beforeId)=>api('/settings/failed-deli
 // Tek teslim ve olay payload'ı: {item}.
 export const getFailedDelivery=id=>api('/settings/failed-deliveries/'+encodeURIComponent(id));
 // Başarısız teslimi yeniden başlatır: {item}. Aynı içerik tekrar gönderilirse aynı anahtar kullanılır.
+// Firma profili (Adım 08).
+export const getCompanyProfile=()=>api('/settings/company-profile');
+export const updateCompanyProfile=(body,idempotencyKey)=>api('/settings/company-profile/actions/update',{method:'POST',body,idempotencyKey});
 export const retryFailedDelivery=(id,body,idempotencyKey)=>api('/settings/failed-deliveries/'+encodeURIComponent(id)+'/actions/retry',{method:'POST',body,idempotencyKey});
 
 /*

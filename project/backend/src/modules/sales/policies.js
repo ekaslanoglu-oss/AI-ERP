@@ -4,6 +4,10 @@ export const SALES_PERMISSIONS=Object.freeze({
  customersRead:'sales.customers.read',customersCreate:'sales.customers.create',customersUpdate:'sales.customers.update',
  // Müşteri şartları.
  requirementsRead:'sales.customer-requirements.read',requirementsCreate:'sales.customer-requirements.create',requirementsUpdate:'sales.customer-requirements.update',
+ // Teklif (Adım 08; migration 20261105000100). costing: maliyet ve kâr oranını görme/düzenleme (route değil, alan izni).
+ quotesRead:'sales.quotes.read',quotesCreate:'sales.quotes.create',quotesUpdate:'sales.quotes.update',quotesRevise:'sales.quotes.revise',
+ quotesSend:'sales.quotes.send',quotesAccept:'sales.quotes.accept',quotesReject:'sales.quotes.reject',quotesCancel:'sales.quotes.cancel',
+ quotesCosting:'sales.quotes.costing',
 // İzin kodları sonu.
 });
 

@@ -1400,50 +1400,38 @@
   {
     "code": "sales.quotes.read",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / read",
-    "status": "ONERI"
+    "description": "Teklifleri görüntüleme",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.quotes.create",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / create",
-    "status": "ONERI"
+    "description": "Teklif oluşturma",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.quotes.revise",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / revise",
-    "status": "ONERI"
-  },
-  {
-    "code": "sales.quotes.submit",
-    "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / submit",
-    "status": "ONERI"
-  },
-  {
-    "code": "sales.quotes.approve",
-    "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / approve",
-    "status": "ONERI"
+    "description": "Gönderilmiş teklifi revize etme",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.quotes.send",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / send",
-    "status": "ONERI"
+    "description": "Teklifi gönderildi olarak işaretleme ve sürümü dondurma",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.quotes.accept",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / accept",
-    "status": "ONERI"
+    "description": "Müşteri kabulünü kaydetme",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.quotes.reject",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / quotes / reject",
-    "status": "ONERI"
+    "description": "Müşteri reddini kaydetme",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.orders.read",
@@ -2266,5 +2254,35 @@
     "module": "quality",
     "description": "Alan veya kritik eylem izni",
     "status": "ONERI"
+  },
+  {
+    "code": "sales.quotes.update",
+    "module": "sales",
+    "description": "Taslak teklifi düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.cancel",
+    "module": "sales",
+    "description": "Teklifi iptal etme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.costing",
+    "module": "sales",
+    "description": "Teklif maliyet satırları ve kâr oranı",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.company-profile.read",
+    "module": "settings",
+    "description": "Firma bilgilerini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.company-profile.update",
+    "module": "settings",
+    "description": "Firma bilgilerini güncelleme",
+    "status": "UYGULANDI"
   }
 ]

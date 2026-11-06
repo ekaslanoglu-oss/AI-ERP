@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Teklif parça metni veya revizyon bağı.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: sales.quote_lines Model.init eşdeğeri. Tabloyu yalnız migration 20261105000100 oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { idField, commonAttributes } from './identity-common.js';
+// Katalogdaki tasarımın kopyası (çalışma zamanında kullanılmaz).
 export const modelPlan = Object.freeze({
   "schema": "sales",
   "table": "quote_lines",
   "model": "QuoteLines",
-  "purpose": "Teklif parça metni veya revizyon bağı",
+  "purpose": "Teklif kalemi (serbest metin parça; parça revizyonu bağı sonraki adımda)",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -22,19 +23,24 @@ export const modelPlan = Object.freeze({
   ],
   "fields": [
     {
+      "name": "line_no",
+      "type": "int",
+      "nullable": false
+    },
+    {
       "name": "part_no",
       "type": "text",
       "nullable": false
     },
     {
-      "name": "part_name",
+      "name": "description",
       "type": "text",
-      "nullable": false
+      "nullable": true
     },
     {
-      "name": "revision_text",
+      "name": "drawing_revision",
       "type": "text",
-      "nullable": false
+      "nullable": true
     },
     {
       "name": "quantity",
@@ -45,6 +51,16 @@ export const modelPlan = Object.freeze({
       "name": "unit_price",
       "type": "money",
       "nullable": false
+    },
+    {
+      "name": "price_source",
+      "type": "text",
+      "nullable": false
+    },
+    {
+      "name": "margin_percent",
+      "type": "decimal",
+      "nullable": true
     }
   ],
   "relations": [
@@ -54,24 +70,33 @@ export const modelPlan = Object.freeze({
       "nullable": false,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
-    },
-    {
-      "field": "part_revision_id",
-      "target": "production.part_revisions",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE (quote_id, line_no) DEFERRABLE",
+    "quantity > 0, unit_price >= 0",
+    "price_source: manual | calculated",
+    "part_revision_id parça adımında eklenir"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "K-031; Adım 08; FRM-04",
   "modelPath": "backend/src/models/sales-quote-lines.model.js",
   "ownerModules": [
     "sales"
-  ]
+  ],
+  "migration": "20261105000100-quotes.js"
 });
-export function defineModel() { throw new PlannedFeatureError("sales.quote_lines Model.init henüz uygulanmadı"); }
+// QuoteLine modelini bağlantıya kaydeder (tablo oluşturmaz).
+export function defineModel(sequelize) {
+ if(sequelize.models.QuoteLine) return sequelize.models.QuoteLine;
+ return sequelize.define('QuoteLine',{...commonAttributes(),
+  quote_id:{...idField('quote_id')},
+  line_no:{type:DataTypes.INTEGER,allowNull:false},
+  part_no:{type:DataTypes.TEXT,allowNull:false},
+  description:{type:DataTypes.TEXT,allowNull:true},
+  drawing_revision:{type:DataTypes.TEXT,allowNull:true},
+  quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  unit_price:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  price_source:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['manual','calculated']]}},
+  margin_percent:{type:DataTypes.DECIMAL(7,2),allowNull:true},
+ },{sequelize,schema:'sales',tableName:'quote_lines',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

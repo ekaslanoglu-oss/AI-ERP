@@ -42,6 +42,16 @@
         "approve"
       ],
       "status": "PLANLANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "company-profile",
+      "table": "core.company_profile",
+      "phase": "V1",
+      "actions": [
+        "update"
+      ],
+      "status": "UYGULANDI"
     }
   ],
   "endpoints": [

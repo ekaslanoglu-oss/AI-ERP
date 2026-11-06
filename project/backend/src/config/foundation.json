@@ -1,5 +1,5 @@
 {
-  "migration": "20261104000100-parties-customers.js",
+  "migration": "20261105000100-quotes.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -19,6 +19,12 @@
     "accounting.party_addresses",
     "accounting.party_contacts",
     "sales.customers",
-    "sales.customer_requirements"
+    "sales.customer_requirements",
+    "core.company_profile",
+    "core.company_bank_accounts",
+    "sales.quotes",
+    "sales.quote_lines",
+    "sales.quote_cost_components",
+    "sales.quote_revisions"
   ]
 }

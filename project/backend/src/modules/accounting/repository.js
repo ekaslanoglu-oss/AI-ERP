@@ -7,7 +7,7 @@ import { requireTransaction } from '../../core/transaction.js';
 // LIKE kaçışı.
 import { likePattern } from '../../core/validation.js';
 // Taraf satırı sütunları.
-const PARTY_COLUMNS=`p.id::text AS id,p.kind,p.legal_name,p.country_code,p.tax_id,p.active,p.version,p.created_at,p.updated_at`;
+const PARTY_COLUMNS=`p.id::text AS id,p.kind,p.legal_name,p.country_code,p.tax_id,p.tax_office,p.active,p.version,p.created_at,p.updated_at`;
 // Ayrıntı: adresler ve yetkililer (kimliğe göre sıralı JSON).
 const PARTY_CHILDREN=`COALESCE((SELECT json_agg(json_build_object('id',a.id::text,'kind',a.kind,'address',a.address,'city',a.city,'country_code',a.country_code) ORDER BY a.id)
   FROM accounting.party_addresses a WHERE a.party_id=p.id),'[]'::json) AS addresses,
@@ -67,10 +67,10 @@ export function createAccountingRepository(db) {
   // taxIdTaken sonu.
   },
   // Yeni taraf; kimliği döner.
-  async insertParty({kind,legal_name:legalName,country_code:countryCode,tax_id:taxId,actorId},transaction) {
+  async insertParty({kind,legal_name:legalName,country_code:countryCode,tax_id:taxId,tax_office:taxOffice=null,actorId},transaction) {
    // Ekleme.
-   const [row]=await write(`INSERT INTO accounting.parties(created_by,updated_by,kind,legal_name,country_code,tax_id,active)
-    VALUES(:actorId,:actorId,:kind,:legalName,:countryCode,:taxId,true) RETURNING id::text AS id`,{actorId,kind,legalName,countryCode,taxId},transaction);
+   const [row]=await write(`INSERT INTO accounting.parties(created_by,updated_by,kind,legal_name,country_code,tax_id,tax_office,active)
+    VALUES(:actorId,:actorId,:kind,:legalName,:countryCode,:taxId,:taxOffice,true) RETURNING id::text AS id`,{actorId,kind,legalName,countryCode,taxId,taxOffice},transaction);
    // Kimlik.
    return row.id;
   // insertParty sonu.
@@ -79,7 +79,7 @@ export function createAccountingRepository(db) {
   async updateParty(id,version,fields,actorId,transaction) {
    // Allowlist alanlar.
    const sets=[],replacements={id,version,actorId};
-   for(const key of ['kind','legal_name','country_code','tax_id','active']) if(fields[key]!==undefined){sets.push(`${key}=:${key}`);replacements[key]=fields[key];}
+   for(const key of ['kind','legal_name','country_code','tax_id','tax_office','active']) if(fields[key]!==undefined){sets.push(`${key}=:${key}`);replacements[key]=fields[key];}
    // Ortak alanlar.
    sets.push('version=version+1','updated_at=now()','updated_by=:actorId');
    // Güncelleme.

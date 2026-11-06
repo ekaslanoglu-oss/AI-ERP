@@ -16,6 +16,9 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  router.get('/failed-deliveries',requirePermission(P.failedDeliveriesRead),controller.listFailedDeliveries);
  router.get('/failed-deliveries/:id',requirePermission(P.failedDeliveriesRead),controller.getFailedDelivery);
  router.post('/failed-deliveries/:id/actions/retry',requirePermission(P.failedDeliveriesRetry),controller.retryFailedDelivery);
+ // Firma profili ve banka hesapları (tek kayıt).
+ router.get('/company-profile',requirePermission(P.companyProfileRead),controller.getCompanyProfile);
+ router.post('/company-profile/actions/update',requirePermission(P.companyProfileUpdate),controller.updateCompanyProfile);
  // Henüz uygulanmamış kaynaklar: sahte başarı yok.
  for(const path of ['/settings','/definitions','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her yöntem ve adres 404 (teslim silinmez/düzenlenmez).

@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Revizyonlu müşteri teklifi.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: sales.quotes Model.init eşdeğeri. Tabloyu yalnız migration 20261105000100 oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { idField, commonAttributes } from './identity-common.js';
+// Katalogdaki tasarımın kopyası (çalışma zamanında kullanılmaz).
 export const modelPlan = Object.freeze({
   "schema": "sales",
   "table": "quotes",
   "model": "Quotes",
-  "purpose": "Revizyonlu müşteri teklifi",
+  "purpose": "Revizyonlu müşteri teklifi (revizyon aynı kayıt üzerinde)",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -24,6 +25,16 @@ export const modelPlan = Object.freeze({
     {
       "name": "number",
       "type": "text",
+      "nullable": false
+    },
+    {
+      "name": "year",
+      "type": "int",
+      "nullable": false
+    },
+    {
+      "name": "sequence",
+      "type": "int",
       "nullable": false
     },
     {
@@ -42,9 +53,84 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
+      "name": "vat_rate",
+      "type": "decimal",
+      "nullable": false
+    },
+    {
+      "name": "validity_days",
+      "type": "int",
+      "nullable": false
+    },
+    {
+      "name": "quote_date",
+      "type": "date",
+      "nullable": true
+    },
+    {
       "name": "valid_until",
       "type": "date",
-      "nullable": false
+      "nullable": true
+    },
+    {
+      "name": "lead_time_value",
+      "type": "int",
+      "nullable": true
+    },
+    {
+      "name": "lead_time_unit",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "delivery_place",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "freight_by",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "payment_terms",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "customer_rfq_no",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "contact_name",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "contact_email",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "notes",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "decided_at",
+      "type": "timestamptz",
+      "nullable": true
+    },
+    {
+      "name": "decision_reference",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "decision_reason",
+      "type": "text",
+      "nullable": true
     }
   ],
   "relations": [
@@ -54,17 +140,63 @@ export const modelPlan = Object.freeze({
       "nullable": false,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
+    },
+    {
+      "field": "prepared_by",
+      "target": "system.users",
+      "nullable": false,
+      "onDelete": "RESTRICT",
+      "cardinality": "many-to-one"
+    },
+    {
+      "field": "decided_by",
+      "target": "system.users",
+      "nullable": true,
+      "onDelete": "RESTRICT",
+      "cardinality": "many-to-one"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE (number): müşteri ön eki + yıl + ön ek başına sıra",
+    "status: draft | sent | accepted | rejected | cancelled",
+    "gönderilmiş durumlarda quote_date ve valid_until dolu"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "K-031; Adım 08; FRM-04",
   "modelPath": "backend/src/models/sales-quotes.model.js",
   "ownerModules": [
     "sales"
-  ]
+  ],
+  "migration": "20261105000100-quotes.js"
 });
-export function defineModel() { throw new PlannedFeatureError("sales.quotes Model.init henüz uygulanmadı"); }
+// Quote modelini bağlantıya kaydeder (tablo oluşturmaz).
+export function defineModel(sequelize) {
+ if(sequelize.models.Quote) return sequelize.models.Quote;
+ return sequelize.define('Quote',{...commonAttributes(),
+  customer_id:{...idField('customer_id')},
+  number:{type:DataTypes.TEXT,allowNull:false,unique:true},
+  year:{type:DataTypes.INTEGER,allowNull:false},
+  sequence:{type:DataTypes.INTEGER,allowNull:false},
+  revision:{type:DataTypes.INTEGER,allowNull:false,defaultValue:0},
+  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'draft',validate:{isIn:[['draft','sent','accepted','rejected','cancelled']]}},
+  currency:{type:DataTypes.TEXT,allowNull:false},
+  // NUMERIC değerler string olarak korunur.
+  vat_rate:{type:DataTypes.DECIMAL(5,2),allowNull:false},
+  validity_days:{type:DataTypes.INTEGER,allowNull:false},
+  quote_date:{type:DataTypes.DATEONLY,allowNull:true},
+  valid_until:{type:DataTypes.DATEONLY,allowNull:true},
+  lead_time_value:{type:DataTypes.INTEGER,allowNull:true},
+  lead_time_unit:{type:DataTypes.TEXT,allowNull:true},
+  delivery_place:{type:DataTypes.TEXT,allowNull:true},
+  freight_by:{type:DataTypes.TEXT,allowNull:true},
+  payment_terms:{type:DataTypes.TEXT,allowNull:true},
+  customer_rfq_no:{type:DataTypes.TEXT,allowNull:true},
+  contact_name:{type:DataTypes.TEXT,allowNull:true},
+  contact_email:{type:DataTypes.TEXT,allowNull:true},
+  notes:{type:DataTypes.TEXT,allowNull:true},
+  prepared_by:{...idField('prepared_by')},
+  decided_at:{type:DataTypes.DATE,allowNull:true},
+  decided_by:{...idField('decided_by'),allowNull:true},
+  decision_reference:{type:DataTypes.TEXT,allowNull:true},
+  decision_reason:{type:DataTypes.TEXT,allowNull:true},
+ },{sequelize,schema:'sales',tableName:'quotes',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

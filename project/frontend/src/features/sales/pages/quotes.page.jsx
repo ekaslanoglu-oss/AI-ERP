@@ -1,5 +1,386 @@
-/** PLANLANDI: Müşteri teklif sipariş sevkiyat / quotes. Gerçek veri/işlem içermez; router'a otomatik bağlı değil. */
-export default function SalesQuotesPage() {
-  return <section aria-label="Müşteri teklif sipariş sevkiyat"><h1>Müşteri teklif sipariş sevkiyat — quotes</h1>
-    <p role="status">Bu ekran henüz uygulanmadı. Sahte veri veya başarı sonucu gösterilmez.</p></section>;
+// React kancaları.
+import { useEffect, useRef, useState } from 'react';
+// Teklif ve müşteri istekleri.
+import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer } from '../api.js';
+// Komut anahtarı üretici.
+import { commandKeys } from '../../../lib/api.js';
+// İzinler.
+import { SALES_PERMISSIONS as P,can } from '../permissions.js';
+// Seçenek adları.
+const STATUS={draft:'Taslak',sent:'Gönderildi',expired:'Süresi doldu',accepted:'Kabul edildi',rejected:'Reddedildi',cancelled:'İptal'};
+const STATUS_STYLE={draft:'bg-stone-100 text-slate-700',sent:'bg-sky-50 text-sky-800',expired:'bg-amber-50 text-amber-800',accepted:'bg-teal-50 text-teal-800',
+ rejected:'bg-red-50 text-red-800',cancelled:'bg-stone-100 text-slate-500'};
+const LEAD_UNITS={business_day:'iş günü',calendar_day:'takvim günü',week:'hafta'};
+const FREIGHT={supplier:'Tarafımıza ait',customer:'Müşteriye ait'};
+const COST_KINDS={setup:'CNC hazırlık',machining:'CNC işleme',material:'Malzeme',external_process:'Dış proses',other:'Diğer'};
+const BASES={per_piece:'Adet başı',per_lot:'Parti (toplam)'};
+// Maliyet türüne göre varsayılan dayanak ve alan adları.
+const KIND_DEFAULTS={setup:{basis:'per_lot',quantity:'',labels:['Saat','Saat ücreti']},machining:{basis:'per_piece',quantity:'',labels:['Adet başı saat','Saat ücreti']},
+ material:{basis:'per_piece',quantity:'1',labels:['Miktar','Birim tutar']},external_process:{basis:'per_piece',quantity:'1',labels:['Miktar','Birim tutar']},
+ other:{basis:'per_piece',quantity:'1',labels:['Miktar','Birim tutar']}};
+// Ortak sınıflar.
+const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
+const ghost='rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50 disabled:opacity-50';
+const small='field !px-2 !py-2';
+// Etiketli alan.
+function Field({label,children,className=''}) {
+ return <label className={'text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
+// Sunucu ondalığı → giriş metni ("16.5000" → "16,5").
+const toInput=value=>value===null||value===undefined?'':(String(value).includes('.')?String(value).replace(/0+$/,'').replace(/\.$/,''):String(value)).replace('.',',');
+// Giriş metni → API ondalığı ("16,5" → "16.5"); binlik ayraç kabul edilmez.
+const toDecimal=value=>String(value??'').trim().replace(',','.');
+// Gösterim için sayı (yalnız ekranda tahmin; kayıtta sunucu hesaplar).
+const num=value=>{const n=Number(toDecimal(value));return Number.isFinite(n)?n:0;};
+// Para gösterimi.
+const money=(value,currency)=>value===null||value===undefined||value===''?'—':new Intl.NumberFormat('tr-TR',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:4}).format(Number(value));
+// Miktar gösterimi.
+const quantity=value=>Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
+// Tarih gösterimi (YYYY-MM-DD → GG.AA.YYYY).
+const day=value=>value?value.split('-').reverse().join('.'):'—';
+// Kalemin tahmini birim maliyeti ve önerilen fiyatı (ekranda; kayıtta sunucu hesaplar).
+function estimate(line) {
+ const qty=num(line.quantity);
+ if(!line.cost_components?.length || qty<=0) return {unitCost:null,suggested:null};
+ const unitCost=line.cost_components.reduce((sum,item)=>sum+(item.basis==='per_piece'?num(item.quantity)*num(item.unit_cost):num(item.quantity)*num(item.unit_cost)/qty),0);
+ const margin=line.margin_percent===''||line.margin_percent===null?null:num(line.margin_percent);
+ return {unitCost,suggested:margin===null?null:Math.round(unitCost*(1+margin/100)*100)/100};
+}
+// Ayrıntıyı düzenleme formuna çevirir.
+function toForm(item) {
+ return {currency:item.currency,vat_rate:toInput(item.vat_rate),validity_days:String(item.validity_days),lead_time_value:item.lead_time_value?String(item.lead_time_value):'',
+  lead_time_unit:item.lead_time_unit??'business_day',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',payment_terms:item.payment_terms??'',
+  customer_rfq_no:item.customer_rfq_no??'',contact_name:item.contact_name??'',contact_email:item.contact_email??'',notes:item.notes??'',
+  lines:item.lines.map(line=>({key:line.id,id:line.id,part_no:line.part_no,description:line.description??'',drawing_revision:line.drawing_revision??'',
+   quantity:toInput(line.quantity),unit_price:toInput(line.unit_price),price_source:line.price_source,margin_percent:toInput(line.margin_percent),
+   cost_components:(line.cost_components??[]).map(c=>({kind:c.kind,description:c.description??'',basis:c.basis,quantity:toInput(c.quantity),unit_cost:toInput(c.unit_cost)})),
+   open:false}))};
+}
+// Formu güncelleme gövdesine çevirir. costing: maliyet alanları yalnız izinli kullanıcıda gönderilir.
+function toBody(form,version,costing) {
+ const text=value=>value.trim()?value.trim():null;
+ return {version,currency:form.currency,vat_rate:toDecimal(form.vat_rate),validity_days:Number(form.validity_days),
+  lead_time_value:form.lead_time_value?Number(form.lead_time_value):null,lead_time_unit:form.lead_time_value?form.lead_time_unit:null,
+  delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,payment_terms:text(form.payment_terms),customer_rfq_no:text(form.customer_rfq_no),
+  contact_name:text(form.contact_name),contact_email:text(form.contact_email),notes:text(form.notes),
+  lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),part_no:line.part_no,description:text(line.description),drawing_revision:text(line.drawing_revision),
+   quantity:toDecimal(line.quantity),price_source:line.price_source,...(line.price_source==='manual'?{unit_price:toDecimal(line.unit_price)}:{}),
+   ...(costing?{margin_percent:line.margin_percent===''?null:toDecimal(line.margin_percent),
+    cost_components:line.cost_components.map(c=>({kind:c.kind,...(c.description.trim()?{description:c.description.trim()}:{}),basis:c.basis,quantity:toDecimal(c.quantity),unit_cost:toDecimal(c.unit_cost)}))}:{})}))};
+}
+// Kalemin fiyat oluşturma bölümü (yalnız maliyet izniyle).
+function Costing({line,currency,disabled,onChange}) {
+ const set=(key,value)=>onChange({...line,[key]:value});
+ const setRow=(index,key,value)=>set('cost_components',line.cost_components.map((row,i)=>i!==index?row:key==='kind'?{...row,kind:value,basis:KIND_DEFAULTS[value].basis}:{...row,[key]:value}));
+ const {unitCost,suggested}=estimate(line);
+ return <div className="space-y-3 rounded-lg bg-stone-50 p-3">
+  {line.cost_components.map((row,index)=>{const labels=KIND_DEFAULTS[row.kind].labels;return <div key={index} className="grid gap-2 sm:grid-cols-12">
+   <Field label="Tür" className="sm:col-span-2"><select className={small} value={row.kind} disabled={disabled} onChange={e=>setRow(index,'kind',e.target.value)}>
+    {Object.entries(COST_KINDS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
+   <Field label={['external_process','other'].includes(row.kind)?'Açıklama (zorunlu)':'Açıklama'} className="sm:col-span-3"><input className={small} value={row.description} maxLength={200}
+    required={['external_process','other'].includes(row.kind)} disabled={disabled} placeholder={row.kind==='external_process'?'Kaplama, ısıl işlem, NDT…':''} onChange={e=>setRow(index,'description',e.target.value)}/></Field>
+   <Field label="Dayanak" className="sm:col-span-2"><select className={small} value={row.basis} disabled={disabled} onChange={e=>setRow(index,'basis',e.target.value)}>
+    {Object.entries(BASES).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
+   <Field label={labels[0]} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.quantity} required disabled={disabled} onChange={e=>setRow(index,'quantity',e.target.value)}/></Field>
+   <Field label={labels[1]+' ('+currency+')'} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.unit_cost} required disabled={disabled} onChange={e=>setRow(index,'unit_cost',e.target.value)}/></Field>
+   <div className="flex items-end"><button type="button" className={ghost} disabled={disabled} aria-label="Maliyet satırını kaldır" onClick={()=>set('cost_components',line.cost_components.filter((_,i)=>i!==index))}>×</button></div>
+  </div>;})}
+  <div className="flex flex-wrap items-end gap-3">
+   {line.cost_components.length<20&&<select className={small+' !w-auto'} disabled={disabled} value="" onChange={e=>{if(!e.target.value)return;const d=KIND_DEFAULTS[e.target.value];
+    set('cost_components',[...line.cost_components,{kind:e.target.value,description:'',basis:d.basis,quantity:d.quantity,unit_cost:''}]);}}>
+    <option value="">+ Maliyet satırı ekle…</option>{Object.entries(COST_KINDS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>}
+   <Field label="Kâr oranı (%)"><input className={small+' !w-28'} inputMode="decimal" value={line.margin_percent} disabled={disabled} onChange={e=>set('margin_percent',e.target.value)}/></Field>
+   <p className="text-sm">Birim maliyet: <strong>{unitCost===null?'—':money(unitCost,currency)}</strong> · Önerilen fiyat: <strong>{suggested===null?'—':money(suggested,currency)}</strong>
+    <span className="block text-xs text-slate-500">Ekrandaki değer tahmindir; kayıtta sunucu hesaplar ve kuruşa yuvarlar.</span></p>
+   {line.price_source==='calculated'
+    ?<button type="button" className={ghost} disabled={disabled} onClick={()=>onChange({...line,price_source:'manual',unit_price:suggested===null?line.unit_price:String(suggested).replace('.',',')})}>Elle fiyata geç</button>
+    :<button type="button" className={ghost} disabled={disabled||suggested===null} onClick={()=>onChange({...line,price_source:'calculated'})}>Önerilen fiyatı kullan</button>}
+  </div>
+ </div>;
+}
+// Durum karar formu (kabul / ret / iptal).
+function Decision({action,busy,onSubmit,onCancel}) {
+ const [reason,setReason]=useState(''),[reference,setReference]=useState(''),[note,setNote]=useState('');
+ const accept=action==='accept';
+ const title={accept:'Müşteri kabulünü kaydet',reject:'Müşteri reddini kaydet',cancel:'Teklifi iptal et'}[action];
+ return <form onSubmit={e=>{e.preventDefault();onSubmit(accept?{reference:reference.trim()||null,note:note.trim()||null}:{reason});}} className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+  <h4 className="text-sm font-semibold">{title}</h4>
+  {accept?<div className="grid gap-3 sm:grid-cols-2">
+   <Field label="Müşteri onay/sipariş referansı"><input className="field" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></Field>
+   <Field label="Not"><input className="field" value={note} maxLength={1000} disabled={busy} onChange={e=>setNote(e.target.value)}/></Field>
+  </div>:<Field label="Gerekçe (zorunlu)" className="block"><textarea className="field" rows={2} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>}
+  <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
+ </form>;
+}
+// Teklif ekranı: başlık, kalemler, fiyat oluşturma, durum eylemleri, revizyon geçmişi.
+function QuoteEditor({id,user,onBack,onPrint,onSessionExpired}) {
+ const [item,setItem]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[revisions,setRevisions]=useState([]),[contacts,setContacts]=useState([]);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[decision,setDecision]=useState(null);
+ const keys=useRef(commandKeys());
+ const costing=can(user,P.quotesCosting);
+ // Yükleme: ayrıntı ve revizyonlar.
+ async function load() {
+  try {
+   const [detail,history]=await Promise.all([getQuote(id),listQuoteRevisions(id)]);
+   const next=toForm(detail.item);setItem(detail.item);setForm(next);setSaved(JSON.stringify(next));setRevisions(history.items);
+  } catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+ }
+ useEffect(()=>{load();},[id]);// id değişince yeniden yükle
+ // Müşterinin yetkilileri (müşteri okuma izni varsa; seçim kolaylığı).
+ useEffect(()=>{if(!item||!can(user,P.customersRead))return;getCustomer(item.customer.id).then(data=>setContacts(data.item.party.contacts)).catch(()=>setContacts([]));},[item?.customer.id]);
+ // Komut çalıştırır; başarıda yeniden yükler.
+ async function run(action,body,message) {
+  setBusy(true);setError('');setNotice('');
+  try {await quoteAction(id,action,body,keys.current.keyFor({action,body}));keys.current.reset();setDecision(null);setNotice(message);await load();}
+  catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')load();}}
+  finally{setBusy(false);}
+ }
+ if(!item||!form) return <section className="rounded-2xl border border-stone-200 bg-white p-6"><p className="text-sm text-slate-500">{error||'Teklif getiriliyor…'}</p></section>;
+ const editable=item.status==='draft'&&can(user,P.quotesUpdate);
+ const dirty=JSON.stringify(form)!==saved;
+ const disabled=busy||!editable;
+ const set=(key,value)=>setForm({...form,[key]:value});
+ const setLine=(index,line)=>set('lines',form.lines.map((row,i)=>i===index?line:row));
+ const moveLine=(index,delta)=>{const lines=[...form.lines];const [row]=lines.splice(index,1);lines.splice(index+delta,0,row);set('lines',lines);};
+ // Ekrandaki tahmini toplamlar (kayıtta sunucu hesaplar).
+ const linePrice=line=>line.price_source==='calculated'?(estimate(line).suggested??num(line.unit_price)):num(line.unit_price);
+ const subtotal=form.lines.reduce((sum,line)=>sum+Math.round(num(line.quantity)*linePrice(line)*100)/100,0), vat=Math.round(subtotal*num(form.vat_rate))/100;
+ const save=event=>{event.preventDefault();run('update',toBody(form,item.version,costing),'Teklif kaydedildi.');};
+ return <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
+  <div className="flex flex-wrap items-center justify-between gap-3">
+   <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Teklifler</button>
+    <h2 className="mt-2 text-xl font-semibold"><span className="font-mono">{item.number}</span>{item.revision>0&&<span className="ml-2 text-base text-slate-500">R{item.revision}</span>}
+     <span className={'ml-3 rounded-full px-2.5 py-1 align-middle text-xs font-medium '+STATUS_STYLE[item.display_status]}>{STATUS[item.display_status]}</span></h2>
+    <p className="mt-1 text-sm text-slate-500">{item.customer.code} · {item.customer.name} · Hazırlayan: {item.prepared_by.name}{item.quote_date&&<> · Teklif tarihi {day(item.quote_date)}, geçerlilik {day(item.valid_until)}</>}</p></div>
+   <button type="button" className={ghost} disabled={busy} onClick={()=>onPrint(()=>getQuoteDocument(id))}>{item.status==='draft'?'Ön izleme / yazdır':'Yazdır'}</button>
+  </div>
+  {item.decision&&<p className="rounded-lg bg-stone-50 p-3 text-sm">{STATUS[item.status]}: {new Date(item.decision.at).toLocaleString('tr-TR')} · {item.decision.by.name}
+   {item.decision.reference&&<> · Referans: {item.decision.reference}</>}{item.decision.reason&&<> · {item.decision.reason}</>}</p>}
+  <form onSubmit={save} className="space-y-6">
+   {/* Başlık alanları. */}
+   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <Field label="Müşteri talep no (RFQ)"><input className="field" value={form.customer_rfq_no} maxLength={100} disabled={disabled} onChange={e=>set('customer_rfq_no',e.target.value)}/></Field>
+    <Field label="Müşteri ilgili kişi">{contacts.length>0&&editable
+     ?<select className="field" value={form.contact_name} onChange={e=>{const c=contacts.find(x=>x.name===e.target.value);setForm({...form,contact_name:e.target.value,contact_email:c?.email??form.contact_email});}}>
+      <option value="">—</option>{contacts.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}{form.contact_name&&!contacts.some(c=>c.name===form.contact_name)&&<option value={form.contact_name}>{form.contact_name}</option>}</select>
+     :<input className="field" value={form.contact_name} maxLength={120} disabled={disabled} onChange={e=>set('contact_name',e.target.value)}/>}</Field>
+    <Field label="İlgili kişi e-posta"><input className="field" type="email" value={form.contact_email} maxLength={254} disabled={disabled} onChange={e=>set('contact_email',e.target.value)}/></Field>
+    <Field label="Para birimi"><select className="field" value={form.currency} disabled={disabled} onChange={e=>set('currency',e.target.value)}>{['TRY','USD','EUR'].map(c=><option key={c}>{c}</option>)}</select></Field>
+    <Field label="KDV oranı (%)"><input className="field" inputMode="decimal" value={form.vat_rate} required disabled={disabled} onChange={e=>set('vat_rate',e.target.value)}/></Field>
+    <Field label="Geçerlilik (gün)"><input className="field" type="number" min={1} max={365} value={form.validity_days} required disabled={disabled} onChange={e=>set('validity_days',e.target.value)}/></Field>
+    <Field label="Termin"><div className="flex gap-2"><input className="field !w-24" type="number" min={1} max={1000} value={form.lead_time_value} disabled={disabled} onChange={e=>set('lead_time_value',e.target.value)}/>
+     <select className="field" value={form.lead_time_unit} disabled={disabled} onChange={e=>set('lead_time_unit',e.target.value)}>{Object.entries(LEAD_UNITS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div></Field>
+    <Field label="Nakliye"><select className="field" value={form.freight_by} disabled={disabled} onChange={e=>set('freight_by',e.target.value)}><option value="">—</option>{Object.entries(FREIGHT).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>
+    <Field label="Teslimat yeri" className="lg:col-span-2"><input className="field" value={form.delivery_place} maxLength={200} disabled={disabled} onChange={e=>set('delivery_place',e.target.value)}/></Field>
+    <Field label="Ödeme koşulları" className="lg:col-span-2"><input className="field" value={form.payment_terms} maxLength={300} disabled={disabled} onChange={e=>set('payment_terms',e.target.value)}/></Field>
+   </div>
+   {/* Kalemler. */}
+   <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
+    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Parça no</th><th className="py-2 pr-2">Açıklama</th>
+     <th className="py-2 pr-2">Resim rev.</th><th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Birim fiyat ({form.currency})</th><th className="py-2 pr-2 text-right">Toplam</th><th className="py-2"><span className="sr-only">İşlemler</span></th></tr></thead>
+    <tbody>{form.lines.map((line,index)=>[
+     <tr key={line.key} className="border-b border-stone-100 align-top">
+      <td className="py-2 pr-2 pt-4">{index+1}</td>
+      <td className="py-2 pr-2"><input className={small} value={line.part_no} maxLength={100} required disabled={disabled} onChange={e=>setLine(index,{...line,part_no:e.target.value})}/></td>
+      <td className="py-2 pr-2"><input className={small} value={line.description} maxLength={500} disabled={disabled} onChange={e=>setLine(index,{...line,description:e.target.value})}/></td>
+      <td className="py-2 pr-2"><input className={small+' !w-20'} value={line.drawing_revision} maxLength={30} disabled={disabled} onChange={e=>setLine(index,{...line,drawing_revision:e.target.value})}/></td>
+      <td className="py-2 pr-2"><input className={small+' !w-24'} inputMode="decimal" value={line.quantity} required disabled={disabled} onChange={e=>setLine(index,{...line,quantity:e.target.value})}/></td>
+      <td className="py-2 pr-2">{line.price_source==='calculated'
+       ?<div className="pt-2"><span className="font-medium">{money(estimate(line).suggested??num(line.unit_price),form.currency)}</span><span className="block text-xs text-teal-700">hesaplanan</span></div>
+       :<input className={small+' !w-28'} inputMode="decimal" value={line.unit_price} required disabled={disabled} onChange={e=>setLine(index,{...line,unit_price:e.target.value})}/>}</td>
+      <td className="py-2 pr-2 pt-4 text-right">{money(Math.round(num(line.quantity)*linePrice(line)*100)/100,form.currency)}</td>
+      <td className="whitespace-nowrap py-2">
+       {costing&&<button type="button" className={ghost} onClick={()=>setLine(index,{...line,open:!line.open})} aria-expanded={line.open}>{line.open?'Kapat':'Fiyat oluştur'}{line.cost_components.length>0&&!line.open?' •':''}</button>}
+       {editable&&<><button type="button" className={ghost+' ml-1'} disabled={busy||index===0} aria-label="Yukarı taşı" onClick={()=>moveLine(index,-1)}>↑</button>
+        <button type="button" className={ghost+' ml-1'} disabled={busy||index===form.lines.length-1} aria-label="Aşağı taşı" onClick={()=>moveLine(index,1)}>↓</button>
+        <button type="button" className={ghost+' ml-1'} disabled={busy} aria-label="Kalemi sil" onClick={()=>set('lines',form.lines.filter((_,i)=>i!==index))}>×</button></>}
+      </td>
+     </tr>,
+     costing&&line.open&&<tr key={line.key+'-cost'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3"><Costing line={line} currency={form.currency} disabled={disabled} onChange={next=>setLine(index,next)}/></td></tr>,
+    ])}</tbody>
+   </table></div>
+   {editable&&form.lines.length<100&&<button type="button" className={ghost} disabled={busy} onClick={()=>set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),part_no:'',description:'',drawing_revision:'',quantity:'',unit_price:'',price_source:'manual',margin_percent:'',cost_components:[],open:false}])}>+ Kalem ekle</button>}
+   {!form.lines.length&&<p className="text-sm text-slate-500">Teklifte kalem yok.</p>}
+   {/* Toplamlar. */}
+   <dl className="ml-auto grid max-w-sm grid-cols-2 gap-x-6 gap-y-1 text-sm">
+    <dt className="text-slate-500">Genel toplam</dt><dd className="text-right font-semibold">{money(dirty?subtotal:item.subtotal,form.currency)}</dd>
+    <dt className="text-slate-500">KDV (%{form.vat_rate||0})</dt><dd className="text-right">{money(dirty?vat:item.vat_amount,form.currency)}</dd>
+    <dt className="text-slate-500">KDV dahil</dt><dd className="text-right font-semibold">{money(dirty?subtotal+vat:item.total,form.currency)}</dd>
+    {dirty&&<dd className="col-span-2 text-right text-xs text-amber-700">Kaydedilmemiş değişiklik var; tutarlar tahmindir.</dd>}
+   </dl>
+   <Field label="Ek bilgi" className="block"><textarea className="field" rows={4} value={form.notes} maxLength={4000} disabled={disabled} onChange={e=>set('notes',e.target.value)}/></Field>
+   {notice&&<p role="status" className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
+   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+   {/* Eylemler. */}
+   <div className="flex flex-wrap gap-2">
+    {editable&&<button className={button} disabled={busy||!dirty}>{busy?'Kaydediliyor…':'Kaydet'}</button>}
+    {item.status==='draft'&&can(user,P.quotesSend)&&<button type="button" className={button} disabled={busy||dirty} title={dirty?'Önce kaydedin':''}
+     onClick={()=>run('send',{version:item.version},'Teklif gönderildi olarak işaretlendi; bu sürüm donduruldu.')}>Gönder</button>}
+    {['sent','rejected'].includes(item.status)&&can(user,P.quotesRevise)&&<button type="button" className={ghost} disabled={busy}
+     onClick={()=>run('revise',{version:item.version},`Teklif R${item.revision+1} olarak düzenlemeye açıldı.`)}>Revize et</button>}
+    {item.status==='sent'&&can(user,P.quotesAccept)&&<button type="button" className={ghost} disabled={busy||item.display_status==='expired'} title={item.display_status==='expired'?'Süresi dolmuş teklif kabul edilemez; revize edin.':''} onClick={()=>setDecision('accept')}>Kabul edildi</button>}
+    {item.status==='sent'&&can(user,P.quotesReject)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDecision('reject')}>Reddedildi</button>}
+    {['draft','sent'].includes(item.status)&&can(user,P.quotesCancel)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDecision('cancel')}>İptal et</button>}
+    {item.status==='draft'&&dirty&&<span className="self-center text-xs text-slate-500">Göndermeden önce kaydedin.</span>}
+   </div>
+  </form>
+  {decision&&<Decision action={decision} busy={busy} onCancel={()=>setDecision(null)}
+   onSubmit={extra=>run(decision,{version:item.version,...extra},{accept:'Müşteri kabulü kaydedildi.',reject:'Ret kaydedildi.',cancel:'Teklif iptal edildi.'}[decision])}/>}
+  {/* Revizyon geçmişi. */}
+  {revisions.length>0&&<div><h3 className="text-sm font-semibold">Gönderilen sürümler</h3>
+   <ul className="mt-2 divide-y divide-stone-100 text-sm">{revisions.map(rev=><li key={rev.revision} className="flex flex-wrap items-center justify-between gap-3 py-2">
+    <span><span className="font-mono">R{rev.revision}</span> · {new Date(rev.sent_at).toLocaleString('tr-TR')} · {rev.sent_by.name} · {money(rev.total,rev.currency)} (KDV dahil)</span>
+    <button type="button" className={ghost} onClick={()=>onPrint(()=>getQuoteRevision(id,rev.revision).then(data=>({item:{draft:false,revision:rev.revision,document:data.item.document}})))}>Yazdır</button>
+   </li>)}</ul></div>}
+ </section>;
+}
+// Yeni teklif: müşteri seçilir, taslak açılır.
+function NewQuote({onCreated,onCancel,onSessionExpired}) {
+ const [customers,setCustomers]=useState(null),[customerId,setCustomerId]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const keys=useRef(commandKeys());
+ useEffect(()=>{listCustomers({active:'true',limit:100}).then(page=>setCustomers(page.items)).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});},[]);// ilk yükleme
+ async function submit(event) {
+  event.preventDefault();if(busy||!customerId)return;
+  const body={customer_id:customerId};setBusy(true);setError('');
+  try {const result=await createQuote(body,keys.current.keyFor(body));keys.current.reset();onCreated(result.item);}
+  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{setBusy(false);}
+ }
+ return <form onSubmit={submit} className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-5">
+  <Field label="Müşteri" className="min-w-72 flex-1"><select className="field" value={customerId} required disabled={busy||!customers} onChange={e=>setCustomerId(e.target.value)}>
+   <option value="">{customers?'Seçin…':'Müşteriler getiriliyor…'}</option>{customers?.map(c=><option key={c.id} value={c.id}>{c.code} — {c.party.legal_name}</option>)}</select></Field>
+  <button className={button} disabled={busy||!customerId}>{busy?'Açılıyor…':'Taslak oluştur'}</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button>
+  <p className="w-full text-xs text-slate-500">Numara müşteri kodunun harfleri + yıl + sıra numarasından oluşur (ör. ABC20260001) ve oluşturulunca verilir.</p>
+  {error&&<p role="alert" className="w-full rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+ </form>;
+}
+// Satır bilgisi (formdaki iki sütunlu bloklar).
+function Info({label,value}) {
+ return <><th className="w-[22%] border border-stone-400 bg-orange-50 px-1.5 py-1 text-left text-[9px] font-bold uppercase">{label}</th><td className="border border-stone-400 px-1.5 py-1 text-center text-[10px]">{value||''}</td></>;
+}
+// FRM-04 düzeninde teklif çıktısı. Tarayıcının yazdır / PDF olarak kaydet'i ile alınır.
+function QuoteDocument({result,onClose}) {
+ const {document:doc,draft}=result, s=doc.supplier??{}, c=doc.customer, cur=doc.currency;
+ const upper=value=>value?String(value).toLocaleUpperCase('tr-TR'):'';
+ const lead=doc.lead_time_value?`${doc.lead_time_value} ${upper(LEAD_UNITS[doc.lead_time_unit])} İÇERİSİNDE`:'';
+ const notes=[...(doc.customer_rfq_no?[`*${doc.customer_rfq_no} nolu teklif isteğine istinaden verilmiştir.`]:[]),...(doc.notes?doc.notes.split('\n'):[])];
+ const vatLabel=Number(doc.vat_rate).toLocaleString('tr-TR',{maximumFractionDigits:2});
+ return <div className="print-area fixed inset-0 z-50 overflow-auto bg-stone-200 p-6">
+  <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2"><button type="button" className={button} onClick={()=>window.print()}>Yazdır / PDF</button><button type="button" className={ghost+' bg-white'} onClick={onClose}>Kapat</button></div>
+  <article className="relative mx-auto max-w-[210mm] bg-white p-[8mm] text-black shadow print:shadow-none">
+   {draft&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="-rotate-30 text-[96px] font-black tracking-widest text-red-500/15">TASLAK</span></div>}
+   <table className="w-full border-collapse"><tbody><tr>
+    <td className="w-[25%] border border-stone-600 p-2 text-center text-sm font-bold">{s.short_name||''}</td>
+    <td className="border border-stone-600 p-2 text-center"><p className="text-base font-bold">{upper(s.short_name)}</p><p className="text-base font-bold">TEKLİF FORMU</p></td>
+    <td className="w-[22%] border border-stone-600 p-2 text-right text-[9px]">{doc.form?.code&&<p className="font-semibold">{doc.form.code}</p>}{doc.form?.published_on&&<p>Yayın Tarihi: {day(doc.form.published_on)}</p>}
+     {doc.form?.revision&&<p>Rev No/Rev Tarihi: {doc.form.revision} / --</p>}</td>
+   </tr></tbody></table>
+   <h3 className="mt-3 border border-stone-600 bg-orange-100 py-1 text-center text-[10px] font-bold">YÜKLENİCİ FİRMA BİLGİLERİ</h3>
+   <table className="w-full border-collapse"><tbody>
+    <tr><Info label="Firma adı" value={s.legal_name}/><Info label="Teklif no" value={doc.display_number}/></tr>
+    <tr><Info label="İlgili kişi" value={upper(s.contact_name)}/><Info label="Teklif tarihi" value={day(doc.quote_date)}/></tr>
+    <tr><Info label="Vergi dairesi" value={upper(s.tax_office)}/><Info label="Teklif geçerlilik süresi" value={`${doc.validity_days} GÜN`}/></tr>
+    <tr><Info label="Vergi no" value={s.tax_id}/><Info label="Mail" value={s.email}/></tr>
+    <tr><Info label="Adres" value={upper(s.address)}/><Info label="Banka bilgileri" value={s.bank?upper([s.bank.bank_name,s.bank.branch].filter(Boolean).join(' / ')):''}/></tr>
+    <tr><Info label="IBAN" value={s.bank?.iban?.replace(/(.{4})/g,'$1 ').trim()}/><Info label="Para birimi" value={cur}/></tr>
+   </tbody></table>
+   <h3 className="mt-3 border border-stone-600 bg-orange-100 py-1 text-center text-[10px] font-bold">TEKLİF VERİLEN FİRMA BİLGİLERİ</h3>
+   <table className="w-full border-collapse"><tbody>
+    <tr><Info label="Firma adı" value={upper(c.legal_name)}/><Info label="Termin tarihi" value={lead}/></tr>
+    <tr><Info label="İlgili kişi" value={upper(c.contact_name)}/><Info label="Teslimat yeri" value={upper(doc.delivery_place)}/></tr>
+    <tr><Info label="Vergi dairesi" value={upper(c.tax_office)}/><Info label="Nakliye bilgisi" value={upper(FREIGHT[doc.freight_by])}/></tr>
+    <tr><Info label="Vergi no" value={c.tax_id}/><Info label="Ödeme koşulları" value={upper(doc.payment_terms)}/></tr>
+    <tr><Info label="Adres" value={upper(c.address)}/><Info label="Mail" value={c.contact_email}/></tr>
+   </tbody></table>
+   <table className="mt-3 w-full border-collapse text-[10px]">
+    <thead><tr className="bg-orange-100">{['Kalem no','Parça no','Açıklama','Adet','Birim fiyat','Toplam'].map(h=><th key={h} className="border border-stone-600 px-1.5 py-1 text-center font-bold uppercase">{h}</th>)}</tr></thead>
+    <tbody>{doc.lines.map(line=><tr key={line.line_no}>
+     <td className="border border-stone-400 px-1.5 py-0.5 text-center font-semibold">{line.line_no}</td>
+     <td className="border border-stone-400 px-1.5 py-0.5 text-center">{line.part_no}{line.drawing_revision&&<span className="text-stone-500"> (Rev. {line.drawing_revision})</span>}</td>
+     <td className="border border-stone-400 px-1.5 py-0.5">{line.description}</td>
+     <td className="border border-stone-400 px-1.5 py-0.5 text-center">{quantity(line.quantity)}</td>
+     <td className="border border-stone-400 px-1.5 py-0.5 text-right">{money(line.unit_price,cur)}</td>
+     <td className="border border-stone-400 px-1.5 py-0.5 text-right font-semibold">{money(line.line_total,cur)}</td>
+    </tr>)}</tbody>
+    <tfoot>
+     <tr><td colSpan={4}/><th className="border border-stone-600 px-1.5 py-1 text-right font-bold">GENEL TOPLAM:</th><td className="border border-stone-600 px-1.5 py-1 text-right text-xs font-bold">{money(doc.totals.subtotal,cur)}</td></tr>
+     <tr><td colSpan={4}/><th className="border border-stone-600 px-1.5 py-1 text-right font-bold">KDV DAHİL (%{vatLabel}):</th><td className="border border-stone-600 px-1.5 py-1 text-right text-xs font-bold">{money(doc.totals.total,cur)}</td></tr>
+    </tfoot>
+   </table>
+   <table className="mt-3 w-full border-collapse"><tbody><tr>
+    <th className="w-[22%] border border-stone-600 bg-orange-50 p-2 text-[10px] font-bold">EK BİLGİ:</th>
+    <td className="border border-stone-600 p-2 text-[10px] leading-relaxed">{notes.map((line,i)=><p key={i}>{line}</p>)}</td>
+   </tr></tbody></table>
+   <table className="mt-3 w-full border-collapse text-[10px]"><tbody>
+    <tr><th colSpan={2} className="border border-stone-600 bg-orange-100 py-1">TEKLİF VEREN FİRMA</th><td className="w-[10%]"/><th colSpan={2} className="border border-stone-600 bg-orange-100 py-1">TEKLİFİ ONAYLAYAN FİRMA</th></tr>
+    <tr><th className="border border-stone-600 bg-orange-50 p-1.5">İSİM SOYİSİM:</th><td className="border border-stone-600 p-1.5 text-center">{upper(s.contact_name)}</td><td/>
+     <th className="border border-stone-600 bg-orange-50 p-1.5">İSİM SOYİSİM:</th><td className="border border-stone-600 p-1.5"/></tr>
+    <tr><th className="border border-stone-600 bg-orange-50 p-1.5">İMZA:</th><td className="h-12 border border-stone-600"/><td/><th className="border border-stone-600 bg-orange-50 p-1.5">İMZA:</th><td className="h-12 border border-stone-600"/></tr>
+   </tbody></table>
+  </article>
+ </div>;
+}
+// Teklifler sekmesi: liste ve süzgeçler; seçilen teklif düzenleme ekranında açılır.
+export default function QuotesPage({user,onSessionExpired}) {
+ const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+ const [printing,setPrinting]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function load(current=filters,offset=0) {
+  setBusy(true);setError('');
+  try {setPage(await listQuotes({...current,offset}));}
+  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{setBusy(false);}
+ }
+ useEffect(()=>{load();},[]);// ilk yükleme
+ // Çıktı: belge isteği tamamlanınca yazdırma görünümü açılır.
+ async function print(fetcher) {
+  setError('');
+  try {setPrinting((await fetcher()).item);}
+  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+ }
+ if(printing) return <QuoteDocument result={printing} onClose={()=>setPrinting(null)}/>;
+ if(open) return <>{error&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+  <QuoteEditor id={open} user={user} onSessionExpired={onSessionExpired} onPrint={print} onBack={()=>{setOpen(null);load();}}/></>;
+ return <section aria-labelledby="quotes-title" className="rounded-2xl border border-stone-200 bg-white p-6">
+  <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="quotes-title" className="font-semibold">Teklifler</h2>
+   {can(user,P.quotesCreate)&&can(user,P.customersRead)&&!creating&&<button type="button" className={button} onClick={()=>setCreating(true)}>+ Yeni teklif</button>}</div>
+  <p className="mt-2 text-sm text-slate-500">Teklif taslak olarak açılır, kalemler girilir ve gönderilir. Gönderilen her sürüm değiştirilemez olarak saklanır; değişiklik "Revize et" ile aynı teklif üzerinde yeni revizyonla yapılır.</p>
+  {creating&&<NewQuote onSessionExpired={onSessionExpired} onCancel={()=>setCreating(false)} onCreated={item=>{setCreating(false);setOpen(item.id);}}/>}
+  <form onSubmit={event=>{event.preventDefault();load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-4">
+   <Field label="Ara (numara, müşteri, talep no)" className="sm:col-span-2"><input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></Field>
+   <Field label="Durum"><select className="field" value={filters.status} disabled={busy} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">Tümü</option>
+    {['draft','sent','accepted','rejected','cancelled'].map(s=><option key={s} value={s}>{STATUS[s]}</option>)}</select></Field>
+   <div className="flex items-end"><button className={button} disabled={busy}>Listele</button></div>
+  </form>
+  {error&&<p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+  {page&&!page.items.length&&!busy&&<p role="status" className="mt-6 text-sm text-slate-500">Süzgeçlere uyan teklif bulunamadı.</p>}
+  {page&&page.items.length>0&&<div className="mt-6 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-4">Numara</th><th className="py-2 pr-4">Müşteri</th><th className="py-2 pr-4">Tarih</th>
+    <th className="py-2 pr-4">Durum</th><th className="py-2 pr-4 text-right">Tutar (KDV hariç)</th><th className="py-2"><span className="sr-only">Aç</span></th></tr></thead>
+   <tbody>{page.items.map(item=><tr key={item.id} className="border-b border-stone-100">
+    <td className="py-3 pr-4 font-mono">{item.number}{item.revision>0&&<span className="text-slate-500">-R{item.revision}</span>}</td>
+    <td className="py-3 pr-4">{item.customer.name}<span className="block text-xs text-slate-500">{item.customer.code}{item.customer_rfq_no&&<> · Talep {item.customer_rfq_no}</>}</span></td>
+    <td className="py-3 pr-4">{day(item.quote_date)}</td>
+    <td className="py-3 pr-4"><span className={'rounded-full px-2.5 py-1 text-xs font-medium '+STATUS_STYLE[item.display_status]}>{STATUS[item.display_status]}</span></td>
+    <td className="py-3 pr-4 text-right">{money(item.subtotal,item.currency)}</td>
+    <td className="py-3"><button type="button" onClick={()=>setOpen(item.id)} className="text-sm font-medium text-teal-800 underline underline-offset-4">Aç</button></td>
+   </tr>)}</tbody>
+  </table></div>}
+  {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
+   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   <span>{page.offset+1}–{Math.min(page.offset+page.limit,page.total)} / {page.total}</span>
+   <button className={ghost} disabled={busy||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+  {busy&&<p role="status" className="mt-5 text-sm text-slate-500">Teklifler getiriliyor…</p>}
+ </section>;
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / sales özelliği — "Teklifler" ekranı (Adım 08, K-031).
+ * Liste (numara/müşteri/talep no araması, durum süzgeci); yeni teklif müşteri seçilerek taslak açılır. Teklif ekranında
+ * FRM-04 alanları, kalem tablosu (ekle/sil/sırala) ve maliyet izni olan kullanıcıya kalem başına "Fiyat oluştur"
+ * (CNC hazırlık/işleme, malzeme, dış proses, kâr oranı; önerilen fiyat) vardır. Ekrandaki tutarlar tahmindir; kayıtta
+ * sunucu NUMERIC ile hesaplar. Durum eylemleri: gönder (sürüm dondurulur), revize et, kabul/ret (müşteri kararı), iptal.
+ * Çıktı FRM-04 düzenindedir ve tarayıcının "Yazdır / PDF olarak kaydet"i ile alınır; taslakta "TASLAK" filigranı vardır.
+ * Para girdileri virgül veya nokta ile yazılabilir ve API'ye string ondalık olarak gider. Asıl yetki backend'dedir.
+ */

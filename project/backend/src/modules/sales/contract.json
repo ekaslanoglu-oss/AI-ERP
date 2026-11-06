@@ -30,14 +30,15 @@
       "phase": "V1",
       "actions": [
         "create",
-        "revise",
-        "submit",
-        "approve",
+        "update",
         "send",
+        "revise",
         "accept",
-        "reject"
+        "reject",
+        "cancel"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "İç onay yok (submit/approve kaldırıldı, 5 Kasım 2026). Maliyet alanları sales.quotes.costing izniyle."
     },
     {
       "module": "sales",

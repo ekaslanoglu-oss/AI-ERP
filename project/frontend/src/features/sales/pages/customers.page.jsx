@@ -9,7 +9,7 @@ import { SALES_PERMISSIONS as P,can } from '../permissions.js';
 // Seçenek adları.
 const KINDS={company:'Şirket',individual:'Şahıs'}, ADDRESS_KINDS={billing:'Fatura',shipping:'Sevk',other:'Diğer'};
 // Boş form değerleri.
-const EMPTY_PARTY={kind:'company',legal_name:'',country_code:'TR',tax_id:'',addresses:[],contacts:[]};
+const EMPTY_PARTY={kind:'company',legal_name:'',country_code:'TR',tax_id:'',tax_office:'',addresses:[],contacts:[]};
 // Ortak sınıflar.
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50 disabled:opacity-50';
@@ -20,7 +20,7 @@ function Field({label,children,className=''}) {
 // Field sonu.
 }
 // Formdaki taraf değerlerini API gövdesine çevirir (boş vergi no → null; satır kimlikleri korunur).
-const partyBody=party=>({kind:party.kind,legal_name:party.legal_name,country_code:party.country_code,tax_id:party.tax_id||null,
+const partyBody=party=>({kind:party.kind,legal_name:party.legal_name,country_code:party.country_code,tax_id:party.tax_id||null,tax_office:party.tax_office||null,
  addresses:party.addresses.map(({id,kind,address,city,country_code})=>({...(id?{id}:{}),kind,address,city,country_code})),
  contacts:party.contacts.map(({id,name,email,phone})=>({...(id?{id}:{}),name,...(email?{email}:{}),...(phone?{phone}:{})}))});
 // Taraf alanları, adresler ve yetkililer (oluşturma ve düzenleme ortak).
@@ -36,6 +36,7 @@ function PartyFields({party,onChange,disabled}) {
    <Field label="Tür"><select className="field" value={party.kind} disabled={disabled} onChange={e=>set('kind',e.target.value)}>{Object.entries(KINDS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
    <Field label="Ülke (ISO kodu)"><input className="field" value={party.country_code} maxLength={2} required disabled={disabled} onChange={e=>set('country_code',e.target.value.toUpperCase())}/></Field>
    <Field label={party.country_code==='TR'?(party.kind==='company'?'Vergi no (10 hane)':'T.C. kimlik no (11 hane)'):'Vergi no'}><input className="field" value={party.tax_id} maxLength={40} disabled={disabled} onChange={e=>set('tax_id',e.target.value)}/></Field>
+   <Field label="Vergi dairesi"><input className="field" value={party.tax_office||''} maxLength={100} disabled={disabled} onChange={e=>set('tax_office',e.target.value)}/></Field>
   </div>
   {/* Adresler. */}
   <fieldset className="space-y-3"><legend className="text-sm font-semibold">Adresler</legend>

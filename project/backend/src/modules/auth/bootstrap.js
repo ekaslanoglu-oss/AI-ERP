@@ -39,6 +39,17 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['sales.customer-requirements.read','Müşteri kalite/belge şartlarını görüntüleme'],
  ['sales.customer-requirements.create','Müşteri kalite/belge şartı ekleme'],
  ['sales.customer-requirements.update','Müşteri kalite/belge şartını güncelleme'],
+ ['sales.quotes.read','Teklifleri görüntüleme'],
+ ['sales.quotes.create','Teklif oluşturma'],
+ ['sales.quotes.update','Taslak teklifi düzenleme'],
+ ['sales.quotes.revise','Gönderilmiş teklifi revize etme'],
+ ['sales.quotes.send','Teklifi müşteriye gönderildi olarak işaretleme ve sürümü dondurma'],
+ ['sales.quotes.accept','Teklifin müşteri tarafından kabulünü kaydetme'],
+ ['sales.quotes.reject','Teklifin müşteri tarafından reddini kaydetme'],
+ ['sales.quotes.cancel','Teklifi iptal etme'],
+ ['sales.quotes.costing','Teklif maliyet satırlarını ve kâr oranını görme ve düzenleme'],
+ ['settings.company-profile.read','Firma bilgilerini ve banka hesaplarını görüntüleme'],
+ ['settings.company-profile.update','Firma bilgilerini ve banka hesaplarını güncelleme'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

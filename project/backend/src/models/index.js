@@ -29,6 +29,13 @@ import { defineModel as definePartyAddress } from './accounting-party-addresses.
 import { defineModel as definePartyContact } from './accounting-party-contacts.model.js';
 import { defineModel as defineCustomer } from './sales-customers.model.js';
 import { defineModel as defineCustomerRequirement } from './sales-customer-requirements.model.js';
+// Teklif (Adım 08): firma profili, banka hesapları, teklif, kalem, maliyet satırı, dondurulmuş sürüm.
+import { defineModel as defineCompanyProfile } from './core-company-profile.model.js';
+import { defineModel as defineCompanyBankAccount } from './core-company-bank-accounts.model.js';
+import { defineModel as defineQuote } from './sales-quotes.model.js';
+import { defineModel as defineQuoteLine } from './sales-quote-lines.model.js';
+import { defineModel as defineQuoteCostComponent } from './sales-quote-cost-components.model.js';
+import { defineModel as defineQuoteRevision } from './sales-quote-revisions.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -68,6 +75,13 @@ export function initModels(sequelize) {
     PartyContact: definePartyContact(sequelize),
     Customer: defineCustomer(sequelize),
     CustomerRequirement: defineCustomerRequirement(sequelize),
+    // core.company_profile/company_bank_accounts, sales.quotes/quote_lines/quote_cost_components/quote_revisions (migration 20261105000100).
+    CompanyProfile: defineCompanyProfile(sequelize),
+    CompanyBankAccount: defineCompanyBankAccount(sequelize),
+    Quote: defineQuote(sequelize),
+    QuoteLine: defineQuoteLine(sequelize),
+    QuoteCostComponent: defineQuoteCostComponent(sequelize),
+    QuoteRevision: defineQuoteRevision(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

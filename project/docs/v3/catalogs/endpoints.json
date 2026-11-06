@@ -2975,7 +2975,7 @@
     "module": "sales",
     "resource": "quotes",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -2984,7 +2984,34 @@
     "module": "sales",
     "resource": "quotes",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/sales/quotes/:id/revisions",
+    "permission": "sales.quotes.read",
+    "module": "sales",
+    "resource": "quotes",
+    "auth": "user",
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/sales/quotes/:id/revisions/:revision",
+    "permission": "sales.quotes.read",
+    "module": "sales",
+    "resource": "quotes",
+    "auth": "user",
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/sales/quotes/:id/document",
+    "permission": "sales.quotes.read",
+    "module": "sales",
+    "resource": "quotes",
+    "auth": "user",
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -2994,41 +3021,17 @@
     "resource": "quotes",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
-    "path": "/api/v1/sales/quotes/:id/actions/revise",
-    "permission": "sales.quotes.revise",
+    "path": "/api/v1/sales/quotes/:id/actions/update",
+    "permission": "sales.quotes.update",
     "module": "sales",
     "resource": "quotes",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/sales/quotes/:id/actions/submit",
-    "permission": "sales.quotes.submit",
-    "module": "sales",
-    "resource": "quotes",
-    "auth": "user",
-    "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/sales/quotes/:id/actions/approve",
-    "permission": "sales.quotes.approve",
-    "module": "sales",
-    "resource": "quotes",
-    "auth": "user",
-    "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -3038,8 +3041,17 @@
     "resource": "quotes",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/quotes/:id/actions/revise",
+    "permission": "sales.quotes.revise",
+    "module": "sales",
+    "resource": "quotes",
+    "auth": "user",
+    "idempotency": true,
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -3049,8 +3061,7 @@
     "resource": "quotes",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -3060,8 +3071,17 @@
     "resource": "quotes",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/quotes/:id/actions/cancel",
+    "permission": "sales.quotes.cancel",
+    "module": "sales",
+    "resource": "quotes",
+    "auth": "user",
+    "idempotency": true,
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -4789,5 +4809,24 @@
     "idempotency": true,
     "status": "PLANLANDI",
     "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/settings/company-profile",
+    "permission": "settings.company-profile.read",
+    "module": "settings",
+    "resource": "company-profile",
+    "auth": "user",
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/settings/company-profile/actions/update",
+    "permission": "settings.company-profile.update",
+    "module": "settings",
+    "resource": "company-profile",
+    "auth": "user",
+    "idempotency": true,
+    "status": "UYGULANDI"
   }
 ]

@@ -11,9 +11,15 @@ export { SETTINGS_PERMISSIONS } from './policies.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → controller → router.
+// Firma profili katmanları.
+import { createCompanyProfileRepository } from './company-profile.repository.js';
+import { createCompanyProfileService,createCompanyProfileReader } from './company-profile.service.js';
+// Diğer modüller (sales) için çağıranın transaction'ında firma profili okuyucusu.
+export const buildCompanyProfileReader=db=>createCompanyProfileReader(createCompanyProfileRepository(db));
 export function buildSettingsRouter({db,guard,authenticate,requirePermission,registry}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir; abone kaydı testlerde değiştirilebilir.
- return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{})),{guard,authenticate,requirePermission});
+ const companyProfile=createCompanyProfileService(createCompanyProfileRepository(db),db);
+ return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{}),companyProfile),{guard,authenticate,requirePermission});
 // buildSettingsRouter sonu.
 }
 

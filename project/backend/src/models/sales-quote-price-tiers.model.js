@@ -1,4 +1,5 @@
-/** TASARIM_ADAYI: Adet kademeli fiyat.
+/** GEREKMEZ (5 Kasım 2026, Adım 08): adet kademeli fiyat kullanılmıyor, tablo kurulmaz. Karar değişirse yeni migration ile eklenir.
+ * TASARIM_ADAYI: Adet kademeli fiyat.
  * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
  * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
  */

@@ -3,7 +3,7 @@ import { presentParty } from '../accounting/index.js';
 // Tarihleri ISO metnine çevirir.
 const iso=value=>value instanceof Date?value.toISOString():value??null;
 // Birleşik satırdaki taraf özet alanları → taraf satırı.
-const joinedParty=row=>({id:row.party_id,kind:row.party_kind,legal_name:row.party_legal_name,country_code:row.party_country_code,tax_id:row.party_tax_id,
+const joinedParty=row=>({id:row.party_id,kind:row.party_kind,legal_name:row.party_legal_name,country_code:row.party_country_code,tax_id:row.party_tax_id,tax_office:row.party_tax_office??null,
  active:row.party_active,version:row.party_version,created_at:row.party_created_at,updated_at:row.party_updated_at});
 // Şartı yanıt alanlarıyla döndürür.
 export const presentRequirement=row=>({id:String(row.id),customer_id:String(row.customer_id),code:row.code,description:row.description,required:row.required===true,

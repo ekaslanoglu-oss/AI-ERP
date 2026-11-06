@@ -1,7 +1,8 @@
 // Yalnız uygulanmış modeller ilişkilendirilir. Taslakların glob ile yüklenmesi yok.
 // Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
 export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent,
-  NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement }) {
+  NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
+  CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -51,9 +52,23 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   Customer.belongsTo(Party,{as:'party',foreignKey:'party_id',onDelete:'RESTRICT'});
   Customer.hasMany(CustomerRequirement,{as:'requirements',foreignKey:'customer_id',onDelete:'RESTRICT'});
   CustomerRequirement.belongsTo(Customer,{as:'customer',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  // Teklif: müşteri → teklifler → kalemler → maliyet satırları; teklif → dondurulmuş sürümler.
+  Customer.hasMany(Quote,{as:'quotes',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  Quote.belongsTo(Customer,{as:'customer',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  Quote.belongsTo(User,{as:'preparer',foreignKey:'prepared_by',onDelete:'RESTRICT'});
+  Quote.belongsTo(User,{as:'decider',foreignKey:{name:'decided_by',allowNull:true},onDelete:'RESTRICT'});
+  Quote.hasMany(QuoteLine,{as:'lines',foreignKey:'quote_id',onDelete:'RESTRICT'});
+  QuoteLine.belongsTo(Quote,{as:'quote',foreignKey:'quote_id',onDelete:'RESTRICT'});
+  QuoteLine.hasMany(QuoteCostComponent,{as:'costComponents',foreignKey:'quote_line_id',onDelete:'RESTRICT'});
+  QuoteCostComponent.belongsTo(QuoteLine,{as:'line',foreignKey:'quote_line_id',onDelete:'RESTRICT'});
+  Quote.hasMany(QuoteRevision,{as:'revisions',foreignKey:'quote_id',onDelete:'RESTRICT'});
+  QuoteRevision.belongsTo(Quote,{as:'quote',foreignKey:'quote_id',onDelete:'RESTRICT'});
+  QuoteRevision.belongsTo(User,{as:'sender',foreignKey:'sent_by',onDelete:'RESTRICT'});
+  QuoteRevision.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery,
-    NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement]) {
+    NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
+    CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).

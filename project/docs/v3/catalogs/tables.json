@@ -7378,9 +7378,9 @@
     "schema": "sales",
     "table": "quotes",
     "model": "Quotes",
-    "purpose": "Revizyonlu müşteri teklifi",
+    "purpose": "Revizyonlu müşteri teklifi (revizyon aynı kayıt üzerinde)",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -7395,6 +7395,16 @@
       {
         "name": "number",
         "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "year",
+        "type": "int",
+        "nullable": false
+      },
+      {
+        "name": "sequence",
+        "type": "int",
         "nullable": false
       },
       {
@@ -7413,9 +7423,84 @@
         "nullable": false
       },
       {
+        "name": "vat_rate",
+        "type": "decimal",
+        "nullable": false
+      },
+      {
+        "name": "validity_days",
+        "type": "int",
+        "nullable": false
+      },
+      {
+        "name": "quote_date",
+        "type": "date",
+        "nullable": true
+      },
+      {
         "name": "valid_until",
         "type": "date",
-        "nullable": false
+        "nullable": true
+      },
+      {
+        "name": "lead_time_value",
+        "type": "int",
+        "nullable": true
+      },
+      {
+        "name": "lead_time_unit",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "delivery_place",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "freight_by",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "payment_terms",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "customer_rfq_no",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "contact_name",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "contact_email",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "decided_at",
+        "type": "timestamptz",
+        "nullable": true
+      },
+      {
+        "name": "decision_reference",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "decision_reason",
+        "type": "text",
+        "nullable": true
       }
     ],
     "relations": [
@@ -7425,26 +7510,41 @@
         "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
+      },
+      {
+        "field": "prepared_by",
+        "target": "system.users",
+        "nullable": false,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      },
+      {
+        "field": "decided_by",
+        "target": "system.users",
+        "nullable": true,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE (number): müşteri ön eki + yıl + ön ek başına sıra",
+      "status: draft | sent | accepted | rejected | cancelled",
+      "gönderilmiş durumlarda quote_date ve valid_until dolu"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-031; Adım 08; FRM-04",
     "modelPath": "backend/src/models/sales-quotes.model.js",
     "ownerModules": [
       "sales"
-    ]
+    ],
+    "migration": "20261105000100-quotes.js"
   },
   {
     "schema": "sales",
     "table": "quote_lines",
     "model": "QuoteLines",
-    "purpose": "Teklif parça metni veya revizyon bağı",
+    "purpose": "Teklif kalemi (serbest metin parça; parça revizyonu bağı sonraki adımda)",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -7457,19 +7557,24 @@
     ],
     "fields": [
       {
+        "name": "line_no",
+        "type": "int",
+        "nullable": false
+      },
+      {
         "name": "part_no",
         "type": "text",
         "nullable": false
       },
       {
-        "name": "part_name",
+        "name": "description",
         "type": "text",
-        "nullable": false
+        "nullable": true
       },
       {
-        "name": "revision_text",
+        "name": "drawing_revision",
         "type": "text",
-        "nullable": false
+        "nullable": true
       },
       {
         "name": "quantity",
@@ -7480,6 +7585,16 @@
         "name": "unit_price",
         "type": "money",
         "nullable": false
+      },
+      {
+        "name": "price_source",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "margin_percent",
+        "type": "decimal",
+        "nullable": true
       }
     ],
     "relations": [
@@ -7489,33 +7604,28 @@
         "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
-      },
-      {
-        "field": "part_revision_id",
-        "target": "production.part_revisions",
-        "nullable": true,
-        "onDelete": "RESTRICT",
-        "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE (quote_id, line_no) DEFERRABLE",
+      "quantity > 0, unit_price >= 0",
+      "price_source: manual | calculated",
+      "part_revision_id parça adımında eklenir"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-031; Adım 08; FRM-04",
     "modelPath": "backend/src/models/sales-quote-lines.model.js",
     "ownerModules": [
       "sales"
-    ]
+    ],
+    "migration": "20261105000100-quotes.js"
   },
   {
     "schema": "sales",
     "table": "quote_cost_components",
     "model": "QuoteCostComponents",
-    "purpose": "Teklif maliyet bileşenleri",
+    "purpose": "Teklif kalemi fiyat oluşturma satırı (isteğe bağlı)",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -7528,18 +7638,33 @@
     ],
     "fields": [
       {
+        "name": "sort_order",
+        "type": "int",
+        "nullable": false
+      },
+      {
         "name": "kind",
         "type": "text",
         "nullable": false
       },
       {
-        "name": "amount",
-        "type": "money",
-        "nullable": false
+        "name": "description",
+        "type": "text",
+        "nullable": true
       },
       {
         "name": "basis",
-        "type": "json",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "quantity",
+        "type": "decimal",
+        "nullable": false
+      },
+      {
+        "name": "unit_cost",
+        "type": "money",
         "nullable": false
       }
     ],
@@ -7553,15 +7678,16 @@
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "kind: setup | machining | material | external_process | other",
+      "basis: per_piece | per_lot",
+      "tutar = quantity × unit_cost (saklanmaz, hesaplanır)"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-031; Adım 08",
     "modelPath": "backend/src/models/sales-quote-cost-components.model.js",
     "ownerModules": [
       "sales"
-    ]
+    ],
+    "migration": "20261105000100-quotes.js"
   },
   {
     "schema": "sales",
@@ -7569,7 +7695,7 @@
     "model": "QuotePriceTiers",
     "purpose": "Adet kademeli fiyat",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "GEREKMEZ",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -7610,7 +7736,8 @@
     "modelPath": "backend/src/models/sales-quote-price-tiers.model.js",
     "ownerModules": [
       "sales"
-    ]
+    ],
+    "note": "Kademeli fiyat kullanılmıyor (5 Kasım 2026, Adım 08)."
   },
   {
     "schema": "sales",
@@ -9387,6 +9514,11 @@
         "name": "active",
         "type": "bool",
         "nullable": false
+      },
+      {
+        "name": "tax_office",
+        "type": "text",
+        "nullable": true
       }
     ],
     "relations": [],
@@ -11073,5 +11205,219 @@
     "ownerModules": [
       "accounting"
     ]
+  },
+  {
+    "schema": "core",
+    "table": "company_profile",
+    "model": "CompanyProfile",
+    "purpose": "Teklif çıktısındaki yüklenici firma bilgileri (tek satır)",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": false,
+    "primaryKey": "id INTEGER = 1",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "fields": [
+      {
+        "name": "legal_name",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "short_name",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "address",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "tax_office",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "tax_id",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "email",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "phone",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "form_code",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "form_published_on",
+        "type": "date",
+        "nullable": true
+      },
+      {
+        "name": "form_revision",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "default_quote_notes",
+        "type": "text",
+        "nullable": true
+      }
+    ],
+    "relations": [],
+    "constraints": [
+      "CHECK (id = 1): tek satır"
+    ],
+    "source": "Adım 08; FRM-04 teklif formu",
+    "modelPath": "backend/src/models/core-company-profile.model.js",
+    "ownerModules": [
+      "settings"
+    ],
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "schema": "core",
+    "table": "company_bank_accounts",
+    "model": "CompanyBankAccounts",
+    "purpose": "Para birimi başına firma banka hesabı",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": false,
+    "primaryKey": "id BIGINT identity",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "fields": [
+      {
+        "name": "currency",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "bank_name",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "branch",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "iban",
+        "type": "text",
+        "nullable": false
+      }
+    ],
+    "relations": [],
+    "constraints": [
+      "UNIQUE (currency); TRY | USD | EUR",
+      "IBAN biçimi + mod-97 (serviste)"
+    ],
+    "source": "Adım 08",
+    "modelPath": "backend/src/models/core-company-bank-accounts.model.js",
+    "ownerModules": [
+      "settings"
+    ],
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "schema": "sales",
+    "table": "quote_revisions",
+    "model": "QuoteRevisions",
+    "purpose": "Müşteriye gönderilen teklif sürümünün değiştirilemez kopyası",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": true,
+    "primaryKey": "id BIGINT identity",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by"
+    ],
+    "fields": [
+      {
+        "name": "revision",
+        "type": "int",
+        "nullable": false
+      },
+      {
+        "name": "sent_at",
+        "type": "timestamptz",
+        "nullable": false
+      },
+      {
+        "name": "currency",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "subtotal",
+        "type": "money",
+        "nullable": false
+      },
+      {
+        "name": "vat_amount",
+        "type": "money",
+        "nullable": false
+      },
+      {
+        "name": "total",
+        "type": "money",
+        "nullable": false
+      },
+      {
+        "name": "snapshot",
+        "type": "json",
+        "nullable": false
+      }
+    ],
+    "relations": [
+      {
+        "field": "quote_id",
+        "target": "sales.quotes",
+        "nullable": false,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      },
+      {
+        "field": "sent_by",
+        "target": "system.users",
+        "nullable": false,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      }
+    ],
+    "constraints": [
+      "UNIQUE (quote_id, revision)",
+      "salt-ekleme: UPDATE/DELETE/TRUNCATE trigger ile reddedilir"
+    ],
+    "source": "K-031; Adım 08; AS9100 kayıt",
+    "modelPath": "backend/src/models/sales-quote-revisions.model.js",
+    "ownerModules": [
+      "sales"
+    ],
+    "migration": "20261105000100-quotes.js"
   }
 ]

@@ -11,7 +11,7 @@ import { presentParty,presentPartyPage } from './presenter.js';
 // Tekillik kısıtı → hata kodu.
 export const PARTY_CONFLICTS=Object.freeze({parties_country_tax_id_unique:'TAX_ID_TAKEN'});
 // Taraf alanları (audit ve karşılaştırma).
-const PARTY_FIELDS=['kind','legal_name','country_code','tax_id','active'];
+const PARTY_FIELDS=['kind','legal_name','country_code','tax_id','tax_office','active'];
 // Çağıranın transaction'ında çalışan taraf işlemleri (accounting uçları ve müşteri oluşturma ortak kullanır).
 export function createPartyOperations(repository) {
  // Audit: aktör ve istek kimliği bağlamdan.
@@ -50,7 +50,7 @@ export function createPartyOperations(repository) {
    const id=await repository.insertParty({...input,actorId:context.actor.id},transaction);
    // Audit.
    await audit(transaction,context,{action:'accounting.party.created',entityType:'accounting.parties',entityId:id,
-    after:{kind:input.kind,legal_name:input.legal_name,country_code:input.country_code,tax_id:input.tax_id,active:true}});
+    after:{kind:input.kind,legal_name:input.legal_name,country_code:input.country_code,tax_id:input.tax_id,tax_office:input.tax_office??null,active:true}});
    // Adres ve yetkililer.
    await sync(transaction,context,id,'addresses',input.addresses);await sync(transaction,context,id,'contacts',input.contacts);
    // Kimlik.

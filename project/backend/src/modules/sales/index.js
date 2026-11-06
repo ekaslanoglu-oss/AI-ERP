@@ -17,11 +17,20 @@ export { customerCodePrefix,formatCustomerCode } from './schemas.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.
+// Teklif katmanları ve firma profili okuyucusu (settings).
+import { createQuotesRepository } from './quotes.repository.js';
+import { createQuotesService } from './quotes.service.js';
+import { buildCompanyProfileReader } from '../settings/index.js';
+export { formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
 export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
  // Taraf işlemleri ve ön izleme aynı DB bağlantısıyla.
- const service=createSalesService(createSalesRepository(db),{parties:buildPartyOperations(db),peek:options=>peekNumber(db,options)});
+ const repository=createSalesRepository(db), parties=buildPartyOperations(db);
+ const service=createSalesService(repository,{parties,peek:options=>peekNumber(db,options)});
+ // Teklif: müşteri okuma sales repository'sinden, firma profili settings'ten (çağıranın transaction'ında).
+ const quotes=createQuotesService(createQuotesRepository(db),{parties,companyProfile:buildCompanyProfileReader(db),
+  customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)}});
  // Ara katmanlar auth modülünden.
- return createSalesRouter(createSalesController(service),{guard,authenticate,requirePermission});
+ return createSalesRouter(createSalesController(service,quotes),{guard,authenticate,requirePermission});
 // buildSalesRouter sonu.
 }
 
