@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 // Backend'e istek atan yardımcı (çerez, başlık ve hata mesajlarını yönetir).
 import { api } from './lib/api.js';
+// Firma logosu (çalışma alanı üst çubuğu; şeffaf zemin, açık renk arka plan için).
+import logo from './assets/admasol-logo.png';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
@@ -176,7 +178,7 @@ function Workspace({user,onLogout,onRefresh}) {
   {/* Üst çubuk ve ortalanmış iç kapsayıcı. */}
   <header className="border-b border-stone-200 bg-white px-6 py-4 sm:px-10"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
    {/* Logo ve ürün adı. */}
-   <div className="flex items-center gap-3"><Mark/><div className="font-bold">ADMASOL <span className="block text-xs font-normal text-slate-500">ERP + MES / Çalışma alanı</span></div></div>
+   <div className="flex items-center gap-4"><img src={logo} alt="ADMASOL" className="h-11 w-auto"/><span className="border-l border-stone-200 pl-4 text-xs text-slate-500">ERP + MES<span className="block">Çalışma alanı</span></span></div>
    {/* Çıkış düğmesi. */}
    <button onClick={logout} disabled={busy} className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium hover:bg-stone-100 disabled:opacity-50">Güvenli çıkış</button>
   {/* Üst çubuk sonu. */}

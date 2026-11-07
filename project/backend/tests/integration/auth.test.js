@@ -64,7 +64,7 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
  // Gerçek auth router test DB'siyle kurulur.
  const authRouter=buildAuthRouter({db,models,secret:'integration-secret-'.repeat(4),origins:[origin]});
  // Uygulama bu router ile kurulur.
- const app=createApp({authRouter});
+ const app=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter});
  // Boş portta dinlemeye başlar.
  server=app.listen(0,'127.0.0.1');
  // Dinlemenin başlaması beklenir.
@@ -266,7 +266,7 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
   await resetThrottle();
   // Gerçek eşzamanlılık için çok bağlantılı ayrı havuz ve sunucu.
   const wide=new Sequelize(url,{...settings.connectionOptions(process.env.DB_SSL==='true'),pool:{max:12,min:0}});
-  const parallel=createApp({authRouter:buildAuthRouter({db:wide,models:initModels(wide),secret:'integration-secret-'.repeat(4),origins:[origin]})}).listen(0,'127.0.0.1');
+  const parallel=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db:wide,models:initModels(wide),secret:'integration-secret-'.repeat(4),origins:[origin]})}).listen(0,'127.0.0.1');
   // Kapanış garanti.
   try {
    // Dinlemenin başlaması beklenir.

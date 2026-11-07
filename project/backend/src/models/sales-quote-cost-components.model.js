@@ -63,8 +63,8 @@ export const modelPlan = Object.freeze({
     }
   ],
   "constraints": [
-    "kind: setup | machining | material | external_process | other",
-    "basis: per_piece | per_lot",
+    "kind: setup | machining | material | external_process | tooling | overhead | other (tooling/overhead: migration 20261106000100)",
+    "basis: per_piece | per_lot | percent (percent yalnız overhead; quantity = yüzde, unit_cost = 0)",
     "tutar = quantity × unit_cost (saklanmaz, hesaplanır)"
   ],
   "source": "K-031; Adım 08",
@@ -80,9 +80,9 @@ export function defineModel(sequelize) {
  return sequelize.define('QuoteCostComponent',{...commonAttributes(),
   quote_line_id:{...idField('quote_line_id')},
   sort_order:{type:DataTypes.INTEGER,allowNull:false},
-  kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['setup','machining','material','external_process','other']]}},
+  kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['setup','machining','material','external_process','tooling','overhead','other']]}},
   description:{type:DataTypes.TEXT,allowNull:true},
-  basis:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['per_piece','per_lot']]}},
+  basis:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['per_piece','per_lot','percent']]}},
   quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   unit_cost:{type:DataTypes.DECIMAL(18,4),allowNull:false},
  },{sequelize,schema:'sales',tableName:'quote_cost_components',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});

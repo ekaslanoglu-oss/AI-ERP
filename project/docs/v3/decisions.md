@@ -35,4 +35,11 @@
 | K-029 | DB+dosya restore testi ve iş niyeti mutabakatı yayın kapısı | Öneri |
 | K-030 | Belgeler ve boş ZIP tamamlanmış ürün/şema kabul edilmez | İnceleme bulgusu |
 | K-031 | Tekliflendirme V1'de, siparişten önce; sipariş kabul edilmiş tekliften doğar (sales/quotes V3 → V1) | Kullanıcı kararı, 2 Kasım 2026; Q06/Q13 teklif tasarımında |
+| K-032 | Sipariş kaleminde parça no, revizyon, malzeme ve dış prosesler girilir; parça kartı ilk siparişte otomatik açılır, sonraki siparişlerde öneri olarak gelir | Kullanıcı kararı, 6 Kasım 2026 (iş akışı belgesi v1.2) |
+| K-033 | Kafile (seri) numarasını müşteri verir; iş emri başına tek kafile no | Kullanıcı kararı, 6 Kasım 2026 |
+| K-034 | COC No kalite onayında verilir; biçim `COC-001` (sayaç `core/numbering`) | Kullanıcı kararı, 6 Kasım 2026 |
+| K-035 | Kalite onayından sonra ayrı "denetim" adımı: ana yüklenicinin parça kabul/ret denetimi; denetim onayı olmadan sevk yok | Kullanıcı kararı, 6 Kasım 2026 |
+| K-036 | İrsaliye ve fatura (kesme ve takip) V2'de; V1'de mevcut muhasebe programı kullanılır | Kullanıcı kararı, 6 Kasım 2026 |
+| K-037 | Acil iş: planı bozmadan araya hızlıca iş almak için kısa yoldan iş emri (öncelikli) | Kullanıcı kararı, 6 Kasım 2026; ayrıntı iş emri adımında |
+| K-038 | Tedarikçi kaydı (fason ve hammadde firmaları) ve basit satın alma siparişi takibi V1'de (purchasing.suppliers/orders V2 → V1, dar kapsam) | Kullanıcı kararı, 6 Kasım 2026 |
 

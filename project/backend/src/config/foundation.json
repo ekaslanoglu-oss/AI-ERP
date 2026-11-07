@@ -1,5 +1,5 @@
 {
-  "migration": "20261105000100-quotes.js",
+  "migration": "20261106000100-quote-cost-kinds.js",
   "tables": [
     "system.users",
     "system.roles",

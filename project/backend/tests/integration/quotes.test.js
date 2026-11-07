@@ -45,7 +45,7 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
  await bootstrapAdmin(db,models,{email:'quotes-admin@example.test',fullName:'Teklif Yöneticisi',password:adminPassword});
  const origin='http://localhost:5173',secret='quotes-integration-secret-'.repeat(3),guard=requestGuard([origin]);
  const authenticate=buildAuthenticator({db,models,secret}),deps={db,guard,authenticate,requirePermission};
- server=createApp({authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),usersRouter:buildUsersRouter({...deps,secret}),
+ server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),usersRouter:buildUsersRouter({...deps,secret}),
   settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps)}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  const base='http://127.0.0.1:'+server.address().port+'/api/v1';
@@ -284,6 +284,19 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   const results=await Promise.all([1,2,3].map(()=>command(`/sales/quotes/${target.id}/actions/send`,{version:target.version})));
   assert.equal(results.filter(result=>result.res.status===200).length,1,JSON.stringify(results.map(r=>r.data)));
   assert.equal((await rows(`SELECT count(*)::int AS n FROM sales.quote_revisions WHERE quote_id=CAST(:id AS bigint)`,{id:target.id}))[0].n,1);
+ });
+
+ await t.test('Tooling and overhead (percent of direct cost) are part of the calculated price',async()=>{
+  // 10 adet: malzeme 50/adet + takım 100/parti (10/adet) = 60 doğrudan; %15 genel gider → 69; %10 kâr → 75,90.
+  const line={part_no:'OVH-1',quantity:'10',price_source:'calculated',margin_percent:'10',cost_components:[{kind:'material',basis:'per_piece',quantity:'1',unit_cost:'50'},
+   {kind:'tooling',basis:'per_lot',quantity:'1',unit_cost:'100'},{kind:'overhead',basis:'percent',quantity:'15'}]};
+  const created=await command('/sales/quotes',{customer_id:xyz.id,lines:[line]});assert.equal(created.res.status,201,JSON.stringify(created.data));
+  const item=await detail(created.data.item.id), [row]=item.lines;
+  assert.deepEqual([row.unit_cost,row.suggested_unit_price,row.unit_price],['69.0000','75.90','75.9000']);
+  assert.deepEqual(row.cost_components.map(c=>[c.kind,c.basis,c.amount]),[['material','per_piece','50.0000'],['tooling','per_lot','100.0000'],['overhead','percent',null]]);
+  // Yüzde yalnız genel giderde; DB kısıtı da korur.
+  assert.equal((await command('/sales/quotes',{customer_id:xyz.id,lines:[{...line,cost_components:[{kind:'material',basis:'percent',quantity:'5'}]}]})).data.error,'INVALID_COST_COMPONENT');
+  await assert.rejects(db.query(`UPDATE sales.quote_cost_components SET kind='material' WHERE basis='percent'`));
  });
 
  await t.test('A failing last step rolls back the quote, its number and its idempotency record',async()=>{

@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 // Teklif ve müşteri istekleri.
 import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer } from '../api.js';
+// Firma logosu (teklif çıktısının sol üst kutusu).
+import logo from '../../../assets/admasol-logo.png';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // İzinler.
@@ -12,11 +14,13 @@ const STATUS_STYLE={draft:'bg-stone-100 text-slate-700',sent:'bg-sky-50 text-sky
  rejected:'bg-red-50 text-red-800',cancelled:'bg-stone-100 text-slate-500'};
 const LEAD_UNITS={business_day:'iş günü',calendar_day:'takvim günü',week:'hafta'};
 const FREIGHT={supplier:'Tarafımıza ait',customer:'Müşteriye ait'};
-const COST_KINDS={setup:'CNC hazırlık',machining:'CNC işleme',material:'Malzeme',external_process:'Dış proses',other:'Diğer'};
-const BASES={per_piece:'Adet başı',per_lot:'Parti (toplam)'};
+const COST_KINDS={setup:'CNC hazırlık',machining:'CNC işleme',material:'Malzeme',external_process:'Dış proses',tooling:'Takım',overhead:'Genel gider',other:'Diğer'};
+// percent yalnız genel giderde: doğrudan birim maliyetin yüzdesi.
+const BASES={per_piece:'Adet başı',per_lot:'Parti (toplam)',percent:'Yüzde (%)'};
 // Maliyet türüne göre varsayılan dayanak ve alan adları.
 const KIND_DEFAULTS={setup:{basis:'per_lot',quantity:'',labels:['Saat','Saat ücreti']},machining:{basis:'per_piece',quantity:'',labels:['Adet başı saat','Saat ücreti']},
  material:{basis:'per_piece',quantity:'1',labels:['Miktar','Birim tutar']},external_process:{basis:'per_piece',quantity:'1',labels:['Miktar','Birim tutar']},
+ tooling:{basis:'per_lot',quantity:'1',labels:['Miktar','Birim tutar']},overhead:{basis:'percent',quantity:'',labels:['Miktar','Birim tutar']},
  other:{basis:'per_piece',quantity:'1',labels:['Miktar','Birim tutar']}};
 // Ortak sınıflar.
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
@@ -42,7 +46,10 @@ const day=value=>value?value.split('-').reverse().join('.'):'—';
 function estimate(line) {
  const qty=num(line.quantity);
  if(!line.cost_components?.length || qty<=0) return {unitCost:null,suggested:null};
- const unitCost=line.cost_components.reduce((sum,item)=>sum+(item.basis==='per_piece'?num(item.quantity)*num(item.unit_cost):num(item.quantity)*num(item.unit_cost)/qty),0);
+ // Doğrudan maliyet × (1 + genel gider yüzdeleri / 100) — sunucudaki hesabın aynısı.
+ const direct=line.cost_components.reduce((sum,item)=>sum+(item.basis==='per_piece'?num(item.quantity)*num(item.unit_cost):item.basis==='per_lot'?num(item.quantity)*num(item.unit_cost)/qty:0),0);
+ const percent=line.cost_components.reduce((sum,item)=>sum+(item.basis==='percent'?num(item.quantity):0),0);
+ const unitCost=direct*(1+percent/100);
  const margin=line.margin_percent===''||line.margin_percent===null?null:num(line.margin_percent);
  return {unitCost,suggested:margin===null?null:Math.round(unitCost*(1+margin/100)*100)/100};
 }
@@ -64,14 +71,54 @@ function toBody(form,version,costing) {
   delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,payment_terms:text(form.payment_terms),customer_rfq_no:text(form.customer_rfq_no),
   contact_name:text(form.contact_name),contact_email:text(form.contact_email),notes:text(form.notes),
   lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),part_no:line.part_no,description:text(line.description),drawing_revision:text(line.drawing_revision),
-   quantity:toDecimal(line.quantity),price_source:line.price_source,...(line.price_source==='manual'?{unit_price:toDecimal(line.unit_price)}:{}),
+   quantity:toDecimal(line.quantity),price_source:line.price_source,...(line.price_source==='manual'?{unit_price:toDecimal(line.unit_price)||'0'}:{}),
    ...(costing?{margin_percent:line.margin_percent===''?null:toDecimal(line.margin_percent),
-    cost_components:line.cost_components.map(c=>({kind:c.kind,...(c.description.trim()?{description:c.description.trim()}:{}),basis:c.basis,quantity:toDecimal(c.quantity),unit_cost:toDecimal(c.unit_cost)}))}:{})}))};
+    cost_components:line.cost_components.map(c=>({kind:c.kind,...(c.description.trim()?{description:c.description.trim()}:{}),basis:c.basis,quantity:toDecimal(c.quantity),
+     unit_cost:c.basis==='percent'?'0':toDecimal(c.unit_cost)}))}:{})}))};
+}
+// Excel/RFQ hücresindeki sayıyı API ondalığına çevirir: para işaretleri atılır; virgül varsa nokta binlik ayracıdır.
+function pastedNumber(value) {
+ let text=String(value??'').replace(/[\s$€₺]|TL|USD|EUR/gi,'');
+ // "1.234,50" → 1234.50; virgülsüz "1.280" / "12.500.000" binlik gruplu sayılır (Türkçe Excel); "3.5" ondalıktır.
+ if(text.includes(',')) text=text.replace(/\./g,'').replace(',','.');
+ else if(/^[1-9][0-9]{0,2}(\.[0-9]{3})+$/.test(text)) text=text.replace(/\./g,'');
+ return /^[0-9]+(\.[0-9]+)?$/.test(text)?text:null;
+}
+// Yapıştırılan tabloyu kalemlere çevirir. Sütun sayısına göre: 2 → parça no, adet; 3 → + açıklama; 4 → + resim rev.; 5+ → + birim fiyat.
+// Adedi sayı olmayan satırlar (başlık vb.) atlanır.
+function parsePastedLines(text) {
+ const rows=String(text).split(/\r?\n/).map(row=>row.split(row.includes('\t')?'\t':';').map(cell=>cell.trim())).filter(row=>row.some(Boolean));
+ const lines=[],skipped=[];
+ for(const [index,cells] of rows.entries()) {
+  const n=cells.length;
+  const [part,description,revision,qty,price]=n<=2?[cells[0],'','',cells[1],'']:n===3?[cells[0],cells[1],'',cells[2],'']:n===4?[cells[0],cells[1],cells[2],cells[3],'']:cells;
+  const quantity=pastedNumber(qty), unitPrice=price?pastedNumber(price):'';
+  if(!part || !quantity || Number(quantity)<=0 || unitPrice===null) {skipped.push(index+1);continue;}
+  lines.push({part_no:part.slice(0,100),description:(description??'').slice(0,500),drawing_revision:(revision??'').slice(0,30),quantity:quantity.replace('.',','),unit_price:unitPrice?unitPrice.replace('.',','):''});
+ }
+ return {lines,skipped};
+}
+// RFQ kalemlerini Excel'den yapıştırma.
+function PasteLines({remaining,onAdd,onCancel}) {
+ const [text,setText]=useState('');
+ const {lines,skipped}=parsePastedLines(text);
+ const accepted=lines.slice(0,remaining);
+ return <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/50 p-4">
+  <h4 className="text-sm font-semibold">Excel'den kalem yapıştır</h4>
+  <p className="text-xs text-slate-600">Excel'de satırları seçip kopyalayın ve aşağıya yapıştırın. Sütun sırası: <strong>Parça no · Açıklama · Resim rev. · Adet · Birim fiyat</strong>.
+   2 sütunda parça no ve adet, 3 sütunda açıklama, 4 sütunda resim revizyonu da alınır. Başlık satırı otomatik atlanır; fiyatı boş kalemler taslakta 0 olarak kaydedilir.</p>
+  <textarea className="field font-mono" rows={6} value={text} onChange={e=>setText(e.target.value)} placeholder={'198454\tGövde\tC\t280\n204750\tBurç\t\t280'}/>
+  {text.trim()&&<p className="text-sm">{accepted.length} kalem eklenecek{skipped.length>0&&<>; {skipped.length} satır atlandı (satır {skipped.slice(0,8).join(', ')}{skipped.length>8?'…':''}: parça no veya adet okunamadı)</>}
+   {lines.length>remaining&&<span className="text-amber-700"> · Teklif en çok 100 kalem alır; fazlası eklenmez.</span>}</p>}
+  {accepted.length>0&&<div className="max-h-48 overflow-auto"><table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="pr-2">Parça no</th><th className="pr-2">Açıklama</th><th className="pr-2">Rev.</th><th className="pr-2">Adet</th><th>Birim fiyat</th></tr></thead>
+   <tbody>{accepted.map((line,i)=><tr key={i}><td className="pr-2 font-mono">{line.part_no}</td><td className="pr-2">{line.description}</td><td className="pr-2">{line.drawing_revision}</td><td className="pr-2">{line.quantity}</td><td>{line.unit_price||'—'}</td></tr>)}</tbody></table></div>}
+  <div className="flex gap-2"><button type="button" className={button} disabled={!accepted.length} onClick={()=>onAdd(accepted)}>Kalemleri ekle</button><button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
+ </div>;
 }
 // Kalemin fiyat oluşturma bölümü (yalnız maliyet izniyle).
 function Costing({line,currency,disabled,onChange}) {
  const set=(key,value)=>onChange({...line,[key]:value});
- const setRow=(index,key,value)=>set('cost_components',line.cost_components.map((row,i)=>i!==index?row:key==='kind'?{...row,kind:value,basis:KIND_DEFAULTS[value].basis}:{...row,[key]:value}));
+ const setRow=(index,key,value)=>set('cost_components',line.cost_components.map((row,i)=>i!==index?row:key==='kind'?{...row,kind:value,basis:KIND_DEFAULTS[value].basis,...(KIND_DEFAULTS[value].basis==='percent'?{unit_cost:''}:{})}:{...row,[key]:value}));
  const {unitCost,suggested}=estimate(line);
  return <div className="space-y-3 rounded-lg bg-stone-50 p-3">
   {line.cost_components.map((row,index)=>{const labels=KIND_DEFAULTS[row.kind].labels;return <div key={index} className="grid gap-2 sm:grid-cols-12">
@@ -80,9 +127,11 @@ function Costing({line,currency,disabled,onChange}) {
    <Field label={['external_process','other'].includes(row.kind)?'Açıklama (zorunlu)':'Açıklama'} className="sm:col-span-3"><input className={small} value={row.description} maxLength={200}
     required={['external_process','other'].includes(row.kind)} disabled={disabled} placeholder={row.kind==='external_process'?'Kaplama, ısıl işlem, NDT…':''} onChange={e=>setRow(index,'description',e.target.value)}/></Field>
    <Field label="Dayanak" className="sm:col-span-2"><select className={small} value={row.basis} disabled={disabled} onChange={e=>setRow(index,'basis',e.target.value)}>
-    {Object.entries(BASES).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
-   <Field label={labels[0]} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.quantity} required disabled={disabled} onChange={e=>setRow(index,'quantity',e.target.value)}/></Field>
-   <Field label={labels[1]+' ('+currency+')'} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.unit_cost} required disabled={disabled} onChange={e=>setRow(index,'unit_cost',e.target.value)}/></Field>
+    {Object.entries(BASES).filter(([value])=>value!=='percent'||row.kind==='overhead').map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
+   {row.basis==='percent'
+    ?<Field label="Doğrudan maliyetin yüzdesi (%)" className="sm:col-span-4"><input className={small} inputMode="decimal" value={row.quantity} required disabled={disabled} onChange={e=>setRow(index,'quantity',e.target.value)}/></Field>
+    :<><Field label={labels[0]} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.quantity} required disabled={disabled} onChange={e=>setRow(index,'quantity',e.target.value)}/></Field>
+     <Field label={labels[1]+' ('+currency+')'} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.unit_cost} required disabled={disabled} onChange={e=>setRow(index,'unit_cost',e.target.value)}/></Field></>}
    <div className="flex items-end"><button type="button" className={ghost} disabled={disabled} aria-label="Maliyet satırını kaldır" onClick={()=>set('cost_components',line.cost_components.filter((_,i)=>i!==index))}>×</button></div>
   </div>;})}
   <div className="flex flex-wrap items-end gap-3">
@@ -115,7 +164,7 @@ function Decision({action,busy,onSubmit,onCancel}) {
 // Teklif ekranı: başlık, kalemler, fiyat oluşturma, durum eylemleri, revizyon geçmişi.
 function QuoteEditor({id,user,onBack,onPrint,onSessionExpired}) {
  const [item,setItem]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[revisions,setRevisions]=useState([]),[contacts,setContacts]=useState([]);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[decision,setDecision]=useState(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[decision,setDecision]=useState(null),[pasting,setPasting]=useState(false);
  const keys=useRef(commandKeys());
  const costing=can(user,P.quotesCosting);
  // Yükleme: ayrıntı ve revizyonlar.
@@ -199,7 +248,12 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired}) {
      costing&&line.open&&<tr key={line.key+'-cost'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3"><Costing line={line} currency={form.currency} disabled={disabled} onChange={next=>setLine(index,next)}/></td></tr>,
     ])}</tbody>
    </table></div>
-   {editable&&form.lines.length<100&&<button type="button" className={ghost} disabled={busy} onClick={()=>set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),part_no:'',description:'',drawing_revision:'',quantity:'',unit_price:'',price_source:'manual',margin_percent:'',cost_components:[],open:false}])}>+ Kalem ekle</button>}
+   {editable&&form.lines.length<100&&<div className="flex flex-wrap gap-2">
+    <button type="button" className={ghost} disabled={busy} onClick={()=>set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),part_no:'',description:'',drawing_revision:'',quantity:'',unit_price:'',price_source:'manual',margin_percent:'',cost_components:[],open:false}])}>+ Kalem ekle</button>
+    {!pasting&&<button type="button" className={ghost} disabled={busy} onClick={()=>setPasting(true)}>Excel'den yapıştır</button>}</div>}
+   {editable&&pasting&&<PasteLines remaining={100-form.lines.length} onCancel={()=>setPasting(false)}
+    onAdd={lines=>{set('lines',[...form.lines,...lines.map(line=>({...line,key:'new-'+crypto.randomUUID(),price_source:'manual',margin_percent:'',cost_components:[],open:false}))]);setPasting(false);
+     setNotice(lines.length+' kalem eklendi. Kontrol edip kaydedin.');}}/>}
    {!form.lines.length&&<p className="text-sm text-slate-500">Teklifte kalem yok.</p>}
    {/* Toplamlar. */}
    <dl className="ml-auto grid max-w-sm grid-cols-2 gap-x-6 gap-y-1 text-sm">
@@ -270,7 +324,7 @@ function QuoteDocument({result,onClose}) {
   <article className="relative mx-auto max-w-[210mm] bg-white p-[8mm] text-black shadow print:shadow-none">
    {draft&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="-rotate-30 text-[96px] font-black tracking-widest text-red-500/15">TASLAK</span></div>}
    <table className="w-full border-collapse"><tbody><tr>
-    <td className="w-[25%] border border-stone-600 p-2 text-center text-sm font-bold">{s.short_name||''}</td>
+    <td className="w-[25%] border border-stone-600 p-1.5 text-center"><img src={logo} alt={s.short_name||'Firma logosu'} className="mx-auto h-[14mm] w-auto object-contain"/></td>
     <td className="border border-stone-600 p-2 text-center"><p className="text-base font-bold">{upper(s.short_name)}</p><p className="text-base font-bold">TEKLİF FORMU</p></td>
     <td className="w-[22%] border border-stone-600 p-2 text-right text-[9px]">{doc.form?.code&&<p className="font-semibold">{doc.form.code}</p>}{doc.form?.published_on&&<p>Yayın Tarihi: {day(doc.form.published_on)}</p>}
      {doc.form?.revision&&<p>Rev No/Rev Tarihi: {doc.form.revision} / --</p>}</td>
@@ -379,8 +433,9 @@ export default function QuotesPage({user,onSessionExpired}) {
  * Katman: Frontend / sales özelliği — "Teklifler" ekranı (Adım 08, K-031).
  * Liste (numara/müşteri/talep no araması, durum süzgeci); yeni teklif müşteri seçilerek taslak açılır. Teklif ekranında
  * FRM-04 alanları, kalem tablosu (ekle/sil/sırala) ve maliyet izni olan kullanıcıya kalem başına "Fiyat oluştur"
- * (CNC hazırlık/işleme, malzeme, dış proses, kâr oranı; önerilen fiyat) vardır. Ekrandaki tutarlar tahmindir; kayıtta
+ * (CNC hazırlık/işleme, malzeme, dış proses, takım, genel gider — tutar veya doğrudan maliyetin yüzdesi —, kâr oranı; önerilen fiyat)
+ * vardır. RFQ kalemleri Excel'den yapıştırılarak toplu eklenebilir (sütun sayısına göre eşleme, başlık satırı atlanır). Ekrandaki tutarlar tahmindir; kayıtta
  * sunucu NUMERIC ile hesaplar. Durum eylemleri: gönder (sürüm dondurulur), revize et, kabul/ret (müşteri kararı), iptal.
- * Çıktı FRM-04 düzenindedir ve tarayıcının "Yazdır / PDF olarak kaydet"i ile alınır; taslakta "TASLAK" filigranı vardır.
+ * Çıktı FRM-04 düzenindedir (sol üstte firma logosu, src/assets/admasol-logo.png) ve tarayıcının "Yazdır / PDF olarak kaydet"i ile alınır; taslakta "TASLAK" filigranı vardır.
  * Para girdileri virgül veya nokta ile yazılabilir ve API'ye string ondalık olarak gider. Asıl yetki backend'dedir.
  */

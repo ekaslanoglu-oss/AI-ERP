@@ -45,6 +45,12 @@ test('Quote inputs: defaults on create, full document on update, lead time pair,
   cost_components:[{kind:'material',basis:'per_piece',quantity:'1',unit_cost:'5'}]}]}).lines[0];
  assert.deepEqual([calculated.unit_price,calculated.hasCosting,calculated.margin_percent],[null,true,'20']);
  assert.equal(code(()=>quoteUpdateInput({...header,lines:[{part_no:'P',quantity:'1',unit_price:'1',cost_components:[{kind:'external_process',basis:'per_lot',quantity:'1',unit_cost:'5'}]}]})),'INVALID_COST_COMPONENT');
+ // Genel gider yüzdesi: yalnız overhead, ≤ 1000, birim tutar 0 (verilmezse 0).
+ const percent=items=>quoteUpdateInput({...header,lines:[{part_no:'P',quantity:'1',unit_price:'1',cost_components:items}]}).lines[0].cost_components;
+ assert.deepEqual(percent([{kind:'overhead',basis:'percent',quantity:'15'}]),[{kind:'overhead',description:null,basis:'percent',quantity:'15',unit_cost:'0'}]);
+ assert.equal(percent([{kind:'overhead',basis:'percent',quantity:'15',unit_cost:'0.000'}])[0].unit_cost,'0');
+ for(const item of [{kind:'tooling',basis:'percent',quantity:'5'},{kind:'overhead',basis:'percent',quantity:'1001'},{kind:'overhead',basis:'percent',quantity:'5',unit_cost:'2'}])
+  assert.equal(code(()=>percent([item])),'INVALID_COST_COMPONENT',JSON.stringify(item));
  // Ret/iptal gerekçe ister; kabul referans ve not alır.
  assert.equal(code(()=>quoteActionInput({version:1},{reason:true})),'REASON_REQUIRED');
  assert.deepEqual(quoteActionInput({version:1,reference:' PO-1 '},{reference:true}),{version:1,reference:'PO-1',note:null});

@@ -9,7 +9,8 @@ import { createApp } from '../../src/app.js';
 // Uygulamayı rastgele boş portta başlatır, test sonunda kapatır ve adresini döndürür.
 async function serve(t, dependencies) {
   // Port 0 = işletim sistemi boş port seçer; dinlemeye başlaması beklenir.
-  const server = createApp(dependencies).listen(0, '127.0.0.1'); await once(server, 'listening');
+  // Proxy imzası kapalı: sonuç yerel .env'deki PROXY_SIGNING_SECRET'a bağlı olmasın (imza testi proxy-signature.test.js'te).
+  const server = createApp({ proxySigning: { secret: null, siteOrigins: [] }, ...dependencies }).listen(0, '127.0.0.1'); await once(server, 'listening');
   // Test bitince sunucu ve tüm bağlantılar kapatılır.
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); }));
   // Temel adres döner.

@@ -7678,8 +7678,8 @@
       }
     ],
     "constraints": [
-      "kind: setup | machining | material | external_process | other",
-      "basis: per_piece | per_lot",
+      "kind: setup | machining | material | external_process | tooling | overhead | other (tooling/overhead: migration 20261106000100)",
+      "basis: per_piece | per_lot | percent (percent yalnız overhead; quantity = yüzde, unit_cost = 0)",
       "tutar = quantity × unit_cost (saklanmaz, hesaplanır)"
     ],
     "source": "K-031; Adım 08",

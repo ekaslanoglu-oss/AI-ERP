@@ -73,7 +73,7 @@ test('Outbox: SQL, worker and failed-delivery HTTP integration',async t=>{
  const admin=await bootstrapAdmin(db,models,{email:'outbox-admin@example.test',fullName:'Outbox yöneticisi',password:adminPassword});
  const origin='http://localhost:5173',secret='outbox-integration-secret-'.repeat(3),guard=requestGuard([origin]);
  const authenticate=buildAuthenticator({db,models,secret});
- server=createApp({authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter({db,guard,authenticate,requirePermission}),
+ server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter({db,guard,authenticate,requirePermission}),
   usersRouter:buildUsersRouter({db,secret,guard,authenticate,requirePermission}),settingsRouter:buildSettingsRouter({db,guard,authenticate,requirePermission,registry})}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  // İstek yardımcısı.

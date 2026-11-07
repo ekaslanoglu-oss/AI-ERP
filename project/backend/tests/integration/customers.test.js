@@ -41,7 +41,7 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  const admin=await bootstrapAdmin(db,models,{email:'customers-admin@example.test',fullName:'Müşteri yöneticisi',password:adminPassword});
  const origin='http://localhost:5173',secret='customers-integration-secret-'.repeat(3),guard=requestGuard([origin]);
  const authenticate=buildAuthenticator({db,models,secret}),deps={db,guard,authenticate,requirePermission};
- server=createApp({authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),usersRouter:buildUsersRouter({...deps,secret}),
+ server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),usersRouter:buildUsersRouter({...deps,secret}),
   settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps)}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  // İstek yardımcısı.

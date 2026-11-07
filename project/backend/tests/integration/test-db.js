@@ -10,6 +10,7 @@ import dotenv from 'dotenv';
 import settings from '../../config/values.cjs';
 // backend klasörünün yolu bulunur ve oradaki .env yüklenir.
 export const backend=fileURLToPath(new URL('../../',import.meta.url));dotenv.config({path:backend+'.env'});
+// Not: testler createApp'e proxySigning:{secret:null} verir; yerel .env'deki PROXY_SIGNING_SECRET imzasız test isteklerini 403 ile reddetmesin.
 // Test DB adresi.
 export const url=process.env.TEST_DATABASE_URL;
 // Güvenlik kilidi: DB adı '_test' ile bitmeli, yazma izni açıkça verilmeli, üretim ortamı olmamalı.

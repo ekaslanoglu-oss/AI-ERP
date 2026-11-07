@@ -8,8 +8,10 @@ import { likePattern } from '../../core/validation.js';
 import { appendAudit } from '../../core/audit/append.js';
 // İstanbul takvim günü (DB UTC çalışır; teklif tarihi, numara yılı ve süre dolma bu güne göre).
 const TODAY=`(now() AT TIME ZONE 'Europe/Istanbul')::date`;
-// Kalemin birim maliyeti: adet başı satırlar + parti satırları / adet (maliyet satırı yoksa NULL).
-const UNIT_COST=`(SELECT sum(CASE WHEN c.basis='per_piece' THEN c.quantity*c.unit_cost ELSE c.quantity*c.unit_cost/l.quantity END)
+// Kalemin birim maliyeti: doğrudan maliyet (adet başı satırlar + parti satırları / adet) × (1 + genel gider yüzdeleri / 100).
+// Maliyet satırı yoksa NULL.
+const UNIT_COST=`(SELECT sum(CASE WHEN c.basis='per_piece' THEN c.quantity*c.unit_cost WHEN c.basis='per_lot' THEN c.quantity*c.unit_cost/l.quantity ELSE 0 END)
+ *(1+COALESCE(sum(CASE WHEN c.basis='percent' THEN c.quantity ELSE 0 END),0)/100)
  FROM sales.quote_cost_components c WHERE c.quote_line_id=l.id)`;
 // Teklif toplamları: satır toplamı kuruşa yuvarlanır, KDV ara toplamdan hesaplanır.
 const TOTALS=`(SELECT COALESCE(sum(round(l.quantity*l.unit_price,2)),0) FROM sales.quote_lines l WHERE l.quote_id=q.id)`;
@@ -31,7 +33,7 @@ const LINE_COLUMNS=`l.id::text AS id,l.line_no,l.part_no,l.description,l.drawing
  round(${UNIT_COST},4)::text AS unit_cost,
  CASE WHEN l.margin_percent IS NULL THEN NULL ELSE round(${UNIT_COST}*(1+l.margin_percent/100),2)::text END AS suggested_unit_price,
  COALESCE((SELECT json_agg(json_build_object('kind',c.kind,'description',c.description,'basis',c.basis,'quantity',c.quantity::text,'unit_cost',c.unit_cost::text,
-  'amount',round(c.quantity*c.unit_cost,4)::text) ORDER BY c.sort_order) FROM sales.quote_cost_components c WHERE c.quote_line_id=l.id),'[]'::json) AS cost_components`;
+  'amount',CASE WHEN c.basis='percent' THEN NULL ELSE round(c.quantity*c.unit_cost,4)::text END) ORDER BY c.sort_order) FROM sales.quote_cost_components c WHERE c.quote_line_id=l.id),'[]'::json) AS cost_components`;
 // Teklif veri erişimi.
 export function createQuotesRepository(db) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
@@ -161,7 +163,7 @@ export function createQuotesRepository(db) {
  * --------------------------
  * Katman: sales modülü / teklif repository (Adım 08).
  * Para hesapları PostgreSQL NUMERIC ile yapılır ve string döner: satır toplamı round(adet × birim fiyat, 2), KDV
- * round(ara toplam × oran / 100, 2); birim maliyet adet başı satırlar + parti satırları / adet; önerilen fiyat
+ * round(ara toplam × oran / 100, 2); birim maliyet (adet başı satırlar + parti satırları / adet) × (1 + genel gider %); önerilen fiyat
  * round(birim maliyet × (1 + kâr / 100), 2). Tarih, numara yılı ve süre dolma Europe/Istanbul gününe göredir.
  * Durum geçişleri tek UPDATE ile sürüm ve izinli önceki durum koşuluna bağlanır (eşzamanlı iki geçişten biri kazanır).
  * Müşteri/taraf ve kullanıcı adları yalnız gösterim için okunur (JOIN); bu tablolara yazılmaz.

@@ -8,6 +8,8 @@ Teklif uygulandı (K-031, 4. dilimin ilk adımı):
 - Frontend: "Teklifler" ve "Firma bilgileri" sekmeleri; FRM-04 düzeninde yazdırılabilir çıktı.
 - Kademeli fiyat gerekmez. Siparişe dönüşüm, sunucuda PDF ve imzalı form yükleme sonraki adımlarda.
 
+Ek (iş akışı belgesi, 6 Kasım 2026): logo, takım ve genel gider (yüzde dahil) maliyet türleri, RFQ'nun Excel'den yapıştırılması; migration `20261106000100-quote-cost-kinds`.
+
 Kapsam ve sınırlar: [Adım 08](../implementation/008-teklif.md).
 
 # 5 Kasım 2026 — Giriş sınırı düzeltmesi

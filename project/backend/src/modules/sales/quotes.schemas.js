@@ -6,8 +6,9 @@ export const CURRENCIES=Object.freeze(['TRY','USD','EUR']);
 export const LEAD_TIME_UNITS=Object.freeze(['business_day','calendar_day','week']);
 export const FREIGHT=Object.freeze(['supplier','customer']);
 export const PRICE_SOURCES=Object.freeze(['manual','calculated']);
-export const COST_KINDS=Object.freeze(['setup','machining','material','external_process','other']);
-export const COST_BASES=Object.freeze(['per_piece','per_lot']);
+export const COST_KINDS=Object.freeze(['setup','machining','material','external_process','tooling','overhead','other']);
+// percent: yalnız genel giderde; doğrudan birim maliyetin yüzdesi (quantity = yüzde, unit_cost = 0).
+export const COST_BASES=Object.freeze(['per_piece','per_lot','percent']);
 // Sınırlar (plan gözden geçirmesi 7).
 export const MAX_LINES=100, MAX_COMPONENTS=20;
 // BIGINT kimlik metni.
@@ -47,9 +48,16 @@ function componentValue(item) {
  const kind=choice(item.kind,COST_KINDS,'INVALID_COST_COMPONENT');
  const description=optionalText(item.description,200,'INVALID_COST_COMPONENT');
  if(['external_process','other'].includes(kind) && !description) throw bad('INVALID_COST_COMPONENT');
- return {kind,description,basis:choice(item.basis,COST_BASES,'INVALID_COST_COMPONENT'),
-  quantity:decimalValue(item.quantity,{scale:4,positive:true},'INVALID_COST_COMPONENT'),unit_cost:decimalValue(item.unit_cost,{scale:4},'INVALID_COST_COMPONENT')};
+ const basis=choice(item.basis,COST_BASES,'INVALID_COST_COMPONENT');
+ if(basis==='percent') {
+  // Genel gider yüzdesi: 0 < yüzde ≤ 1000, birim tutar yok (0).
+  if(kind!=='overhead' || (item.unit_cost!==undefined && item.unit_cost!==null && item.unit_cost!=='' && decimal(item.unit_cost)!=='0')) throw bad('INVALID_COST_COMPONENT');
+  return {kind,description,basis,quantity:decimalValue(item.quantity,{scale:4,positive:true,max:1000},'INVALID_COST_COMPONENT'),unit_cost:'0'};
+ }
+ return {kind,description,basis,quantity:decimalValue(item.quantity,{scale:4,positive:true},'INVALID_COST_COMPONENT'),unit_cost:decimalValue(item.unit_cost,{scale:4},'INVALID_COST_COMPONENT')};
 }
+// "0.000" → "0" (yüzde satırında birim tutar kontrolü için).
+const decimal=value=>typeof value==='string'&&/^[0-9]+(\.[0-9]+)?$/.test(value.trim())?String(Number(value)):String(value);
 // Teklif kalemi. Maliyet alanları (margin_percent, cost_components) yalnız "costing" izniyle kabul edilir (serviste denetlenir).
 function lineValue(item) {
  plainBody(item,['id','part_no','description','drawing_revision','quantity','unit_price','price_source','margin_percent','cost_components']);

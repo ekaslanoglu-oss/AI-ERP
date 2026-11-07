@@ -173,5 +173,12 @@ taslak / gönderildi ──iptal──▶ iptal (cancelled)
 - Müşteri seçimi ilk 100 etkin müşteriden yapılır (arama yok); müşteri sayısı artınca aramalı seçim gerekir.
 - Teklif okuma izni müşteri adını/kodunu da gösterir; ayrıca `sales.customers.read` aranmaz.
 
+## Ek (6 Kasım 2026): iş akışı belgesine göre
+- **Logo:** `frontend/src/assets/admasol-logo.png` (firmanın "logo rev 16.12.2025-arkaplanyok.png" dosyasından kırpılıp 900 px'e küçültüldü). Teklif çıktısının sol üst kutusunda ve çalışma alanı üst çubuğunda; koyu zeminli giriş ekranında yok.
+- **Maliyet türleri:** `tooling` (takım) ve `overhead` (genel gider) eklendi. Genel gider tutar (adet/parti) veya **doğrudan birim maliyetin yüzdesi** (`basis = percent`) olabilir. Birim maliyet = (adet başı + parti / adet) × (1 + genel gider % / 100). Migration `20261106000100-quote-cost-kinds.js` CHECK kısıtlarını genişletir; yüzde yalnız genel giderde ve ≤ 1000 (DB kısıtı da korur).
+- **RFQ'yu Excel'den yapıştırma:** teklif ekranında "Excel'den yapıştır". Sütun sırası parça no · açıklama · resim rev. · adet · birim fiyat; 2/3/4 sütunlu tablolar da eşlenir, başlık satırı atlanır. Sayılar: "1.234,50", "$ 185,00", "16,00 TL" okunur; virgülsüz "1.280" binlik gruplu sayılır (1280), "0.125" ve "3.5" ondalıktır. Fiyatı boş kalem taslakta 0 kaydedilir (gönderim fiyat > 0 ister).
+- **Testler:** `npm test` 57/57; teklif entegrasyon 12/12 (yeni alt test: 60 doğrudan → %15 genel gider 69 → %10 kâr 75,90; yüzdenin yalnız genel giderde olması, DB kısıtı).
+- **Test ortamı düzeltmesi:** yerel `.env`'e `PROXY_SIGNING_SECRET` eklenince imzasız test istekleri 403 alıyordu. `tests/unit/http.test.js` ve 6 entegrasyon dosyası `createApp`'e `proxySigning: {secret: null}` verir; imza davranışı `proxy-signature.test.js`'te sınanır.
+
 ## Kullanıcıdan beklenen
-- Firma logosu (çıktı için; firmanın kendi logosu repoya girebilir).
+- ~~Firma logosu~~ eklendi (6 Kasım 2026).

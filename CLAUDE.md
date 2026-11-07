@@ -5,7 +5,7 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (canlıda 7 migration, sonuncusu `20261105000100-quotes`):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (canlıda 8 migration, sonuncusu `20261106000100-quote-cost-kinds`):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17).
@@ -13,6 +13,7 @@ Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerç
 - Outbox (Adım 06): `core/outbox/` (`appendEvent` iş transaction'ında; PostgreSQL kuyruğu, işleyici API sürecinde, `OUTBOX_RUNNER=off` kapatır). Gerçek abone yok. `settings` modülünde yalnız `failed-deliveries` uygulandı.
 - Cari ve müşteri (Adım 07): `accounting` modülünde yalnız `parties`, `sales` modülünde yalnız `customers` ve `customer-requirements`. Müşteri kodu `ASE-001`; sayaç `core/numbering`. Ortak yardımcılar: `core/validation.js`, `core/command.js` (yeni modüller bunları kullanır).
 - Teklif (Adım 08): `sales/quotes.*` (numara `ABC20260001`, revizyon aynı kayıtta, gönderimde `sales.quote_revisions`'a dondurma, isteğe bağlı fiyat oluşturma, `sales.quotes.costing` izni), `settings/company-profile.*` (firma bilgileri + para birimi başına banka hesabı). Siparişe dönüşüm yok.
+- Testler `createApp`'e `proxySigning: {secret: null}` verir (yerel `.env`'de `PROXY_SIGNING_SECRET` olsa da).
 - Frontend: giriş, hesap, Teklifler, Firma bilgileri, Müşteriler, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar, Teslim hataları sekmeleri (router yok).
 
 Diğer modüller, modeller (`*.model.js`), workflow'lar, `worker.js`, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–008).

@@ -20,5 +20,7 @@ Bu V1, yeni PRD’ye göre temel kaliteyi öne alan bir öneridir. Sebep: canlı
 
 **Karar K-031 (2 Kasım 2026):** Tekliflendirme (`sales/quotes`) V3'ten V1'e alındı ve 4. dilimde siparişten önce gelir. Teklif kalemi müşteri ve parça/revizyona bağlandığı için 3. dilimin (cari, parça/revizyon) ardından yazılır. Maliyet yöntemi (Q06) ve fiyat/maliyet görünürlüğü (Q13) teklif tasarımında karar gerektirir.
 
+**İş akışı belgesi kararları (6 Kasım 2026, K-032…K-038):** Sipariş kalemi parça bilgisini doğrudan taşır ve parça kartını otomatik açar (K-032); kafile no müşteriden, iş emri başına tek (K-033); COC No kalite onayında `COC-001` (K-034); kalite onayından sonra ana yüklenici denetimi (K-035); irsaliye/fatura V2 (K-036); acil iş kısa yolu (K-037); tedarikçi ve basit satın alma siparişi V1 (K-038). Karşılaştırma: [iş akışı karşılaştırması](../implementation/is-akisi-karsilastirma.md).
+
 Bu sıralama süre taahhüdü değildir. İlk iki çalışan dilimde gerçek geliştirme hızı ölçülmeli, kalan kapsam buna göre azaltılmalı veya tarih/kaynak değiştirilmeli. Edge PoC, kalite formu ve muhasebe sağlayıcı hazırlıkları yazılım fazını beklemeden iş sahipleri tarafından ilerletilebilir.
 

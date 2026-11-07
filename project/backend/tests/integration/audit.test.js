@@ -134,7 +134,7 @@ test('Audit trail: SQL immutability, atomicity and HTTP read API',async t=>{
  // Audit router'ı auth ara katmanlarıyla.
  const auditRouter=buildAuditRouter({db,guard:requestGuard([origin]),authenticate:buildAuthenticator({db,models,secret:'unused-'.repeat(6)}),requirePermission});
  // Uygulama boş portta başlatılır.
- server=createApp({authRouter,auditRouter}).listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
+ server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter,auditRouter}).listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
  // Temel adres.
  const base='http://127.0.0.1:'+server.address().port+'/api/v1';
  // İstek yardımcısı: geçerli Origin ve X-ERP-Request başlığıyla.
