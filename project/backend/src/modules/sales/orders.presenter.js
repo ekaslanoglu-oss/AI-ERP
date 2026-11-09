@@ -10,7 +10,8 @@ export function presentOrderSummary(row) {
 function presentLine(row) {
  return {id:String(row.id),line_no:row.line_no,quote_line_id:String(row.quote_line_id),part_no:row.part_no,description:row.description??null,
   drawing_revision:row.drawing_revision??null,part_id:row.part_id??null,quantity:row.quantity,unit_price:row.unit_price,line_total:row.line_total,
-  original_due_date:row.original_due_date??null,due_date:row.due_date??null,lot_no:row.lot_no??null,lot_no_reused:row.lot_no_reused===true,
+  original_due_date:row.original_due_date??null,due_date:row.due_date??null,effective_due_date:row.effective_due_date??null,
+  effective_original_due_date:row.effective_original_due_date??null,lot_no:row.lot_no??null,lot_no_reused:row.lot_no_reused===true,
   material_grade:row.material_grade??null,material_size:row.material_size??null,status:row.status,cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
   quote_quantity:row.quote_quantity,ordered_elsewhere:row.ordered_elsewhere,
   processes:(row.processes??[]).map(item=>({process_type_id:String(item.process_type_id),name:item.name,active:item.active===true,stage:item.stage,notes:item.notes??null})),
@@ -18,7 +19,7 @@ function presentLine(row) {
 }
 // Ayrıntı.
 export function presentOrder(row,lines) {
- return {...presentOrderSummary(row),vat_rate:row.vat_rate,delivery_place:row.delivery_place??null,freight_by:row.freight_by??null,payment_terms:row.payment_terms??null,
+ return {...presentOrderSummary(row),due_date:row.due_date??null,original_due_date:row.original_due_date??null,vat_rate:row.vat_rate,delivery_place:row.delivery_place??null,freight_by:row.freight_by??null,payment_terms:row.payment_terms??null,
   notes:row.notes??null,vat_amount:row.vat_amount,total:row.total,
   customer:{id:String(row.customer_id),code:row.customer_code,name:row.customer_name,active:row.customer_active===true},
   confirmation:row.confirmed_at?{at:iso(row.confirmed_at),by:{id:row.confirmed_by,name:row.confirmed_by_name}}:null,

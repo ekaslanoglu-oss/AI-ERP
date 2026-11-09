@@ -53,10 +53,10 @@ const lineForm=line=>({key:line.id,id:line.id,quote_line_id:line.quote_line_id,p
  quantity:toInput(line.quantity),unit_price:line.unit_price,due_date:line.due_date??'',lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_size:line.material_size??'',
  processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,notes:p.notes??''})),quote_quantity:line.quote_quantity,
  ordered_elsewhere:line.ordered_elsewhere,lot_no_reused:line.lot_no_reused,open:false});
-const toForm=item=>({customer_po:item.customer_po,order_date:item.order_date,delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',
+const toForm=item=>({customer_po:item.customer_po,order_date:item.order_date,due_date:item.due_date??'',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',
  payment_terms:item.payment_terms??'',notes:item.notes??'',lines:item.lines.map(lineForm)});
 const processBody=list=>list.map(p=>({process_type_id:p.process_type_id,stage:p.stage,notes:text(p.notes)}));
-const toBody=(form,version)=>({version,customer_po:form.customer_po,order_date:form.order_date,delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,
+const toBody=(form,version)=>({version,customer_po:form.customer_po,order_date:form.order_date,due_date:form.due_date||null,delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,
  payment_terms:text(form.payment_terms),notes:text(form.notes),lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),quote_line_id:line.quote_line_id,
   quantity:toDecimal(line.quantity),due_date:line.due_date||null,lot_no:text(line.lot_no),material_grade:text(line.material_grade),material_size:text(line.material_size),
   processes:processBody(line.processes)}))});
@@ -66,13 +66,13 @@ function overQuote(line,qty) {
  return total>Number(line.quote_quantity)?`Teklif adedi ${quantity(line.quote_quantity)}; diğer siparişlerle toplam ${quantity(total)}.`:null;
 }
 // Onaylı kalem için küçük formlar: bilgi düzenleme, termin değişikliği, iptal.
-function LineAction({kind,line,types,busy,onSubmit,onCancel}) {
+function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
  const [info,setInfo]=useState({lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_size:line.material_size??'',
   processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,notes:p.notes??''}))});
  const [due,setDue]=useState(line.due_date??''),[reason,setReason]=useState('');
  const submit=event=>{event.preventDefault();
   if(kind==='update') onSubmit({lot_no:text(info.lot_no),material_grade:text(info.material_grade),material_size:text(info.material_size),processes:processBody(info.processes)});
-  else if(kind==='change-due') onSubmit({due_date:due,reason});
+  else if(kind==='change-due') onSubmit({due_date:due||null,reason});
   else onSubmit({reason});};
  return <form onSubmit={submit} className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
   {kind==='update'&&<><div className="grid gap-3 sm:grid-cols-3">
@@ -80,7 +80,9 @@ function LineAction({kind,line,types,busy,onSubmit,onCancel}) {
    <Field label="Malzeme cinsi"><input className={small} value={info.material_grade} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_grade:e.target.value})}/></Field>
    <Field label="Malzeme ölçüsü"><input className={small} value={info.material_size} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_size:e.target.value})}/></Field></div>
    <Processes value={info.processes} types={types} disabled={busy} onChange={processes=>setInfo({...info,processes})}/></>}
-  {kind==='change-due'&&<div className="grid gap-3 sm:grid-cols-3"><Field label="Yeni termin"><input type="date" className={small} value={due} required disabled={busy} onChange={e=>setDue(e.target.value)}/></Field>
+  {kind==='change-due'&&<div className="grid gap-3 sm:grid-cols-3"><Field label="Kalemin kendi termini (boş = sipariş termini)"><div className="flex gap-2">
+   <input type="date" className={small} value={due} disabled={busy} onChange={e=>setDue(e.target.value)}/>
+   {due&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDue('')} title={'Sipariş terminine uy ('+day(orderDue)+')'}>Temizle</button>}</div></Field>
    <Field label="Gerekçe (zorunlu)" className="sm:col-span-2"><input className={small} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field></div>}
   {kind==='cancel'&&<Field label="İptal gerekçesi (zorunlu; iş emri de iptal olur)" className="block"><input className={small} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>}
   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
@@ -89,7 +91,8 @@ function LineAction({kind,line,types,busy,onSubmit,onCancel}) {
 // Sipariş ekranı: taslakta tam düzenleme ve onay; onaylıda kalem bazlı eylemler.
 function OrderEditor({id,user,onBack,onSessionExpired}) {
  const [item,setItem]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[types,setTypes]=useState([]),[quoteLines,setQuoteLines]=useState([]);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[lineAction,setLineAction]=useState(null),[cancelling,setCancelling]=useState(false),[reason,setReason]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[lineAction,setLineAction]=useState(null),[cancelling,setCancelling]=useState(false),[reason,setReason]=useState(''),
+  [dueChange,setDueChange]=useState(null);
  const keys=useRef(commandKeys());
  async function load() {
   try {
@@ -101,7 +104,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  useEffect(()=>{load();listOrderProcessTypes().then(data=>setTypes(data.items)).catch(()=>setTypes([]));},[id]);// id değişince yeniden yükle
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
-  try {await work();keys.current.reset();setLineAction(null);setCancelling(false);setReason('');setNotice(message);await load();}
+  try {await work();keys.current.reset();setLineAction(null);setCancelling(false);setReason('');setDueChange(null);setNotice(message);await load();}
   catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(['VERSION_CONFLICT','INVALID_ORDER_STATUS'].includes(e.code))load();}}
   finally{setBusy(false);}
  }
@@ -125,12 +128,17 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
    <p className="mt-1 text-sm text-slate-500">{item.customer.code} · {item.customer.name} · Teklif <span className="font-mono">{item.quote.number}</span>{item.quote.revision>0&&`-R${item.quote.revision}`}
     {item.confirmation&&<> · Onay: {new Date(item.confirmation.at).toLocaleString('tr-TR')}, {item.confirmation.by.name}</>}</p></div>
   {item.cancellation&&<p className="rounded-lg bg-stone-50 p-3 text-sm">İptal: {new Date(item.cancellation.at).toLocaleString('tr-TR')} · {item.cancellation.by.name} · {item.cancellation.reason}</p>}
-  {draft&&<p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900">Taslak: kalemlerin termin, kafile no, malzeme ve dış proses bilgilerini girin, kaydedin ve onaylayın. Onayda parça kartları açılır,
+  {draft&&<p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900">Taslak: sipariş terminini ve kalemlerin kafile no, malzeme ve dış proses bilgilerini girin, kaydedin ve onaylayın. Farklı termini olan kalemin tarihini ayrıca yazın; boş kalem sipariş terminine uyar. Onayda parça kartları açılır,
    siparişe iş emri numarası verilir (IE-{new Date().getFullYear()}-…) ve her kalem kendi iş emrini alır. Onaydan sonra adet ve fiyat değişmez.</p>}
   <form onSubmit={e=>{e.preventDefault();act('update',toBody(form,item.version),'Sipariş kaydedildi.');}} className="space-y-6">
    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <Field label="Müşteri sipariş no (PO)"><input className="field" value={form.customer_po} maxLength={100} required disabled={disabled} onChange={e=>set('customer_po',e.target.value)}/></Field>
     <Field label="Sipariş tarihi"><input type="date" className="field" value={form.order_date} required disabled={disabled} onChange={e=>set('order_date',e.target.value)}/></Field>
+    <Field label={draft?'Sipariş termini (onayda zorunlu)':'Sipariş termini'}>{draft
+     ?<input type="date" className="field" value={form.due_date} disabled={disabled} onChange={e=>set('due_date',e.target.value)}/>
+     :<div className="flex items-center gap-2 pt-2"><strong>{day(item.due_date)}</strong>
+      {item.original_due_date&&item.original_due_date!==item.due_date&&<span className="text-xs text-slate-500">ilk: {day(item.original_due_date)}</span>}
+      {item.status==='confirmed'&&can(user,P.ordersChangeDue)&&!dueChange&&<button type="button" className={ghost+' !py-1'} disabled={busy} onClick={()=>setDueChange({due:item.due_date,reason:''})}>Değiştir</button>}</div>}</Field>
     <Field label="Nakliye"><select className="field" value={form.freight_by} disabled={disabled} onChange={e=>set('freight_by',e.target.value)}><option value="">—</option>{Object.entries(FREIGHT).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>
     <Field label="Teslimat yeri"><input className="field" value={form.delivery_place} maxLength={200} disabled={disabled} onChange={e=>set('delivery_place',e.target.value)}/></Field>
     <Field label="Ödeme koşulları" className="lg:col-span-2"><input className="field" value={form.payment_terms} maxLength={300} disabled={disabled} onChange={e=>set('payment_terms',e.target.value)}/></Field>
@@ -148,8 +156,10 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
       <td className="py-2 pr-2">{draft?<input className={small+' !w-24'} inputMode="decimal" value={line.quantity} required disabled={disabled} onChange={e=>setLine(index,{...line,quantity:e.target.value})}/>
        :<span className="block pt-1">{quantity(line.quantity)}</span>}{warn&&<span className="mt-1 block max-w-40 text-xs text-amber-700">{warn}</span>}</td>
       <td className="py-2 pr-2 pt-3">{money(line.unit_price,item.currency)}</td>
-      <td className="py-2 pr-2">{draft?<input type="date" className={small} value={line.due_date} disabled={disabled} onChange={e=>setLine(index,{...line,due_date:e.target.value})}/>
-       :<span className="block pt-1">{day(line.due_date)}{source?.original_due_date&&source.original_due_date!==line.due_date&&<span className="block text-xs text-slate-500">ilk: {day(source.original_due_date)}</span>}</span>}</td>
+      <td className="py-2 pr-2">{draft?<><input type="date" className={small} value={line.due_date} disabled={disabled} title="Boş = sipariş termini" onChange={e=>setLine(index,{...line,due_date:e.target.value})}/>
+       {!line.due_date&&<span className="mt-1 block text-xs text-slate-500">sipariş: {day(form.due_date||null)}</span>}</>
+       :<span className="block pt-1">{day(source?.effective_due_date)}{!source?.due_date&&<span className="block text-xs text-slate-500">sipariş termini</span>}
+        {source?.effective_original_due_date&&source.effective_original_due_date!==source.effective_due_date&&<span className="block text-xs text-slate-500">ilk: {day(source.effective_original_due_date)}</span>}</span>}</td>
       <td className="py-2 pr-2">{draft?<input className={small+' !w-28'} value={line.lot_no} maxLength={60} disabled={disabled} onChange={e=>setLine(index,{...line,lot_no:e.target.value})}/>
        :<span className="block pt-1">{line.lot_no||'—'}</span>}{line.lot_no_reused&&<span className="mt-1 block max-w-36 text-xs text-amber-700">Bu kafile no aynı parçada başka siparişte de var.</span>}</td>
       <td className="py-2 pr-2">{draft?<div className="space-y-1"><input className={small+' !w-36'} value={line.material_grade} maxLength={100} placeholder="Cinsi" disabled={disabled} onChange={e=>setLine(index,{...line,material_grade:e.target.value})}/>
@@ -165,8 +175,8 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
         {can(user,P.ordersCancel)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setLineAction({kind:'cancel',id:line.id})}>İptal</button>}</span>}
       </td></tr>,
       draft&&line.open&&<tr key={line.key+'-p'} className="border-b border-stone-100"><td/><td colSpan={8} className="pb-3"><Processes value={line.processes} types={types} disabled={disabled} onChange={processes=>setLine(index,{...line,processes})}/></td></tr>,
-      lineAction&&line.id&&lineAction.id===line.id&&<tr key={line.key+'-a'}><td/><td colSpan={8} className="pb-3"><LineAction kind={lineAction.kind} line={source} types={types} busy={busy} onCancel={()=>setLineAction(null)}
-       onSubmit={body=>lineAct(line.id,lineAction.kind,{version:item.version,...body},{update:'Kalem bilgileri kaydedildi.','change-due':'Termin değiştirildi; ilk termin saklandı.',cancel:'Kalem ve iş emri iptal edildi.'}[lineAction.kind])}/></td></tr>];})}</tbody>
+      lineAction&&line.id&&lineAction.id===line.id&&<tr key={line.key+'-a'}><td/><td colSpan={8} className="pb-3"><LineAction kind={lineAction.kind} line={source} orderDue={item.due_date} types={types} busy={busy} onCancel={()=>setLineAction(null)}
+       onSubmit={body=>lineAct(line.id,lineAction.kind,{version:item.version,...body},{update:'Kalem bilgileri kaydedildi.','change-due':'Kalem termini kaydedildi; ilk termin saklandı.',cancel:'Kalem ve iş emri iptal edildi.'}[lineAction.kind])}/></td></tr>];})}</tbody>
    </table></div>
    {editable&&quoteLines.length>0&&form.lines.length<100&&<select className={small+' !w-auto'} value="" disabled={busy} onChange={e=>addQuoteLine(e.target.value)}>
     <option value="">+ Tekliften kalem ekle…</option>{quoteLines.map(l=><option key={l.id} value={l.id}>{l.line_no}. {l.part_no} — {quantity(l.quantity)} adet</option>)}</select>}
@@ -181,6 +191,14 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
     {draft&&dirty&&<span className="self-center text-xs text-slate-500">Onaylamadan önce kaydedin.</span>}
    </div>
   </form>
+  {dueChange&&<form onSubmit={e=>{e.preventDefault();act('change-due',{version:item.version,due_date:dueChange.due,reason:dueChange.reason},'Sipariş termini değiştirildi; ilk termin saklandı.');}}
+   className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+   <h4 className="text-sm font-semibold">Sipariş terminini değiştir</h4>
+   <p className="text-xs text-slate-600">Kendi termini olmayan bütün kalemler ve iş emirleri yeni tarihe uyar. Kendi termini olan kalemler değişmez.</p>
+   <div className="grid gap-3 sm:grid-cols-3"><Field label="Yeni sipariş termini"><input type="date" className="field" value={dueChange.due} required disabled={busy} onChange={e=>setDueChange({...dueChange,due:e.target.value})}/></Field>
+    <Field label="Gerekçe (zorunlu)" className="sm:col-span-2"><input className="field" value={dueChange.reason} maxLength={1000} required disabled={busy} onChange={e=>setDueChange({...dueChange,reason:e.target.value})}/></Field></div>
+   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={()=>setDueChange(null)}>Vazgeç</button></div>
+  </form>}
   {cancelling&&<form onSubmit={e=>{e.preventDefault();act('cancel',{version:item.version,reason},'Sipariş iptal edildi.');}} className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
    <Field label={item.status==='confirmed'?'İptal gerekçesi (açık kalemler ve iş emirleri de iptal olur)':'İptal gerekçesi'} className="block">
     <textarea className="field" rows={2} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>
@@ -236,7 +254,7 @@ export default function OrdersPage({user,onSessionExpired,initialId=null}) {
  * --------------------------
  * Katman: Frontend / sales özelliği — "Siparişler" ekranı (Adım 09).
  * Liste (PO, iş emri no, müşteri, parça no, kafile araması; durum süzgeci). Sipariş ekranında taslakta başlık ve kalemler (adet,
- * termin, kafile no, malzeme cinsi/ölçüsü, işlem öncesi/sonrası dış prosesler) düzenlenir, tekliften kalem eklenir ve sipariş
+ * kafile no, malzeme cinsi/ölçüsü, işlem öncesi/sonrası dış prosesler; termin üstte, kalemde isteğe bağlı) düzenlenir, tekliften kalem eklenir ve sipariş
  * onaylanır. Onaylıda her kalemin iş emri numarası görünür; kalem bilgileri, termin (gerekçeli; ilk termin saklanır) ve iptal
  * kalem bazlıdır. Teklif adedi aşımı ve kafile no tekrarı uyarıdır, engel değildir. Asıl yetki ve kurallar backend'dedir.
  */

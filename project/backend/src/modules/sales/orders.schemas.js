@@ -66,13 +66,14 @@ function draftLineValue(item) {
 }
 // Taslak güncellemesi: tam başlık + kalemlerin tam listesi.
 export function orderUpdateInput(body) {
- plainBody(body,['version','customer_po','order_date','delivery_place','freight_by','payment_terms','notes','lines']);
+ plainBody(body,['version','customer_po','order_date','due_date','delivery_place','freight_by','payment_terms','notes','lines']);
  if(!Array.isArray(body.lines) || body.lines.length>MAX_ORDER_LINES) throw bad('INVALID_LINES');
  const lines=body.lines.map(draftLineValue), ids=lines.filter(line=>line.id).map(line=>line.id);
  if(new Set(ids).size!==ids.length) throw bad('INVALID_LINES');
  const freight=body.freight_by===undefined||body.freight_by===null||body.freight_by===''?null:body.freight_by;
  if(freight!==null && !FREIGHT.includes(freight)) throw bad('INVALID_FREIGHT');
  return {version:versionValue(body.version),header:{customer_po:poValue(body.customer_po),order_date:dateValue(body.order_date,'INVALID_ORDER_DATE'),
+  due_date:optionalDate(body.due_date,'INVALID_DUE_DATE'),
   delivery_place:optionalText(body.delivery_place,200,'INVALID_DELIVERY_PLACE'),freight_by:freight,payment_terms:optionalText(body.payment_terms,300,'INVALID_PAYMENT_TERMS'),
   notes:body.notes===undefined||body.notes===null||(typeof body.notes==='string'&&!body.notes.trim())?null:requiredText(body.notes,4000,'INVALID_NOTES',{multiline:true})},lines};
 }
@@ -81,10 +82,11 @@ export function lineInfoInput(body) {
  plainBody(body,['version','lot_no','material_grade','material_size','processes']);
  return {version:versionValue(body.version),...productionInfo(body)};
 }
-// Termin değişikliği: yeni tarih + gerekçe.
-export function changeDueInput(body) {
+// Termin değişikliği: yeni tarih + gerekçe. Sipariş termini zorunlu; kalemde null = kendi terminini kaldır (sipariş terminine uyar).
+export function changeDueInput(body,{nullable=false}={}) {
  plainBody(body,['version','due_date','reason']);
- return {version:versionValue(body.version),due_date:dateValue(body.due_date,'INVALID_DUE_DATE'),reason:reasonValue(body.reason)};
+ const due=nullable?optionalDate(body.due_date,'INVALID_DUE_DATE'):dateValue(body.due_date,'INVALID_DUE_DATE');
+ return {version:versionValue(body.version),due_date:due,reason:reasonValue(body.reason)};
 }
 // Onay: yalnız sürüm.
 export function confirmInput(body) {
@@ -104,5 +106,6 @@ export function cancelInput(body) {
  * Sipariş müşterinin sipariş numarasıyla (PO) tanınır; iç sipariş numarası yoktur. Kalemler yalnız siparişin teklifindeki
  * kalemlerden gelir (quote_line_id); parça no, açıklama, resim revizyonu ve birim fiyat teklif kaleminden kopyalanır, istemci
  * gönderemez. Adet değiştirilebilir (string ondalık). Aynı teklif kalemi farklı termin/kafile için birden çok kaleme bölünebilir.
- * Tarihler YYYY-MM-DD; termin taslakta boş olabilir, onayda zorunludur.
+ * Tarihler YYYY-MM-DD. Termin siparişin üst kısmındadır (taslakta boş olabilir, onayda zorunlu); kalem termini isteğe bağlıdır,
+ * boşsa sipariş termini geçerlidir (kullanıcı kararı, 9 Kasım 2026).
  */

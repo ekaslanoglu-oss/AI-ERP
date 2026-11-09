@@ -11,20 +11,22 @@ const TODAY=`(now() AT TIME ZONE 'Europe/Istanbul')::date`;
 // Açık kalemlerin toplamı (iptal edilen kalem toplama girmez).
 const SUBTOTAL=`(SELECT COALESCE(sum(round(l.quantity*l.unit_price,2)),0) FROM sales.order_lines l WHERE l.order_id=o.id AND l.status<>'cancelled')`;
 // Başlık sütunları.
-const ORDER_COLUMNS=`o.id::text AS id,o.customer_po,to_char(o.order_date,'YYYY-MM-DD') AS order_date,o.currency,o.vat_rate::text AS vat_rate,o.delivery_place,o.freight_by,
+const ORDER_COLUMNS=`o.id::text AS id,o.customer_po,to_char(o.order_date,'YYYY-MM-DD') AS order_date,
+ to_char(o.due_date,'YYYY-MM-DD') AS due_date,to_char(o.original_due_date,'YYYY-MM-DD') AS original_due_date,o.currency,o.vat_rate::text AS vat_rate,o.delivery_place,o.freight_by,
  o.payment_terms,o.notes,o.status,o.work_order_number,o.confirmed_at,o.confirmed_by::text AS confirmed_by,cu.full_name AS confirmed_by_name,
  o.cancelled_at,o.cancelled_by::text AS cancelled_by,xu.full_name AS cancelled_by_name,o.cancel_reason,o.version,o.created_at,o.updated_at,
  o.customer_id::text AS customer_id,c.code AS customer_code,p.legal_name AS customer_name,p.active AS customer_active,
  o.quote_id::text AS quote_id,q.number AS quote_number,q.revision AS quote_revision,q.status AS quote_status,
  (SELECT count(*)::int FROM sales.order_lines l WHERE l.order_id=o.id AND l.status<>'cancelled') AS line_count,
- (SELECT to_char(min(l.due_date),'YYYY-MM-DD') FROM sales.order_lines l WHERE l.order_id=o.id AND l.status='open') AS nearest_due,
+ (SELECT to_char(min(COALESCE(l.due_date,o.due_date)),'YYYY-MM-DD') FROM sales.order_lines l WHERE l.order_id=o.id AND l.status='open') AS nearest_due,
  ${SUBTOTAL}::text AS subtotal,round(${SUBTOTAL}*o.vat_rate/100,2)::text AS vat_amount,(${SUBTOTAL}+round(${SUBTOTAL}*o.vat_rate/100,2))::text AS total`;
 const ORDER_FROM=`sales.orders o JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties p ON p.id=c.party_id JOIN sales.quotes q ON q.id=o.quote_id
  LEFT JOIN system.users cu ON cu.id=o.confirmed_by LEFT JOIN system.users xu ON xu.id=o.cancelled_by`;
 // Kalem sütunları: dış prosesler, iş emri, teklif adedi, başka siparişlerdeki adet, kafile tekrarı.
 const LINE_COLUMNS=`l.id::text AS id,l.line_no,l.quote_line_id::text AS quote_line_id,l.part_no,l.description,l.drawing_revision,l.part_id::text AS part_id,
  l.part_revision_id::text AS part_revision_id,l.quantity::text AS quantity,l.unit_price::text AS unit_price,round(l.quantity*l.unit_price,2)::text AS line_total,
- to_char(l.original_due_date,'YYYY-MM-DD') AS original_due_date,to_char(l.due_date,'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_size,l.status,
+ to_char(l.original_due_date,'YYYY-MM-DD') AS original_due_date,to_char(l.due_date,'YYYY-MM-DD') AS due_date,
+ to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS effective_due_date,to_char(COALESCE(l.original_due_date,o.original_due_date),'YYYY-MM-DD') AS effective_original_due_date,l.lot_no,l.material_grade,l.material_size,l.status,
  l.cancelled_at,l.cancel_reason,ql.quantity::text AS quote_quantity,
  (SELECT COALESCE(sum(l2.quantity),0)::text FROM sales.order_lines l2 JOIN sales.orders o2 ON o2.id=l2.order_id
   WHERE l2.quote_line_id=l.quote_line_id AND l2.order_id<>l.order_id AND l2.status<>'cancelled' AND o2.status<>'cancelled') AS ordered_elsewhere,
@@ -105,7 +107,7 @@ export function createOrdersRepository(db) {
   },
   // Taslak başlığı (sürüm koşuluyla; version her zaman artar: kalem değişikliği de sürüm sayılır).
   async updateHeader(id,version,header,actorId,transaction) {
-   const [row]=await write(`UPDATE sales.orders SET customer_po=:customer_po,order_date=CAST(:order_date AS date),delivery_place=:delivery_place,freight_by=:freight_by,
+   const [row]=await write(`UPDATE sales.orders SET customer_po=:customer_po,order_date=CAST(:order_date AS date),due_date=CAST(:due_date AS date),delivery_place=:delivery_place,freight_by=:freight_by,
     payment_terms=:payment_terms,notes=:notes,version=version+1,updated_at=now(),updated_by=:actorId
     WHERE id=CAST(:id AS bigint) AND version=:version AND status='draft' RETURNING version`,{...header,id,version,actorId},transaction);
    return row??null;
@@ -118,7 +120,7 @@ export function createOrdersRepository(db) {
   },
   // Onay: iş emri numarası ve onaylayan.
   async confirm(id,version,workOrderNumber,actorId,transaction) {
-   const [row]=await write(`UPDATE sales.orders SET status='confirmed',work_order_number=:workOrderNumber,confirmed_at=now(),confirmed_by=:actorId,version=version+1,
+   const [row]=await write(`UPDATE sales.orders SET status='confirmed',work_order_number=:workOrderNumber,confirmed_at=now(),confirmed_by=:actorId,original_due_date=due_date,version=version+1,
     updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND version=:version AND status='draft' RETURNING version`,{id,version,workOrderNumber,actorId},transaction);
    return row??null;
   },
@@ -152,7 +154,13 @@ export function createOrdersRepository(db) {
    await write(`UPDATE sales.order_lines SET part_id=CAST(:partId AS bigint),part_revision_id=CAST(:partRevisionId AS bigint),original_due_date=due_date,version=version+1,
     updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{id,partId,partRevisionId,actorId},transaction);
   },
-  // Termin değişikliği (ilk termin korunur).
+  // Sipariş termini değişikliği (sürüm koşuluyla; ilk termin korunur).
+  async changeOrderDue(id,version,dueDate,actorId,transaction) {
+   const [row]=await write(`UPDATE sales.orders SET due_date=CAST(:dueDate AS date),version=version+1,updated_at=now(),updated_by=:actorId
+    WHERE id=CAST(:id AS bigint) AND version=:version AND status='confirmed' RETURNING version`,{id,version,dueDate,actorId},transaction);
+   return row??null;
+  },
+  // Kalem termini değişikliği (null = sipariş terminine uyar; ilk termin korunur).
   async changeDue(id,dueDate,actorId,transaction) {
    await write(`UPDATE sales.order_lines SET due_date=CAST(:dueDate AS date),version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
     {id,dueDate,actorId},transaction);

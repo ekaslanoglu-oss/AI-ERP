@@ -147,3 +147,14 @@ Hepsi `Idempotency-Key`, `version` kilidi ve aynı transaction'da audit ile çal
 - Tam entegrasyon paketi: 89 alt testin 86'sı geçti; teklif testindeki 2 hata (+ dosya özeti), teklif ayrıntısına eklenen `ordered_quantity` alanının testte geri gönderilmesindendi. Test düzeltildi, teklif dosyası tek başına 12/12.
 - Test DB sıfırlaması `production` ve `external` şemalarını da düşürür.
 - Ekranlar tarayıcıda elle denenmedi; frontend derlemesi temiz.
+
+## Ek (9 Kasım 2026): termin sipariş üst bilgisinde, onaylı siparişe kalem eklenmez
+Kullanıcı kararları:
+- **Termin siparişin üst kısmında tek yerde.** `sales.orders.due_date` onayda zorunlu; onayda `original_due_date` olarak saklanır. Kalem termini isteğe bağlıdır; boşsa sipariş termini geçerlidir. Etkin termin = COALESCE(kalem, sipariş). İş emri listesi, sıralama ve parça geçmişi etkin termini kullanır.
+- **Sipariş termini değişikliği:** `POST /api/v1/sales/orders/:id/actions/change-due` (`sales.orders.change-due`, gerekçe zorunlu, audit `sales.order.due-changed`). Kendi termini olmayan kalemler uyar.
+- **Kalem termini:** `/lines/:lineId/actions/change-due` artık `due_date: null` da alır (kalemin kendi terminini kaldırır, sipariş terminine döner).
+- **Onaylı siparişe kalem eklenmez.** Gerekirse teklif yenilenir ve yeni sipariş açılır (önceki karar korunur).
+
+Migration `20261110000100-order-due-date.js`: sütunları ekler; mevcut siparişlerde sipariş termini = kalemlerin en erken termini, ilk termin = en erken ilk termin; termini ve ilk termini bununla aynı olan kalemlerin kendi tarihi boşaltılır (farklı olanlar kendi termini olarak kalır); her taşıma audit'e yazılır. Test DB'de geri alınan transaction'da sınandı: her kalemin etkin termini taşımadan önceki termini ile aynı kaldı.
+
+Testler: `npm test` 63/63; `orders.test.js` 12/12 (sipariş termini olmadan onay 422; kalem kendi termini / sipariş terminine uyma; sipariş termini değişikliği, ilk termin, gerekçe; kalem termininin kaldırılması; iş emri listesinde etkin termin).

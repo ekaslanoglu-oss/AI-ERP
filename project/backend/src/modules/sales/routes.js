@@ -46,6 +46,7 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.post('/orders/:id/actions/update',requirePermission(P.ordersUpdate),controller.updateOrder);
  router.post('/orders/:id/actions/confirm',requirePermission(P.ordersConfirm),controller.confirmOrder);
  router.post('/orders/:id/actions/cancel',requirePermission(P.ordersCancel),controller.cancelOrder);
+ router.post('/orders/:id/actions/change-due',requirePermission(P.ordersChangeDue),controller.changeOrderDue);
  router.post('/orders/:id/lines/:lineId/actions/update',requirePermission(P.ordersUpdate),controller.updateOrderLine);
  router.post('/orders/:id/lines/:lineId/actions/change-due',requirePermission(P.ordersChangeDue),controller.changeOrderLineDue);
  router.post('/orders/:id/lines/:lineId/actions/cancel',requirePermission(P.ordersCancel),controller.cancelOrderLine);

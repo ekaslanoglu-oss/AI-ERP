@@ -33,6 +33,16 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
+      "name": "due_date",
+      "type": "date",
+      "nullable": true
+    },
+    {
+      "name": "original_due_date",
+      "type": "date",
+      "nullable": true
+    },
+    {
       "name": "currency",
       "type": "text",
       "nullable": false
@@ -117,7 +127,8 @@ export const modelPlan = Object.freeze({
   "constraints": [
     "UNIQUE (customer_id, lower(customer_po)) WHERE status <> 'cancelled'",
     "UNIQUE work_order_number (IE-YYYY-NNNN)",
-    "Teklifsiz sipariş yok (quote_id zorunlu)"
+    "Teklifsiz sipariş yok (quote_id zorunlu)",
+    "Onaylıda due_date zorunlu; etkin termin = COALESCE(kalem, sipariş) (migration 20261110000100)"
   ],
   "source": "K-031, K-033; Adım 09",
   "modelPath": "backend/src/models/sales-orders.model.js",
@@ -134,6 +145,9 @@ export function defineModel(sequelize) {
   quote_id:{...idField('quote_id')},
   customer_po:{type:DataTypes.TEXT,allowNull:false},
   order_date:{type:DataTypes.DATEONLY,allowNull:false},
+  // Sipariş termini (migration 20261110000100); kalem termini boşsa bu geçerlidir.
+  due_date:{type:DataTypes.DATEONLY,allowNull:true},
+  original_due_date:{type:DataTypes.DATEONLY,allowNull:true},
   currency:{type:DataTypes.TEXT,allowNull:false},
   vat_rate:{type:DataTypes.DECIMAL(5,2),allowNull:false},
   delivery_place:{type:DataTypes.TEXT,allowNull:true},

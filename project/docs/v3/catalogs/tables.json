@@ -7766,6 +7766,16 @@
         "nullable": false
       },
       {
+        "name": "due_date",
+        "type": "date",
+        "nullable": true
+      },
+      {
+        "name": "original_due_date",
+        "type": "date",
+        "nullable": true
+      },
+      {
         "name": "currency",
         "type": "text",
         "nullable": false
@@ -7850,7 +7860,8 @@
     "constraints": [
       "UNIQUE (customer_id, lower(customer_po)) WHERE status <> 'cancelled'",
       "UNIQUE work_order_number (IE-YYYY-NNNN)",
-      "Teklifsiz sipariş yok (quote_id zorunlu)"
+      "Teklifsiz sipariş yok (quote_id zorunlu)",
+      "Onaylıda due_date zorunlu; etkin termin = COALESCE(kalem, sipariş) (migration 20261110000100)"
     ],
     "source": "K-031, K-033; Adım 09",
     "modelPath": "backend/src/models/sales-orders.model.js",
@@ -7987,6 +7998,7 @@
       "UNIQUE (order_id, line_no) DEFERRABLE",
       "quantity > 0",
       "part_id ve part_revision_id onayda birlikte dolar",
+      "due_date isteğe bağlı: boşsa sipariş termini geçerli (20261110000100)",
       "delivered_qty sevkiyat adımında"
     ],
     "source": "K-032, K-033; Adım 09",

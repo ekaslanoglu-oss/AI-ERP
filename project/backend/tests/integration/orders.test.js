@@ -80,7 +80,7 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   return (await get('/sales/quotes/'+created.id)).data.item;
  }
  // Sipariş ayrıntısını taslak güncelleme gövdesine çevirir.
- const draftBody=(item,change=line=>line)=>({version:item.version,customer_po:item.customer_po,order_date:item.order_date,delivery_place:item.delivery_place,
+ const draftBody=(item,change=line=>line)=>({version:item.version,customer_po:item.customer_po,order_date:item.order_date,due_date:item.due_date,delivery_place:item.delivery_place,
   freight_by:item.freight_by,payment_terms:item.payment_terms,notes:item.notes,lines:item.lines.map(line=>change({id:line.id,quote_line_id:line.quote_line_id,quantity:line.quantity,
    due_date:line.due_date,lot_no:line.lot_no,material_grade:line.material_grade,material_size:line.material_size,
    processes:line.processes.map(p=>({process_type_id:p.process_type_id,stage:p.stage,notes:p.notes}))}))});
@@ -145,10 +145,11 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.equal((await command(`/sales/orders/${first.id}/actions/update`,draftBody(first,line=>({...line,quote_line_id:foreignLine,id:undefined})))).data.error,'UNKNOWN_QUOTE_LINE');
   assert.equal((await command(`/sales/orders/${first.id}/actions/update`,draftBody(first,line=>({...line,processes:[{process_type_id:inactive.id,stage:'post'}]})))).data.error,'PROCESS_TYPE_INACTIVE');
   assert.equal((await command(`/sales/orders/${first.id}/actions/update`,draftBody(first,line=>({...line,quantity:300})))).data.error,'INVALID_QUANTITY');
-  const body=draftBody(first,line=>line.quote_line_id===first.lines[0].quote_line_id
+  // Termin siparişin üst kısmında (2026-12-20); 1. kalemin kendi termini var, 2. kalem sipariş terminine uyar.
+  const body={...draftBody(first,line=>line.quote_line_id===first.lines[0].quote_line_id
    ?{...line,due_date:'2026-12-15',lot_no:'K-01',material_grade:'AL 7075-T6',material_size:'Ø40x60',quantity:'300',
      processes:[{process_type_id:heat.id,stage:'pre'},{process_type_id:coating.id,stage:'post',notes:'Siyah anodize'}]}
-   :{...line,due_date:'2026-12-20'});
+   :{...line,due_date:null}),due_date:'2026-12-20'};
   const updated=await command(`/sales/orders/${first.id}/actions/update`,body);assert.equal(updated.res.status,200,JSON.stringify(updated.data));
   first=await order(first.id);
   assert.deepEqual(first.lines[0].processes.map(p=>[p.name,p.stage,p.notes]),[['Isıl işlem','pre',null],['Kaplama','post','Siyah anodize']]);
@@ -165,7 +166,8 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.equal(replay.res.headers.get('idempotency-replayed'),'true');assert.deepEqual(replay.data,confirmed.data);
   first=await order(first.id);
   assert.deepEqual(first.lines.map(l=>l.work_order.number),[`IE-${year}-0001-001`,`IE-${year}-0001-002`]);
-  assert.deepEqual(first.lines.map(l=>l.original_due_date),['2026-12-15','2026-12-20']);
+  assert.deepEqual([first.due_date,first.original_due_date],['2026-12-20','2026-12-20']);
+  assert.deepEqual(first.lines.map(l=>[l.due_date,l.effective_due_date,l.effective_original_due_date]),[['2026-12-15','2026-12-15','2026-12-15'],[null,'2026-12-20','2026-12-20']]);
   assert.equal((await rows('SELECT count(*)::int AS n FROM production.work_orders'))[0].n,2);
   const parts=await rows(`SELECT part_no,name,material_grade,material_size FROM production.parts ORDER BY part_no`);
   assert.deepEqual(parts.map(p=>[p.part_no,p.name,p.material_grade]),[['PRC-100','Burç','AL 7075-T6'],['PRC-200','Gövde',null]]);
@@ -180,7 +182,7 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.deepEqual([second.lines[0].material_grade,second.lines[0].material_size],['AL 7075-T6','Ø40x60']);
   assert.deepEqual(second.lines[0].processes.map(p=>p.name),['Isıl işlem','Kaplama']);
   assert.equal(second.lines[0].ordered_elsewhere,'300.0000');
-  const dated=await command(`/sales/orders/${second.id}/actions/update`,draftBody(second,line=>({...line,due_date:'2027-01-10',lot_no:'k-01'})));
+  const dated=await command(`/sales/orders/${second.id}/actions/update`,{...draftBody(second,line=>({...line,lot_no:'k-01'})),due_date:'2027-01-10'});
   assert.equal(dated.res.status,200);second=await order(second.id);
   assert.equal(second.lines[0].lot_no_reused,true);
   const results=await Promise.all([1,2].map(()=>command(`/sales/orders/${second.id}/actions/confirm`,{version:second.version})));
@@ -202,14 +204,23 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.equal(changed.res.status,200,JSON.stringify(changed.data));
   assert.equal((await command(`/sales/orders/${first.id}/lines/${line.id}/actions/change-due`,{version:first.version,due_date:'2026-12-29',reason:'x'})).data.error,'VERSION_CONFLICT');
   first=await order(first.id);
-  assert.deepEqual([first.lines[1].original_due_date,first.lines[1].due_date],['2026-12-20','2026-12-28']);
+  assert.deepEqual([first.lines[1].due_date,first.lines[1].effective_original_due_date],['2026-12-28','2026-12-20']);
   const [entry]=await rows(`SELECT reason,before,after FROM core.audit_logs WHERE action='sales.order-line.due-changed'`);
-  assert.equal(entry.reason,'Müşteri talebi');assert.equal(entry.before.due_date,'2026-12-20');
+  assert.equal(entry.reason,'Müşteri talebi');assert.equal(entry.before.due_date,null);assert.equal(entry.after.order_due_date,'2026-12-20');
+  // Sipariş termini: gerekçe zorunlu; ilk termin korunur; kendi termini olmayan kalemler uyar.
+  assert.equal((await command(`/sales/orders/${first.id}/actions/change-due`,{version:first.version,due_date:'2027-01-05'})).data.error,'REASON_REQUIRED');
+  const moved=await command(`/sales/orders/${first.id}/actions/change-due`,{version:first.version,due_date:'2027-01-05',reason:'Malzeme gecikmesi'});
+  assert.equal(moved.res.status,200,JSON.stringify(moved.data));first=await order(first.id);
+  assert.deepEqual([first.due_date,first.original_due_date],['2027-01-05','2026-12-20']);
+  // Kalemin kendi termini kaldırılınca sipariş terminine döner.
+  const cleared=await command(`/sales/orders/${first.id}/lines/${line.id}/actions/change-due`,{version:first.version,due_date:null,reason:'Sipariş terminine uyar'});
+  assert.equal(cleared.res.status,200,JSON.stringify(cleared.data));first=await order(first.id);
+  assert.deepEqual([first.lines[1].due_date,first.lines[1].effective_due_date],[null,'2027-01-05']);
   const info=await command(`/sales/orders/${first.id}/lines/${line.id}/actions/update`,{version:first.version,lot_no:'K-77',material_grade:'Ti6Al4V',material_size:null,processes:[]});
   assert.equal(info.res.status,200,JSON.stringify(info.data));
   const list=(await get('/production/work-orders')).data;
   const group=list.items.find(g=>g.order.work_order_number===`IE-${year}-0001`);
-  assert.deepEqual(group.work_orders.map(w=>[w.number,w.due_date,w.lot_no]),[[`IE-${year}-0001-001`,'2026-12-15','K-01'],[`IE-${year}-0001-002`,'2026-12-28','K-77']]);
+  assert.deepEqual(group.work_orders.map(w=>[w.number,w.due_date,w.lot_no]),[[`IE-${year}-0001-001`,'2026-12-15','K-01'],[`IE-${year}-0001-002`,'2027-01-05','K-77']]);
   assert.equal(group.work_orders[0].unit_price,undefined);
  });
 
@@ -269,7 +280,7 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   // Başarısız iş emri adımı: sipariş taslak kalır, parça ve sayaç geri alınır.
   const converted=await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'PO-RB'});
   let draft=await order(converted.data.item.id);
-  await command(`/sales/orders/${draft.id}/actions/update`,draftBody(draft,line=>({...line,due_date:'2027-02-01'})));
+  await command(`/sales/orders/${draft.id}/actions/update`,{...draftBody(draft),due_date:'2027-02-01'});
   draft=await order(draft.id);
   await db.query(`UPDATE sales.order_lines SET part_no='PRC-NEW' WHERE order_id=:id AND line_no=1`,{replacements:{id:draft.id}});
   const counter=async()=>(await rows(`SELECT last_value FROM core.number_counters WHERE kind='production.work-order'`))[0].last_value;

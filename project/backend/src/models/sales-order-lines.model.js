@@ -132,6 +132,7 @@ export const modelPlan = Object.freeze({
     "UNIQUE (order_id, line_no) DEFERRABLE",
     "quantity > 0",
     "part_id ve part_revision_id onayda birlikte dolar",
+    "due_date isteğe bağlı: boşsa sipariş termini geçerli (20261110000100)",
     "delivered_qty sevkiyat adımında"
   ],
   "source": "K-032, K-033; Adım 09",

@@ -14,7 +14,7 @@ const PART_FROM=`production.parts p JOIN sales.customers c ON c.id=p.customer_id
 // İş emri satırı: termin, kafile no ve malzeme sipariş kaleminden okunur (tek kaynak).
 const WORK_ORDER_COLUMNS=`w.id::text AS id,w.order_id::text AS order_id,w.order_line_id::text AS order_line_id,w.number,w.status,w.is_urgent,w.urgent_note,
  w.quantity::text AS quantity,w.version,w.created_at,w.cancelled_at,w.cancel_reason,l.line_no,l.part_no,l.description,l.drawing_revision,
- to_char(l.due_date,'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_size,
+ to_char(COALESCE(l.due_date,(SELECT o2.due_date FROM sales.orders o2 WHERE o2.id=l.order_id)),'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_size,
  COALESCE((SELECT json_agg(json_build_object('stage',x.stage,'name',t.name,'notes',x.notes) ORDER BY x.sort_order) FROM sales.order_line_processes x
   JOIN external.process_types t ON t.id=x.process_type_id WHERE x.order_line_id=l.id),'[]'::json) AS processes`;
 // Production veri erişimi: parça kartı, revizyon, iş emri.
@@ -48,7 +48,7 @@ export function createProductionRepository(db) {
   },
   // Parçanın sipariş geçmişi (son 100 kalem; fiyatsız).
   partOrders:(partId,transaction)=>query(`SELECT l.id::text AS id,o.id::text AS order_id,o.customer_po,o.work_order_number,o.status AS order_status,l.status,l.drawing_revision,
-   l.quantity::text AS quantity,to_char(l.due_date,'YYYY-MM-DD') AS due_date,l.lot_no,
+   l.quantity::text AS quantity,to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,l.lot_no,
    (SELECT w.number FROM production.work_orders w WHERE w.order_line_id=l.id ORDER BY w.id DESC LIMIT 1) AS work_order
    FROM sales.order_lines l JOIN sales.orders o ON o.id=l.order_id WHERE l.part_id=CAST(:partId AS bigint) ORDER BY o.confirmed_at DESC NULLS LAST,l.id DESC LIMIT 100`,{partId},transaction),
   // Parça kartını sürüm koşuluyla günceller.
@@ -120,10 +120,10 @@ export function createProductionRepository(db) {
     JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id ${sql}`;
    const groups=await query(`SELECT o.id::text AS order_id,o.work_order_number,o.customer_po,to_char(o.order_date,'YYYY-MM-DD') AS order_date,o.status AS order_status,
     c.code AS customer_code,pa.legal_name AS customer_name,
-    COALESCE(bool_or(w.is_urgent AND w.status='planned'),false) AS has_urgent,to_char(min(l.due_date) FILTER (WHERE w.status='planned'),'YYYY-MM-DD') AS nearest_due
+    COALESCE(bool_or(w.is_urgent AND w.status='planned'),false) AS has_urgent,to_char(min(COALESCE(l.due_date,o.due_date)) FILTER (WHERE w.status='planned'),'YYYY-MM-DD') AS nearest_due
     FROM (${matched}) m JOIN sales.orders o ON o.id=m.order_id JOIN production.work_orders w ON w.order_id=o.id JOIN sales.order_lines l ON l.id=w.order_line_id
     JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id
-    GROUP BY o.id,c.code,pa.legal_name ORDER BY has_urgent DESC,min(l.due_date) FILTER (WHERE w.status='planned') ASC NULLS LAST,o.work_order_number
+    GROUP BY o.id,c.code,pa.legal_name ORDER BY has_urgent DESC,min(COALESCE(l.due_date,o.due_date)) FILTER (WHERE w.status='planned') ASC NULLS LAST,o.work_order_number
     LIMIT :limit OFFSET :offset`,replacements,transaction);
    const [{total}]=await query(`SELECT count(*)::int AS total FROM (${matched}) m`,replacements,transaction);
    const ids=groups.map(group=>group.order_id);
@@ -152,7 +152,8 @@ export function createProductionRepository(db) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: production modülü / repository (Adım 09): production.parts, part_revisions, work_orders.
- * İş emri termin, kafile no, malzeme ve dış prosesleri sipariş kaleminden okur (JOIN; tek kaynak). Sipariş, müşteri ve
+ * İş emri termin, kafile no, malzeme ve dış prosesleri sipariş kaleminden okur (JOIN; tek kaynak). Etkin termin =
+ * COALESCE(kalem termini, sipariş termini). Sipariş, müşteri ve
  * dış proses türü tabloları yalnız gösterim için okunur; bu tablolara buradan yazılmaz. Gruplu liste: süzgece uyan iş emri
  * olan siparişler sayfalanır (acil olan önce, sonra en yakın termin), her grubun bütün iş emirleri (iptaller dahil) döner.
  */

@@ -8,6 +8,8 @@ Sipariş ve iş emri açılışı uygulandı (4. dilimin ikinci adımı; K-032, 
 - Tablolar: `external.process_types`, `production.parts`, `part_revisions`, `work_orders`, `sales.orders`, `order_lines`, `order_line_processes`.
 - Rota, üretime açma, malzeme çıkışı, iş emri formu çıktısı sonraki adımlarda.
 
+Ek: termin siparişin üst kısmında (kalem termini isteğe bağlı), sipariş termini ayrı komutla değişir; onaylı siparişe kalem eklenmez. Migration `20261110000100-order-due-date`.
+
 Kapsam ve sınırlar: [Adım 09](../implementation/009-siparis.md).
 
 # 6 Kasım 2026 — Adım 08

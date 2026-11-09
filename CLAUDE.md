@@ -5,7 +5,7 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (canlıda 9 migration, sonuncusu `20261109000100-orders`):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (canlıda 9 migration, sonuncusu `20261109000100-orders`; 10. `20261110000100-order-due-date` yazıldı, Neon'a uygulanmadı):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17).
@@ -13,7 +13,7 @@ Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerç
 - Outbox (Adım 06): `core/outbox/` (`appendEvent` iş transaction'ında; PostgreSQL kuyruğu, işleyici API sürecinde, `OUTBOX_RUNNER=off` kapatır). Gerçek abone yok. `settings` modülünde yalnız `failed-deliveries` uygulandı.
 - Cari ve müşteri (Adım 07): `accounting` modülünde yalnız `parties`, `sales` modülünde yalnız `customers` ve `customer-requirements`. Müşteri kodu `ASE-001`; sayaç `core/numbering`. Ortak yardımcılar: `core/validation.js`, `core/command.js` (yeni modüller bunları kullanır).
 - Teklif (Adım 08): `sales/quotes.*` (numara `ABC20260001`, revizyon aynı kayıtta, gönderimde `sales.quote_revisions`'a dondurma, isteğe bağlı fiyat oluşturma, `sales.quotes.costing` izni), `settings/company-profile.*` (firma bilgileri + para birimi başına banka hesabı).
-- Sipariş (Adım 09): `sales/orders.*` (yalnız kabul edilmiş tekliften, müşteri PO ile; onayda iş emri numarası `IE-2026-0001`, kalem iş emri `-001`), teklif kopyalama; `production` modülünde `parts` (onayda otomatik açılır) ve `work-orders` (açılış, gruplu liste, acil); `settings/process-types.*`. Rota/üretime açma yok.
+- Sipariş (Adım 09): `sales/orders.*` (yalnız kabul edilmiş tekliften, müşteri PO ile; termin sipariş üst bilgisinde, kalemde isteğe bağlı; onaylıya kalem eklenmez; onayda iş emri numarası `IE-2026-0001`, kalem iş emri `-001`), teklif kopyalama; `production` modülünde `parts` (onayda otomatik açılır) ve `work-orders` (açılış, gruplu liste, acil); `settings/process-types.*`. Rota/üretime açma yok.
 - Testler `createApp`'e `proxySigning: {secret: null}` verir (yerel `.env`'de `PROXY_SIGNING_SECRET` olsa da).
 - Frontend: giriş, hesap, Teklifler, Siparişler, İş emirleri, Parçalar, Dış proses türleri, Firma bilgileri, Müşteriler, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar, Teslim hataları sekmeleri (router yok).
 

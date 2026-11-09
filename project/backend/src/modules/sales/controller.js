@@ -48,6 +48,7 @@ export function createSalesController(service,quotes,orders) {
   getOrder:asyncHandler(async(req,res)=>res.json(await orders.getOrder(req.params.id))),
   updateOrder:asyncHandler(async(req,res)=>send(res,await orders.updateOrder(context(req),req.params.id,req.body))),
   confirmOrder:asyncHandler(async(req,res)=>send(res,await orders.confirmOrder(context(req),req.params.id,req.body))),
+  changeOrderDue:asyncHandler(async(req,res)=>send(res,await orders.changeOrderDue(context(req),req.params.id,req.body))),
   cancelOrder:asyncHandler(async(req,res)=>send(res,await orders.cancelOrder(context(req),req.params.id,req.body))),
   updateOrderLine:asyncHandler(async(req,res)=>send(res,await orders.updateLineInfo(context(req),req.params.id,req.params.lineId,req.body))),
   changeOrderLineDue:asyncHandler(async(req,res)=>send(res,await orders.changeDue(context(req),req.params.id,req.params.lineId,req.body))),

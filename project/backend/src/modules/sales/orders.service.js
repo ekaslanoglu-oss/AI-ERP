@@ -17,7 +17,7 @@ const decimal=value=>value===null||value===undefined?null:(value.includes('.')?v
 const processKey=list=>JSON.stringify(list.map(item=>[String(item.process_type_id),item.stage,item.notes??null]));
 // Taslak kalemindeki karşılaştırılan alanlar.
 const LINE_FIELDS=['line_no','quantity','due_date','lot_no','material_grade','material_size'];
-const HEADER_FIELDS=['customer_po','order_date','delivery_place','freight_by','payment_terms','notes'];
+const HEADER_FIELDS=['customer_po','order_date','due_date','delivery_place','freight_by','payment_terms','notes'];
 const same=(field,a,b)=>field==='quantity'?decimal(a)===decimal(b):(a??null)===(b??null);
 // Sipariş servisi. production: parça kartı ve iş emri işlemleri; processTypes: dış proses türü okuyucusu (settings).
 export function createOrdersService(repository,{production,processTypes}) {
@@ -155,7 +155,7 @@ export function createOrdersService(repository,{production,processTypes}) {
     if(order.quote_status!=='accepted') throw new HttpError(409,'QUOTE_NOT_ACCEPTED');
     const lines=await repository.lockLines(targetId,transaction);
     if(!lines.length) throw new HttpError(422,'ORDER_HAS_NO_LINES');
-    if(lines.some(line=>!line.due_date)) throw new HttpError(422,'DUE_DATE_REQUIRED');
+    if(!order.due_date) throw new HttpError(422,'DUE_DATE_REQUIRED');
     const baseNumber=await production.allocateOrderNumber(transaction,{actorId:context.actor.id});
     const workOrders=[],partsCreated=[];
     for(const line of lines) {
@@ -169,7 +169,7 @@ export function createOrdersService(repository,{production,processTypes}) {
     }
     if(!await repository.confirm(targetId,input.version,baseNumber,context.actor.id,transaction)) throw new HttpError(409,'VERSION_CONFLICT');
     await audit(transaction,context,{action:'sales.order.confirmed',entityType:'sales.orders',entityId:targetId,before:{status:'draft'},
-     after:{status:'confirmed',work_order_number:baseNumber,work_orders:workOrders,parts_created:partsCreated}});
+     after:{status:'confirmed',due_date:order.due_date,work_order_number:baseNumber,work_orders:workOrders,parts_created:partsCreated}});
     return result(transaction,targetId);
    });
   },
@@ -211,17 +211,29 @@ export function createOrdersService(repository,{production,processTypes}) {
     return result(transaction,targetId);
    });
   },
-  // Termin değişikliği: ilk termin korunur, gerekçe audit'te; iş emri terminini kalemden okur.
+  // Sipariş termini değişikliği: kendi termini olmayan bütün kalemler ve iş emirleri buna uyar; ilk termin korunur, gerekçe audit'te.
+  async changeOrderDue(context,id,body) {
+   const targetId=recordId(id), input=changeDueInput(body);
+   return runCommand(repository.transaction,context,{name:'sales.orders.change-order-due',parts:{id:targetId,body:input},conflicts:ORDER_CONFLICTS},async transaction=>{
+    const order=await lockOrder(transaction,targetId,input.version,['confirmed']);
+    if(order.due_date===input.due_date) return {status:200,body:presentOrderResult(order)};
+    if(!await repository.changeOrderDue(targetId,input.version,input.due_date,context.actor.id,transaction)) throw new HttpError(409,'VERSION_CONFLICT');
+    await audit(transaction,context,{action:'sales.order.due-changed',entityType:'sales.orders',entityId:targetId,reason:input.reason,
+     before:{due_date:order.due_date},after:{due_date:input.due_date,original_due_date:order.original_due_date}});
+    return result(transaction,targetId);
+   });
+  },
+  // Kalem termini: kendi tarihini verir veya kaldırır (null → sipariş termini); gerekçe audit'te. İş emri etkin termini okur.
   async changeDue(context,id,lineId,body) {
-   const targetId=recordId(id), targetLine=recordId(lineId), input=changeDueInput(body);
+   const targetId=recordId(id), targetLine=recordId(lineId), input=changeDueInput(body,{nullable:true});
    return runCommand(repository.transaction,context,{name:'sales.orders.change-due',parts:{id:targetId,lineId:targetLine,body:input},conflicts:ORDER_CONFLICTS},async transaction=>{
     const order=await lockOrder(transaction,targetId,input.version,['confirmed']);
     const line=await openLine(transaction,order,targetLine);
-    if(line.due_date===input.due_date) return {status:200,body:presentOrderResult(order)};
+    if((line.due_date??null)===input.due_date) return {status:200,body:presentOrderResult(order)};
     await repository.changeDue(targetLine,input.due_date,context.actor.id,transaction);
     await bump(transaction,context,order);
     await audit(transaction,context,{action:'sales.order-line.due-changed',entityType:'sales.order_lines',entityId:targetLine,reason:input.reason,
-     before:{due_date:line.due_date},after:{due_date:input.due_date,line_no:line.line_no}});
+     before:{due_date:line.due_date??null},after:{due_date:input.due_date,order_due_date:order.due_date,line_no:line.line_no}});
     return result(transaction,targetId);
    });
   },
@@ -255,6 +267,7 @@ export function createOrdersService(repository,{production,processTypes}) {
  * Akış: kabul edilmiş teklif → taslak sipariş (müşteri PO zorunlu, kalemler teklif kaleminden) → düzenleme → onay. Onayda
  * tek transaction'da parça kartı/revizyonu açılır (production), siparişe IE-YYYY-NNNN verilir ve her kalem IE-YYYY-NNNN-NNN
  * iş emrini alır. Onaydan sonra adet ve fiyat değişmez; kafile no, malzeme ve dış prosesler düzenlenir, termin gerekçeyle
- * değişir (ilk termin saklanır), kalem veya sipariş iptal edilir (planlanmış iş emirleri de iptal olur). Kafile no onayda boş
+ * değişir (ilk termin saklanır), kalem veya sipariş iptal edilir. Termin siparişin üst kısmındadır ve onayda zorunludur; kalem
+ * termini isteğe bağlıdır, boşsa sipariş termini geçerlidir; sipariş termini ayrı komutla değişir (planlanmış iş emirleri de iptal olur). Kafile no onayda boş
  * olabilir; üretime açmadan önce zorunluluğu rota adımında denetlenir. Her komut Idempotency-Key, iyimser kilit ve audit'lidir.
  */

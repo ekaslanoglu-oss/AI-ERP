@@ -3131,9 +3131,9 @@
     "resource": "orders",
     "auth": "user",
     "idempotency": true,
-    "status": "KALDIRILDI",
+    "status": "UYGULANDI",
     "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
-    "note": "Kaldırıldı (Adım 09): termin kalem düzeyinde — /orders/:id/lines/:lineId/actions/change-due"
+    "note": "Sipariş termini (20261110000100); kalem termini /lines/:lineId/actions/change-due"
   },
   {
     "method": "POST",

@@ -47,6 +47,10 @@ test('Confirmed line info, due change and cancel need their fields',()=>{
  assert.equal(code(()=>lineInfoInput({version:1,quantity:'2'})),'UNKNOWN_FIELD');
  assert.equal(lineInfoInput({version:1,lot_no:' K-1 '}).lot_no,'K-1');
  assert.equal(code(()=>changeDueInput({version:1,due_date:'2026-12-01'})),'REASON_REQUIRED');
+ // Sipariş termini zorunlu; kalemde null = sipariş terminine uy.
+ assert.equal(code(()=>changeDueInput({version:1,due_date:null,reason:'r'})),'INVALID_DUE_DATE');
+ assert.equal(changeDueInput({version:1,due_date:null,reason:'r'},{nullable:true}).due_date,null);
+ assert.equal(orderUpdateInput({version:0,customer_po:'P',order_date:'2026-11-09',due_date:'2026-12-01',lines:[]}).header.due_date,'2026-12-01');
  assert.equal(code(()=>cancelInput({version:1,reason:'  '})),'REASON_REQUIRED');
  assert.equal(code(()=>quoteCopyInput({a:1})),'UNKNOWN_FIELD');
  assert.equal(quoteCopyInput(undefined),undefined);
