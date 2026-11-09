@@ -165,7 +165,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
         {can(user,P.ordersCancel)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setLineAction({kind:'cancel',id:line.id})}>İptal</button>}</span>}
       </td></tr>,
       draft&&line.open&&<tr key={line.key+'-p'} className="border-b border-stone-100"><td/><td colSpan={8} className="pb-3"><Processes value={line.processes} types={types} disabled={disabled} onChange={processes=>setLine(index,{...line,processes})}/></td></tr>,
-      lineAction?.id===line.id&&<tr key={line.key+'-a'}><td/><td colSpan={8} className="pb-3"><LineAction kind={lineAction.kind} line={source} types={types} busy={busy} onCancel={()=>setLineAction(null)}
+      lineAction&&line.id&&lineAction.id===line.id&&<tr key={line.key+'-a'}><td/><td colSpan={8} className="pb-3"><LineAction kind={lineAction.kind} line={source} types={types} busy={busy} onCancel={()=>setLineAction(null)}
        onSubmit={body=>lineAct(line.id,lineAction.kind,{version:item.version,...body},{update:'Kalem bilgileri kaydedildi.','change-due':'Termin değiştirildi; ilk termin saklandı.',cancel:'Kalem ve iş emri iptal edildi.'}[lineAction.kind])}/></td></tr>];})}</tbody>
    </table></div>
    {editable&&quoteLines.length>0&&form.lines.length<100&&<select className={small+' !w-auto'} value="" disabled={busy} onChange={e=>addQuoteLine(e.target.value)}>
