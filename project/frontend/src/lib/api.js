@@ -145,7 +145,7 @@ const messages={
  ORDER_HAS_NO_LINES:'Siparişte en az bir kalem olmalı.',
  ORDER_NOT_EDITABLE:'Yalnız taslak sipariş düzenlenebilir. Onaylı siparişte kalem bilgisi, termin ve iptal kalem üzerinden yapılır.',
  INVALID_ORDER_STATUS:'Bu işlem siparişin şu anki durumunda yapılamaz. Güncel hâl yüklendi.',
- DUE_DATE_REQUIRED:'Onaydan önce her kalemin termini girilmeli.',
+ DUE_DATE_REQUIRED:'Onaydan önce sipariş termini girilmeli.',
  LINE_NOT_OPEN:'Bu kalem iptal edilmiş veya kapanmış.',
  WORK_ORDER_STARTED:'Üretime açılmış iş emri olduğu için iptal edilemez.',
  WORK_ORDER_NOT_OPEN:'İptal edilmiş iş emri değiştirilemez.',
