@@ -31,6 +31,8 @@ const QUOTE_FROM=`sales.quotes q JOIN sales.customers c ON c.id=q.customer_id JO
 const LINE_COLUMNS=`l.id::text AS id,l.line_no,l.part_no,l.description,l.drawing_revision,l.quantity::text AS quantity,l.unit_price::text AS unit_price,
  l.price_source,l.margin_percent::text AS margin_percent,round(l.quantity*l.unit_price,2)::text AS line_total,
  round(${UNIT_COST},4)::text AS unit_cost,
+ (SELECT COALESCE(sum(ol.quantity),0)::text FROM sales.order_lines ol JOIN sales.orders o ON o.id=ol.order_id
+  WHERE ol.quote_line_id=l.id AND ol.status<>'cancelled' AND o.status<>'cancelled') AS ordered_quantity,
  CASE WHEN l.margin_percent IS NULL THEN NULL ELSE round(${UNIT_COST}*(1+l.margin_percent/100),2)::text END AS suggested_unit_price,
  COALESCE((SELECT json_agg(json_build_object('kind',c.kind,'description',c.description,'basis',c.basis,'quantity',c.quantity::text,'unit_cost',c.unit_cost::text,
   'amount',CASE WHEN c.basis='percent' THEN NULL ELSE round(c.quantity*c.unit_cost,4)::text END) ORDER BY c.sort_order) FROM sales.quote_cost_components c WHERE c.quote_line_id=l.id),'[]'::json) AS cost_components`;
@@ -143,6 +145,9 @@ export function createQuotesRepository(db) {
    return row.id;
   },
   audit:(entry,transaction)=>appendAudit(transaction,entry),
+  // Tekliften doğan siparişler (teklif ekranı).
+  listOrders:(quoteId,transaction)=>query(`SELECT o.id::text AS id,o.customer_po,o.work_order_number,o.status FROM sales.orders o
+   WHERE o.quote_id=CAST(:quoteId AS bigint) ORDER BY o.id`,{quoteId},transaction),
   // Gönderilmiş sürümler (özet).
   listRevisions:(quoteId,transaction)=>query(`SELECT r.revision,r.sent_at,r.sent_by::text AS sent_by,u.full_name AS sent_by_name,r.currency,r.subtotal::text AS subtotal,
    r.vat_amount::text AS vat_amount,r.total::text AS total FROM sales.quote_revisions r JOIN system.users u ON u.id=r.sent_by

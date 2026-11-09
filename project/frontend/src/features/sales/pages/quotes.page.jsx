@@ -1,7 +1,7 @@
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Teklif ve müşteri istekleri.
-import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer } from '../api.js';
+import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer,copyQuote,convertQuote } from '../api.js';
 // Firma logosu (teklif çıktısının sol üst kutusu).
 import logo from '../../../assets/admasol-logo.png';
 // Komut anahtarı üretici.
@@ -161,10 +161,25 @@ function Decision({action,busy,onSubmit,onCancel}) {
   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
  </form>;
 }
+// Siparişe dönüştürme formu: müşteri sipariş no (PO) ve siparişe girecek kalemler.
+function ConvertForm({quote,busy,onSubmit,onCancel}) {
+ const [po,setPo]=useState(''),[selected,setSelected]=useState(quote.lines.map(line=>line.id));
+ const toggle=id=>setSelected(selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]);
+ return <form onSubmit={e=>{e.preventDefault();onSubmit({customer_po:po.trim(),...(selected.length<quote.lines.length?{quote_line_ids:quote.lines.filter(l=>selected.includes(l.id)).map(l=>l.id)}:{})});}}
+  className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
+  <h4 className="text-sm font-semibold">Siparişe dönüştür</h4>
+  <Field label="Müşteri sipariş no (PO)" className="block max-w-sm"><input className="field" value={po} maxLength={100} required disabled={busy} onChange={e=>setPo(e.target.value)}/></Field>
+  <fieldset className="space-y-1 text-sm"><legend className="mb-1 font-medium">Siparişe girecek kalemler</legend>
+   {quote.lines.map(line=><label key={line.id} className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(line.id)} disabled={busy} onChange={()=>toggle(line.id)}/>
+    <span>{line.line_no}. <span className="font-mono">{line.part_no}</span> — {quantity(line.quantity)} adet{Number(line.ordered_quantity)>0&&<span className="text-amber-700"> (daha önce sipariş edilen: {quantity(line.ordered_quantity)})</span>}</span></label>)}</fieldset>
+  <p className="text-xs text-slate-500">Taslak sipariş açılır; adet, termin, kafile no, malzeme ve dış prosesler sipariş ekranında girilir.</p>
+  <div className="flex gap-2"><button className={button} disabled={busy||!selected.length||!po.trim()}>Taslak sipariş aç</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
+ </form>;
+}
 // Teklif ekranı: başlık, kalemler, fiyat oluşturma, durum eylemleri, revizyon geçmişi.
-function QuoteEditor({id,user,onBack,onPrint,onSessionExpired}) {
+function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpenOrder}) {
  const [item,setItem]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[revisions,setRevisions]=useState([]),[contacts,setContacts]=useState([]);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[decision,setDecision]=useState(null),[pasting,setPasting]=useState(false);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[decision,setDecision]=useState(null),[pasting,setPasting]=useState(false),[converting,setConverting]=useState(false);
  const keys=useRef(commandKeys());
  const costing=can(user,P.quotesCosting);
  // Yükleme: ayrıntı ve revizyonlar.
@@ -182,6 +197,13 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired}) {
   setBusy(true);setError('');setNotice('');
   try {await quoteAction(id,action,body,keys.current.keyFor({action,body}));keys.current.reset();setDecision(null);setNotice(message);await load();}
   catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')load();}}
+  finally{setBusy(false);}
+ }
+ // Yeni kayıt açan komutlar (kopya teklif, taslak sipariş): başarıda ilgili ekran açılır.
+ async function create(work,open) {
+  setBusy(true);setError('');setNotice('');
+  try {const result=await work();keys.current.reset();open(result.item.id);}
+  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{setBusy(false);}
  }
  if(!item||!form) return <section className="rounded-2xl border border-stone-200 bg-white p-6"><p className="text-sm text-slate-500">{error||'Teklif getiriliyor…'}</p></section>;
@@ -233,7 +255,8 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired}) {
       <td className="py-2 pr-2"><input className={small} value={line.part_no} maxLength={100} required disabled={disabled} onChange={e=>setLine(index,{...line,part_no:e.target.value})}/></td>
       <td className="py-2 pr-2"><input className={small} value={line.description} maxLength={500} disabled={disabled} onChange={e=>setLine(index,{...line,description:e.target.value})}/></td>
       <td className="py-2 pr-2"><input className={small+' !w-20'} value={line.drawing_revision} maxLength={30} disabled={disabled} onChange={e=>setLine(index,{...line,drawing_revision:e.target.value})}/></td>
-      <td className="py-2 pr-2"><input className={small+' !w-24'} inputMode="decimal" value={line.quantity} required disabled={disabled} onChange={e=>setLine(index,{...line,quantity:e.target.value})}/></td>
+      <td className="py-2 pr-2"><input className={small+' !w-24'} inputMode="decimal" value={line.quantity} required disabled={disabled} onChange={e=>setLine(index,{...line,quantity:e.target.value})}/>
+       {Number(item.lines.find(l=>l.id===line.id)?.ordered_quantity)>0&&<span className="mt-1 block text-xs text-teal-700">sipariş: {quantity(item.lines.find(l=>l.id===line.id).ordered_quantity)}</span>}</td>
       <td className="py-2 pr-2">{line.price_source==='calculated'
        ?<div className="pt-2"><span className="font-medium">{money(estimate(line).suggested??num(line.unit_price),form.currency)}</span><span className="block text-xs text-teal-700">hesaplanan</span></div>
        :<input className={small+' !w-28'} inputMode="decimal" value={line.unit_price} required disabled={disabled} onChange={e=>setLine(index,{...line,unit_price:e.target.value})}/>}</td>
@@ -275,11 +298,21 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired}) {
     {item.status==='sent'&&can(user,P.quotesAccept)&&<button type="button" className={ghost} disabled={busy||item.display_status==='expired'} title={item.display_status==='expired'?'Süresi dolmuş teklif kabul edilemez; revize edin.':''} onClick={()=>setDecision('accept')}>Kabul edildi</button>}
     {item.status==='sent'&&can(user,P.quotesReject)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDecision('reject')}>Reddedildi</button>}
     {['draft','sent'].includes(item.status)&&can(user,P.quotesCancel)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDecision('cancel')}>İptal et</button>}
+    {item.status==='accepted'&&can(user,P.ordersCreate)&&!converting&&<button type="button" className={button} disabled={busy} onClick={()=>setConverting(true)}>Siparişe dönüştür</button>}
+    {can(user,P.quotesCreate)&&<button type="button" className={ghost} disabled={busy} title="Aynı müşteriye yeni taslak teklif (tekrar eden işler için)"
+     onClick={()=>create(()=>copyQuote(id,keys.current.keyFor({action:'copy',id})),onOpenQuote)}>Teklifi kopyala</button>}
     {item.status==='draft'&&dirty&&<span className="self-center text-xs text-slate-500">Göndermeden önce kaydedin.</span>}
    </div>
   </form>
   {decision&&<Decision action={decision} busy={busy} onCancel={()=>setDecision(null)}
    onSubmit={extra=>run(decision,{version:item.version,...extra},{accept:'Müşteri kabulü kaydedildi.',reject:'Ret kaydedildi.',cancel:'Teklif iptal edildi.'}[decision])}/>}
+  {converting&&<ConvertForm quote={item} busy={busy} onCancel={()=>setConverting(false)}
+   onSubmit={body=>create(()=>convertQuote(id,body,keys.current.keyFor({action:'convert',body})),onOpenOrder)}/>}
+  {/* Bu tekliften doğan siparişler. */}
+  {item.orders?.length>0&&<div><h3 className="text-sm font-semibold">Siparişler</h3>
+   <ul className="mt-2 divide-y divide-stone-100 text-sm">{item.orders.map(order=><li key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+    <span>{order.work_order_number&&<span className="mr-2 font-mono">{order.work_order_number}</span>}PO {order.customer_po} · {{draft:'Taslak',confirmed:'Onaylandı',completed:'Tamamlandı',cancelled:'İptal'}[order.status]}</span>
+    {onOpenOrder&&<button type="button" className={ghost} onClick={()=>onOpenOrder(order.id)}>Aç</button>}</li>)}</ul></div>}
   {/* Revizyon geçmişi. */}
   {revisions.length>0&&<div><h3 className="text-sm font-semibold">Gönderilen sürümler</h3>
    <ul className="mt-2 divide-y divide-stone-100 text-sm">{revisions.map(rev=><li key={rev.revision} className="flex flex-wrap items-center justify-between gap-3 py-2">
@@ -375,7 +408,7 @@ function QuoteDocument({result,onClose}) {
  </div>;
 }
 // Teklifler sekmesi: liste ve süzgeçler; seçilen teklif düzenleme ekranında açılır.
-export default function QuotesPage({user,onSessionExpired}) {
+export default function QuotesPage({user,onSessionExpired,onOpenOrder}) {
  const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
  const [printing,setPrinting]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function load(current=filters,offset=0) {
@@ -393,7 +426,8 @@ export default function QuotesPage({user,onSessionExpired}) {
  }
  if(printing) return <QuoteDocument result={printing} onClose={()=>setPrinting(null)}/>;
  if(open) return <>{error&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-  <QuoteEditor id={open} user={user} onSessionExpired={onSessionExpired} onPrint={print} onBack={()=>{setOpen(null);load();}}/></>;
+  <QuoteEditor key={open} id={open} user={user} onSessionExpired={onSessionExpired} onPrint={print} onBack={()=>{setOpen(null);load();}} onOpenQuote={setOpen}
+   onOpenOrder={can(user,P.ordersRead)?onOpenOrder:null}/></>;
  return <section aria-labelledby="quotes-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="quotes-title" className="font-semibold">Teklifler</h2>
    {can(user,P.quotesCreate)&&can(user,P.customersRead)&&!creating&&<button type="button" className={button} onClick={()=>setCreating(true)}>+ Yeni teklif</button>}</div>
@@ -436,6 +470,8 @@ export default function QuotesPage({user,onSessionExpired}) {
  * (CNC hazırlık/işleme, malzeme, dış proses, takım, genel gider — tutar veya doğrudan maliyetin yüzdesi —, kâr oranı; önerilen fiyat)
  * vardır. RFQ kalemleri Excel'den yapıştırılarak toplu eklenebilir (sütun sayısına göre eşleme, başlık satırı atlanır). Ekrandaki tutarlar tahmindir; kayıtta
  * sunucu NUMERIC ile hesaplar. Durum eylemleri: gönder (sürüm dondurulur), revize et, kabul/ret (müşteri kararı), iptal.
+ * Adım 09: kabul edilmiş teklif "Siparişe dönüştür" ile taslak siparişe döner (PO + kalem seçimi; sipariş ekranı açılır);
+ * "Teklifi kopyala" aynı müşteriye yeni taslak açar; kalem başına sipariş edilen adet ve bağlı siparişler görünür.
  * Çıktı FRM-04 düzenindedir (sol üstte firma logosu, src/assets/admasol-logo.png) ve tarayıcının "Yazdır / PDF olarak kaydet"i ile alınır; taslakta "TASLAK" filigranı vardır.
  * Para girdileri virgül veya nokta ile yazılabilir ve API'ye string ondalık olarak gider. Asıl yetki backend'dedir.
  */

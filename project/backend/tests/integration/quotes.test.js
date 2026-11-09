@@ -227,8 +227,8 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   const revised=await command(`/sales/quotes/${quote.id}/actions/revise`,{version:quote.version});assert.equal(revised.res.status,200,JSON.stringify(revised.data));
   quote=await detail(quote.id);
   assert.deepEqual([quote.status,quote.revision,quote.quote_date,quote.number],['draft',1,null,quote.number]);
-  // Ayrıntıdaki hesaplanmış alanlar (satır toplamı, birim maliyet, öneri, satır tutarı) geri gönderilmez.
-  const lines=quote.lines.map(({line_no,line_total,unit_cost,suggested_unit_price,cost_components,...line})=>({...line,
+  // Ayrıntıdaki hesaplanmış alanlar (satır toplamı, birim maliyet, öneri, satır tutarı, sipariş edilen adet) geri gönderilmez.
+  const lines=quote.lines.map(({line_no,line_total,unit_cost,suggested_unit_price,ordered_quantity,cost_components,...line})=>({...line,
    cost_components:cost_components.map(({amount,...item})=>item),...(line.price_source==='manual'?{}:{unit_price:undefined})}));
   const edited=await command(`/sales/quotes/${quote.id}/actions/update`,{version:quote.version,...header(quote),validity_days:10,
    lines:lines.map(line=>line.part_no==='PRC-100'?{...line,unit_price:'15'}:line)});

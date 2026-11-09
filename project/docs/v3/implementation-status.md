@@ -1,3 +1,15 @@
+# 9 Kasım 2026 — Adım 09
+
+Sipariş ve iş emri açılışı uygulandı (4. dilimin ikinci adımı; K-032, K-033):
+- Sipariş yalnız kabul edilmiş tekliften açılır, müşterinin sipariş numarasıyla (PO) tanınır; iç sipariş numarası yok.
+- Onayda parça kartı (müşteri + parça no) ve revizyonu otomatik açılır; siparişe `IE-2026-0001` verilir, her kalem `IE-2026-0001-001` iş emrini alır.
+- Kalemde termin (ilk termin saklanır), kafile no, malzeme cinsi/ölçüsü, işlem öncesi/sonrası dış prosesler.
+- "Teklifi kopyala"; dış proses türleri (settings); iş emirleri ekranı sipariş bazlı gruplu, acil önce.
+- Tablolar: `external.process_types`, `production.parts`, `part_revisions`, `work_orders`, `sales.orders`, `order_lines`, `order_line_processes`.
+- Rota, üretime açma, malzeme çıkışı, iş emri formu çıktısı sonraki adımlarda.
+
+Kapsam ve sınırlar: [Adım 09](../implementation/009-siparis.md).
+
 # 6 Kasım 2026 — Adım 08
 
 Teklif uygulandı (K-031, 4. dilimin ilk adımı):

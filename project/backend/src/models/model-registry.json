@@ -181,6 +181,18 @@
     "migration": "20261105000100-quotes.js"
   },
   {
+    "name": "core.company_profile",
+    "file": "./core-company-profile.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "core.company_bank_accounts",
+    "file": "./core-company-bank-accounts.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
     "name": "core.settings",
     "file": "./core-settings.model.js",
     "status": "TASARIM_ADAYI"
@@ -238,12 +250,14 @@
   {
     "name": "production.parts",
     "file": "./production-parts.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
   },
   {
     "name": "production.part_revisions",
     "file": "./production-part-revisions.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
   },
   {
     "name": "production.routings",
@@ -268,7 +282,8 @@
   {
     "name": "production.work_orders",
     "file": "./production-work-orders.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
   },
   {
     "name": "production.work_order_operations",
@@ -662,6 +677,12 @@
     "migration": "20261105000100-quotes.js"
   },
   {
+    "name": "sales.quote_revisions",
+    "file": "./sales-quote-revisions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
     "name": "sales.quote_price_tiers",
     "file": "./sales-quote-price-tiers.model.js",
     "status": "TASARIM_ADAYI"
@@ -669,12 +690,20 @@
   {
     "name": "sales.orders",
     "file": "./sales-orders.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
   },
   {
     "name": "sales.order_lines",
     "file": "./sales-order-lines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "sales.order_line_processes",
+    "file": "./sales-order-line-processes.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
   },
   {
     "name": "sales.delivery_date_changes",
@@ -764,7 +793,8 @@
   {
     "name": "external.process_types",
     "file": "./external-process-types.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
   },
   {
     "name": "external.orders",

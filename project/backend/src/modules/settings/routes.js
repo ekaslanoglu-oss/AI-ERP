@@ -19,6 +19,10 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  // Firma profili ve banka hesapları (tek kayıt).
  router.get('/company-profile',requirePermission(P.companyProfileRead),controller.getCompanyProfile);
  router.post('/company-profile/actions/update',requirePermission(P.companyProfileUpdate),controller.updateCompanyProfile);
+ // Dış proses türleri (Adım 09). Silme yok; pasife alma güncellemeyle.
+ router.get('/process-types',requirePermission(P.processTypesRead),controller.listProcessTypes);
+ router.post('/process-types',requirePermission(P.processTypesUpdate),controller.createProcessType);
+ router.post('/process-types/:id/actions/update',requirePermission(P.processTypesUpdate),controller.updateProcessType);
  // Henüz uygulanmamış kaynaklar: sahte başarı yok.
  for(const path of ['/settings','/definitions','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her yöntem ve adres 404 (teslim silinmez/düzenlenmez).

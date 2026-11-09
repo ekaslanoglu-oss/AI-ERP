@@ -47,11 +47,13 @@
       "phase": "V1",
       "actions": [
         "create",
+        "update",
         "confirm",
-        "change-due",
-        "cancel"
+        "cancel",
+        "change-due"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "Adım 09: tekliften dönüşüm (convert-to-order), onayda parça kartı + iş emri; termin/iptal/bilgi kalem düzeyinde."
     },
     {
       "module": "sales",
@@ -261,7 +263,7 @@
       "module": "sales",
       "resource": "orders",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -270,7 +272,7 @@
       "module": "sales",
       "resource": "orders",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -280,8 +282,9 @@
       "resource": "orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "KALDIRILDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "note": "Kaldırıldı (Adım 09): sipariş yalnız tekliften açılır — POST /api/v1/sales/quotes/:id/actions/convert-to-order"
     },
     {
       "method": "POST",
@@ -291,8 +294,7 @@
       "resource": "orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -302,8 +304,9 @@
       "resource": "orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "KALDIRILDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "note": "Kaldırıldı (Adım 09): termin kalem düzeyinde — /orders/:id/lines/:lineId/actions/change-due"
     },
     {
       "method": "POST",
@@ -313,8 +316,7 @@
       "resource": "orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -417,6 +419,75 @@
       "idempotency": true,
       "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/orders/process-types",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/actions/update",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/update",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/change-due",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.change-due",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/cancel",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.cancel",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/copy",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "permission": "sales.quotes.create",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/convert-to-order",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "permission": "sales.orders.create",
+      "status": "UYGULANDI",
+      "idempotency": true
     }
   ],
   "permissions": [

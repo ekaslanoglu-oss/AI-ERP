@@ -36,6 +36,14 @@ import { defineModel as defineQuote } from './sales-quotes.model.js';
 import { defineModel as defineQuoteLine } from './sales-quote-lines.model.js';
 import { defineModel as defineQuoteCostComponent } from './sales-quote-cost-components.model.js';
 import { defineModel as defineQuoteRevision } from './sales-quote-revisions.model.js';
+// Sipariş ve iş emri açılışı (Adım 09): dış proses türü, parça, revizyon, sipariş, kalem, kalem dış prosesi, iş emri.
+import { defineModel as defineProcessType } from './external-process-types.model.js';
+import { defineModel as definePart } from './production-parts.model.js';
+import { defineModel as definePartRevision } from './production-part-revisions.model.js';
+import { defineModel as defineOrder } from './sales-orders.model.js';
+import { defineModel as defineOrderLine } from './sales-order-lines.model.js';
+import { defineModel as defineOrderLineProcess } from './sales-order-line-processes.model.js';
+import { defineModel as defineWorkOrder } from './production-work-orders.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -82,6 +90,14 @@ export function initModels(sequelize) {
     QuoteLine: defineQuoteLine(sequelize),
     QuoteCostComponent: defineQuoteCostComponent(sequelize),
     QuoteRevision: defineQuoteRevision(sequelize),
+    // external.process_types, production.parts/part_revisions/work_orders, sales.orders/order_lines/order_line_processes (migration 20261109000100).
+    ProcessType: defineProcessType(sequelize),
+    Part: definePart(sequelize),
+    PartRevision: definePartRevision(sequelize),
+    Order: defineOrder(sequelize),
+    OrderLine: defineOrderLine(sequelize),
+    OrderLineProcess: defineOrderLineProcess(sequelize),
+    WorkOrder: defineWorkOrder(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.
@@ -97,8 +113,8 @@ export function initModels(sequelize) {
  * Katman: Veri modeli / merkezi model kayıt noktası.
  * Mimari kural: "src/models merkezi". Uygulamanın kullandığı tüm modeller yalnız buradan kaydedilir ve tek bir
  * dondurulmuş nesne olarak döner; modüller modelleri bu nesne üzerinden alır.
- * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli, tekrar istek koruması modeli, 3 outbox modeli, numara sayacı (core şeması), 3 cari modeli (accounting) ve 2 müşteri modeli
- * (sales) uygulanmıştır; diğer tablolar *.model.js dosyalarında
+ * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli, tekrar istek koruması modeli, 3 outbox modeli, numara sayacı (core şeması), 3 cari modeli (accounting), 2 müşteri modeli
+ * (sales), teklif modelleri (Adım 08) ve sipariş/parça/iş emri modelleri (Adım 09) uygulanmıştır; diğer tablolar *.model.js dosyalarında
  * TASARIM_ADAYI olarak durur ve buraya eklenmez. Yeni bir model, migration'ı yazıldığında buraya ve associations.js'e eklenir.
  * initModels DB bağlantısı açmaz, tablo oluşturmaz; yalnız tanımları bağlantıya kaydeder.
  */

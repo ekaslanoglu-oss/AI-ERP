@@ -115,7 +115,7 @@ test('Number counter refuses to run without an active transaction',async()=>{
 // Test sonu.
 });
 // Test: HTTP izin sırası.
-test('Sales routes separate read/create/update permissions; code preview needs create; orders 501, quotes need permission',async t=>{
+test('Sales routes separate read/create/update permissions; code preview needs create; shipments 501, quotes/orders need permission',async t=>{
  // Servis çağrı sayacı.
  let calls=0; const ok=body=>async()=>{calls++;return body;};
  const service={listCustomers:ok({items:[]}),codePreview:ok({prefix:'ASE',code:'ASE-001'}),getCustomer:ok({item:{}}),createCustomer:async()=>{calls++;return {status:201,body:{item:{}}};},
@@ -136,7 +136,7 @@ test('Sales routes separate read/create/update permissions; code preview needs c
  const preview=await call('/customers/code-preview?prefix=ASE',{cookie:'writer'});assert.equal(preview.status,200);assert.equal((await preview.json()).code,'ASE-001');
  assert.equal((await call('/customers',{method:'POST',cookie:'writer',body:{}})).status,201);assert.equal((await call('/customers/4/actions/update',{method:'POST',cookie:'writer',body:{}})).status,403);
  // Şart izni yok 403; teklif izni yok 403; sipariş 501; silme 404.
- assert.equal((await call('/customer-requirements',{cookie:'writer'})).status,403);assert.equal((await call('/quotes',{cookie:'writer'})).status,403);assert.equal((await call('/orders',{cookie:'writer'})).status,501);
+ assert.equal((await call('/customer-requirements',{cookie:'writer'})).status,403);assert.equal((await call('/quotes',{cookie:'writer'})).status,403);assert.equal((await call('/orders',{cookie:'writer'})).status,403);assert.equal((await call('/shipments',{cookie:'writer'})).status,501);
  assert.equal((await call('/customers/4',{method:'DELETE',cookie:'writer'})).status,404);
  // Servis yalnız izinli üç istekte çağrıldı.
  assert.equal(calls,3);

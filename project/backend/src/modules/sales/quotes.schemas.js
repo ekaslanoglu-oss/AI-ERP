@@ -118,6 +118,10 @@ export function quoteCreateInput(body) {
  plainBody(body,['customer_id',...HEADER_KEYS,'lines']);
  return {customerId:bodyId(body.customer_id,'INVALID_CUSTOMER_ID'),header:headerValue(body,{full:false}),lines:body.lines===undefined?[]:linesValue(body.lines)};
 }
+// Kopyalama: gövde boş nesne (alan yok).
+export function quoteCopyInput(body) {
+ plainBody(body??{},[]);
+}
 // Güncelleme (yalnız taslak): tam belge + sürüm + kalemlerin tam listesi.
 export function quoteUpdateInput(body) {
  plainBody(body,['version',...HEADER_KEYS,'lines']);

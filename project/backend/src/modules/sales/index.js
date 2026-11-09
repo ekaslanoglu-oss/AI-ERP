@@ -20,7 +20,11 @@ export { modulePlan } from './events.js';
 // Teklif katmanları ve firma profili okuyucusu (settings).
 import { createQuotesRepository } from './quotes.repository.js';
 import { createQuotesService } from './quotes.service.js';
-import { buildCompanyProfileReader } from '../settings/index.js';
+import { buildCompanyProfileReader,buildProcessTypeReader } from '../settings/index.js';
+// Sipariş katmanları ve production işlemleri (parça kartı, iş emri).
+import { createOrdersRepository } from './orders.repository.js';
+import { createOrdersService } from './orders.service.js';
+import { buildProductionOperations } from '../production/index.js';
 export { formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
 export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
  // Taraf işlemleri ve ön izleme aynı DB bağlantısıyla.
@@ -30,13 +34,14 @@ export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
  const quotes=createQuotesService(createQuotesRepository(db),{parties,companyProfile:buildCompanyProfileReader(db),
   customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)}});
  // Ara katmanlar auth modülünden.
- return createSalesRouter(createSalesController(service,quotes),{guard,authenticate,requirePermission});
+ const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db)});
+ return createSalesRouter(createSalesController(service,quotes,orders),{guard,authenticate,requirePermission});
 // buildSalesRouter sonu.
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: sales modülü / public arayüz. Durum: customers ve customer-requirements UYGULANDI (Adım 07); quotes (V1, K-031),
- * orders, shipments, returns PLANLANDI (501). Cari tarafı accounting modülünün public index'i üzerinden yazılır.
+ * Katman: sales modülü / public arayüz. Durum: customers ve customer-requirements UYGULANDI (Adım 07); quotes (Adım 08, K-031);
+ * orders (Adım 09: tekliften sipariş, onayda parça kartı ve iş emri production işlemleriyle). shipments, returns PLANLANDI (501). Cari tarafı accounting modülünün public index'i üzerinden yazılır.
  */

@@ -52,7 +52,7 @@ export async function resetTestDatabase(){
   // Koşul sonu.
   }
   // Salt-ekleme denetim tabloları satır silmeye izin vermez; şemalar bütünüyle düşürülür (yalnız *_test DB).
-  await db.query('DROP SCHEMA IF EXISTS sales CASCADE; DROP SCHEMA IF EXISTS accounting CASCADE; DROP SCHEMA IF EXISTS core CASCADE; DROP SCHEMA IF EXISTS system CASCADE; DROP TABLE IF EXISTS public."SequelizeMeta";');
+  await db.query('DROP SCHEMA IF EXISTS production CASCADE; DROP SCHEMA IF EXISTS external CASCADE; DROP SCHEMA IF EXISTS sales CASCADE; DROP SCHEMA IF EXISTS accounting CASCADE; DROP SCHEMA IF EXISTS core CASCADE; DROP SCHEMA IF EXISTS system CASCADE; DROP TABLE IF EXISTS public."SequelizeMeta";');
  // Bağlantı kapatılır.
  } finally { await db.close(); }
  // Temiz şemaya migration'lar uygulanır.

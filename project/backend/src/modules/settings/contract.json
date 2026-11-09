@@ -52,6 +52,17 @@
         "update"
       ],
       "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "process-types",
+      "table": "external.process_types",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
     }
   ],
   "endpoints": [
@@ -192,6 +203,35 @@
       "idempotency": true,
       "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/process-types",
+      "module": "settings",
+      "resource": "process-types",
+      "auth": "user",
+      "permission": "settings.process-types.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/process-types",
+      "module": "settings",
+      "resource": "process-types",
+      "auth": "user",
+      "permission": "settings.process-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/process-types/:id/actions/update",
+      "module": "settings",
+      "resource": "process-types",
+      "auth": "user",
+      "permission": "settings.process-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
     }
   ],
   "permissions": [

@@ -7,7 +7,7 @@ import { recordId } from '../../core/validation.js';
 // Belge numarası sayacı.
 import { nextNumber } from '../../core/numbering/index.js';
 // Girdi şemaları ve biçimleyiciler.
-import { quoteListQuery,quoteCreateInput,quoteUpdateInput,quoteActionInput,revisionValue,formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
+import { quoteListQuery,quoteCreateInput,quoteCopyInput,quoteUpdateInput,quoteActionInput,revisionValue,formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
 // Yanıt biçimleri.
 import { presentQuote,presentQuoteSummary,presentRevision,presentDocument,presentCommandResult } from './quotes.presenter.js';
 // Maliyet izni (contract.json ve migration 20261105000100 ile aynı).
@@ -94,7 +94,7 @@ export function createQuotesService(repository,{customers,parties,companyProfile
  // Ayrıntı: başlık + kalemler (maliyet izni yoksa maliyet alanları çıkarılır).
  async function detail(transaction,id,actor) {
   const quote=found(await repository.getQuote(id,transaction));
-  return presentQuote(quote,await repository.getLines(id,transaction),{costing:canCost(actor)});
+  return presentQuote(quote,await repository.getLines(id,transaction),{costing:canCost(actor),orders:await repository.listOrders(id,transaction)});
  }
  // Durum geçişi ortak gövdesi: kilitle, sürüm ve durum denetle, geçişi yaz, audit.
  async function changeStatus(context,id,body,{name,from,to,inputOptions={},check,fields,action,audited}) {
@@ -111,6 +111,14 @@ export function createQuotesService(repository,{customers,parties,companyProfile
     before:{status:quote.status,revision:quote.revision},after:{status:to,revision:after.revision,...(audited?audited(input,after):{})}});
    return {status:200,body:presentCommandResult(after)};
   });
+ }
+ // Yeni taslak: numara müşteri ön eki + yıl + ön ek başına sıra (oluşturma ve kopyalama ortak).
+ async function insertDraft(transaction,context,customer,header) {
+  const {year}=await repository.today(transaction), prefix=customer.code.slice(0,3);
+  const sequence=Number(await nextNumber(transaction,{kind:'sales.quote:'+prefix,year,actorId:context.actor.id}));
+  const number=formatQuoteNumber(prefix,year,sequence);
+  const id=await repository.insertQuote({...header,customerId:customer.id,number,year,sequence,actorId:context.actor.id},transaction);
+  return {id,number};
  }
  return {
   // Sayfalı liste (tutarlar dahil; maliyet yok).
@@ -158,17 +166,38 @@ export function createQuotesService(repository,{customers,parties,companyProfile
     const customer=await customers.get(input.customerId,transaction);
     if(!customer) throw new HttpError(422,'UNKNOWN_CUSTOMER');
     if(!customer.party_active) throw new HttpError(422,'CUSTOMER_INACTIVE');
-    const {year}=await repository.today(transaction), prefix=customer.code.slice(0,3);
-    const sequence=Number(await nextNumber(transaction,{kind:'sales.quote:'+prefix,year,actorId:context.actor.id}));
     const {profile}=await companyProfile.get(transaction);
     const header={currency:'TRY',vat_rate:'20',validity_days:3,lead_time_value:null,lead_time_unit:null,delivery_place:null,freight_by:null,
      payment_terms:paymentTermsText(customer.payment_term_days),customer_rfq_no:null,contact_name:null,contact_email:null,notes:profile?.default_quote_notes??null,...input.header};
-    const number=formatQuoteNumber(prefix,year,sequence);
-    const id=await repository.insertQuote({...header,customerId:input.customerId,number,year,sequence,actorId:context.actor.id},transaction);
+    const {id,number}=await insertDraft(transaction,context,{...customer,id:input.customerId},header);
     const lines=await syncLines(transaction,context,id,input.lines);
     await audit(transaction,context,{action:'sales.quote.created',entityType:'sales.quotes',entityId:id,
      after:{number,customer_id:input.customerId,currency:header.currency,status:'draft',revision:0,lines_added:lines.added}});
     return {status:201,body:presentCommandResult(await repository.getQuote(id,transaction))};
+   });
+  },
+  // Kopyala: aynı müşteriye yeni taslak (yeni numara, R0); şartlar, notlar ve kalemler gelir, müşteri talep no gelmez.
+  // Maliyet satırları yalnız maliyet izniyle kopyalanır; izin yoksa kalem o anki birim fiyatıyla elle fiyatlı gelir.
+  async copyQuote(context,id,body) {
+   const targetId=recordId(id);
+   quoteCopyInput(body);
+   return runCommand(repository.transaction,context,{name:'sales.quotes.copy',parts:{id:targetId},conflicts:QUOTE_CONFLICTS},async transaction=>{
+    const source=found(await repository.getQuote(targetId,transaction));
+    const customer=await customers.get(source.customer_id,transaction);
+    if(!customer.party_active) throw new HttpError(422,'CUSTOMER_INACTIVE');
+    const header=Object.fromEntries(['currency','vat_rate','validity_days','lead_time_value','lead_time_unit','delivery_place','freight_by','payment_terms',
+     'contact_name','contact_email','notes'].map(key=>[key,source[key]??null]));
+    const {id:newId,number}=await insertDraft(transaction,context,{...customer,id:source.customer_id},{...header,customer_rfq_no:null});
+    const costing=canCost(context.actor);
+    const lines=(await repository.getLines(targetId,transaction)).map(line=>({id:null,part_no:line.part_no,description:line.description,drawing_revision:line.drawing_revision,
+     quantity:line.quantity,hasCosting:costing,
+     ...(costing?{price_source:line.price_source,margin_percent:line.margin_percent,unit_price:line.price_source==='manual'?line.unit_price:null,
+      cost_components:line.cost_components.map(({kind,description,basis,quantity,unit_cost})=>({kind,description,basis,quantity,unit_cost}))}
+      :{price_source:'manual',unit_price:line.unit_price,margin_percent:undefined,cost_components:undefined})}));
+    const summary=await syncLines(transaction,context,newId,lines);
+    await audit(transaction,context,{action:'sales.quote.created',entityType:'sales.quotes',entityId:newId,
+     after:{number,customer_id:source.customer_id,currency:header.currency,status:'draft',revision:0,copied_from:source.number,lines_added:summary.added,costing_copied:costing}});
+    return {status:201,body:presentCommandResult(await repository.getQuote(newId,transaction))};
    });
   },
   // Taslağı günceller: tam başlık + kalemlerin tam listesi.

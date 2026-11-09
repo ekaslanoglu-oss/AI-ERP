@@ -254,8 +254,8 @@
   {
     "code": "production.parts.read",
     "module": "production",
-    "description": "Parça revizyon rota iş emri / parts / read",
-    "status": "ONERI"
+    "description": "Parça kartlarını görüntüleme",
+    "status": "UYGULANDI"
   },
   {
     "code": "production.parts.create",
@@ -266,8 +266,8 @@
   {
     "code": "production.parts.update",
     "module": "production",
-    "description": "Parça revizyon rota iş emri / parts / update",
-    "status": "ONERI"
+    "description": "Parça kartını düzenleme ve pasife alma",
+    "status": "UYGULANDI"
   },
   {
     "code": "production.part-revisions.read",
@@ -338,8 +338,8 @@
   {
     "code": "production.work-orders.read",
     "module": "production",
-    "description": "Parça revizyon rota iş emri / work-orders / read",
-    "status": "ONERI"
+    "description": "İş emirlerini görüntüleme",
+    "status": "UYGULANDI"
   },
   {
     "code": "production.work-orders.create",
@@ -386,8 +386,8 @@
   {
     "code": "production.work-orders.mark-urgent",
     "module": "production",
-    "description": "Parça revizyon rota iş emri / work-orders / mark-urgent",
-    "status": "ONERI"
+    "description": "İş emrini acil olarak işaretleme",
+    "status": "UYGULANDI"
   },
   {
     "code": "production.operations.read",
@@ -1436,32 +1436,32 @@
   {
     "code": "sales.orders.read",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / orders / read",
-    "status": "ONERI"
+    "description": "Siparişleri görüntüleme",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.orders.create",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / orders / create",
-    "status": "ONERI"
+    "description": "Kabul edilmiş tekliften sipariş oluşturma",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.orders.confirm",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / orders / confirm",
-    "status": "ONERI"
+    "description": "Siparişi onaylama (parça kartı ve iş emirleri açılır)",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.orders.change-due",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / orders / change-due",
-    "status": "ONERI"
+    "description": "Sipariş kalemi terminini değiştirme",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.orders.cancel",
     "module": "sales",
-    "description": "Müşteri teklif sipariş sevkiyat / orders / cancel",
-    "status": "ONERI"
+    "description": "Siparişi veya sipariş kalemini iptal etme",
+    "status": "UYGULANDI"
   },
   {
     "code": "sales.shipments.read",
@@ -2283,6 +2283,24 @@
     "code": "settings.company-profile.update",
     "module": "settings",
     "description": "Firma bilgilerini güncelleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.orders.update",
+    "module": "sales",
+    "description": "Sipariş taslağını ve kalem bilgilerini (kafile, malzeme, dış proses) düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.process-types.read",
+    "module": "settings",
+    "description": "Dış proses türlerini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.process-types.update",
+    "module": "settings",
+    "description": "Dış proses türü ekleme ve düzenleme",
     "status": "UYGULANDI"
   }
 ]

@@ -23,7 +23,7 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.get('/customer-requirements/:id',requirePermission(P.requirementsRead),controller.getRequirement);
  router.post('/customer-requirements',requirePermission(P.requirementsCreate),controller.createRequirement);
  router.post('/customer-requirements/:id/actions/update',requirePermission(P.requirementsUpdate),controller.updateRequirement);
- // Henüz uygulanmamış kaynaklar (teklif: K-031 ile V1, sıradaki dilim).
+ // Henüz uygulanmamış kaynaklar.
  // Teklif (Adım 08). Durum eylemleri her biri kendi izniyle.
  router.get('/quotes',requirePermission(P.quotesRead),controller.listQuotes);
  router.get('/quotes/:id',requirePermission(P.quotesRead),controller.getQuote);
@@ -37,7 +37,19 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.post('/quotes/:id/actions/accept',requirePermission(P.quotesAccept),controller.acceptQuote);
  router.post('/quotes/:id/actions/reject',requirePermission(P.quotesReject),controller.rejectQuote);
  router.post('/quotes/:id/actions/cancel',requirePermission(P.quotesCancel),controller.cancelQuote);
- for(const path of ['/orders','/shipments','/returns']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ router.post('/quotes/:id/actions/copy',requirePermission(P.quotesCreate),controller.copyQuote);
+ router.post('/quotes/:id/actions/convert-to-order',requirePermission(P.ordersCreate),controller.convertQuote);
+ // Sipariş (Adım 09). process-types, :id'den önce tanımlanır.
+ router.get('/orders',requirePermission(P.ordersRead),controller.listOrders);
+ router.get('/orders/process-types',requirePermission(P.ordersRead),controller.listOrderProcessTypes);
+ router.get('/orders/:id',requirePermission(P.ordersRead),controller.getOrder);
+ router.post('/orders/:id/actions/update',requirePermission(P.ordersUpdate),controller.updateOrder);
+ router.post('/orders/:id/actions/confirm',requirePermission(P.ordersConfirm),controller.confirmOrder);
+ router.post('/orders/:id/actions/cancel',requirePermission(P.ordersCancel),controller.cancelOrder);
+ router.post('/orders/:id/lines/:lineId/actions/update',requirePermission(P.ordersUpdate),controller.updateOrderLine);
+ router.post('/orders/:id/lines/:lineId/actions/change-due',requirePermission(P.ordersChangeDue),controller.changeOrderLineDue);
+ router.post('/orders/:id/lines/:lineId/actions/cancel',requirePermission(P.ordersCancel),controller.cancelOrderLine);
+ for(const path of ['/shipments','/returns']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her şey 404 (müşteri silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.
@@ -49,5 +61,5 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: sales modülü / route tanımları. app.js bunu /api/v1/sales altına bağlar.
- * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. quotes/orders/shipments/returns 501.
+ * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. shipments/returns 501.
  */

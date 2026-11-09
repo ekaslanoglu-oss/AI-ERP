@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Fason proses şartı.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: external.process_types Model.init eşdeğeri. Tabloyu yalnız migration 20261109000100-orders oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { idField, commonAttributes } from './identity-common.js';
+// Katalogdaki tasarımın kopyası (çalışma zamanında kullanılmaz).
 export const modelPlan = Object.freeze({
   "schema": "external",
   "table": "process_types",
   "model": "ProcessTypes",
-  "purpose": "Fason proses şartı",
+  "purpose": "Dış proses türü (ısıl işlem, kaplama…); başlangıç listesi migration ile gelir",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -22,36 +23,39 @@ export const modelPlan = Object.freeze({
   ],
   "fields": [
     {
-      "name": "code",
-      "type": "text",
-      "nullable": false
-    },
-    {
       "name": "name",
       "type": "text",
       "nullable": false
     },
     {
-      "name": "phase",
+      "name": "default_stage",
       "type": "text",
       "nullable": false
     },
     {
-      "name": "requires_certificate",
+      "name": "active",
       "type": "bool",
       "nullable": false
     }
   ],
   "relations": [],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE lower(name)",
+    "default_stage: pre | post"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "İş akışı belgesi v1.2 Bölüm 3; Adım 09",
   "modelPath": "backend/src/models/external-process-types.model.js",
   "ownerModules": [
-    "external"
-  ]
+    "settings"
+  ],
+  "migration": "20261109000100-orders.js"
 });
-export function defineModel() { throw new PlannedFeatureError("external.process_types Model.init henüz uygulanmadı"); }
+// ProcessType modelini bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.ProcessType) return sequelize.models.ProcessType;
+ return sequelize.define('ProcessType',{...commonAttributes(),
+  name:{type:DataTypes.TEXT,allowNull:false},
+  default_stage:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['pre','post']]}},
+  active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
+ },{sequelize,schema:'external',tableName:'process_types',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

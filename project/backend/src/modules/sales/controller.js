@@ -13,7 +13,7 @@ function send(res,result) {
 // send sonu.
 }
 // Müşteri ve şart uçlarının controller fonksiyonları.
-export function createSalesController(service,quotes) {
+export function createSalesController(service,quotes,orders) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
   // Müşteriler.
@@ -40,6 +40,18 @@ export function createSalesController(service,quotes) {
   acceptQuote:asyncHandler(async(req,res)=>send(res,await quotes.acceptQuote(context(req),req.params.id,req.body))),
   rejectQuote:asyncHandler(async(req,res)=>send(res,await quotes.rejectQuote(context(req),req.params.id,req.body))),
   cancelQuote:asyncHandler(async(req,res)=>send(res,await quotes.cancelQuote(context(req),req.params.id,req.body))),
+  copyQuote:asyncHandler(async(req,res)=>send(res,await quotes.copyQuote(context(req),req.params.id,req.body))),
+  convertQuote:asyncHandler(async(req,res)=>send(res,await orders.convertQuote(context(req),req.params.id,req.body))),
+  // Sipariş (Adım 09).
+  listOrders:asyncHandler(async(req,res)=>res.json(await orders.listOrders(req.query))),
+  listOrderProcessTypes:asyncHandler(async(_req,res)=>res.json(await orders.listProcessTypes())),
+  getOrder:asyncHandler(async(req,res)=>res.json(await orders.getOrder(req.params.id))),
+  updateOrder:asyncHandler(async(req,res)=>send(res,await orders.updateOrder(context(req),req.params.id,req.body))),
+  confirmOrder:asyncHandler(async(req,res)=>send(res,await orders.confirmOrder(context(req),req.params.id,req.body))),
+  cancelOrder:asyncHandler(async(req,res)=>send(res,await orders.cancelOrder(context(req),req.params.id,req.body))),
+  updateOrderLine:asyncHandler(async(req,res)=>send(res,await orders.updateLineInfo(context(req),req.params.id,req.params.lineId,req.body))),
+  changeOrderLineDue:asyncHandler(async(req,res)=>send(res,await orders.changeDue(context(req),req.params.id,req.params.lineId,req.body))),
+  cancelOrderLine:asyncHandler(async(req,res)=>send(res,await orders.cancelLine(context(req),req.params.id,req.params.lineId,req.body))),
  // Controller sonu.
  };
 // createSalesController sonu.

@@ -5,13 +5,25 @@ const asyncHandler=work=>(req,res,next)=>Promise.resolve(work(req,res,next)).cat
 // Komut bağlamı: işlemi yapan oturum, istek kimliği ve tekrar anahtarı.
 const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(IDEMPOTENCY_HEADER)});
 // HTTP isteklerini servis çağrılarına çeviren controller fonksiyonlarını üretir.
-export function createSettingsController(service,companyProfile) {
+export function createSettingsController(service,companyProfile,processTypes) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
   // Firma profili okuma ve güncelleme (Adım 08).
   getCompanyProfile:asyncHandler(async(_req,res)=>res.json(await companyProfile.get())),
   updateCompanyProfile:asyncHandler(async(req,res)=>{
    const result=await companyProfile.update(context(req),req.body);
+   if(result.replayed) res.set('Idempotency-Replayed','true');
+   res.status(result.status).json(result.body);
+  }),
+  // Dış proses türleri (Adım 09).
+  listProcessTypes:asyncHandler(async(_req,res)=>res.json(await processTypes.list())),
+  createProcessType:asyncHandler(async(req,res)=>{
+   const result=await processTypes.create(context(req),req.body);
+   if(result.replayed) res.set('Idempotency-Replayed','true');
+   res.status(result.status).json(result.body);
+  }),
+  updateProcessType:asyncHandler(async(req,res)=>{
+   const result=await processTypes.update(context(req),req.params.id,req.body);
    if(result.replayed) res.set('Idempotency-Replayed','true');
    res.status(result.status).json(result.body);
   }),

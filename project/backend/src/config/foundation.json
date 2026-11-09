@@ -1,5 +1,5 @@
 {
-  "migration": "20261106000100-quote-cost-kinds.js",
+  "migration": "20261109000100-orders.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -25,6 +25,13 @@
     "sales.quotes",
     "sales.quote_lines",
     "sales.quote_cost_components",
-    "sales.quote_revisions"
+    "sales.quote_revisions",
+    "external.process_types",
+    "production.parts",
+    "production.part_revisions",
+    "sales.orders",
+    "sales.order_lines",
+    "sales.order_line_processes",
+    "production.work_orders"
   ]
 }

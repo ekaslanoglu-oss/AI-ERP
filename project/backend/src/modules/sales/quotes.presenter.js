@@ -12,20 +12,21 @@ export function presentQuoteSummary(row) {
 // Kalem; maliyet alanları yalnız costing izniyle.
 function presentLine(row,costing) {
  const line={id:String(row.id),line_no:row.line_no,part_no:row.part_no,description:row.description??null,drawing_revision:row.drawing_revision??null,
-  quantity:row.quantity,unit_price:row.unit_price,line_total:row.line_total,price_source:row.price_source};
+  quantity:row.quantity,unit_price:row.unit_price,line_total:row.line_total,price_source:row.price_source,ordered_quantity:row.ordered_quantity??'0'};
  if(costing) Object.assign(line,{margin_percent:row.margin_percent??null,unit_cost:row.unit_cost??null,suggested_unit_price:row.suggested_unit_price??null,
   cost_components:row.cost_components??[]});
  return line;
 }
 // Ayrıntı.
-export function presentQuote(row,lines,{costing}) {
+export function presentQuote(row,lines,{costing,orders=[]}) {
  return {...presentQuoteSummary(row),vat_rate:row.vat_rate,validity_days:row.validity_days,lead_time_value:row.lead_time_value??null,lead_time_unit:row.lead_time_unit??null,
   delivery_place:row.delivery_place??null,freight_by:row.freight_by??null,payment_terms:row.payment_terms??null,contact_name:row.contact_name??null,
   contact_email:row.contact_email??null,notes:row.notes??null,vat_amount:row.vat_amount,
   customer:{id:String(row.customer_id),code:row.customer_code,name:row.customer_name,party_id:String(row.customer_party_id),active:row.customer_active===true},
   prepared_by:{id:row.prepared_by,name:row.prepared_by_name},
   decision:row.decided_at?{at:iso(row.decided_at),by:{id:row.decided_by,name:row.decided_by_name},reference:row.decision_reference??null,reason:row.decision_reason??null}:null,
-  costing_visible:costing===true,lines:lines.map(line=>presentLine(line,costing))};
+  costing_visible:costing===true,lines:lines.map(line=>presentLine(line,costing)),
+  orders:orders.map(order=>({id:String(order.id),customer_po:order.customer_po,work_order_number:order.work_order_number??null,status:order.status}))};
 }
 // Çıktı belgesi; maliyet bölümü yalnız costing izniyle.
 export function presentDocument(document,{costing}) {

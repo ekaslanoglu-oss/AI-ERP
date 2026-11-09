@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Sipariş kalemi veya stok üretim emri.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: production.work_orders Model.init eşdeğeri. Tabloyu yalnız migration 20261109000100-orders oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { idField, commonAttributes } from './identity-common.js';
+// Katalogdaki tasarımın kopyası (çalışma zamanında kullanılmaz).
 export const modelPlan = Object.freeze({
   "schema": "production",
   "table": "work_orders",
   "model": "WorkOrders",
-  "purpose": "Sipariş kalemi veya stok üretim emri",
+  "purpose": "Sipariş kalemi iş emri (IE-YYYY-NNNN-NNN); bu adımda yalnız açılış",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -32,11 +33,6 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
-      "name": "due_date",
-      "type": "date",
-      "nullable": false
-    },
-    {
       "name": "status",
       "type": "text",
       "nullable": false
@@ -47,23 +43,38 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
-      "name": "priority",
-      "type": "int",
-      "nullable": false
+      "name": "urgent_note",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "cancelled_at",
+      "type": "time",
+      "nullable": true
+    },
+    {
+      "name": "cancelled_by",
+      "type": "bigint",
+      "nullable": true
+    },
+    {
+      "name": "cancel_reason",
+      "type": "text",
+      "nullable": true
     }
   ],
   "relations": [
     {
-      "field": "order_line_id",
-      "target": "sales.order_lines",
-      "nullable": true,
+      "field": "order_id",
+      "target": "sales.orders",
+      "nullable": false,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
     },
     {
-      "field": "parent_id",
-      "target": "production.work_orders",
-      "nullable": true,
+      "field": "order_line_id",
+      "target": "sales.order_lines",
+      "nullable": false,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
     },
@@ -76,14 +87,32 @@ export const modelPlan = Object.freeze({
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE number",
+    "Kalem başına tek açık iş emri (WHERE status <> 'cancelled')",
+    "Termin ve kafile no sipariş kaleminden okunur",
+    "released ve sonrası, priority, split rota adımında"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "K-033, K-037; Adım 09",
   "modelPath": "backend/src/models/production-work-orders.model.js",
   "ownerModules": [
     "production"
-  ]
+  ],
+  "migration": "20261109000100-orders.js"
 });
-export function defineModel() { throw new PlannedFeatureError("production.work_orders Model.init henüz uygulanmadı"); }
+// WorkOrder modelini bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.WorkOrder) return sequelize.models.WorkOrder;
+ return sequelize.define('WorkOrder',{...commonAttributes(),
+  order_id:{...idField('order_id')},
+  order_line_id:{...idField('order_line_id')},
+  part_revision_id:{...idField('part_revision_id')},
+  number:{type:DataTypes.TEXT,allowNull:false},
+  quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'planned',validate:{isIn:[['planned','cancelled']]}},
+  is_urgent:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  urgent_note:{type:DataTypes.TEXT,allowNull:true},
+  cancelled_at:{type:DataTypes.DATE,allowNull:true},
+  cancelled_by:{...idField('cancelled_by'),allowNull:true},
+  cancel_reason:{type:DataTypes.TEXT,allowNull:true},
+ },{sequelize,schema:'production',tableName:'work_orders',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

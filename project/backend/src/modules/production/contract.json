@@ -10,7 +10,8 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "KISMEN_UYGULANDI",
+      "note": "Adım 09: okuma ve güncelleme; oluşturma sipariş onayında otomatik (K-032)."
     },
     {
       "module": "production",
@@ -62,7 +63,8 @@
         "split",
         "mark-urgent"
       ],
-      "status": "PLANLANDI"
+      "status": "KISMEN_UYGULANDI",
+      "note": "Adım 09: sipariş onayında açılış (planned), okuma, mark-urgent; release/hold/split rota adımında."
     },
     {
       "module": "production",
@@ -84,7 +86,7 @@
       "module": "production",
       "resource": "parts",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -93,7 +95,7 @@
       "module": "production",
       "resource": "parts",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -114,8 +116,7 @@
       "resource": "parts",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -266,7 +267,7 @@
       "module": "production",
       "resource": "work-orders",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -275,7 +276,7 @@
       "module": "production",
       "resource": "work-orders",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -285,8 +286,9 @@
       "resource": "work-orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "KALDIRILDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "note": "Kaldırıldı (Adım 09): iş emri sipariş onayında açılır"
     },
     {
       "method": "POST",
@@ -340,8 +342,9 @@
       "resource": "work-orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "KALDIRILDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "note": "Bu adımda yok: iş emri sipariş/kalem iptaliyle iptal olur"
     },
     {
       "method": "POST",
@@ -362,8 +365,7 @@
       "resource": "work-orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",

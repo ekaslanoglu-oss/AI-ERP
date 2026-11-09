@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Yayınlanabilir parça revizyonu.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: production.part_revisions Model.init eşdeğeri. Tabloyu yalnız migration 20261109000100-orders oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { idField, commonAttributes } from './identity-common.js';
+// Katalogdaki tasarımın kopyası (çalışma zamanında kullanılmaz).
 export const modelPlan = Object.freeze({
   "schema": "production",
   "table": "part_revisions",
   "model": "PartRevisions",
-  "purpose": "Yayınlanabilir parça revizyonu",
+  "purpose": "Parça revizyonu (resim revizyonu; dosya Q08 sonrası)",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -24,16 +25,6 @@ export const modelPlan = Object.freeze({
     {
       "name": "revision",
       "type": "text",
-      "nullable": false
-    },
-    {
-      "name": "status",
-      "type": "text",
-      "nullable": false
-    },
-    {
-      "name": "released_at",
-      "type": "time",
       "nullable": true
     }
   ],
@@ -44,31 +35,24 @@ export const modelPlan = Object.freeze({
       "nullable": false,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
-    },
-    {
-      "field": "drawing_version_id",
-      "target": "core.file_versions",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "released_by",
-      "target": "system.users",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE (part_id, COALESCE(revision, ''))",
+    "drawing_version_id, status, released_* dosya/rota adımında"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "K-032; Adım 09",
   "modelPath": "backend/src/models/production-part-revisions.model.js",
   "ownerModules": [
     "production"
-  ]
+  ],
+  "migration": "20261109000100-orders.js"
 });
-export function defineModel() { throw new PlannedFeatureError("production.part_revisions Model.init henüz uygulanmadı"); }
+// PartRevision modelini bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.PartRevision) return sequelize.models.PartRevision;
+ return sequelize.define('PartRevision',{...commonAttributes(),
+  part_id:{...idField('part_id')},
+  revision:{type:DataTypes.TEXT,allowNull:true},
+ },{sequelize,schema:'production',tableName:'part_revisions',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

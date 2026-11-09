@@ -9,6 +9,8 @@ import { buildSettingsRouter } from './modules/settings/index.js';
 // Cari (accounting/parties) ve müşteri (sales/customers, customer-requirements) route'ları.
 import { buildAccountingRouter } from './modules/accounting/index.js';
 import { buildSalesRouter } from './modules/sales/index.js';
+// Parça kartı ve iş emri route'ları (Adım 09).
+import { buildProductionRouter } from './modules/production/index.js';
 // İstemciye gösterilebilir ortak hata sınıfı (AuthError da bundan türer).
 import { HttpError } from './core/http-error.js';
 // Netlify imzalı proxy doğrulaması ve istemci IP'si.
@@ -24,7 +26,7 @@ import { env } from './config/environment.js';
 // DB bağlantısı, modeller ve sağlık kontrolleri.
 import { sequelize, models, checkDatabase, checkReadiness } from './config/database-sequelize.js';
 // Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
-export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter,
+export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter,
   // Proxy imza ayarı; testler kendi anahtarını verebilir. Anahtar yoksa imza istenmez (yerel/test).
   proxySigning = { secret: env.proxySigningSecret, siteOrigins: env.clientOrigins } } = {}) {
   // Yeni Express uygulaması.
@@ -120,7 +122,8 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   // Yapılandırılmamış durum.
   else app.use('/api/v1/settings',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
   // Cari ve satış route'ları: test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek router; yoksa 503.
-  for(const [path,given,build] of [['/api/v1/accounting',accountingRouter,buildAccountingRouter],['/api/v1/sales',salesRouter,buildSalesRouter]]) {
+  for(const [path,given,build] of [['/api/v1/accounting',accountingRouter,buildAccountingRouter],['/api/v1/sales',salesRouter,buildSalesRouter],
+    ['/api/v1/production',productionRouter,buildProductionRouter]]) {
     // Router (auth ara katmanlarıyla).
     const router = given || (sequelize && env.authSecret ? build({db:sequelize,guard:requestGuard(env.clientOrigins),requirePermission,
       // Oturum doğrulaması auth modülünün kuralıyla.
@@ -173,7 +176,7 @@ export const app = createApp();
  * Sağlık uçları: /api/health ve /api/v1/health/live süreç canlılığı; /api/health/db bağlantı; /api/v1/health/ready DB ve
  * migration hazırlığı (yük dengeleyici trafiği buna göre verir).
  * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an auth, audit, users, settings/failed-deliveries,
- * accounting/parties ve sales/customers, customer-requirements). Uygulanmamış tüm /api adresleri 501
+ * accounting/parties, sales/customers, customer-requirements, quotes, orders ve production/parts, work-orders). Uygulanmamış tüm /api adresleri 501
  * döner: "sahte başarı dönme, PLANLANDI iş fail-closed" kuralı. Kullanıcı/rol tabloları genel CRUD olarak açılmaz; users
  * modülü yalnız izinli, idempotent ve audit'li komutlar sunar.
  * CORS: Idempotency-Key istek başlığına izin verilir (yerel geliştirmede farklı köken); canlıda Netlify proxy'si aynı kökendir.

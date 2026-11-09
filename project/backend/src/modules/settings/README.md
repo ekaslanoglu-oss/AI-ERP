@@ -3,6 +3,7 @@
 Durum:
 - `failed-deliveries` **UYGULANDI** (Adım 06, 3 Kasım 2026).
 - `company-profile` **UYGULANDI** (Adım 08, 5 Kasım 2026).
+- `process-types` **UYGULANDI** (Adım 09, 9 Kasım 2026): `external.process_types` (dış proses türleri); liste `settings.process-types.read`, ekleme/güncelleme `settings.process-types.update`. sales sipariş kalemleri `buildProcessTypeReader` ile okur.
 - `settings`, `definitions`, `retention-policies` **PLANLANDI**; uçları 501 döner.
 
 Schema: `core`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).

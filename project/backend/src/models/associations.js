@@ -2,7 +2,8 @@
 // Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
 export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent,
   NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
-  CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision }) {
+  CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision,
+  ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -65,10 +66,38 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   QuoteRevision.belongsTo(Quote,{as:'quote',foreignKey:'quote_id',onDelete:'RESTRICT'});
   QuoteRevision.belongsTo(User,{as:'sender',foreignKey:'sent_by',onDelete:'RESTRICT'});
   QuoteRevision.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
+  // Sipariş (Adım 09): müşteri/teklif → sipariş → kalemler → dış prosesler; parça kartı ve revizyonu; kalem → iş emri.
+  Customer.hasMany(Part,{as:'parts',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  Part.belongsTo(Customer,{as:'customer',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  Part.hasMany(PartRevision,{as:'revisions',foreignKey:'part_id',onDelete:'RESTRICT'});
+  PartRevision.belongsTo(Part,{as:'part',foreignKey:'part_id',onDelete:'RESTRICT'});
+  Customer.hasMany(Order,{as:'orders',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  Order.belongsTo(Customer,{as:'customer',foreignKey:'customer_id',onDelete:'RESTRICT'});
+  Quote.hasMany(Order,{as:'orders',foreignKey:'quote_id',onDelete:'RESTRICT'});
+  Order.belongsTo(Quote,{as:'quote',foreignKey:'quote_id',onDelete:'RESTRICT'});
+  Order.belongsTo(User,{as:'confirmer',foreignKey:{name:'confirmed_by',allowNull:true},onDelete:'RESTRICT'});
+  Order.belongsTo(User,{as:'canceller',foreignKey:{name:'cancelled_by',allowNull:true},onDelete:'RESTRICT'});
+  Order.hasMany(OrderLine,{as:'lines',foreignKey:'order_id',onDelete:'RESTRICT'});
+  OrderLine.belongsTo(Order,{as:'order',foreignKey:'order_id',onDelete:'RESTRICT'});
+  OrderLine.belongsTo(QuoteLine,{as:'quoteLine',foreignKey:'quote_line_id',onDelete:'RESTRICT'});
+  QuoteLine.hasMany(OrderLine,{as:'orderLines',foreignKey:'quote_line_id',onDelete:'RESTRICT'});
+  OrderLine.belongsTo(Part,{as:'part',foreignKey:{name:'part_id',allowNull:true},onDelete:'RESTRICT'});
+  OrderLine.belongsTo(PartRevision,{as:'partRevision',foreignKey:{name:'part_revision_id',allowNull:true},onDelete:'RESTRICT'});
+  OrderLine.belongsTo(User,{as:'canceller',foreignKey:{name:'cancelled_by',allowNull:true},onDelete:'RESTRICT'});
+  OrderLine.hasMany(OrderLineProcess,{as:'processes',foreignKey:'order_line_id',onDelete:'RESTRICT'});
+  OrderLineProcess.belongsTo(OrderLine,{as:'line',foreignKey:'order_line_id',onDelete:'RESTRICT'});
+  OrderLineProcess.belongsTo(ProcessType,{as:'processType',foreignKey:'process_type_id',onDelete:'RESTRICT'});
+  Order.hasMany(WorkOrder,{as:'workOrders',foreignKey:'order_id',onDelete:'RESTRICT'});
+  WorkOrder.belongsTo(Order,{as:'order',foreignKey:'order_id',onDelete:'RESTRICT'});
+  OrderLine.hasMany(WorkOrder,{as:'workOrders',foreignKey:'order_line_id',onDelete:'RESTRICT'});
+  WorkOrder.belongsTo(OrderLine,{as:'orderLine',foreignKey:'order_line_id',onDelete:'RESTRICT'});
+  WorkOrder.belongsTo(PartRevision,{as:'partRevision',foreignKey:'part_revision_id',onDelete:'RESTRICT'});
+  WorkOrder.belongsTo(User,{as:'canceller',foreignKey:{name:'cancelled_by',allowNull:true},onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery,
     NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
-    CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent]) {
+    CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent,
+    ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).

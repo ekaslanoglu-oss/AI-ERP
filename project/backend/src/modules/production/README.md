@@ -1,11 +1,19 @@
 # Parça revizyon rota iş emri
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Durum:
+- `parts` **KISMEN UYGULANDI** (Adım 09, 9 Kasım 2026): liste, ayrıntı (revizyonlar, fiyatsız sipariş geçmişi), güncelleme (ad, malzeme önerisi, etkinlik). Oluşturma sipariş onayında otomatiktir (K-032); tekillik müşteri + parça no.
+- `work-orders` **KISMEN UYGULANDI** (Adım 09): sipariş onayında açılır (`IE-YYYY-NNNN-NNN`, durum `planned`), sipariş/kalem iptaliyle iptal olur; gruplu liste (`GET /work-orders`, sipariş iş emri numarasına göre, acil önce), ayrıntı, `mark-urgent`. Termin, kafile no, malzeme ve dış prosesler sipariş kaleminden okunur.
+- `part-revisions` uçları, `routings`, `boms`, `operations` **PLANLANDI** (501). Üretime açma (release), bölme, rota adımında.
 
-Schema: `production`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
+Schema: `production`. Faz: `V1`.
 
-Kaynaklar: `parts`, `part-revisions`, `routings`, `boms`, `work-orders`, `operations`.
+| Uç | İzin |
+|---|---|
+| `GET /api/v1/production/parts`, `/parts/:id` | `production.parts.read` |
+| `POST /api/v1/production/parts/:id/actions/update` | `production.parts.update` |
+| `GET /api/v1/production/work-orders`, `/work-orders/:id` | `production.work-orders.read` |
+| `POST /api/v1/production/work-orders/:id/actions/mark-urgent` | `production.work-orders.mark-urgent` |
 
-İş kuralları için docs/v3/module-guide.md; eylem/izinler için contract.json; tablo alan ve FK için docs/v3/catalogs/tables.json; ekranlar için docs/v3/catalogs/screens.json.
+Diğer modüller yalnız `index.js` üzerinden erişir: sales, `buildProductionOperations(db)` ile kendi transaction'ında parça kartı/revizyon açar, iş emri numarası alır, iş emri açar ve iptal eder. Yanıtlar fiyat içermez.
 
-Diğer modüle yalnız index.js servis kapısından eriş. Çapraz transaction workflow tarafından yönetilir. Model erişimi yalnız sahibi repository'de. İzin kontrolü bitmeden route mount edilmez. Tamamlanma: gerçek model+migration+service+API+ekran+yetki+audit/outbox+bağımlı etkiler+kabul testi.
+Ayrıntı: `docs/implementation/009-siparis.md`. Hedef eylem ve izinler: `contract.json`; tablo alanları: `docs/v3/catalogs/tables.json`.

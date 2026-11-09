@@ -525,7 +525,7 @@
     "module": "production",
     "resource": "parts",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -534,7 +534,7 @@
     "module": "production",
     "resource": "parts",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -555,8 +555,7 @@
     "resource": "parts",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -707,7 +706,7 @@
     "module": "production",
     "resource": "work-orders",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -716,7 +715,7 @@
     "module": "production",
     "resource": "work-orders",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -726,8 +725,9 @@
     "resource": "work-orders",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "KALDIRILDI",
+    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+    "note": "Kaldırıldı (Adım 09): iş emri sipariş onayında açılır"
   },
   {
     "method": "POST",
@@ -781,8 +781,9 @@
     "resource": "work-orders",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "KALDIRILDI",
+    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+    "note": "Bu adımda yok: iş emri sipariş/kalem iptaliyle iptal olur"
   },
   {
     "method": "POST",
@@ -803,8 +804,7 @@
     "resource": "work-orders",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -3090,7 +3090,7 @@
     "module": "sales",
     "resource": "orders",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -3099,7 +3099,7 @@
     "module": "sales",
     "resource": "orders",
     "auth": "user",
-    "status": "PLANLANDI"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -3109,8 +3109,9 @@
     "resource": "orders",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "KALDIRILDI",
+    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+    "note": "Kaldırıldı (Adım 09): sipariş yalnız tekliften açılır — POST /api/v1/sales/quotes/:id/actions/convert-to-order"
   },
   {
     "method": "POST",
@@ -3120,8 +3121,7 @@
     "resource": "orders",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
@@ -3131,8 +3131,9 @@
     "resource": "orders",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "KALDIRILDI",
+    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+    "note": "Kaldırıldı (Adım 09): termin kalem düzeyinde — /orders/:id/lines/:lineId/actions/change-due"
   },
   {
     "method": "POST",
@@ -3142,8 +3143,7 @@
     "resource": "orders",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",
@@ -4828,5 +4828,103 @@
     "auth": "user",
     "idempotency": true,
     "status": "UYGULANDI"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/sales/orders/process-types",
+    "module": "sales",
+    "resource": "orders",
+    "auth": "user",
+    "permission": "sales.orders.read",
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/orders/:id/actions/update",
+    "module": "sales",
+    "resource": "orders",
+    "auth": "user",
+    "permission": "sales.orders.update",
+    "status": "UYGULANDI",
+    "idempotency": true
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/update",
+    "module": "sales",
+    "resource": "orders",
+    "auth": "user",
+    "permission": "sales.orders.update",
+    "status": "UYGULANDI",
+    "idempotency": true
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/change-due",
+    "module": "sales",
+    "resource": "orders",
+    "auth": "user",
+    "permission": "sales.orders.change-due",
+    "status": "UYGULANDI",
+    "idempotency": true
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/cancel",
+    "module": "sales",
+    "resource": "orders",
+    "auth": "user",
+    "permission": "sales.orders.cancel",
+    "status": "UYGULANDI",
+    "idempotency": true
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/quotes/:id/actions/copy",
+    "module": "sales",
+    "resource": "quotes",
+    "auth": "user",
+    "permission": "sales.quotes.create",
+    "status": "UYGULANDI",
+    "idempotency": true
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sales/quotes/:id/actions/convert-to-order",
+    "module": "sales",
+    "resource": "quotes",
+    "auth": "user",
+    "permission": "sales.orders.create",
+    "status": "UYGULANDI",
+    "idempotency": true
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/settings/process-types",
+    "module": "settings",
+    "resource": "process-types",
+    "auth": "user",
+    "permission": "settings.process-types.read",
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/settings/process-types",
+    "module": "settings",
+    "resource": "process-types",
+    "auth": "user",
+    "permission": "settings.process-types.update",
+    "status": "UYGULANDI",
+    "idempotency": true
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/settings/process-types/:id/actions/update",
+    "module": "settings",
+    "resource": "process-types",
+    "auth": "user",
+    "permission": "settings.process-types.update",
+    "status": "UYGULANDI",
+    "idempotency": true
   }
 ]

@@ -28,6 +28,17 @@ export const getQuoteDocument=id=>api('/sales/quotes/'+encodeURIComponent(id)+'/
 export const createQuote=(body,key)=>api('/sales/quotes',{method:'POST',body,idempotencyKey:key});
 // Durum ve düzenleme eylemleri: update, send, revise, accept, reject, cancel.
 export const quoteAction=(id,action,body,key)=>api('/sales/quotes/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Teklif kopyalama ve siparişe dönüştürme (Adım 09).
+export const copyQuote=(id,key)=>api('/sales/quotes/'+encodeURIComponent(id)+'/actions/copy',{method:'POST',body:{},idempotencyKey:key});
+export const convertQuote=(id,body,key)=>api('/sales/quotes/'+encodeURIComponent(id)+'/actions/convert-to-order',{method:'POST',body,idempotencyKey:key});
+// Sipariş (Adım 09).
+export const listOrders=filters=>api('/sales/orders'+queryString(filters));
+export const getOrder=id=>api('/sales/orders/'+encodeURIComponent(id));
+export const listOrderProcessTypes=()=>api('/sales/orders/process-types');
+// Sipariş eylemleri: update, confirm, cancel.
+export const orderAction=(id,action,body,key)=>api('/sales/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Onaylı sipariş kalemi eylemleri: update (kafile/malzeme/dış proses), change-due, cancel.
+export const orderLineAction=(id,lineId,action,body,key)=>api('/sales/orders/'+encodeURIComponent(id)+'/lines/'+encodeURIComponent(lineId)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 export const updateRequirement=(id,body,key)=>api('/sales/customer-requirements/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey:key});
 
 /*

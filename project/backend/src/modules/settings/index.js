@@ -16,10 +16,15 @@ import { createCompanyProfileRepository } from './company-profile.repository.js'
 import { createCompanyProfileService,createCompanyProfileReader } from './company-profile.service.js';
 // Diğer modüller (sales) için çağıranın transaction'ında firma profili okuyucusu.
 export const buildCompanyProfileReader=db=>createCompanyProfileReader(createCompanyProfileRepository(db));
+// Dış proses türleri (Adım 09); sales sipariş kalemleri için okuyucu.
+import { createProcessTypesRepository } from './process-types.repository.js';
+import { createProcessTypesService,createProcessTypeReader } from './process-types.service.js';
+export const buildProcessTypeReader=db=>createProcessTypeReader(createProcessTypesRepository(db));
 export function buildSettingsRouter({db,guard,authenticate,requirePermission,registry}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir; abone kaydı testlerde değiştirilebilir.
  const companyProfile=createCompanyProfileService(createCompanyProfileRepository(db),db);
- return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{}),companyProfile),{guard,authenticate,requirePermission});
+ const processTypes=createProcessTypesService(createProcessTypesRepository(db));
+ return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{}),companyProfile,processTypes),{guard,authenticate,requirePermission});
 // buildSettingsRouter sonu.
 }
 

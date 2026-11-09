@@ -1,2 +1,22 @@
-/** PLANLANDI: Parça revizyon rota iş emri; Yetkili HTTP çağrıları. Backend kontrolünün yerine geçmez. */
-export const status = "PLANLANDI";
+// Backend'e istek atan ortak yardımcı.
+import { api } from '../../lib/api.js';
+// Sorgu metni: boş alanlar gönderilmez.
+function queryString(values) {
+ const params=new URLSearchParams(Object.entries(values).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='').map(([key,value])=>[key,String(value).trim()]));
+ const text=params.toString(); return text?'?'+text:'';
+}
+// İş emirleri (sipariş iş emri numarasına göre gruplu): {items:[{order, has_urgent, nearest_due, work_orders}], total, limit, offset}.
+export const listWorkOrders=filters=>api('/production/work-orders'+queryString(filters));
+// Acil işareti.
+export const markWorkOrderUrgent=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/mark-urgent',{method:'POST',body,idempotencyKey:key});
+// Parça kartları.
+export const listParts=filters=>api('/production/parts'+queryString(filters));
+export const getPart=id=>api('/production/parts/'+encodeURIComponent(id));
+export const updatePart=(id,body,key)=>api('/production/parts/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey:key});
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / production özelliği — HTTP çağrıları (Adım 09: iş emri listesi, acil işareti, parça kartı).
+ * Komutlar Idempotency-Key ile gider; yetki kararı backend'dedir.
+ */

@@ -2,8 +2,9 @@
 
 Durum:
 - `customers`, `customer-requirements` **UYGULANDI** (Adım 07, 3 Kasım 2026).
-- `quotes` **UYGULANDI** (Adım 08, 5 Kasım 2026; K-031). Siparişe dönüşüm sonraki adımda.
-- `orders`, `shipments`, `returns` **PLANLANDI**; uçları 501 döner.
+- `quotes` **UYGULANDI** (Adım 08, 5 Kasım 2026; K-031). Kopyalama ve siparişe dönüşüm Adım 09'da.
+- `orders` **UYGULANDI** (Adım 09, 9 Kasım 2026): yalnız kabul edilmiş tekliften (`POST /quotes/:id/actions/convert-to-order`), müşteri PO ile; onayda parça kartı ve iş emirleri production işlemleriyle açılır. Ayrıntı: `docs/implementation/009-siparis.md`.
+- `shipments`, `returns` **PLANLANDI**; uçları 501 döner.
 
 Schema: `sales`.
 

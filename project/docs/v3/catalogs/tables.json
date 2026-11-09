@@ -2401,9 +2401,9 @@
     "schema": "production",
     "table": "parts",
     "model": "Parts",
-    "purpose": "Ürün/parça kartı",
+    "purpose": "Parça kartı; ilk sipariş onayında otomatik açılır (K-032)",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -2416,48 +2416,58 @@
     ],
     "fields": [
       {
-        "name": "code",
+        "name": "part_no",
         "type": "text",
         "nullable": false
       },
       {
         "name": "name",
         "type": "text",
-        "nullable": false
+        "nullable": true
       },
       {
-        "name": "customer_part_no",
+        "name": "material_grade",
         "type": "text",
         "nullable": true
+      },
+      {
+        "name": "material_size",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "active",
+        "type": "bool",
+        "nullable": false
       }
     ],
     "relations": [
       {
         "field": "customer_id",
         "target": "sales.customers",
-        "nullable": true,
+        "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE (customer_id, part_no)",
+      "Silme yok; pasife alma"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-032; Adım 09",
     "modelPath": "backend/src/models/production-parts.model.js",
     "ownerModules": [
       "production"
-    ]
+    ],
+    "migration": "20261109000100-orders.js"
   },
   {
     "schema": "production",
     "table": "part_revisions",
     "model": "PartRevisions",
-    "purpose": "Yayınlanabilir parça revizyonu",
+    "purpose": "Parça revizyonu (resim revizyonu; dosya Q08 sonrası)",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -2472,16 +2482,6 @@
       {
         "name": "revision",
         "type": "text",
-        "nullable": false
-      },
-      {
-        "name": "status",
-        "type": "text",
-        "nullable": false
-      },
-      {
-        "name": "released_at",
-        "type": "time",
         "nullable": true
       }
     ],
@@ -2492,32 +2492,18 @@
         "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
-      },
-      {
-        "field": "drawing_version_id",
-        "target": "core.file_versions",
-        "nullable": true,
-        "onDelete": "RESTRICT",
-        "cardinality": "many-to-one"
-      },
-      {
-        "field": "released_by",
-        "target": "system.users",
-        "nullable": true,
-        "onDelete": "RESTRICT",
-        "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE (part_id, COALESCE(revision, ''))",
+      "drawing_version_id, status, released_* dosya/rota adımında"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-032; Adım 09",
     "modelPath": "backend/src/models/production-part-revisions.model.js",
     "ownerModules": [
       "production"
-    ]
+    ],
+    "migration": "20261109000100-orders.js"
   },
   {
     "schema": "production",
@@ -2762,9 +2748,9 @@
     "schema": "production",
     "table": "work_orders",
     "model": "WorkOrders",
-    "purpose": "Sipariş kalemi veya stok üretim emri",
+    "purpose": "Sipariş kalemi iş emri (IE-YYYY-NNNN-NNN); bu adımda yalnız açılış",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -2787,11 +2773,6 @@
         "nullable": false
       },
       {
-        "name": "due_date",
-        "type": "date",
-        "nullable": false
-      },
-      {
         "name": "status",
         "type": "text",
         "nullable": false
@@ -2802,23 +2783,38 @@
         "nullable": false
       },
       {
-        "name": "priority",
-        "type": "int",
-        "nullable": false
+        "name": "urgent_note",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "cancelled_at",
+        "type": "time",
+        "nullable": true
+      },
+      {
+        "name": "cancelled_by",
+        "type": "bigint",
+        "nullable": true
+      },
+      {
+        "name": "cancel_reason",
+        "type": "text",
+        "nullable": true
       }
     ],
     "relations": [
       {
-        "field": "order_line_id",
-        "target": "sales.order_lines",
-        "nullable": true,
+        "field": "order_id",
+        "target": "sales.orders",
+        "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       },
       {
-        "field": "parent_id",
-        "target": "production.work_orders",
-        "nullable": true,
+        "field": "order_line_id",
+        "target": "sales.order_lines",
+        "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       },
@@ -2831,15 +2827,17 @@
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE number",
+      "Kalem başına tek açık iş emri (WHERE status <> 'cancelled')",
+      "Termin ve kafile no sipariş kaleminden okunur",
+      "released ve sonrası, priority, split rota adımında"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-033, K-037; Adım 09",
     "modelPath": "backend/src/models/production-work-orders.model.js",
     "ownerModules": [
       "production"
-    ]
+    ],
+    "migration": "20261109000100-orders.js"
   },
   {
     "schema": "production",
@@ -7743,9 +7741,9 @@
     "schema": "sales",
     "table": "orders",
     "model": "Orders",
-    "purpose": "Müşteri siparişi başlığı",
+    "purpose": "Müşteri siparişi; müşteri sipariş no (PO) ile tanınır, onayda iş emri numarası alır",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -7758,14 +7756,9 @@
     ],
     "fields": [
       {
-        "name": "number",
-        "type": "text",
-        "nullable": false
-      },
-      {
         "name": "customer_po",
         "type": "text",
-        "nullable": true
+        "nullable": false
       },
       {
         "name": "order_date",
@@ -7778,9 +7771,64 @@
         "nullable": false
       },
       {
+        "name": "vat_rate",
+        "type": "decimal",
+        "nullable": false
+      },
+      {
+        "name": "delivery_place",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "freight_by",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "payment_terms",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true
+      },
+      {
         "name": "status",
         "type": "text",
         "nullable": false
+      },
+      {
+        "name": "work_order_number",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "confirmed_at",
+        "type": "time",
+        "nullable": true
+      },
+      {
+        "name": "confirmed_by",
+        "type": "bigint",
+        "nullable": true
+      },
+      {
+        "name": "cancelled_at",
+        "type": "time",
+        "nullable": true
+      },
+      {
+        "name": "cancelled_by",
+        "type": "bigint",
+        "nullable": true
+      },
+      {
+        "name": "cancel_reason",
+        "type": "text",
+        "nullable": true
       }
     ],
     "relations": [
@@ -7794,29 +7842,30 @@
       {
         "field": "quote_id",
         "target": "sales.quotes",
-        "nullable": true,
+        "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE (customer_id, lower(customer_po)) WHERE status <> 'cancelled'",
+      "UNIQUE work_order_number (IE-YYYY-NNNN)",
+      "Teklifsiz sipariş yok (quote_id zorunlu)"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-031, K-033; Adım 09",
     "modelPath": "backend/src/models/sales-orders.model.js",
     "ownerModules": [
       "sales"
-    ]
+    ],
+    "migration": "20261109000100-orders.js"
   },
   {
     "schema": "sales",
     "table": "order_lines",
     "model": "OrderLines",
-    "purpose": "Termin ve revizyonu bağımsız sipariş kalemi",
+    "purpose": "Sipariş kalemi: teklif kaleminden gelir; termin, kafile no, malzeme",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -7829,34 +7878,79 @@
     ],
     "fields": [
       {
+        "name": "line_no",
+        "type": "int",
+        "nullable": false
+      },
+      {
+        "name": "part_no",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "drawing_revision",
+        "type": "text",
+        "nullable": true
+      },
+      {
         "name": "quantity",
         "type": "decimal",
         "nullable": false
       },
       {
         "name": "unit_price",
-        "type": "money",
+        "type": "decimal",
         "nullable": false
       },
       {
         "name": "original_due_date",
         "type": "date",
-        "nullable": false
+        "nullable": true
       },
       {
         "name": "due_date",
         "type": "date",
-        "nullable": false
+        "nullable": true
       },
       {
-        "name": "delivered_qty",
-        "type": "decimal",
-        "nullable": false
+        "name": "lot_no",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "material_grade",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "material_size",
+        "type": "text",
+        "nullable": true
       },
       {
         "name": "status",
         "type": "text",
         "nullable": false
+      },
+      {
+        "name": "cancelled_at",
+        "type": "time",
+        "nullable": true
+      },
+      {
+        "name": "cancelled_by",
+        "type": "bigint",
+        "nullable": true
+      },
+      {
+        "name": "cancel_reason",
+        "type": "text",
+        "nullable": true
       }
     ],
     "relations": [
@@ -7868,30 +7962,100 @@
         "cardinality": "many-to-one"
       },
       {
-        "field": "part_revision_id",
-        "target": "production.part_revisions",
+        "field": "quote_line_id",
+        "target": "sales.quote_lines",
         "nullable": false,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       },
       {
-        "field": "quote_line_id",
-        "target": "sales.quote_lines",
+        "field": "part_id",
+        "target": "production.parts",
+        "nullable": true,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      },
+      {
+        "field": "part_revision_id",
+        "target": "production.part_revisions",
         "nullable": true,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE (order_id, line_no) DEFERRABLE",
+      "quantity > 0",
+      "part_id ve part_revision_id onayda birlikte dolar",
+      "delivered_qty sevkiyat adımında"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-032, K-033; Adım 09",
     "modelPath": "backend/src/models/sales-order-lines.model.js",
     "ownerModules": [
       "sales"
-    ]
+    ],
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "schema": "sales",
+    "table": "order_line_processes",
+    "model": "OrderLineProcesses",
+    "purpose": "Sipariş kaleminin işlem öncesi/sonrası dış prosesleri",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": false,
+    "primaryKey": "id BIGINT identity",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "fields": [
+      {
+        "name": "sort_order",
+        "type": "int",
+        "nullable": false
+      },
+      {
+        "name": "stage",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true
+      }
+    ],
+    "relations": [
+      {
+        "field": "order_line_id",
+        "target": "sales.order_lines",
+        "nullable": false,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      },
+      {
+        "field": "process_type_id",
+        "target": "external.process_types",
+        "nullable": false,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      }
+    ],
+    "constraints": [
+      "stage: pre | post",
+      "Firma (tedarikçi) seçimi dış proses adımında"
+    ],
+    "source": "İş akışı belgesi v1.2 adım 02; Adım 09",
+    "modelPath": "backend/src/models/sales-order-line-processes.model.js",
+    "ownerModules": [
+      "sales"
+    ],
+    "migration": "20261109000100-orders.js"
   },
   {
     "schema": "sales",
@@ -8889,9 +9053,9 @@
     "schema": "external",
     "table": "process_types",
     "model": "ProcessTypes",
-    "purpose": "Fason proses şartı",
+    "purpose": "Dış proses türü (ısıl işlem, kaplama…); başlangıç listesi migration ile gelir",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -8904,37 +9068,32 @@
     ],
     "fields": [
       {
-        "name": "code",
-        "type": "text",
-        "nullable": false
-      },
-      {
         "name": "name",
         "type": "text",
         "nullable": false
       },
       {
-        "name": "phase",
+        "name": "default_stage",
         "type": "text",
         "nullable": false
       },
       {
-        "name": "requires_certificate",
+        "name": "active",
         "type": "bool",
         "nullable": false
       }
     ],
     "relations": [],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE lower(name)",
+      "default_stage: pre | post"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "İş akışı belgesi v1.2 Bölüm 3; Adım 09",
     "modelPath": "backend/src/models/external-process-types.model.js",
     "ownerModules": [
-      "external"
-    ]
+      "settings"
+    ],
+    "migration": "20261109000100-orders.js"
   },
   {
     "schema": "external",

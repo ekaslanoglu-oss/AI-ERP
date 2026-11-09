@@ -8,6 +8,9 @@ export const SALES_PERMISSIONS=Object.freeze({
  quotesRead:'sales.quotes.read',quotesCreate:'sales.quotes.create',quotesUpdate:'sales.quotes.update',quotesRevise:'sales.quotes.revise',
  quotesSend:'sales.quotes.send',quotesAccept:'sales.quotes.accept',quotesReject:'sales.quotes.reject',quotesCancel:'sales.quotes.cancel',
  quotesCosting:'sales.quotes.costing',
+ // Sipariş (Adım 09; migration 20261109000100). Kalem iptali sales.orders.cancel, onaylı kalem bilgisi sales.orders.update ister.
+ ordersRead:'sales.orders.read',ordersCreate:'sales.orders.create',ordersUpdate:'sales.orders.update',ordersConfirm:'sales.orders.confirm',
+ ordersCancel:'sales.orders.cancel',ordersChangeDue:'sales.orders.change-due',
 // İzin kodları sonu.
 });
 

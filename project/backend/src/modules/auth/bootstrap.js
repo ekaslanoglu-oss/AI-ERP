@@ -50,6 +50,19 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['sales.quotes.costing','Teklif maliyet satırlarını ve kâr oranını görme ve düzenleme'],
  ['settings.company-profile.read','Firma bilgilerini ve banka hesaplarını görüntüleme'],
  ['settings.company-profile.update','Firma bilgilerini ve banka hesaplarını güncelleme'],
+ // Sipariş, parça kartı, iş emri, dış proses türü (migration 20261109000100 ile aynı kod ve açıklamalar).
+ ['sales.orders.read','Siparişleri görüntüleme'],
+ ['sales.orders.create','Kabul edilmiş tekliften sipariş oluşturma'],
+ ['sales.orders.update','Sipariş taslağını ve kalem bilgilerini (kafile, malzeme, dış proses) düzenleme'],
+ ['sales.orders.confirm','Siparişi onaylama (parça kartı ve iş emirleri açılır)'],
+ ['sales.orders.cancel','Siparişi veya sipariş kalemini iptal etme'],
+ ['sales.orders.change-due','Sipariş kalemi terminini değiştirme'],
+ ['production.parts.read','Parça kartlarını görüntüleme'],
+ ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
+ ['production.work-orders.read','İş emirlerini görüntüleme'],
+ ['production.work-orders.mark-urgent','İş emrini acil olarak işaretleme'],
+ ['settings.process-types.read','Dış proses türlerini görüntüleme'],
+ ['settings.process-types.update','Dış proses türü ekleme ve düzenleme'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

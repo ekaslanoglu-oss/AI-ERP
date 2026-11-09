@@ -9,9 +9,12 @@ import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from 
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
 import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
 // Olay teslimleri (teslim hataları) ekranı ve sekme görünürlüğü.
-import { FailedDeliveriesPage,CompanyProfilePage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile } from './features/settings/index.js';
+import { FailedDeliveriesPage,CompanyProfilePage,ProcessTypesPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
+ canReadProcessTypes,canUpdateProcessTypes } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
-import { CustomersPage,QuotesPage,canReadCustomers,canReadQuotes } from './features/sales/index.js';
+import { CustomersPage,QuotesPage,OrdersPage,canReadCustomers,canReadQuotes,canReadOrders } from './features/sales/index.js';
+// İş emirleri ve parça kartı ekranları (Adım 09).
+import { WorkOrdersPage,PartsPage,canReadWorkOrders,canReadParts } from './features/production/index.js';
 // Kendi parolasını değiştirme formu.
 import { ChangePasswordForm } from './features/auth/index.js';
 
@@ -135,14 +138,17 @@ function Workspace({user,onLogout,onRefresh}) {
  const [catalog,setCatalog]=useState(null);
  // Seçilen sekme: hesap, kullanıcılar, roller, denetim kayıtları veya hassas okuma kayıtları.
  const [selectedView,setView]=useState('account');
+ // Teklif ekranından açılan sipariş (sekmeler arası geçiş; router yok).
+ const [orderFocus,setOrderFocus]=useState(null);
  // Kullanıcının görebileceği sekmeler (yalnız arayüz; asıl denetim sunucuda).
- const tabs=[['account','Hesap & erişim'],...(canReadQuotes(user)?[['quotes','Teklifler']]:[]),...(canReadCustomers(user)?[['customers','Müşteriler']]:[]),...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
+ const tabs=[['account','Hesap & erişim'],...(canReadQuotes(user)?[['quotes','Teklifler']]:[]),...(canReadOrders(user)?[['orders','Siparişler']]:[]),
+  ...(canReadWorkOrders(user)?[['work-orders','İş emirleri']]:[]),...(canReadParts(user)?[['parts','Parçalar']]:[]),...(canReadCustomers(user)?[['customers','Müşteriler']]:[]),...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
   // Denetim sekmeleri.
   ...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[]),
   // Olay teslimleri sekmesi.
   ...(canReadFailedDeliveries(user)?[['deliveries','Teslim hataları']]:[]),
   // Firma bilgileri (teklif çıktısındaki yüklenici bilgileri).
-  ...(canReadCompanyProfile(user)?[['company','Firma bilgileri']]:[])];
+  ...(canReadCompanyProfile(user)?[['company','Firma bilgileri']]:[]),...(canReadProcessTypes(user)?[['process-types','Dış proses türleri']]:[])];
  // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen sekme yerine hesap sekmesi açılır.
  const view=tabs.some(([key])=>key===selectedView)?selectedView:'account';
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
@@ -187,7 +193,7 @@ function Workspace({user,onLogout,onRefresh}) {
   <main className="mx-auto max-w-6xl px-6 py-12 sm:px-10">
    {/* Sekme çubuğu (birden çok sekme varsa). */}
    {tabs.length>1&&<nav aria-label="Çalışma alanı bölümleri" className="mb-10 flex flex-wrap gap-2">{tabs.map(([key,label])=>
-    <button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>setView(key)}
+    <button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>{setView(key);setOrderFocus(null);}}
      className={'rounded-full px-4 py-2 text-sm font-medium '+(view===key?'bg-slate-950 text-white':'border border-stone-300 text-slate-700 hover:bg-white')}>{label}</button>)}</nav>}
    {/* Denetim kayıtları sekmesi. */}
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
@@ -197,7 +203,12 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Müşteriler sekmesi. */}
    {view==='customers'&&<CustomersPage user={user} onSessionExpired={expired}/>}
    {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}
-   {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired}/>}
+   {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired} onOpenOrder={id=>{setOrderFocus(id);setView('orders');}}/>}
+   {/* Sipariş, iş emri, parça ve dış proses türü sekmeleri (Adım 09). */}
+   {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
+   {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
+   {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
+   {view==='process-types'&&<ProcessTypesPage canUpdate={canUpdateProcessTypes(user)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
    {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}
@@ -261,7 +272,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Hesap sekmesi sonu. */}
    </>}
    {/* Sürüm kapsamı bilgisi. */}
-   <p className="mt-8 text-sm leading-6 text-slate-500">Bu sürümde hesap, erişim, kullanıcı/rol yönetimi ve denetim kaydı altyapısı açıktır. Sipariş, üretim, stok ve sevkiyat ekranları henüz kullanıma açılmadı.</p>
+   <p className="mt-8 text-sm leading-6 text-slate-500">Bu sürümde hesap, erişim, kullanıcı/rol yönetimi, denetim kaydı, müşteri, teklif, sipariş, iş emri açılışı ve parça kartı açıktır. Rota, üretim takibi, stok, kalite ve sevkiyat ekranları henüz kullanıma açılmadı.</p>
   {/* Ana içerik sonu. */}
   </main>
  {/* Sayfa sonu. */}

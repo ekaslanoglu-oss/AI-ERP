@@ -5,12 +5,16 @@ export const SALES_PERMISSIONS=Object.freeze({
  // Teklif (Adım 08). costing: maliyet satırları ve kâr oranı.
  quotesRead:'sales.quotes.read',quotesCreate:'sales.quotes.create',quotesUpdate:'sales.quotes.update',quotesRevise:'sales.quotes.revise',quotesSend:'sales.quotes.send',
  quotesAccept:'sales.quotes.accept',quotesReject:'sales.quotes.reject',quotesCancel:'sales.quotes.cancel',quotesCosting:'sales.quotes.costing',
+ // Sipariş (Adım 09).
+ ordersRead:'sales.orders.read',ordersCreate:'sales.orders.create',ordersUpdate:'sales.orders.update',ordersConfirm:'sales.orders.confirm',
+ ordersCancel:'sales.orders.cancel',ordersChangeDue:'sales.orders.change-due',
 });
 // İzin var mı? (yalnız arayüz; asıl denetim backend'de)
 export const can=(user,code)=>user.permissions.includes(code);
 // "Müşteriler" sekmesi görünür mü?
 export const canReadCustomers=user=>can(user,SALES_PERMISSIONS.customersRead);
 export const canReadQuotes=user=>can(user,SALES_PERMISSIONS.quotesRead);
+export const canReadOrders=user=>can(user,SALES_PERMISSIONS.ordersRead);
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

@@ -34,8 +34,8 @@ test('Liveness does not claim database readiness; existing URLs remain', async t
   // Hazırlık kontrolü 503 dönmeli.
   assert.equal((await fetch(base + '/api/v1/health/ready')).status, 503);
   // Uygulanmamış ERP modülü adresi 501 dönmeli (sahte başarı yok). users/settings/accounting/sales router'ları kurulu olduğu için
-  // henüz router'ı olmayan bir modül denenir.
-  assert.equal((await fetch(base + '/api/v1/production/parts')).status, 501);
+  // henüz router'ı olmayan bir modül (stock) denenir.
+  assert.equal((await fetch(base + '/api/v1/stock/items')).status, 501);
 // Test sonu.
 });
 // Test: hazır olmak için hem bağlantı hem migration gerekir.
