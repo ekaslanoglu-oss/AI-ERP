@@ -350,14 +350,14 @@
   {
     "code": "production.work-orders.update",
     "module": "production",
-    "description": "Parça revizyon rota iş emri / work-orders / update",
-    "status": "ONERI"
+    "description": "İş emri kapak bilgilerini, imalat yöntemini, işlem sırasını ve operasyon föylerini düzenleme",
+    "status": "UYGULANDI"
   },
   {
     "code": "production.work-orders.release",
     "module": "production",
-    "description": "Parça revizyon rota iş emri / work-orders / release",
-    "status": "ONERI"
+    "description": "İş emrini üretime açma",
+    "status": "UYGULANDI"
   },
   {
     "code": "production.work-orders.hold",
@@ -2301,6 +2301,42 @@
     "code": "settings.process-types.update",
     "module": "settings",
     "description": "Dış proses türü ekleme ve düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.machines.read",
+    "module": "settings",
+    "description": "Tezgâh gruplarını ve makine/ekipman listesini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.machines.update",
+    "module": "settings",
+    "description": "Tezgâh grubu ve makine/ekipman ekleme ve düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.operation-types.read",
+    "module": "settings",
+    "description": "İşlem türlerini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.operation-types.update",
+    "module": "settings",
+    "description": "İşlem türü ekleme ve düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "users.staff.read",
+    "module": "users",
+    "description": "Personel ve görev listesini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "users.staff.update",
+    "module": "users",
+    "description": "Personel ve görev ekleme ve düzenleme",
     "status": "UYGULANDI"
   }
 ]

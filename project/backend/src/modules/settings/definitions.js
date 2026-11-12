@@ -1,0 +1,41 @@
+// İstemciye gösterilebilir hata.
+import { HttpError } from '../../core/http-error.js';
+// Ortak tanım listesi servisi ve alan ayrıştırıcıları.
+import { createDefinitionService,activeReference,text,optional,choice,flag,reference,pattern } from '../../core/definitions.js';
+// Tezgâh grupları (system.machine_groups).
+export const buildMachineGroups=db=>createDefinitionService(db,{name:'settings.machine-groups',action:'settings.machine-group',table:'system.machine_groups',
+ entityType:'system.machine_groups',from:'system.machine_groups t',order:'t.active DESC,t.code',
+ select:`t.id::text AS id,t.code,t.name,t.active,t.version`,
+ fields:{code:pattern(/^[A-Z0-9][A-Z0-9-]{0,19}$/,'INVALID_CODE',{upper:true}),name:text(100,'INVALID_NAME')},
+ conflicts:{machine_groups_code_unique:'DUPLICATE_CODE'}});
+// Makine ve ekipman (system.machines). Grup yalnız tezgâhta (kind = machine) ve etkin olmalı.
+export const buildMachines=db=>createDefinitionService(db,{name:'settings.machines',action:'settings.machine',table:'system.machines',entityType:'system.machines',
+ from:'system.machines t LEFT JOIN system.machine_groups g ON g.id=t.machine_group_id',order:'t.active DESC,t.kind,t.code',
+ select:`t.id::text AS id,t.code,t.name,t.kind,t.machine_group_id::text AS machine_group_id,g.name AS machine_group_name,t.active,t.version`,
+ fields:{code:pattern(/^[A-Z0-9][A-Z0-9/._-]{0,29}$/,'INVALID_CODE',{upper:true}),name:optional(100,'INVALID_NAME'),
+  kind:choice(['machine','measuring','other'],'INVALID_KIND'),machine_group_id:reference('INVALID_MACHINE_GROUP')},
+ conflicts:{machines_code_unique:'DUPLICATE_CODE'},
+ check:async(transaction,values,current)=>{
+  if(values.machine_group_id && values.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE_GROUP');
+  await activeReference(transaction,'system.machine_groups',values.machine_group_id,'INVALID_MACHINE_GROUP',{allowInactiveId:current?.machine_group_id});
+ }});
+// İşlem türleri (production.operation_types). Sistem türlerinin kodu değişmez (şablonlar kodla bulur).
+export const buildOperationTypes=db=>createDefinitionService(db,{name:'settings.operation-types',action:'settings.operation-type',table:'production.operation_types',
+ entityType:'production.operation_types',from:'production.operation_types t',
+ order:`t.active DESC,array_position(ARRAY['lifecycle','machining','manual','inspection'],t.category),lower(t.name)`,
+ select:`t.id::text AS id,t.code,t.name,t.category,t.requires_machine_group,t.active,t.version`,
+ fields:{name:text(100,'INVALID_NAME'),category:choice(['lifecycle','machining','manual','inspection'],'INVALID_CATEGORY'),
+  requires_machine_group:flag('INVALID_REQUIRES_MACHINE_GROUP')},
+ conflicts:{operation_types_name_unique:'DUPLICATE_NAME'},
+ check:async(_transaction,values,current)=>{
+  // Sistem türünün kategorisi değişmez (ör. "Son kontrol" kontrol türü kalır).
+  if(current?.code && current.category!==values.category) throw new HttpError(422,'READ_ONLY_FIELD');
+ }});
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: settings modülü / tanım listeleri (Adım 10): tezgâh grupları, makine ve ekipman, işlem türleri. Ortak kalıp
+ * core/definitions.js: liste, ekle, güncelle (pasife alma dahil), audit; silme yok. Kodlar büyük harfe çevrilir ve tekildir.
+ * Sistem işlem türlerinin (code dolu) kodu ve kategorisi değişmez; ad değiştirilebilir, pasife alınabilir.
+ */

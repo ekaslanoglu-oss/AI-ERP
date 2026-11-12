@@ -60,7 +60,7 @@ export function createProductionService(repository) {
    return runCommand(repository.transaction,context,{name:'production.work-orders.mark-urgent',parts:{id:targetId,body:input}},async transaction=>{
     const current=found(await repository.getWorkOrder(targetId,transaction,{lock:true}));
     if(current.version!==input.version) throw new HttpError(409,'VERSION_CONFLICT');
-    if(current.status!=='planned') throw new HttpError(409,'WORK_ORDER_NOT_OPEN');
+    if(!['planned','released'].includes(current.status)) throw new HttpError(409,'WORK_ORDER_NOT_OPEN');
     if(current.is_urgent!==input.urgent || (current.urgent_note??null)!==input.note) {
      if(!await repository.setUrgent(targetId,input.version,input,context.actor.id,transaction)) throw new HttpError(409,'VERSION_CONFLICT');
      await audit(transaction,context,{action:input.urgent?'production.work-order.urgent-marked':'production.work-order.urgent-cleared',entityType:'production.work_orders',
@@ -116,10 +116,10 @@ export function createProductionOperations(repository) {
     after:{number,order_id:orderId,order_line_id:orderLineId,part_revision_id:partRevisionId,quantity,status:'planned'}});
    return {id,number};
   },
-  // Kalemlerin açık iş emirlerini iptal eder. Bu adımda yalnız 'planned' vardır; ileride üretime açılmış iş emri 409 verir.
+  // Kalemlerin açık iş emirlerini iptal eder. Üretime açılmış iş emri de, hiçbir adımı başlamadıysa iptal edilir (Adım 11'de başlayan adım 409 verecek).
   async cancelWorkOrders(transaction,{orderLineIds,reason},meta) {
    const open=await repository.lockOpenWorkOrders(orderLineIds,transaction);
-   if(open.some(row=>row.status!=='planned')) throw new HttpError(409,'WORK_ORDER_STARTED');
+   if(open.some(row=>!['planned','released'].includes(row.status))) throw new HttpError(409,'WORK_ORDER_STARTED');
    await repository.cancelWorkOrders(open.map(row=>row.id),reason,meta.actorId,transaction);
    for(const row of open) await audit(transaction,{...meta,reason},{action:'production.work-order.cancelled',entityType:'production.work_orders',entityId:row.id,
     before:{status:row.status},after:{status:'cancelled',number:row.number}});

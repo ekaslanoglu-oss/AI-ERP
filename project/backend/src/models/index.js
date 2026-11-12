@@ -44,6 +44,14 @@ import { defineModel as defineOrder } from './sales-orders.model.js';
 import { defineModel as defineOrderLine } from './sales-order-lines.model.js';
 import { defineModel as defineOrderLineProcess } from './sales-order-line-processes.model.js';
 import { defineModel as defineWorkOrder } from './production-work-orders.model.js';
+// İş emri hazırlığı ve tanımlar (Adım 10): tezgâh grubu, makine, işlem türü, görev, personel, işlem sırası, operasyon föyü.
+import { defineModel as defineMachineGroup } from './system-machine-groups.model.js';
+import { defineModel as defineMachine } from './system-machines.model.js';
+import { defineModel as defineOperationType } from './production-operation-types.model.js';
+import { defineModel as defineJobTitle } from './system-job-titles.model.js';
+import { defineModel as defineStaff } from './system-staff.model.js';
+import { defineModel as defineWorkOrderOperation } from './production-work-order-operations.model.js';
+import { defineModel as defineWorkOrderOperationSheet } from './production-work-order-operation-sheets.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -98,6 +106,14 @@ export function initModels(sequelize) {
     OrderLine: defineOrderLine(sequelize),
     OrderLineProcess: defineOrderLineProcess(sequelize),
     WorkOrder: defineWorkOrder(sequelize),
+    // system.machine_groups/machines/job_titles/staff, production.operation_types/work_order_operations/work_order_operation_sheets (migration 20261112000100).
+    MachineGroup: defineMachineGroup(sequelize),
+    Machine: defineMachine(sequelize),
+    OperationType: defineOperationType(sequelize),
+    JobTitle: defineJobTitle(sequelize),
+    Staff: defineStaff(sequelize),
+    WorkOrderOperation: defineWorkOrderOperation(sequelize),
+    WorkOrderOperationSheet: defineWorkOrderOperationSheet(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.
@@ -114,7 +130,7 @@ export function initModels(sequelize) {
  * Mimari kural: "src/models merkezi". Uygulamanın kullandığı tüm modeller yalnız buradan kaydedilir ve tek bir
  * dondurulmuş nesne olarak döner; modüller modelleri bu nesne üzerinden alır.
  * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli, tekrar istek koruması modeli, 3 outbox modeli, numara sayacı (core şeması), 3 cari modeli (accounting), 2 müşteri modeli
- * (sales), teklif modelleri (Adım 08) ve sipariş/parça/iş emri modelleri (Adım 09) uygulanmıştır; diğer tablolar *.model.js dosyalarında
+ * (sales), teklif modelleri (Adım 08) ve sipariş/parça/iş emri modelleri (Adım 09), tanımlar/personel/işlem sırası modelleri (Adım 10) uygulanmıştır; diğer tablolar *.model.js dosyalarında
  * TASARIM_ADAYI olarak durur ve buraya eklenmez. Yeni bir model, migration'ı yazıldığında buraya ve associations.js'e eklenir.
  * initModels DB bağlantısı açmaz, tablo oluşturmaz; yalnız tanımları bağlantıya kaydeder.
  */

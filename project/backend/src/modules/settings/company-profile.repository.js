@@ -4,7 +4,10 @@ import { QueryTypes } from 'sequelize';
 import { requireTransaction } from '../../core/transaction.js';
 // Profil alanları (sıra sabit; audit karşılaştırması da bunu kullanır).
 export const PROFILE_FIELDS=Object.freeze(['legal_name','short_name','address','tax_office','tax_id','email','phone','form_code','form_published_on',
- 'form_revision','default_quote_notes']);
+ 'form_revision','default_quote_notes','wo_form_code','wo_form_published_on','wo_form_revision','default_production_manager_id','default_quality_manager_id',
+ 'default_planning_engineer_id']);
+// Okuma sütunu: tarihler metin (YYYY-MM-DD), kimlikler metin.
+const READ_COLUMN=field=>field.endsWith('_published_on')?`to_char(${field},'YYYY-MM-DD') AS ${field}`:field.endsWith('_id')?`${field}::text AS ${field}`:field;
 // Banka hesabı alanları.
 const BANK_FIELDS=['currency','bank_name','branch','iban'];
 // Firma profili veri erişimi. Bütün yazmalar çağıranın transaction'ında.
@@ -14,7 +17,7 @@ export function createCompanyProfileRepository(db) {
  return {
   // Profil (yoksa null) ve banka hesapları; lock ile profil satırı kilitlenir.
   async getProfile(transaction,{lock=false}={}) {
-   const [profile]=await query(`SELECT id,${PROFILE_FIELDS.join(',').replace('form_published_on','to_char(form_published_on,\'YYYY-MM-DD\') AS form_published_on')},
+   const [profile]=await query(`SELECT id,${PROFILE_FIELDS.map(READ_COLUMN).join(',')},
     version,created_at,updated_at FROM core.company_profile WHERE id=1 ${lock?'FOR UPDATE':''}`,{},transaction);
    const bankAccounts=await query(`SELECT id::text AS id,${BANK_FIELDS.join(',')},version FROM core.company_bank_accounts ORDER BY array_position(ARRAY['TRY','USD','EUR'],currency)`,{},transaction);
    return {profile:profile??null,bankAccounts};

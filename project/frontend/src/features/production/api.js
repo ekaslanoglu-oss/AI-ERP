@@ -9,6 +9,13 @@ function queryString(values) {
 export const listWorkOrders=filters=>api('/production/work-orders'+queryString(filters));
 // Acil işareti.
 export const markWorkOrderUrgent=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/mark-urgent',{method:'POST',body,idempotencyKey:key});
+// İş emri planı (Adım 10): seçenekler, plan, şablon, FRM-10 verisi, kaydetme ve üretime açma.
+export const getPlanOptions=()=>api('/production/work-orders/plan-options');
+export const getWorkOrderPlan=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/plan');
+export const getPlanTemplate=(id,query)=>api('/production/work-orders/'+encodeURIComponent(id)+'/plan-template'+queryString(query));
+export const getWorkOrderDocument=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/document');
+export const updateWorkOrderPlan=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/update-plan',{method:'POST',body,idempotencyKey:key});
+export const releaseWorkOrder=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/release',{method:'POST',body,idempotencyKey:key});
 // Parça kartları.
 export const listParts=filters=>api('/production/parts'+queryString(filters));
 export const getPart=id=>api('/production/parts/'+encodeURIComponent(id));

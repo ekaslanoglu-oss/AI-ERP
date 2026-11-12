@@ -10,8 +10,15 @@ function send(res,result) {
  res.status(result.status).json(result.body);
 }
 // Parça ve iş emri uçlarının controller fonksiyonları.
-export function createProductionController(service) {
+export function createProductionController(service,plan) {
  return {
+  // İş emri planı (Adım 10).
+  planOptions:asyncHandler(async(_req,res)=>res.json(await plan.options())),
+  getPlan:asyncHandler(async(req,res)=>res.json(await plan.getPlan(req.params.id))),
+  planTemplate:asyncHandler(async(req,res)=>res.json(await plan.template(req.params.id,req.query))),
+  planDocument:asyncHandler(async(req,res)=>res.json(await plan.document(req.params.id))),
+  updatePlan:asyncHandler(async(req,res)=>send(res,await plan.updatePlan(context(req),req.params.id,req.body))),
+  release:asyncHandler(async(req,res)=>send(res,await plan.release(context(req),req.params.id,req.body))),
   listParts:asyncHandler(async(req,res)=>res.json(await service.listParts(req.query))),
   getPart:asyncHandler(async(req,res)=>res.json(await service.getPart(req.params.id))),
   updatePart:asyncHandler(async(req,res)=>send(res,await service.updatePart(context(req),req.params.id,req.body))),

@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: CNC veya manuel istasyon.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: system.machines Model.init eşdeğeri. Tabloyu yalnız migration 20261112000100-work-order-routing oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { idField, commonAttributes } from './identity-common.js';
+// Katalogdaki tasarımın kopyası (çalışma zamanında kullanılmaz).
 export const modelPlan = Object.freeze({
   "schema": "system",
   "table": "machines",
   "model": "Machines",
-  "purpose": "CNC veya manuel istasyon",
+  "purpose": "Makine ve ekipman (CNC, CMM, lazer, kumpas…); FRM-10 makine/ekipman no",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -29,7 +30,7 @@ export const modelPlan = Object.freeze({
     {
       "name": "name",
       "type": "text",
-      "nullable": false
+      "nullable": true
     },
     {
       "name": "kind",
@@ -37,46 +38,39 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
-      "name": "control_type",
-      "type": "text",
-      "nullable": true
-    },
-    {
       "name": "active",
       "type": "bool",
-      "nullable": false
-    },
-    {
-      "name": "metadata",
-      "type": "json",
       "nullable": false
     }
   ],
   "relations": [
     {
-      "field": "group_id",
+      "field": "machine_group_id",
       "target": "system.machine_groups",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "calendar_id",
-      "target": "system.work_calendars",
       "nullable": true,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE code",
+    "Grup yalnız kind = machine"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "FRM-10; Adım 10",
   "modelPath": "backend/src/models/system-machines.model.js",
   "ownerModules": [
-    "machines"
-  ]
+    "settings"
+  ],
+  "migration": "20261112000100-work-order-routing.js"
 });
-export function defineModel() { throw new PlannedFeatureError("system.machines Model.init henüz uygulanmadı"); }
+// Machine modelini bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.Machine) return sequelize.models.Machine;
+ return sequelize.define('Machine',{...commonAttributes(),
+  machine_group_id:{...idField('machine_group_id'),allowNull:true},
+  code:{type:DataTypes.TEXT,allowNull:false},
+  name:{type:DataTypes.TEXT,allowNull:true},
+  kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['machine','measuring','other']]}},
+  active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
+ },{sequelize,schema:'system',tableName:'machines',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

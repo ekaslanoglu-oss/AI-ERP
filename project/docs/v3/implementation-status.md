@@ -1,3 +1,14 @@
+# 12 Kasım 2026 — Adım 10
+
+İş emri hazırlığı uygulandı (K-039…K-043, FRM-10):
+- İş emrinde imalat yöntemi (hazır alım / imalat / fason), ilk ürün adımı, FRM-10 kapak bilgileri ve dört sorumlu (personel listesinden).
+- İşlem sırası: yapılış şekli (içeride / fason / dış proses), işlem türü, tezgâh grubu, makine/ekipman, doküman no, adet; talaşlı adımda operasyon föyü (kalıp, mengene, CAM programı, birim/ayar süresi dk, ham malzeme, alt operasyonlar).
+- Şablonlar (yönteme göre; siparişteki dış prosesler yerinde) ve önceki iş emrinden kopyalama; Üretime aç (yöntem, işlem sırası, tezgâh grubu, kafile no, malzeme hazır beyanı).
+- FRM-10 çıktısı: kapak, işlem sırası, operasyon föyleri, boş kumpas ölçüm formları (uygulama sütunları elle; Adım 11'de dijital).
+- Tanımlar sekmesi: personel, görevler, makine ve ekipman, tezgâh grupları, işlem türleri, dış proses türleri.
+
+Kapsam ve sınırlar: [Adım 10](../implementation/010-rota.md).
+
 # 9 Kasım 2026 — Adım 09
 
 Sipariş ve iş emri açılışı uygulandı (4. dilimin ikinci adımı; K-032, K-033):

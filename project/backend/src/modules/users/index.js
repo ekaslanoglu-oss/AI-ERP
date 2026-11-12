@@ -10,10 +10,15 @@ import { createUsersRouter } from './routes.js';
 export { USERS_PERMISSIONS, ADMIN_ROLE, PROTECTED_ADMIN_PERMISSIONS } from './policies.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// Personel ve görevler (Adım 10); diğer modüller için etkin personel okuyucusu.
+import { buildJobTitles,buildStaff,createStaffReader } from './staff.js';
+export { STAFF_PERMISSIONS } from './policies.js';
+export const buildStaffReader=db=>createStaffReader(buildStaff(db));
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → controller → router.
 export function buildUsersRouter({db,secret,guard,authenticate,requirePermission}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir.
- return createUsersRouter(createUsersController(createUsersService(createUsersRepository(db),{secret})),{guard,authenticate,requirePermission});
+ return createUsersRouter(createUsersController(createUsersService(createUsersRepository(db),{secret})),{guard,authenticate,requirePermission},
+  {staff:buildStaff(db),jobTitles:buildJobTitles(db)});
 // buildUsersRouter sonu.
 }
 

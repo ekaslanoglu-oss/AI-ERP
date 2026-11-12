@@ -3,9 +3,12 @@ import { Router } from 'express';
 // Ortak HTTP hata sınıfı.
 import { HttpError } from '../../core/http-error.js';
 // Endpoint izin kodları.
-import { USERS_PERMISSIONS as P } from './policies.js';
+import { USERS_PERMISSIONS as P,STAFF_PERMISSIONS as S } from './policies.js';
+// Tanım listesi bağlayıcı ve tekrar koruması başlığı.
+import { mountDefinition } from '../../core/definitions.js';
+import { IDEMPOTENCY_HEADER } from '../../core/idempotency/execute.js';
 // /api/v1/users altındaki route'ları kurar; CSRF, oturum ve izin ara katmanları dışarıdan (auth modülünden) gelir.
-export function createUsersRouter(controller,{guard,authenticate,requirePermission}) {
+export function createUsersRouter(controller,{guard,authenticate,requirePermission},staff=null) {
  // Yeni route grubu.
  const router=Router();
  // Kullanıcı ve yetki verisi tarayıcı veya proxy tarafından önbelleğe alınmaz.
@@ -32,6 +35,12 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
  // İzin kataloğu (salt okuma).
  router.get('/permissions',requirePermission(P.permissionsRead),controller.listPermissions);
  router.get('/permissions/:id',requirePermission(P.permissionsRead),controller.getPermission);
+ // Personel ve görevler (Adım 10).
+ if(staff) {
+  const options={requirePermission,idempotencyHeader:IDEMPOTENCY_HEADER};
+  mountDefinition(router,'/staff',staff.staff,{read:S.staffRead,update:S.staffUpdate},options);
+  mountDefinition(router,'/job-titles',staff.jobTitles,{read:S.staffRead,update:S.staffUpdate},options);
+ }
  // Operatör yetkinlikleri henüz uygulanmadı (MES ile gelecek): sahte başarı yok.
  router.use('/skills',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her yöntem ve adres 404 (ör. DELETE yok: kullanıcı/rol silinmez, pasife alınır).

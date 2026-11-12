@@ -63,6 +63,39 @@
         "update"
       ],
       "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "machine-groups",
+      "table": "system.machine_groups",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "machines",
+      "table": "system.machines",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "operation-types",
+      "table": "production.operation_types",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
     }
   ],
   "endpoints": [
@@ -230,6 +263,93 @@
       "resource": "process-types",
       "auth": "user",
       "permission": "settings.process-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/machine-groups",
+      "module": "settings",
+      "resource": "machine-groups",
+      "auth": "user",
+      "permission": "settings.machines.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machine-groups",
+      "module": "settings",
+      "resource": "machine-groups",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machine-groups/:id/actions/update",
+      "module": "settings",
+      "resource": "machine-groups",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/machines",
+      "module": "settings",
+      "resource": "machines",
+      "auth": "user",
+      "permission": "settings.machines.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machines",
+      "module": "settings",
+      "resource": "machines",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machines/:id/actions/update",
+      "module": "settings",
+      "resource": "machines",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/operation-types",
+      "module": "settings",
+      "resource": "operation-types",
+      "auth": "user",
+      "permission": "settings.operation-types.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/operation-types",
+      "module": "settings",
+      "resource": "operation-types",
+      "auth": "user",
+      "permission": "settings.operation-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/operation-types/:id/actions/update",
+      "module": "settings",
+      "resource": "operation-types",
+      "auth": "user",
+      "permission": "settings.operation-types.update",
       "status": "UYGULANDI",
       "idempotency": true
     }

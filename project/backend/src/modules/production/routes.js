@@ -15,6 +15,13 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.post('/parts/:id/actions/update',requirePermission(P.partsUpdate),controller.updatePart);
  // İş emri (Adım 09): gruplu liste, ayrıntı, acil işareti.
  router.get('/work-orders',requirePermission(P.workOrdersRead),controller.listWorkOrders);
+ // İş emri planı (Adım 10). plan-options, :id'den önce.
+ router.get('/work-orders/plan-options',requirePermission(P.workOrdersRead),controller.planOptions);
+ router.get('/work-orders/:id/plan',requirePermission(P.workOrdersRead),controller.getPlan);
+ router.get('/work-orders/:id/plan-template',requirePermission(P.workOrdersUpdate),controller.planTemplate);
+ router.get('/work-orders/:id/document',requirePermission(P.workOrdersRead),controller.planDocument);
+ router.post('/work-orders/:id/actions/update-plan',requirePermission(P.workOrdersUpdate),controller.updatePlan);
+ router.post('/work-orders/:id/actions/release',requirePermission(P.workOrdersRelease),controller.release);
  router.get('/work-orders/:id',requirePermission(P.workOrdersRead),controller.getWorkOrder);
  router.post('/work-orders/:id/actions/mark-urgent',requirePermission(P.workOrdersMarkUrgent),controller.markUrgent);
  // Henüz uygulanmamış kaynaklar.

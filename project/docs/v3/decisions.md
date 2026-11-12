@@ -42,4 +42,9 @@
 | K-036 | İrsaliye ve fatura (kesme ve takip) V2'de; V1'de mevcut muhasebe programı kullanılır | Kullanıcı kararı, 6 Kasım 2026 |
 | K-037 | Acil iş: planı bozmadan araya hızlıca iş almak için kısa yoldan iş emri (öncelikli) | Kullanıcı kararı, 6 Kasım 2026; ayrıntı iş emri adımında |
 | K-038 | Tedarikçi kaydı (fason ve hammadde firmaları) ve basit satın alma siparişi takibi V1'de (purchasing.suppliers/orders V2 → V1, dar kapsam) | Kullanıcı kararı, 6 Kasım 2026 |
+| K-039 | Siparişte açılan iş emri "Planlandı" kalır; şemadaki "iş emri açılması" = **Üretime aç** komutu. Yalnız imalat yöntemi, rota, malzeme hazırlığı ve kafile no tamamsa çalışır | Kullanıcı kararı, 12 Kasım 2026 (İş akış şeması 1) |
+| K-040 | İş emri başına imalat yöntemi: **hazır alım** (rotasız; satın alma → giriş kontrolü → sevk; operasyon eklenemez, kaplama dahil), **imalat**, **fason**. İmalat ve fason rotalıdır; her operasyon *içeride*, *fason* (dışarıda mekanik işleme) veya *dış proses* (boya, kaplama, ısıl işlem gibi özel proses) olarak işaretlenir. Fason işe sonradan içeride CNC operasyonu eklenebilir. Hazır alınan parçaya işlem gerekiyorsa fason seçilir | Kullanıcı kararı, 12 Kasım 2026 (İş akış şeması 1) |
+| K-041 | İçeride yapılan talaşlı operasyonda tezgâh grubu seçilir (3 eksen / 4 eksen / 5 eksen / torna); tezgâh ve operatör planlamada atanır | Kullanıcı kararı, 12 Kasım 2026 (İş akış şeması 1) |
+| K-042 | İlk parça kontrol her tezgâh ayarında (operasyon başına); uygun değilse uygunsuzluk formu, operasyon durur | Kullanıcı kararı, 12 Kasım 2026 (İş akış şeması 1) |
+| K-043 | Tesviye ve markalama dahil her operasyonun bitişi operatör tarafından tablet/telefondan onaylanır (dijital traveler: kim, ne zaman, kaç adet). Tedarikçi değerlendirme formu V2'de kalır; COC (K-034) ve denetim (K-035) değişmez | Kullanıcı kararı, 12 Kasım 2026 (İş akış şeması 1) |
 

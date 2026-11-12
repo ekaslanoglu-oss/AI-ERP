@@ -18,7 +18,8 @@ export function presentCompanyProfile({profile,bankAccounts}) {
   bank_accounts:bankAccounts.map(item=>({id:String(item.id),currency:item.currency,bank_name:item.bank_name,branch:item.branch??null,iban:item.iban}))};
 }
 // Firma profili servisi.
-export function createCompanyProfileService(repository,db) {
+// staff: users modülünün personel okuyucusu (varsayılan sorumluların varlığı ve etkinliği).
+export function createCompanyProfileService(repository,db,staff=null) {
  const transaction=work=>db.transaction(work);
  const audit=(tx,context,entry)=>appendAudit(tx,{...entry,actorId:context.actor.id,requestId:context.requestId});
  return {
@@ -31,6 +32,9 @@ export function createCompanyProfileService(repository,db) {
    const input=companyProfileInput(body);
    return runCommand(transaction,context,{name:'settings.company-profile.update',parts:{body:input},conflicts:CONFLICTS},async tx=>{
     const current=await repository.getProfile(tx,{lock:true});
+    // Varsayılan sorumlular: personel var ve etkin olmalı (mevcut değer pasifleşmiş olsa da korunabilir).
+    if(staff) for(const key of ['default_production_manager_id','default_quality_manager_id','default_planning_engineer_id'])
+     await staff.check(tx,input.profile[key],current.profile?.[key]??null);
     let profileChanged=false;
     if(!current.profile) {
      if(input.version!==0) throw new HttpError(409,'VERSION_CONFLICT');

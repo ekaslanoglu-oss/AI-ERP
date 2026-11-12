@@ -28,6 +28,12 @@ function dateValue(value,code) {
  if(Number.isNaN(date.getTime()) || date.toISOString().slice(0,10)!==value) throw bad(code);
  return value;
 }
+// Personel kimliği (isteğe bağlı).
+const staffId=value=>{
+ if(value===undefined || value===null || value==='') return null;
+ if(typeof value!=='string' || !ID.test(value)) throw bad('INVALID_STAFF');
+ return value;
+};
 // Tek banka hesabı.
 function bankAccountValue(item) {
  plainBody(item,['id','currency','bank_name','branch','iban']);
@@ -39,7 +45,8 @@ function bankAccountValue(item) {
 // Firma profili güncelleme gövdesi: tam belge (bütün alanlar) + banka hesaplarının tam listesi. Profil yoksa version 0 ile oluşturulur.
 export function companyProfileInput(body) {
  plainBody(body,['version','legal_name','short_name','address','tax_office','tax_id','email','phone','form_code','form_published_on','form_revision',
-  'default_quote_notes','bank_accounts']);
+  'default_quote_notes','wo_form_code','wo_form_published_on','wo_form_revision','default_production_manager_id','default_quality_manager_id',
+  'default_planning_engineer_id','bank_accounts']);
  const email=optionalText(body.email,254,'INVALID_EMAIL'), phone=optionalText(body.phone,30,'INVALID_PHONE');
  if(email && !EMAIL.test(email)) throw bad('INVALID_EMAIL');
  if(phone && !PHONE.test(phone)) throw bad('INVALID_PHONE');
@@ -56,6 +63,11 @@ export function companyProfileInput(body) {
   profile:{legal_name:requiredText(body.legal_name,200,'INVALID_LEGAL_NAME'),short_name:requiredText(body.short_name,100,'INVALID_SHORT_NAME'),
    address:requiredText(body.address,500,'INVALID_ADDRESS',{multiline:true}),tax_office:optionalText(body.tax_office,100,'INVALID_TAX_OFFICE'),
    tax_id:normalizedTaxId,email:email?email.toLowerCase():null,phone,form_code:optionalText(body.form_code,30,'INVALID_FORM_CODE'),
+   // İş emri formu (FRM-10) ve varsayılan sorumlular (personel kimliği; Adım 10).
+   wo_form_code:optionalText(body.wo_form_code,30,'INVALID_FORM_CODE'),wo_form_published_on:dateValue(body.wo_form_published_on,'INVALID_FORM_DATE'),
+   wo_form_revision:optionalText(body.wo_form_revision,30,'INVALID_FORM_REVISION'),
+   default_production_manager_id:staffId(body.default_production_manager_id),default_quality_manager_id:staffId(body.default_quality_manager_id),
+   default_planning_engineer_id:staffId(body.default_planning_engineer_id),
    form_published_on:dateValue(body.form_published_on,'INVALID_FORM_DATE'),form_revision:optionalText(body.form_revision,30,'INVALID_FORM_REVISION'),
    default_quote_notes:body.default_quote_notes===undefined||body.default_quote_notes===null||(typeof body.default_quote_notes==='string'&&!body.default_quote_notes.trim())
     ?null:requiredText(body.default_quote_notes,4000,'INVALID_NOTES',{multiline:true})},

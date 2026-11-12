@@ -6,8 +6,11 @@ import { listWorkOrders,markWorkOrderUrgent } from '../api.js';
 import { commandKeys } from '../../../lib/api.js';
 // İzinler.
 import { PRODUCTION_PERMISSIONS as P,can } from '../permissions.js';
+// İş emri ayrıntısı (Adım 10).
+import WorkOrderPlan from './work-order-plan.jsx';
+const METHODS={purchase:'Hazır alım',in_house:'İmalat',subcontract:'Fason'};
 // Seçenek adları.
-const STATUS={planned:'Planlandı',cancelled:'İptal'};
+const STATUS={planned:'Planlandı',released:'Üretimde',cancelled:'İptal'};
 const FILTERS={open:'Açık',cancelled:'İptal edilen',all:'Tümü'};
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
@@ -23,6 +26,7 @@ function dueStyle(value,status) {
 export default function WorkOrdersPage({user,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',status:'open',urgent:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[urgent,setUrgent]=useState(null);
  const keys=useRef(commandKeys());
+ const [open,setOpen]=useState(null);
  async function load(current=filters,offset=0) {
   setBusy(true);setError('');
   try {setPage(await listWorkOrders({...current,offset}));}
@@ -38,6 +42,7 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
   finally{setBusy(false);}
  }
  const canMark=can(user,P.workOrdersMarkUrgent);
+ if(open) return <WorkOrderPlan id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>{setOpen(null);load(filters,page?.offset??0);}}/>;
  return <section aria-labelledby="work-orders-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="work-orders-title" className="font-semibold">İş emirleri</h2>
   <p className="mt-2 text-sm text-slate-500">Her sipariş bir iş emri numarası (IE-yıl-sıra) alır; kalemleri bu numaranın altında -001, -002… olarak dizilir. Acil kalemi olan sipariş en üstte,
@@ -61,16 +66,18 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
      {group.has_urgent&&<span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-800">ACİL</span>}
      {group.order.status==='cancelled'&&<span className="ml-2 text-xs text-slate-500">(sipariş iptal)</span>}</th></tr>
     {group.work_orders.map(wo=>{const cancelled=wo.status==='cancelled';return [<tr key={wo.id} className={'border-t border-stone-100 align-top '+(cancelled?'text-slate-400 line-through':'')}>
-     <td className="py-2 pl-4 pr-3 font-mono">{wo.number}{wo.is_urgent&&!cancelled&&<span className="ml-1 rounded bg-red-50 px-1 text-xs text-red-700">acil</span>}
+     <td className="py-2 pl-4 pr-3 font-mono"><button type="button" className="font-mono text-teal-800 underline underline-offset-4" onClick={()=>setOpen(wo.id)}>{wo.number}</button>
+      {wo.first_article_required&&<span className="ml-1 text-xs text-slate-500">(FAI)</span>}{wo.is_urgent&&!cancelled&&<span className="ml-1 rounded bg-red-50 px-1 text-xs text-red-700">acil</span>}
       {wo.urgent_note&&!cancelled&&<span className="block max-w-40 text-xs text-red-700">{wo.urgent_note}</span>}</td>
      <td className="py-2 pr-3"><span className="font-mono">{wo.part_no}</span>{wo.drawing_revision&&<span className="text-slate-500"> rev. {wo.drawing_revision}</span>}
-      {wo.description&&<span className="block text-xs text-slate-500">{wo.description}</span>}</td>
+      {wo.description&&<span className="block text-xs text-slate-500">{wo.description}</span>}
+      {wo.method&&<span className="block text-xs text-teal-800">{METHODS[wo.method]}{wo.routing_summary&&<> · {wo.routing_summary}</>}</span>}</td>
      <td className="py-2 pr-3">{quantity(wo.quantity)}</td>
      <td className="py-2 pr-3">{wo.lot_no||<span className="text-amber-700">girilmedi</span>}</td>
      <td className={'py-2 pr-3 '+dueStyle(wo.due_date,wo.status)}>{day(wo.due_date)}</td>
      <td className="py-2 pr-3">{[wo.material_grade,wo.material_size].filter(Boolean).join(' · ')||'—'}</td>
      <td className="py-2 pr-3 text-xs">{wo.processes.length?wo.processes.map(p=>`${p.name} (${p.stage==='pre'?'önce':'sonra'})`).join(', '):'—'}</td>
-     <td className="py-2 pr-3">{STATUS[wo.status]}</td>
+     <td className={'py-2 pr-3 '+(wo.status==='released'?'font-medium text-teal-800':'')}>{STATUS[wo.status]}</td>
      <td className="whitespace-nowrap py-2">{canMark&&!cancelled&&(wo.is_urgent
       ?<button type="button" className={ghost} disabled={busy} onClick={()=>mark(wo,false,'')}>Aciliyeti kaldır</button>
       :<button type="button" className={ghost} disabled={busy} onClick={()=>setUrgent({id:wo.id,note:''})}>Acil</button>)}</td>

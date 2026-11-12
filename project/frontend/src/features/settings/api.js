@@ -20,6 +20,9 @@ export const updateCompanyProfile=(body,idempotencyKey)=>api('/settings/company-
 export const listProcessTypes=()=>api('/settings/process-types');
 export const createProcessType=(body,idempotencyKey)=>api('/settings/process-types',{method:'POST',body,idempotencyKey});
 export const updateProcessType=(id,body,idempotencyKey)=>api('/settings/process-types/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey});
+// Tanım listeleri (Adım 10): liste, ekle, güncelle. path ör. '/settings/machines', '/users/staff'.
+export const definitionApi=path=>({list:()=>api(path),create:(body,idempotencyKey)=>api(path,{method:'POST',body,idempotencyKey}),
+ update:(id,body,idempotencyKey)=>api(path+'/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey})});
 export const retryFailedDelivery=(id,body,idempotencyKey)=>api('/settings/failed-deliveries/'+encodeURIComponent(id)+'/actions/retry',{method:'POST',body,idempotencyKey});
 
 /*

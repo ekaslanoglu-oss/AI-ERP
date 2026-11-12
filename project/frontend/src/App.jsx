@@ -9,8 +9,8 @@ import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from 
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
 import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
 // Olay teslimleri (teslim hataları) ekranı ve sekme görünürlüğü.
-import { FailedDeliveriesPage,CompanyProfilePage,ProcessTypesPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
- canReadProcessTypes,canUpdateProcessTypes } from './features/settings/index.js';
+import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
+ canReadDefinitions } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
 import { CustomersPage,QuotesPage,OrdersPage,canReadCustomers,canReadQuotes,canReadOrders } from './features/sales/index.js';
 // İş emirleri ve parça kartı ekranları (Adım 09).
@@ -148,7 +148,7 @@ function Workspace({user,onLogout,onRefresh}) {
   // Olay teslimleri sekmesi.
   ...(canReadFailedDeliveries(user)?[['deliveries','Teslim hataları']]:[]),
   // Firma bilgileri (teklif çıktısındaki yüklenici bilgileri).
-  ...(canReadCompanyProfile(user)?[['company','Firma bilgileri']]:[]),...(canReadProcessTypes(user)?[['process-types','Dış proses türleri']]:[])];
+  ...(canReadCompanyProfile(user)?[['company','Firma bilgileri']]:[]),...(canReadDefinitions(user)?[['definitions','Tanımlar']]:[])];
  // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen sekme yerine hesap sekmesi açılır.
  const view=tabs.some(([key])=>key===selectedView)?selectedView:'account';
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
@@ -208,8 +208,8 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
    {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
-   {view==='process-types'&&<ProcessTypesPage canUpdate={canUpdateProcessTypes(user)} onSessionExpired={expired}/>}
-   {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} onSessionExpired={expired}/>}
+   {view==='definitions'&&<DefinitionsPage user={user} onSessionExpired={expired}/>}
+   {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
    {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}
    {view==='users'&&<UsersPage user={user} onSessionExpired={expired} onSelfChanged={onRefresh}/>}

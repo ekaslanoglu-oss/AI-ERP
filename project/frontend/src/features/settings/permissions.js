@@ -9,6 +9,8 @@ export const canUpdateCompanyProfile=user=>user.permissions.includes('settings.c
 // Dış proses türleri (Adım 09).
 export const canReadProcessTypes=user=>user.permissions.includes('settings.process-types.read');
 export const canUpdateProcessTypes=user=>user.permissions.includes('settings.process-types.update');
+// "Tanımlar" sekmesi: herhangi bir tanım listesini okuma izni (Adım 10).
+export const canReadDefinitions=user=>['users.staff.read','settings.machines.read','settings.operation-types.read','settings.process-types.read'].some(code=>user.permissions.includes(code));
 export const canRetryFailedDeliveries=user=>user.permissions.includes(SETTINGS_PERMISSIONS.failedDeliveriesRetry);
 
 /*

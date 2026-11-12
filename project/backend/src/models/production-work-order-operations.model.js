@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Rota snapshot operasyonu.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: production.work_order_operations Model.init eşdeğeri. Tabloyu yalnız migration 20261112000100-work-order-routing oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { idField, commonAttributes } from './identity-common.js';
+// Katalogdaki tasarımın kopyası (çalışma zamanında kullanılmaz).
 export const modelPlan = Object.freeze({
   "schema": "production",
   "table": "work_order_operations",
   "model": "WorkOrderOperations",
-  "purpose": "Rota snapshot operasyonu",
+  "purpose": "İş emri işlem sırası (FRM-10 İşlem sırası)",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -27,38 +28,33 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
-      "name": "operation_type",
+      "name": "execution",
       "type": "text",
       "nullable": false
+    },
+    {
+      "name": "description",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "document_no",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "planned_quantity",
+      "type": "decimal",
+      "nullable": true
+    },
+    {
+      "name": "notes",
+      "type": "text",
+      "nullable": true
     },
     {
       "name": "status",
       "type": "text",
-      "nullable": false
-    },
-    {
-      "name": "setup_minutes",
-      "type": "decimal",
-      "nullable": false
-    },
-    {
-      "name": "cycle_minutes",
-      "type": "decimal",
-      "nullable": false
-    },
-    {
-      "name": "quantity_good",
-      "type": "decimal",
-      "nullable": false
-    },
-    {
-      "name": "quantity_scrap",
-      "type": "decimal",
-      "nullable": false
-    },
-    {
-      "name": "quantity_rework",
-      "type": "decimal",
       "nullable": false
     }
   ],
@@ -71,29 +67,61 @@ export const modelPlan = Object.freeze({
       "cardinality": "many-to-one"
     },
     {
-      "field": "machine_id",
-      "target": "system.machines",
+      "field": "operation_type_id",
+      "target": "production.operation_types",
       "nullable": true,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
     },
     {
-      "field": "assigned_operator_id",
-      "target": "system.users",
+      "field": "process_type_id",
+      "target": "external.process_types",
+      "nullable": true,
+      "onDelete": "RESTRICT",
+      "cardinality": "many-to-one"
+    },
+    {
+      "field": "machine_group_id",
+      "target": "system.machine_groups",
+      "nullable": true,
+      "onDelete": "RESTRICT",
+      "cardinality": "many-to-one"
+    },
+    {
+      "field": "machine_id",
+      "target": "system.machines",
       "nullable": true,
       "onDelete": "RESTRICT",
       "cardinality": "many-to-one"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE (work_order_id, step_no) DEFERRABLE",
+    "external_process ↔ process_type_id",
+    "started/completed Adım 11"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "K-040…K-043; FRM-10; Adım 10",
   "modelPath": "backend/src/models/production-work-order-operations.model.js",
   "ownerModules": [
     "production"
-  ]
+  ],
+  "migration": "20261112000100-work-order-routing.js"
 });
-export function defineModel() { throw new PlannedFeatureError("production.work_order_operations Model.init henüz uygulanmadı"); }
+// WorkOrderOperation modelini bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.WorkOrderOperation) return sequelize.models.WorkOrderOperation;
+ return sequelize.define('WorkOrderOperation',{...commonAttributes(),
+  work_order_id:{...idField('work_order_id')},
+  operation_type_id:{...idField('operation_type_id'),allowNull:true},
+  process_type_id:{...idField('process_type_id'),allowNull:true},
+  machine_group_id:{...idField('machine_group_id'),allowNull:true},
+  machine_id:{...idField('machine_id'),allowNull:true},
+  step_no:{type:DataTypes.INTEGER,allowNull:false},
+  execution:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['in_house','subcontract','external_process']]}},
+  description:{type:DataTypes.TEXT,allowNull:true},
+  document_no:{type:DataTypes.TEXT,allowNull:true},
+  planned_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:true},
+  notes:{type:DataTypes.TEXT,allowNull:true},
+  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'planned',validate:{isIn:[['planned']]}},
+ },{sequelize,schema:'production',tableName:'work_order_operations',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

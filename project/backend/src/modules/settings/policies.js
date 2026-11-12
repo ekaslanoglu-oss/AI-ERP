@@ -6,6 +6,8 @@ export const SETTINGS_PERMISSIONS=Object.freeze({
  companyProfileRead:'settings.company-profile.read',companyProfileUpdate:'settings.company-profile.update',
  // Dış proses türleri (migration 20261109000100).
  processTypesRead:'settings.process-types.read',processTypesUpdate:'settings.process-types.update',
+ // Tezgâh grupları, makineler ve işlem türleri (migration 20261112000100).
+ machinesRead:'settings.machines.read',machinesUpdate:'settings.machines.update',operationTypesRead:'settings.operation-types.read',operationTypesUpdate:'settings.operation-types.update',
 // İzin kodları sonu.
 });
 

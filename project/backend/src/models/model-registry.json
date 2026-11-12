@@ -64,12 +64,26 @@
   {
     "name": "system.machine_groups",
     "file": "./system-machine-groups.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
   },
   {
     "name": "system.machines",
     "file": "./system-machines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "system.job_titles",
+    "file": "./system-job-titles.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "system.staff",
+    "file": "./system-staff.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
   },
   {
     "name": "system.operator_skills",
@@ -288,7 +302,20 @@
   {
     "name": "production.work_order_operations",
     "file": "./production-work-order-operations.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "production.work_order_operation_sheets",
+    "file": "./production-work-order-operation-sheets.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "production.operation_types",
+    "file": "./production-operation-types.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
   },
   {
     "name": "production.work_order_materials",

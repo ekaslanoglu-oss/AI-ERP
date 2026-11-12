@@ -1,5 +1,5 @@
 {
-  "migration": "20261110000100-order-due-date.js",
+  "migration": "20261112000100-work-order-routing.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -32,6 +32,13 @@
     "sales.orders",
     "sales.order_lines",
     "sales.order_line_processes",
-    "production.work_orders"
+    "production.work_orders",
+    "system.machine_groups",
+    "system.machines",
+    "production.operation_types",
+    "system.job_titles",
+    "system.staff",
+    "production.work_order_operations",
+    "production.work_order_operation_sheets"
   ]
 }

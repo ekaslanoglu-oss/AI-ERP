@@ -13,6 +13,10 @@ const PART_COLUMNS=`p.id::text AS id,p.customer_id::text AS customer_id,c.code A
 const PART_FROM=`production.parts p JOIN sales.customers c ON c.id=p.customer_id JOIN accounting.parties pa ON pa.id=c.party_id`;
 // İş emri satırı: termin, kafile no ve malzeme sipariş kaleminden okunur (tek kaynak).
 const WORK_ORDER_COLUMNS=`w.id::text AS id,w.order_id::text AS order_id,w.order_line_id::text AS order_line_id,w.number,w.status,w.is_urgent,w.urgent_note,
+ w.method,w.first_article_required,w.released_at,
+ (SELECT string_agg(COALESCE(ot.name,pt.name),' → ' ORDER BY op.step_no) FROM production.work_order_operations op
+  LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
+  WHERE op.work_order_id=w.id AND (ot.category IS NULL OR ot.category IN ('machining','manual'))) AS routing_summary,
  w.quantity::text AS quantity,w.version,w.created_at,w.cancelled_at,w.cancel_reason,l.line_no,l.part_no,l.description,l.drawing_revision,
  to_char(COALESCE(l.due_date,(SELECT o2.due_date FROM sales.orders o2 WHERE o2.id=l.order_id)),'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_size,
  COALESCE((SELECT json_agg(json_build_object('stage',x.stage,'name',t.name,'notes',x.notes) ORDER BY x.sort_order) FROM sales.order_line_processes x
@@ -111,19 +115,19 @@ export function createProductionRepository(db) {
   // Gruplu iş emri listesi: süzgece uyan iş emri olan siparişler (sayfalı) ve bu siparişlerin bütün iş emirleri.
   async listWorkOrderGroups(filter,transaction) {
    const where=[],replacements={limit:filter.limit,offset:filter.offset};
-   if(filter.status==='open') where.push(`w.status='planned'`);
+   if(filter.status==='open') where.push(`w.status IN ('planned','released')`);
    if(filter.status==='cancelled') where.push(`w.status='cancelled'`);
-   if(filter.urgent) where.push(`w.is_urgent AND w.status='planned'`);
+   if(filter.urgent) where.push(`w.is_urgent AND w.status IN ('planned','released')`);
    if(filter.q){where.push('(w.number ILIKE :q OR o.customer_po ILIKE :q OR l.part_no ILIKE :q OR l.lot_no ILIKE :q OR c.code ILIKE :q OR pa.legal_name ILIKE :q)');replacements.q=likePattern(filter.q);}
    const sql=where.length?'WHERE '+where.join(' AND '):'';
    const matched=`SELECT DISTINCT w.order_id FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id
     JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id ${sql}`;
    const groups=await query(`SELECT o.id::text AS order_id,o.work_order_number,o.customer_po,to_char(o.order_date,'YYYY-MM-DD') AS order_date,o.status AS order_status,
     c.code AS customer_code,pa.legal_name AS customer_name,
-    COALESCE(bool_or(w.is_urgent AND w.status='planned'),false) AS has_urgent,to_char(min(COALESCE(l.due_date,o.due_date)) FILTER (WHERE w.status='planned'),'YYYY-MM-DD') AS nearest_due
+    COALESCE(bool_or(w.is_urgent AND w.status<>'cancelled'),false) AS has_urgent,to_char(min(COALESCE(l.due_date,o.due_date)) FILTER (WHERE w.status<>'cancelled'),'YYYY-MM-DD') AS nearest_due
     FROM (${matched}) m JOIN sales.orders o ON o.id=m.order_id JOIN production.work_orders w ON w.order_id=o.id JOIN sales.order_lines l ON l.id=w.order_line_id
     JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id
-    GROUP BY o.id,c.code,pa.legal_name ORDER BY has_urgent DESC,min(COALESCE(l.due_date,o.due_date)) FILTER (WHERE w.status='planned') ASC NULLS LAST,o.work_order_number
+    GROUP BY o.id,c.code,pa.legal_name ORDER BY has_urgent DESC,min(COALESCE(l.due_date,o.due_date)) FILTER (WHERE w.status<>'cancelled') ASC NULLS LAST,o.work_order_number
     LIMIT :limit OFFSET :offset`,replacements,transaction);
    const [{total}]=await query(`SELECT count(*)::int AS total FROM (${matched}) m`,replacements,transaction);
    const ids=groups.map(group=>group.order_id);
@@ -142,7 +146,7 @@ export function createProductionRepository(db) {
   // Acil işareti (sürüm koşuluyla, yalnız planlanmış iş emri).
   async setUrgent(id,version,{urgent,note},actorId,transaction) {
    const [row]=await write(`UPDATE production.work_orders SET is_urgent=:urgent,urgent_note=:note,version=version+1,updated_at=now(),updated_by=:actorId
-    WHERE id=CAST(:id AS bigint) AND version=:version AND status='planned' RETURNING version`,{id,version,urgent,note,actorId},transaction);
+    WHERE id=CAST(:id AS bigint) AND version=:version AND status IN ('planned','released') RETURNING version`,{id,version,urgent,note,actorId},transaction);
    return row??null;
   },
  };

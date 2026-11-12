@@ -12,6 +12,8 @@ export const USERS_PERMISSIONS=Object.freeze({
  permissionsRead:'users.permissions.read',
 // İzin kodları sonu.
 });
+// Personel ve görevler (Adım 10; migration 20261112000100). Korunan yönetici izinlerine dahil değildir.
+export const STAFF_PERMISSIONS=Object.freeze({staffRead:'users.staff.read',staffUpdate:'users.staff.update'});
 // Sistem yöneticisi rolünün kodu (ilk yönetici kurulumu bu kodla oluşturur).
 export const ADMIN_ROLE='system_admin';
 // system_admin rolünden kaldırılamayan izinler: kaldırılırsa kimse kullanıcı/rol yönetemez (kilitlenme).

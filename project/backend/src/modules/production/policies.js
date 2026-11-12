@@ -4,6 +4,8 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
  partsRead:'production.parts.read',partsUpdate:'production.parts.update',
  // İş emri: okuma ve acil işareti. Açma ve iptal sipariş komutlarıyla (sales.orders.confirm / cancel) yapılır.
  workOrdersRead:'production.work-orders.read',workOrdersMarkUrgent:'production.work-orders.mark-urgent',
+ // İş emri planı ve üretime açma (Adım 10; migration 20261112000100).
+ workOrdersUpdate:'production.work-orders.update',workOrdersRelease:'production.work-orders.release',
 });
 
 /*

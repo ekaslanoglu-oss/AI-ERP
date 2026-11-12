@@ -3,6 +3,7 @@
 Durum:
 - `parts` **KISMEN UYGULANDI** (Adım 09, 9 Kasım 2026): liste, ayrıntı (revizyonlar, fiyatsız sipariş geçmişi), güncelleme (ad, malzeme önerisi, etkinlik). Oluşturma sipariş onayında otomatiktir (K-032); tekillik müşteri + parça no.
 - `work-orders` **KISMEN UYGULANDI** (Adım 09): sipariş onayında açılır (`IE-YYYY-NNNN-NNN`, durum `planned`), sipariş/kalem iptaliyle iptal olur; gruplu liste (`GET /work-orders`, sipariş iş emri numarasına göre, acil önce), ayrıntı, `mark-urgent`. Termin, kafile no, malzeme ve dış prosesler sipariş kaleminden okunur.
+- İş emri planı **UYGULANDI** (Adım 10): `GET /work-orders/plan-options`, `/:id/plan`, `/:id/plan-template`, `/:id/document` (FRM-10); `POST /:id/actions/update-plan` (`production.work-orders.update`), `/:id/actions/release` (`production.work-orders.release`). Ayrıntı: `docs/implementation/010-rota.md`.
 - `part-revisions` uçları, `routings`, `boms`, `operations` **PLANLANDI** (501). Üretime açma (release), bölme, rota adımında.
 
 Schema: `production`. Faz: `V1`.

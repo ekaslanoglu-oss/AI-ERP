@@ -46,6 +46,28 @@
         "revoke"
       ],
       "status": "PLANLANDI"
+    },
+    {
+      "module": "users",
+      "resource": "staff",
+      "table": "system.staff",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "users",
+      "resource": "job-titles",
+      "table": "system.job_titles",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
     }
   ],
   "endpoints": [
@@ -241,6 +263,64 @@
       "idempotency": true,
       "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/staff",
+      "module": "users",
+      "resource": "staff",
+      "auth": "user",
+      "permission": "users.staff.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/staff",
+      "module": "users",
+      "resource": "staff",
+      "auth": "user",
+      "permission": "users.staff.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/staff/:id/actions/update",
+      "module": "users",
+      "resource": "staff",
+      "auth": "user",
+      "permission": "users.staff.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/job-titles",
+      "module": "users",
+      "resource": "job-titles",
+      "auth": "user",
+      "permission": "users.staff.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/job-titles",
+      "module": "users",
+      "resource": "job-titles",
+      "auth": "user",
+      "permission": "users.staff.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/job-titles/:id/actions/update",
+      "module": "users",
+      "resource": "job-titles",
+      "auth": "user",
+      "permission": "users.staff.update",
+      "status": "UYGULANDI",
+      "idempotency": true
     }
   ],
   "permissions": [

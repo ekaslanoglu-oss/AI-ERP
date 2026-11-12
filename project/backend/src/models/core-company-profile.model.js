@@ -107,5 +107,12 @@ export function defineModel(sequelize) {
   form_published_on:{type:DataTypes.DATEONLY,allowNull:true},
   form_revision:{type:DataTypes.TEXT,allowNull:true},
   default_quote_notes:{type:DataTypes.TEXT,allowNull:true},
+  // İş emri formu (FRM-10) doküman bilgileri ve varsayılan sorumlular (migration 20261112000100-work-order-routing.js).
+  wo_form_code:{type:DataTypes.TEXT,allowNull:true},
+  wo_form_published_on:{type:DataTypes.DATEONLY,allowNull:true},
+  wo_form_revision:{type:DataTypes.TEXT,allowNull:true},
+  default_production_manager_id:{...idField('default_production_manager_id'),allowNull:true},
+  default_quality_manager_id:{...idField('default_quality_manager_id'),allowNull:true},
+  default_planning_engineer_id:{...idField('default_planning_engineer_id'),allowNull:true},
  },{sequelize,schema:'core',tableName:'company_profile',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

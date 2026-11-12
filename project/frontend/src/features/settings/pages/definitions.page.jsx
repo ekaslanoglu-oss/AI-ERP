@@ -1,5 +1,120 @@
-/** PLANLANDI: Platform ayar ve işletim görünümü / definitions. Gerçek veri/işlem içermez; router'a otomatik bağlı değil. */
-export default function SettingsDefinitionsPage() {
-  return <section aria-label="Platform ayar ve işletim görünümü"><h1>Platform ayar ve işletim görünümü — definitions</h1>
-    <p role="status">Bu ekran henüz uygulanmadı. Sahte veri veya başarı sonucu gösterilmez.</p></section>;
+// React kancaları.
+import { useEffect, useRef, useState } from 'react';
+// Tanım listesi istekleri.
+import { definitionApi } from '../api.js';
+// Komut anahtarı üretici ve ortak istek.
+import { api,commandKeys } from '../../../lib/api.js';
+// Dış proses türleri (mevcut ekran, buraya taşındı).
+import ProcessTypesPage from './process-types.page.jsx';
+const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
+const ghost='rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50 disabled:opacity-50';
+const small='field !px-2 !py-2';
+const DEPARTMENTS={production:'Üretim',quality:'Kalite',planning:'Planlama',sales:'Satış',warehouse:'Depo',purchasing:'Satın alma',management:'Yönetim',other:'Diğer'};
+const KINDS={machine:'Tezgâh / makine',measuring:'Ölçüm aleti',other:'Diğer ekipman'};
+const CATEGORIES={lifecycle:'Sipariş / sevk adımı',machining:'Talaşlı (föylü)',manual:'Elle / diğer',inspection:'Kontrol'};
+// Genel tanım listesi: satır içi düzenleme, ekleme, pasife alma. columns: {key,label,type:'text'|'select'|'checkbox',options,width,upper,locked(row)}.
+function DefinitionList({title,description,path,columns,blank,canUpdate,onSessionExpired,options={}}) {
+ const service=useRef(definitionApi(path)).current, keys=useRef(commandKeys());
+ const [items,setItems]=useState(null),[edits,setEdits]=useState({}),[draft,setDraft]=useState(blank),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const fields=columns.map(c=>c.key);
+ const pick=row=>Object.fromEntries(fields.map(key=>[key,row[key]??(columns.find(c=>c.key===key).type==='checkbox'?false:'')]));
+ async function load() {
+  try {const data=await service.list();setItems(data.items);setEdits(Object.fromEntries(data.items.map(row=>[row.id,{...pick(row),active:row.active}])));}
+  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+ }
+ useEffect(()=>{load();},[path]);// liste değişince yeniden yükle
+ // Boş metin → null (isteğe bağlı alanlar).
+ const body=values=>Object.fromEntries(Object.entries(values).map(([key,value])=>[key,typeof value==='string'&&!value.trim()?null:(typeof value==='string'?value.trim():value)]));
+ async function run(work,message) {
+  setBusy(true);setError('');setNotice('');
+  try {await work();keys.current.reset();setNotice(message);await load();return true;}
+  catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')load();}return false;}
+  finally{setBusy(false);}
+ }
+ const changed=row=>JSON.stringify(edits[row.id])!==JSON.stringify({...pick(row),active:row.active});
+ const input=(column,value,onChange,{row=null,disabled})=>{
+  const locked=column.locked?.(row);
+  if(column.type==='checkbox') return <input type="checkbox" checked={value===true} disabled={disabled||locked} onChange={e=>onChange(e.target.checked)} aria-label={column.label}/>;
+  if(column.type==='select') {const list=typeof column.options==='function'?column.options(row):column.options??options[column.key]??[];
+   return <select className={small} value={value??''} disabled={disabled||locked} onChange={e=>onChange(e.target.value)} aria-label={column.label}>
+    {column.optional!==false&&<option value="">—</option>}{list.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>;}
+  return <input className={small+(column.upper?' uppercase':'')} value={value??''} maxLength={column.max??100} disabled={disabled||locked} onChange={e=>onChange(e.target.value)} aria-label={column.label}/>;
+ };
+ return <div>
+  <h3 className="font-semibold">{title}</h3>{description&&<p className="mt-1 text-sm text-slate-500">{description}</p>}
+  {error&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+  {notice&&<p role="status" className="mt-3 rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
+  {!items?<p className="mt-4 text-sm text-slate-500">Getiriliyor…</p>:<div className="mt-4 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr>{columns.map(c=><th key={c.key} className="py-2 pr-2">{c.label}</th>)}<th className="py-2 pr-2">Etkin</th><th/></tr></thead>
+   <tbody>{items.map(row=>{const e=edits[row.id];return <tr key={row.id} className={'border-b border-stone-100 '+(row.active?'':'text-slate-400')}>
+    {columns.map(c=><td key={c.key} className="py-2 pr-2">{input(c,e[c.key],value=>setEdits({...edits,[row.id]:{...e,[c.key]:value}}),{row,disabled:busy||!canUpdate})}</td>)}
+    <td className="py-2 pr-2"><input type="checkbox" checked={e.active} disabled={busy||!canUpdate} onChange={x=>setEdits({...edits,[row.id]:{...e,active:x.target.checked}})} aria-label="Etkin"/></td>
+    <td className="py-2">{canUpdate&&<button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>}</td>
+   </tr>;})}</tbody></table></div>}
+  {canUpdate&&<form onSubmit={e=>{e.preventDefault();const b=body(draft);run(()=>service.create(b,keys.current.keyFor({add:b})),'Eklendi.').then(done=>{if(done)setDraft(blank);});}}
+   className="mt-4 flex flex-wrap items-end gap-2 rounded-lg bg-stone-50 p-3">
+   {columns.map(c=><label key={c.key} className="text-sm"><span className="mb-1 block text-xs font-medium">{c.label}</span>{input(c,draft[c.key],value=>setDraft({...draft,[c.key]:value}),{disabled:busy})}</label>)}
+   <button className={button} disabled={busy}>Ekle</button></form>}
+ </div>;
 }
+// Tanımlar sekmesi: personel, görevler, makine ve ekipman, tezgâh grupları, işlem türleri, dış proses türleri (her biri kendi izniyle).
+export default function DefinitionsPage({user,onSessionExpired}) {
+ const can=code=>user.permissions.includes(code);
+ const sections=[
+  ['staff','Personel',can('users.staff.read')],['job-titles','Görevler',can('users.staff.read')],['machines','Makine ve ekipman',can('settings.machines.read')],
+  ['machine-groups','Tezgâh grupları',can('settings.machines.read')],['operation-types','İşlem türleri',can('settings.operation-types.read')],
+  ['process-types','Dış proses türleri',can('settings.process-types.read')]].filter(([,,visible])=>visible);
+ const [section,setSection]=useState(sections[0]?.[0]);
+ // Seçim listeleri: görevler, tezgâh grupları, kullanıcılar (izin varsa).
+ const [lists,setLists]=useState({job_title_id:[],machine_group_id:[],user_id:[]});
+ useEffect(()=>{
+  const load=async()=>{
+   const next={job_title_id:[],machine_group_id:[],user_id:[]};
+   try {
+    if(can('users.staff.read')) next.job_title_id=(await definitionApi('/users/job-titles').list()).items.filter(x=>x.active).map(x=>[x.id,x.name]);
+    if(can('settings.machines.read')) next.machine_group_id=(await definitionApi('/settings/machine-groups').list()).items.filter(x=>x.active).map(x=>[x.id,x.name]);
+    if(can('users.users.read')) next.user_id=(await api('/users/users?limit=100')).items.map(x=>[x.id,x.email]);
+   } catch(e){if(e.status===401)onSessionExpired();}
+   setLists(next);
+  };
+  load();
+ },[section]);
+ if(!sections.length) return null;
+ const props={onSessionExpired,options:lists};
+ return <section aria-labelledby="definitions-title" className="rounded-2xl border border-stone-200 bg-white p-6">
+  <h2 id="definitions-title" className="font-semibold">Tanımlar</h2>
+  <p className="mt-2 text-sm text-slate-500">Yönetilen listeler tek yerde. Kullanılmış kayıt silinmez, pasife alınır; her değişiklik denetim kaydına yazılır.</p>
+  <nav aria-label="Tanım listeleri" className="mt-5 flex flex-wrap gap-2">{sections.map(([key,label])=><button key={key} type="button" aria-current={section===key?'page':undefined} onClick={()=>setSection(key)}
+   className={'rounded-full px-3 py-1.5 text-sm '+(section===key?'bg-teal-800 text-white':'border border-stone-300 hover:bg-stone-50')}>{label}</button>)}</nav>
+  <div className="mt-6">
+   {section==='staff'&&<DefinitionList key="staff" title="Personel" path="/users/staff" canUpdate={can('users.staff.update')} {...props}
+    description="Her çalışan: ad soyad, sicil no ve görev. Giriş hesabı isteğe bağlı (operatörün hesabı olmayabilir). Telefon, adres gibi kişisel veri tutulmaz."
+    blank={{full_name:'',employee_no:'',job_title_id:'',user_id:''}}
+    columns={[{key:'full_name',label:'Ad soyad',max:120},{key:'employee_no',label:'Sicil no',max:30},{key:'job_title_id',label:'Görev',type:'select',optional:false},
+     ...(can('users.users.read')?[{key:'user_id',label:'Giriş hesabı',type:'select'}]:[])]}/>}
+   {section==='job-titles'&&<DefinitionList key="jt" title="Görevler" path="/users/job-titles" canUpdate={can('users.staff.update')} {...props}
+    blank={{name:'',department:'production'}} columns={[{key:'name',label:'Görev'},{key:'department',label:'Bölüm',type:'select',optional:false,options:Object.entries(DEPARTMENTS)}]}/>}
+   {section==='machines'&&<DefinitionList key="m" title="Makine ve ekipman" path="/settings/machines" canUpdate={can('settings.machines.update')} {...props}
+    description="FRM-10'daki makine/ekipman no (ör. CNC-002, CMM-001, LZR-001, KMP-05). Tezgâh grubu yalnız tezgâhlarda seçilir. Kalibrasyon takibi sonraki adımlarda."
+    blank={{code:'',name:'',kind:'machine',machine_group_id:''}}
+    columns={[{key:'code',label:'Kod',upper:true,max:30},{key:'name',label:'Ad'},{key:'kind',label:'Tür',type:'select',optional:false,options:Object.entries(KINDS)},
+     {key:'machine_group_id',label:'Tezgâh grubu',type:'select'}]}/>}
+   {section==='machine-groups'&&<DefinitionList key="mg" title="Tezgâh grupları" path="/settings/machine-groups" canUpdate={can('settings.machines.update')} {...props}
+    blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}
+   {section==='operation-types'&&<DefinitionList key="ot" title="İşlem türleri" path="/settings/operation-types" canUpdate={can('settings.operation-types.update')} {...props}
+    description="İş emri işlem sırasında seçilen türler. Talaşlı türlerde operasyon föyü doldurulur; 'tezgâh grubu zorunlu' işaretli türde üretime açmadan önce tezgâh grubu seçilmelidir. Sistem türlerinin kategorisi değişmez."
+    blank={{name:'',category:'manual',requires_machine_group:false}}
+    columns={[{key:'name',label:'Ad'},{key:'category',label:'Kategori',type:'select',optional:false,options:Object.entries(CATEGORIES),locked:row=>Boolean(row?.code)},
+     {key:'requires_machine_group',label:'Tezgâh grubu zorunlu',type:'checkbox'}]}/>}
+   {section==='process-types'&&<ProcessTypesPage canUpdate={can('settings.process-types.update')} onSessionExpired={onSessionExpired}/>}
+  </div>
+ </section>;
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / settings özelliği — "Tanımlar" ekranı (Adım 10). Yönetilen listeler tek sekmede alt başlıklarla; arka planda her
+ * liste kendi modülünde ve kendi izniyle (users.staff.*, settings.machines.*, settings.operation-types.*, settings.process-types.*).
+ * Satır içi düzenleme, ekleme ve pasife alma; silme yok. Asıl doğrulama ve yetki backend'dedir.
+ */

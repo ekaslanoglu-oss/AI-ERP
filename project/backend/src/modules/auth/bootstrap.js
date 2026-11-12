@@ -63,6 +63,15 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['production.work-orders.mark-urgent','İş emrini acil olarak işaretleme'],
  ['settings.process-types.read','Dış proses türlerini görüntüleme'],
  ['settings.process-types.update','Dış proses türü ekleme ve düzenleme'],
+ // İş emri hazırlığı, tanımlar ve personel (migration 20261112000100 ile aynı kod ve açıklamalar).
+ ['production.work-orders.update','İş emri kapak bilgilerini, imalat yöntemini, işlem sırasını ve operasyon föylerini düzenleme'],
+ ['production.work-orders.release','İş emrini üretime açma'],
+ ['settings.machines.read','Tezgâh gruplarını ve makine/ekipman listesini görüntüleme'],
+ ['settings.machines.update','Tezgâh grubu ve makine/ekipman ekleme ve düzenleme'],
+ ['settings.operation-types.read','İşlem türlerini görüntüleme'],
+ ['settings.operation-types.update','İşlem türü ekleme ve düzenleme'],
+ ['users.staff.read','Personel ve görev listesini görüntüleme'],
+ ['users.staff.update','Personel ve görev ekleme ve düzenleme'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

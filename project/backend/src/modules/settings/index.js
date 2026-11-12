@@ -20,11 +20,16 @@ export const buildCompanyProfileReader=db=>createCompanyProfileReader(createComp
 import { createProcessTypesRepository } from './process-types.repository.js';
 import { createProcessTypesService,createProcessTypeReader } from './process-types.service.js';
 export const buildProcessTypeReader=db=>createProcessTypeReader(createProcessTypesRepository(db));
+// Tanım listeleri (Adım 10): tezgâh grupları, makineler, işlem türleri; production iş emri planı bunları okur.
+import { buildMachineGroups,buildMachines,buildOperationTypes } from './definitions.js';
+// Firma profilindeki varsayılan sorumlular için personel okuyucusu (users public index).
+import { buildStaffReader } from '../users/index.js';
+export const buildDefinitionReaders=db=>Object.freeze({machineGroups:buildMachineGroups(db),machines:buildMachines(db),operationTypes:buildOperationTypes(db)});
 export function buildSettingsRouter({db,guard,authenticate,requirePermission,registry}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir; abone kaydı testlerde değiştirilebilir.
- const companyProfile=createCompanyProfileService(createCompanyProfileRepository(db),db);
+ const companyProfile=createCompanyProfileService(createCompanyProfileRepository(db),db,buildStaffReader(db));
  const processTypes=createProcessTypesService(createProcessTypesRepository(db));
- return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{}),companyProfile,processTypes),{guard,authenticate,requirePermission});
+ return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{}),companyProfile,processTypes),{guard,authenticate,requirePermission},buildDefinitionReaders(db));
 // buildSettingsRouter sonu.
 }
 

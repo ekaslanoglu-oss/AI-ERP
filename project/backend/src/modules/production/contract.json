@@ -64,7 +64,7 @@
         "mark-urgent"
       ],
       "status": "KISMEN_UYGULANDI",
-      "note": "Adım 09: sipariş onayında açılış (planned), okuma, mark-urgent; release/hold/split rota adımında."
+      "note": "Adım 09: açılış, liste, acil; Adım 10: plan (kapak, yöntem, işlem sırası, föy), üretime açma, FRM-10. hold/split ve operatör akışı sonraki adımlarda."
     },
     {
       "module": "production",
@@ -309,8 +309,8 @@
       "resource": "work-orders",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "note": "Adım 10: malzeme hazır beyanı, kafile no, yöntem ve işlem sırası kapısı"
     },
     {
       "method": "POST",
@@ -406,6 +406,52 @@
       "idempotency": true,
       "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/work-orders/plan-options",
+      "module": "production",
+      "resource": "work-orders",
+      "auth": "user",
+      "permission": "production.work-orders.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/work-orders/:id/plan",
+      "module": "production",
+      "resource": "work-orders",
+      "auth": "user",
+      "permission": "production.work-orders.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/work-orders/:id/plan-template",
+      "module": "production",
+      "resource": "work-orders",
+      "auth": "user",
+      "permission": "production.work-orders.update",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/work-orders/:id/document",
+      "module": "production",
+      "resource": "work-orders",
+      "auth": "user",
+      "permission": "production.work-orders.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/production/work-orders/:id/actions/update-plan",
+      "module": "production",
+      "resource": "work-orders",
+      "auth": "user",
+      "permission": "production.work-orders.update",
+      "status": "UYGULANDI",
+      "idempotency": true
     }
   ],
   "permissions": [

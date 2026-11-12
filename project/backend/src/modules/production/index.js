@@ -14,9 +14,16 @@ export { formatOrderWorkOrderNumber,formatWorkOrderNumber } from './schemas.js';
 export { modulePlan } from './events.js';
 // sales modülü için: parça kartı ve iş emri işlemleri (çağıranın transaction'ında).
 export const buildProductionOperations=db=>createProductionOperations(createProductionRepository(db));
+// İş emri planı (Adım 10): tanımlar, dış proses türleri, firma profili (settings) ve personel (users) okuyucuları.
+import { createPlanRepository } from './plan.repository.js';
+import { createPlanService } from './plan.service.js';
+import { buildDefinitionReaders,buildProcessTypeReader,buildCompanyProfileReader } from '../settings/index.js';
+import { buildStaffReader } from '../users/index.js';
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildProductionRouter({db,guard,authenticate,requirePermission}) {
- return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db))),{guard,authenticate,requirePermission});
+ const plan=createPlanService(createPlanRepository(db),{definitions:buildDefinitionReaders(db),processTypes:buildProcessTypeReader(db),staff:buildStaffReader(db),
+  companyProfile:buildCompanyProfileReader(db)});
+ return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan),{guard,authenticate,requirePermission});
 }
 
 /*

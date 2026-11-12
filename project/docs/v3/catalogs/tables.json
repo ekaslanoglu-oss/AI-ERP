@@ -603,9 +603,9 @@
     "schema": "system",
     "table": "machine_groups",
     "model": "MachineGroups",
-    "purpose": "Tezgah ve istasyon grupları",
+    "purpose": "Tezgâh grubu (3 eksen, 4 eksen, 5 eksen, torna); işlem sırasında seçilir (K-041)",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -625,28 +625,32 @@
       {
         "name": "name",
         "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "active",
+        "type": "bool",
         "nullable": false
       }
     ],
     "relations": [],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE code"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-041; Adım 10",
     "modelPath": "backend/src/models/system-machine-groups.model.js",
     "ownerModules": [
-      "machines"
-    ]
+      "settings"
+    ],
+    "migration": "20261112000100-work-order-routing.js"
   },
   {
     "schema": "system",
     "table": "machines",
     "model": "Machines",
-    "purpose": "CNC veya manuel istasyon",
+    "purpose": "Makine ve ekipman (CNC, CMM, lazer, kumpas…); FRM-10 makine/ekipman no",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -666,7 +670,7 @@
       {
         "name": "name",
         "type": "text",
-        "nullable": false
+        "nullable": true
       },
       {
         "name": "kind",
@@ -674,47 +678,30 @@
         "nullable": false
       },
       {
-        "name": "control_type",
-        "type": "text",
-        "nullable": true
-      },
-      {
         "name": "active",
         "type": "bool",
-        "nullable": false
-      },
-      {
-        "name": "metadata",
-        "type": "json",
         "nullable": false
       }
     ],
     "relations": [
       {
-        "field": "group_id",
+        "field": "machine_group_id",
         "target": "system.machine_groups",
-        "nullable": false,
-        "onDelete": "RESTRICT",
-        "cardinality": "many-to-one"
-      },
-      {
-        "field": "calendar_id",
-        "target": "system.work_calendars",
         "nullable": true,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE code",
+      "Grup yalnız kind = machine"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "FRM-10; Adım 10",
     "modelPath": "backend/src/models/system-machines.model.js",
     "ownerModules": [
-      "machines"
-    ]
+      "settings"
+    ],
+    "migration": "20261112000100-work-order-routing.js"
   },
   {
     "schema": "system",
@@ -2830,7 +2817,7 @@
       "UNIQUE number",
       "Kalem başına tek açık iş emri (WHERE status <> 'cancelled')",
       "Termin ve kafile no sipariş kaleminden okunur",
-      "released ve sonrası, priority, split rota adımında"
+      "Adım 10: released (Üretimde), yöntem ve FRM-10 kapak alanları (20261112000100-work-order-routing.js); hold/split sonraki adımlarda"
     ],
     "source": "K-033, K-037; Adım 09",
     "modelPath": "backend/src/models/production-work-orders.model.js",
@@ -2843,9 +2830,9 @@
     "schema": "production",
     "table": "work_order_operations",
     "model": "WorkOrderOperations",
-    "purpose": "Rota snapshot operasyonu",
+    "purpose": "İş emri işlem sırası (FRM-10 İşlem sırası)",
     "phase": "V1",
-    "status": "TASARIM_ADAYI",
+    "status": "MODEL_UYGULANDI",
     "immutable": false,
     "primaryKey": "id BIGINT identity",
     "commonFields": [
@@ -2863,38 +2850,33 @@
         "nullable": false
       },
       {
-        "name": "operation_type",
+        "name": "execution",
         "type": "text",
         "nullable": false
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "document_no",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "planned_quantity",
+        "type": "decimal",
+        "nullable": true
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true
       },
       {
         "name": "status",
         "type": "text",
-        "nullable": false
-      },
-      {
-        "name": "setup_minutes",
-        "type": "decimal",
-        "nullable": false
-      },
-      {
-        "name": "cycle_minutes",
-        "type": "decimal",
-        "nullable": false
-      },
-      {
-        "name": "quantity_good",
-        "type": "decimal",
-        "nullable": false
-      },
-      {
-        "name": "quantity_scrap",
-        "type": "decimal",
-        "nullable": false
-      },
-      {
-        "name": "quantity_rework",
-        "type": "decimal",
         "nullable": false
       }
     ],
@@ -2907,30 +2889,45 @@
         "cardinality": "many-to-one"
       },
       {
-        "field": "machine_id",
-        "target": "system.machines",
+        "field": "operation_type_id",
+        "target": "production.operation_types",
         "nullable": true,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       },
       {
-        "field": "assigned_operator_id",
-        "target": "system.users",
+        "field": "process_type_id",
+        "target": "external.process_types",
+        "nullable": true,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      },
+      {
+        "field": "machine_group_id",
+        "target": "system.machine_groups",
+        "nullable": true,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      },
+      {
+        "field": "machine_id",
+        "target": "system.machines",
         "nullable": true,
         "onDelete": "RESTRICT",
         "cardinality": "many-to-one"
       }
     ],
     "constraints": [
-      "FK alanları migration ile kurulacak",
-      "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-      "Miktar/para doğrulaması domain sözleşmesine göre"
+      "UNIQUE (work_order_id, step_no) DEFERRABLE",
+      "external_process ↔ process_type_id",
+      "started/completed Adım 11"
     ],
-    "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+    "source": "K-040…K-043; FRM-10; Adım 10",
     "modelPath": "backend/src/models/production-work-order-operations.model.js",
     "ownerModules": [
       "production"
-    ]
+    ],
+    "migration": "20261112000100-work-order-routing.js"
   },
   {
     "schema": "production",
@@ -11590,5 +11587,262 @@
       "sales"
     ],
     "migration": "20261105000100-quotes.js"
+  },
+  {
+    "schema": "production",
+    "table": "operation_types",
+    "model": "OperationTypes",
+    "purpose": "İşlem türü (hammadde siparişi, frezeleme, tesviye, son kontrol…)",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": false,
+    "primaryKey": "id BIGINT identity",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "fields": [
+      {
+        "name": "code",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "name",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "category",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "requires_machine_group",
+        "type": "bool",
+        "nullable": false
+      },
+      {
+        "name": "active",
+        "type": "bool",
+        "nullable": false
+      }
+    ],
+    "relations": [],
+    "constraints": [
+      "UNIQUE code (sistem türleri; şablonlar bu kodla bulur)",
+      "UNIQUE lower(name)"
+    ],
+    "source": "FRM-10 işlem sırası; Adım 10",
+    "modelPath": "backend/src/models/production-operation-types.model.js",
+    "ownerModules": [
+      "settings"
+    ],
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "schema": "system",
+    "table": "job_titles",
+    "model": "JobTitles",
+    "purpose": "Görev (operatör, kalite mühendisi, üretim müdürü…) ve bölümü",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": false,
+    "primaryKey": "id BIGINT identity",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "fields": [
+      {
+        "name": "name",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "department",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "active",
+        "type": "bool",
+        "nullable": false
+      }
+    ],
+    "relations": [],
+    "constraints": [
+      "UNIQUE lower(name)"
+    ],
+    "source": "Adım 10 (Personel)",
+    "modelPath": "backend/src/models/system-job-titles.model.js",
+    "ownerModules": [
+      "users"
+    ],
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "schema": "system",
+    "table": "staff",
+    "model": "Staff",
+    "purpose": "Personel: ad, sicil no, görev; giriş hesabı isteğe bağlı",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": false,
+    "primaryKey": "id BIGINT identity",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "fields": [
+      {
+        "name": "full_name",
+        "type": "text",
+        "nullable": false
+      },
+      {
+        "name": "employee_no",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "active",
+        "type": "bool",
+        "nullable": false
+      }
+    ],
+    "relations": [
+      {
+        "field": "job_title_id",
+        "target": "system.job_titles",
+        "nullable": false,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      },
+      {
+        "field": "user_id",
+        "target": "system.users",
+        "nullable": true,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      }
+    ],
+    "constraints": [
+      "UNIQUE employee_no",
+      "UNIQUE user_id",
+      "Kişisel veri en azda (telefon/adres yok)"
+    ],
+    "source": "Adım 10 (Personel)",
+    "modelPath": "backend/src/models/system-staff.model.js",
+    "ownerModules": [
+      "users"
+    ],
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "schema": "production",
+    "table": "work_order_operation_sheets",
+    "model": "WorkOrderOperationSheets",
+    "purpose": "Talaşlı imalat operasyon föyü (FRM-10)",
+    "phase": "V1",
+    "status": "MODEL_UYGULANDI",
+    "immutable": false,
+    "primaryKey": "id BIGINT identity",
+    "commonFields": [
+      "id",
+      "created_at",
+      "created_by",
+      "updated_at",
+      "updated_by",
+      "version"
+    ],
+    "fields": [
+      {
+        "name": "sequence_label",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "fixture_no",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "vise_no",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "cam_program_no",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "cam_program_revision",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "cycle_minutes",
+        "type": "decimal",
+        "nullable": true
+      },
+      {
+        "name": "setup_minutes",
+        "type": "decimal",
+        "nullable": true
+      },
+      {
+        "name": "raw_material_size",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "measurement_ratio",
+        "type": "decimal",
+        "nullable": true
+      },
+      {
+        "name": "notes",
+        "type": "text",
+        "nullable": true
+      },
+      {
+        "name": "sub_operations",
+        "type": "json",
+        "nullable": false
+      }
+    ],
+    "relations": [
+      {
+        "field": "operation_id",
+        "target": "production.work_order_operations",
+        "nullable": false,
+        "onDelete": "RESTRICT",
+        "cardinality": "many-to-one"
+      }
+    ],
+    "constraints": [
+      "UNIQUE operation_id",
+      "sub_operations: metin dizisi, en çok 20"
+    ],
+    "source": "FRM-10; Adım 10",
+    "modelPath": "backend/src/models/production-work-order-operation-sheets.model.js",
+    "ownerModules": [
+      "production"
+    ],
+    "migration": "20261112000100-work-order-routing.js"
   }
 ]

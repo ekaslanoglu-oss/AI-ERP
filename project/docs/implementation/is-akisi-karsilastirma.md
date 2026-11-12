@@ -34,3 +34,20 @@ Belgedeki 8 adımlık akış (teklif → sipariş/iş emri → planlama/depo →
 - **Modül adları:** belge müşteri siparişine "Satın Alma Modülü" diyor; sistemde müşteri siparişi "Satış", tedarikçiden alım "Satın alma" olarak kalır.
 - **COC No zamanı:** belgede iki farklı yer geçiyordu; karar kalite onayında (K-034).
 - **Belgedeki durum notu** (COC şablonu hazır, dış proses tam izlenebilir): ERP'de ikisi de henüz yok. Notun firmanın mevcut şablon/süreçlerini anlattığı varsayıldı (doğrulanmadı); COC formu yazılırken mevcut şablon istenecek.
+
+## İş akış şeması 1 (12 Kasım 2026)
+Kaynak: firmanın "İŞ AKIŞ ŞEMASI 1" (repoda değil). Akış: müşteri → teklif isteği → teklif → müşteri onayı → imalat yönetimi belirleme (hazır alım / frezeleme / tornalama) → tezgâh belirleme (3/4/5 eksen, torna) → hammadde stok kontrol → (yoksa) satın alma, hammadde alımı, özel proses, tedarikçi değerlendirme → iş emri açılması → üretim → ilk parça kontrol → ara ve son kalite kontrol → dış proses → kalite kontrol → paketleme → sevkiyat; uygun değilse uygunsuzluk formu.
+
+| Şema | Sistem | Karar / durum |
+|---|---|---|
+| Teklif isteği, teklif, müşteri onayı | Teklifler (Adım 08) | Var |
+| İmalat yönetimi belirleme | Yok | K-040: hazır alım / imalat / fason; operasyon bazında içeride / fason / dış proses |
+| Tezgâh belirleme | Yok | K-041: operasyonda tezgâh grubu |
+| Hammadde stok kontrol, satın alma | Yok (stok, K-038) | Stok ve satın alma adımlarında; o zamana kadar üretime açmada "malzeme hazır" beyanı |
+| Tedarikçi değerlendirme formu | Plan V2 | V2'de kalır |
+| İş emri açılması | Onayda "Planlandı" iş emri | K-039: Üretime aç komutu |
+| İlk parça kontrol | Yok | K-042: her tezgâh ayarında |
+| Ara/son kontrol, uygunsuzluk formu | Plan (kalite, NCR) | V1 |
+| Dış proses → kalite kontrol | Kalemde dış proses bilgisi | Rotada dış proses operasyonu; dönüş kontrolü |
+| Paketleme → sevkiyat | Plan (sevkiyat) | Paketleme sevkiyat adımının parçası |
+| (Şemada yok) tesviye/markalama, COC, denetim | v1.2 | K-043: operasyon bitişi tablet/telefon onayı; COC ve denetim değişmez |

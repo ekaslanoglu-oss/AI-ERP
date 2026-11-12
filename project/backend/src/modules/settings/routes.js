@@ -4,8 +4,11 @@ import { Router } from 'express';
 import { HttpError } from '../../core/http-error.js';
 // Endpoint izin kodları.
 import { SETTINGS_PERMISSIONS as P } from './policies.js';
+// Tanım listesi bağlayıcı ve tekrar koruması başlığı.
+import { mountDefinition } from '../../core/definitions.js';
+import { IDEMPOTENCY_HEADER } from '../../core/idempotency/execute.js';
 // /api/v1/settings altındaki route'ları kurar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createSettingsRouter(controller,{guard,authenticate,requirePermission}) {
+export function createSettingsRouter(controller,{guard,authenticate,requirePermission},definitions=null) {
  // Yeni route grubu.
  const router=Router();
  // Teslim ve payload verisi önbelleğe alınmaz.
@@ -23,6 +26,13 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  router.get('/process-types',requirePermission(P.processTypesRead),controller.listProcessTypes);
  router.post('/process-types',requirePermission(P.processTypesUpdate),controller.createProcessType);
  router.post('/process-types/:id/actions/update',requirePermission(P.processTypesUpdate),controller.updateProcessType);
+ // Tezgâh grupları, makine ve ekipman, işlem türleri (Adım 10).
+ if(definitions) {
+  const options={requirePermission,idempotencyHeader:IDEMPOTENCY_HEADER};
+  mountDefinition(router,'/machine-groups',definitions.machineGroups,{read:P.machinesRead,update:P.machinesUpdate},options);
+  mountDefinition(router,'/machines',definitions.machines,{read:P.machinesRead,update:P.machinesUpdate},options);
+  mountDefinition(router,'/operation-types',definitions.operationTypes,{read:P.operationTypesRead,update:P.operationTypesUpdate},options);
+ }
  // Henüz uygulanmamış kaynaklar: sahte başarı yok.
  for(const path of ['/settings','/definitions','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her yöntem ve adres 404 (teslim silinmez/düzenlenmez).

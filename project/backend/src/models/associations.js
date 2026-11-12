@@ -3,7 +3,8 @@
 export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent,
   NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
   CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision,
-  ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder }) {
+  ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
+  MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -93,11 +94,33 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   WorkOrder.belongsTo(OrderLine,{as:'orderLine',foreignKey:'order_line_id',onDelete:'RESTRICT'});
   WorkOrder.belongsTo(PartRevision,{as:'partRevision',foreignKey:'part_revision_id',onDelete:'RESTRICT'});
   WorkOrder.belongsTo(User,{as:'canceller',foreignKey:{name:'cancelled_by',allowNull:true},onDelete:'RESTRICT'});
+  // İş emri hazırlığı (Adım 10): makine → tezgâh grubu; personel → görev ve giriş hesabı; iş emri → işlem sırası → föy; sorumlular.
+  MachineGroup.hasMany(Machine,{as:'machines',foreignKey:{name:'machine_group_id',allowNull:true},onDelete:'RESTRICT'});
+  Machine.belongsTo(MachineGroup,{as:'group',foreignKey:{name:'machine_group_id',allowNull:true},onDelete:'RESTRICT'});
+  JobTitle.hasMany(Staff,{as:'staff',foreignKey:'job_title_id',onDelete:'RESTRICT'});
+  Staff.belongsTo(JobTitle,{as:'jobTitle',foreignKey:'job_title_id',onDelete:'RESTRICT'});
+  Staff.belongsTo(User,{as:'user',foreignKey:{name:'user_id',allowNull:true},onDelete:'RESTRICT'});
+  User.hasOne(Staff,{as:'staffRecord',foreignKey:{name:'user_id',allowNull:true},onDelete:'RESTRICT'});
+  WorkOrder.hasMany(WorkOrderOperation,{as:'operations',foreignKey:'work_order_id',onDelete:'RESTRICT'});
+  WorkOrderOperation.belongsTo(WorkOrder,{as:'workOrder',foreignKey:'work_order_id',onDelete:'RESTRICT'});
+  WorkOrderOperation.belongsTo(OperationType,{as:'operationType',foreignKey:{name:'operation_type_id',allowNull:true},onDelete:'RESTRICT'});
+  WorkOrderOperation.belongsTo(ProcessType,{as:'processType',foreignKey:{name:'process_type_id',allowNull:true},onDelete:'RESTRICT'});
+  WorkOrderOperation.belongsTo(MachineGroup,{as:'machineGroup',foreignKey:{name:'machine_group_id',allowNull:true},onDelete:'RESTRICT'});
+  WorkOrderOperation.belongsTo(Machine,{as:'machine',foreignKey:{name:'machine_id',allowNull:true},onDelete:'RESTRICT'});
+  WorkOrderOperation.hasOne(WorkOrderOperationSheet,{as:'sheet',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  WorkOrderOperationSheet.belongsTo(WorkOrderOperation,{as:'operation',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  for(const [as,field] of [['projectManager','project_manager_id'],['productionManager','production_manager_id'],['qualityManager','quality_manager_id'],['planningEngineer','planning_engineer_id']])
+   WorkOrder.belongsTo(Staff,{as,foreignKey:{name:field,allowNull:true},onDelete:'RESTRICT'});
+  WorkOrder.belongsTo(User,{as:'releaser',foreignKey:{name:'released_by',allowNull:true},onDelete:'RESTRICT'});
+  WorkOrder.belongsTo(User,{as:'materialConfirmer',foreignKey:{name:'material_ready_confirmed_by',allowNull:true},onDelete:'RESTRICT'});
+  for(const [as,field] of [['defaultProductionManager','default_production_manager_id'],['defaultQualityManager','default_quality_manager_id'],['defaultPlanningEngineer','default_planning_engineer_id']])
+   CompanyProfile.belongsTo(Staff,{as,foreignKey:{name:field,allowNull:true},onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery,
     NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
     CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent,
-    ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder]) {
+    ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
+    MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).
