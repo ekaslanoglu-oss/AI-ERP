@@ -27,6 +27,8 @@ const money=(value,currency)=>value===null||value===undefined||value===''?'—':
 const quantity=value=>Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const day=value=>value?value.split('-').reverse().join('.'):'—';
 const text=value=>value.trim()?value.trim():null;
+// Bugün (YYYY-MM-DD, tarayıcı saatine göre): termin kutularında önceki günler seçilemez; asıl denetim sunucuda.
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 // Dış proses listesi düzenleyicisi.
 function Processes({value,types,disabled,onChange}) {
  const set=(index,key,next)=>onChange(value.map((row,i)=>i===index?{...row,[key]:next}:row));
@@ -81,7 +83,7 @@ function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
    <Field label="Malzeme ölçüsü"><input className={small} value={info.material_size} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_size:e.target.value})}/></Field></div>
    <Processes value={info.processes} types={types} disabled={busy} onChange={processes=>setInfo({...info,processes})}/></>}
   {kind==='change-due'&&<div className="grid gap-3 sm:grid-cols-3"><Field label="Kalemin kendi termini (boş = sipariş termini)"><div className="flex gap-2">
-   <input type="date" className={small} value={due} disabled={busy} onChange={e=>setDue(e.target.value)}/>
+   <input type="date" className={small} value={due} min={today()} disabled={busy} onChange={e=>setDue(e.target.value)}/>
    {due&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDue('')} title={'Sipariş terminine uy ('+day(orderDue)+')'}>Temizle</button>}</div></Field>
    <Field label="Gerekçe (zorunlu)" className="sm:col-span-2"><input className={small} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field></div>}
   {kind==='cancel'&&<Field label="İptal gerekçesi (zorunlu; iş emri de iptal olur)" className="block"><input className={small} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>}
@@ -135,7 +137,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
     <Field label="Müşteri sipariş no (PO)"><input className="field" value={form.customer_po} maxLength={100} required disabled={disabled} onChange={e=>set('customer_po',e.target.value)}/></Field>
     <Field label="Sipariş tarihi"><input type="date" className="field" value={form.order_date} required disabled={disabled} onChange={e=>set('order_date',e.target.value)}/></Field>
     <Field label={draft?'Sipariş termini (onayda zorunlu)':'Sipariş termini'}>{draft
-     ?<input type="date" className="field" value={form.due_date} disabled={disabled} onChange={e=>set('due_date',e.target.value)}/>
+     ?<input type="date" className="field" value={form.due_date} min={today()} disabled={disabled} onChange={e=>set('due_date',e.target.value)}/>
      :<div className="flex items-center gap-2 pt-2"><strong>{day(item.due_date)}</strong>
       {item.original_due_date&&item.original_due_date!==item.due_date&&<span className="text-xs text-slate-500">ilk: {day(item.original_due_date)}</span>}
       {item.status==='confirmed'&&can(user,P.ordersChangeDue)&&!dueChange&&<button type="button" className={ghost+' !py-1'} disabled={busy} onClick={()=>setDueChange({due:item.due_date,reason:''})}>Değiştir</button>}</div>}</Field>
@@ -156,7 +158,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
       <td className="py-2 pr-2">{draft?<input className={small+' !w-24'} inputMode="decimal" value={line.quantity} required disabled={disabled} onChange={e=>setLine(index,{...line,quantity:e.target.value})}/>
        :<span className="block pt-1">{quantity(line.quantity)}</span>}{warn&&<span className="mt-1 block max-w-40 text-xs text-amber-700">{warn}</span>}</td>
       <td className="py-2 pr-2 pt-3">{money(line.unit_price,item.currency)}</td>
-      <td className="py-2 pr-2">{draft?<><input type="date" className={small} value={line.due_date} disabled={disabled} title="Boş = sipariş termini" onChange={e=>setLine(index,{...line,due_date:e.target.value})}/>
+      <td className="py-2 pr-2">{draft?<><input type="date" className={small} value={line.due_date} min={today()} disabled={disabled} title="Boş = sipariş termini" onChange={e=>setLine(index,{...line,due_date:e.target.value})}/>
        {!line.due_date&&<span className="mt-1 block text-xs text-slate-500">sipariş: {day(form.due_date||null)}</span>}</>
        :<span className="block pt-1">{day(source?.effective_due_date)}{!source?.due_date&&<span className="block text-xs text-slate-500">sipariş termini</span>}
         {source?.effective_original_due_date&&source.effective_original_due_date!==source.effective_due_date&&<span className="block text-xs text-slate-500">ilk: {day(source.effective_original_due_date)}</span>}</span>}</td>
@@ -195,7 +197,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
    className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
    <h4 className="text-sm font-semibold">Sipariş terminini değiştir</h4>
    <p className="text-xs text-slate-600">Kendi termini olmayan bütün kalemler ve iş emirleri yeni tarihe uyar. Kendi termini olan kalemler değişmez.</p>
-   <div className="grid gap-3 sm:grid-cols-3"><Field label="Yeni sipariş termini"><input type="date" className="field" value={dueChange.due} required disabled={busy} onChange={e=>setDueChange({...dueChange,due:e.target.value})}/></Field>
+   <div className="grid gap-3 sm:grid-cols-3"><Field label="Yeni sipariş termini"><input type="date" className="field" value={dueChange.due} min={today()} required disabled={busy} onChange={e=>setDueChange({...dueChange,due:e.target.value})}/></Field>
     <Field label="Gerekçe (zorunlu)" className="sm:col-span-2"><input className="field" value={dueChange.reason} maxLength={1000} required disabled={busy} onChange={e=>setDueChange({...dueChange,reason:e.target.value})}/></Field></div>
    <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={()=>setDueChange(null)}>Vazgeç</button></div>
   </form>}

@@ -36,6 +36,13 @@ export function createOrdersService(repository,{production,processTypes}) {
    }
   }
  }
+ // Termin bugünden (İstanbul günü) önce olamaz; boş termin denetlenmez.
+ async function checkDueDates(transaction,dates) {
+  const list=dates.filter(Boolean);
+  if(!list.length) return;
+  const today=await repository.today(transaction);
+  if(list.some(date=>date<today)) throw new HttpError(422,'DUE_DATE_IN_PAST');
+ }
  // Taslak kalemlerini tam liste olarak eşitler. Parça bilgisi ve fiyat teklif kaleminden kopyalanır.
  async function syncDraftLines(transaction,context,order,input) {
   const current=await repository.lockLines(order.id,transaction), byId=new Map(current.map(line=>[line.id,line]));
@@ -46,6 +53,8 @@ export function createOrdersService(repository,{production,processTypes}) {
    if(line.id && byId.get(line.id).quote_line_id!==line.quote_line_id) throw new HttpError(422,'INVALID_LINE');
   }
   await checkProcesses(transaction,input.map(line=>({...line,before:line.id?byId.get(line.id):null})));
+  // Yalnız yeni girilen veya değiştirilen kalem termini denetlenir (eski taslaktaki geçmiş tarih onayda yakalanır).
+  await checkDueDates(transaction,input.filter(line=>!line.id||(byId.get(line.id).due_date??null)!==line.due_date).map(line=>line.due_date));
   const kept=new Set(input.filter(line=>line.id).map(line=>line.id)), summary={added:[],updated:[],removed:[]};
   for(const line of current.filter(row=>!kept.has(row.id))) {await repository.deleteLine(line.id,transaction);summary.removed.push(line.line_no);}
   for(const [index,item] of input.entries()) {
@@ -137,6 +146,7 @@ export function createOrdersService(repository,{production,processTypes}) {
     const order=await lockOrder(transaction,targetId,input.version,['draft'],'ORDER_NOT_EDITABLE');
     const before={},after={};
     for(const key of HEADER_FIELDS) if(!same(key,input.header[key],order[key])){before[key]=order[key]??null;after[key]=input.header[key];}
+    if('due_date' in after) await checkDueDates(transaction,[after.due_date]);
     const lines=await syncDraftLines(transaction,context,order,input.lines);
     const linesChanged=lines.added.length+lines.updated.length+lines.removed.length>0;
     if(!Object.keys(after).length && !linesChanged) return {status:200,body:presentOrderResult(order)};
@@ -156,6 +166,7 @@ export function createOrdersService(repository,{production,processTypes}) {
     const lines=await repository.lockLines(targetId,transaction);
     if(!lines.length) throw new HttpError(422,'ORDER_HAS_NO_LINES');
     if(!order.due_date) throw new HttpError(422,'DUE_DATE_REQUIRED');
+    await checkDueDates(transaction,[order.due_date,...lines.map(line=>line.due_date)]);
     const baseNumber=await production.allocateOrderNumber(transaction,{actorId:context.actor.id});
     const workOrders=[],partsCreated=[];
     for(const line of lines) {
@@ -217,6 +228,7 @@ export function createOrdersService(repository,{production,processTypes}) {
    return runCommand(repository.transaction,context,{name:'sales.orders.change-order-due',parts:{id:targetId,body:input},conflicts:ORDER_CONFLICTS},async transaction=>{
     const order=await lockOrder(transaction,targetId,input.version,['confirmed']);
     if(order.due_date===input.due_date) return {status:200,body:presentOrderResult(order)};
+    await checkDueDates(transaction,[input.due_date]);
     if(!await repository.changeOrderDue(targetId,input.version,input.due_date,context.actor.id,transaction)) throw new HttpError(409,'VERSION_CONFLICT');
     await audit(transaction,context,{action:'sales.order.due-changed',entityType:'sales.orders',entityId:targetId,reason:input.reason,
      before:{due_date:order.due_date},after:{due_date:input.due_date,original_due_date:order.original_due_date}});
@@ -230,6 +242,7 @@ export function createOrdersService(repository,{production,processTypes}) {
     const order=await lockOrder(transaction,targetId,input.version,['confirmed']);
     const line=await openLine(transaction,order,targetLine);
     if((line.due_date??null)===input.due_date) return {status:200,body:presentOrderResult(order)};
+    await checkDueDates(transaction,[input.due_date]);
     await repository.changeDue(targetLine,input.due_date,context.actor.id,transaction);
     await bump(transaction,context,order);
     await audit(transaction,context,{action:'sales.order-line.due-changed',entityType:'sales.order_lines',entityId:targetLine,reason:input.reason,

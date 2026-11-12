@@ -58,7 +58,7 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
  const orderFor=async(po,{lot=null}={})=>{
   const converted=ok(await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:po,quote_line_ids:[quote.lines[0].id]}),201);
   const order=(await get('/sales/orders/'+converted.item.id)).data.item, line=order.lines[0];
-  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:po,order_date:order.order_date,due_date:'2027-03-01',delivery_place:null,freight_by:null,
+  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:po,order_date:order.order_date,due_date:'2031-03-01',delivery_place:null,freight_by:null,
    payment_terms:null,notes:null,lines:[{id:line.id,quote_line_id:line.quote_line_id,quantity:line.quantity,due_date:null,lot_no:lot,material_grade:'AL 7075',material_size:'6x100x105',
     processes:[{process_type_id:heat.id,stage:'pre'},{process_type_id:coating.id,stage:'post'}]}]}));
   const saved=(await get('/sales/orders/'+order.id)).data.item;
