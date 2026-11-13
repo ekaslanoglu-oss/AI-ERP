@@ -38,6 +38,7 @@ Backend (`project/backend`):
 - `npm run models:check`
 - `npm run db:migrate:status` / `npm run db:migrate` — hedef DB'yi değiştirir, çalıştırmadan önce sor.
 - `npm run admin:create` — etkileşimli, terminalde kullanıcı çalıştırır.
+- `npm run dev:local` — yerel deneme: API `localhost:3000`'de, `.env`'deki `DEV_DATABASE_URL`'e (Neon `dev` branch) karşı çalışır; canlı DB ile aynıysa başlamaz. Ekran için ayrı terminalde `project/frontend` içinde `npm run dev` (`.env.development.local` yerel API'yi gösterir).
 
 Frontend (`project/frontend`): `npm run dev`, `npm run build`.
 

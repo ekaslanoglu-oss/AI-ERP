@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
+    "dev:local": "node --watch scripts/dev-local.js",
     "start": "node src/server.js",
     "check": "node --check src/server.js && node --check src/app.js",
     "db:migrate": "sequelize-cli db:migrate",
