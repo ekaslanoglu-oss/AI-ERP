@@ -14,7 +14,8 @@ export const buildJobTitles=db=>createDefinitionService(db,{name:'users.job-titl
 export const buildStaff=db=>createDefinitionService(db,{name:'users.staff',action:'users.staff',table:'system.staff',entityType:'system.staff',
  from:'system.staff t JOIN system.job_titles j ON j.id=t.job_title_id LEFT JOIN system.users u ON u.id=t.user_id',order:'t.active DESC,lower(t.full_name)',
  select:`t.id::text AS id,t.full_name,t.employee_no,t.job_title_id::text AS job_title_id,j.name AS job_title_name,j.department,
-  t.user_id::text AS user_id,u.email AS user_email,t.active,t.version`,
+  t.user_id::text AS user_id,u.email AS user_email,t.active,t.version,
+  (t.pin_hash IS NOT NULL) AS has_pin,t.pin_temporary,(t.pin_locked_until IS NOT NULL AND t.pin_locked_until>now()) AS pin_locked`,
  fields:{full_name:text(120,'INVALID_NAME'),employee_no:pattern(/^[A-Za-z0-9/._-]{1,30}$/,'INVALID_EMPLOYEE_NO',{nullable:true}),
   job_title_id:{...reference('INVALID_JOB_TITLE'),parse:value=>{const id=reference('INVALID_JOB_TITLE').parse(value);if(!id) throw new HttpError(400,'INVALID_JOB_TITLE');return id;}},
   user_id:reference('INVALID_USER')},
@@ -30,6 +31,8 @@ export const buildStaff=db=>createDefinitionService(db,{name:'users.staff',actio
 export function createStaffReader(staff) {
  return Object.freeze({
   listActive:transaction=>staff.list(transaction,{activeOnly:true}),
+  // Tek personel (bölüm ve PIN durumu ile).
+  get:(transaction,id)=>staff.get(id,transaction),
   // Sorumlu alanı: personel var ve etkin olmalı (mevcut değer pasif olsa da korunabilir).
   check:(transaction,id,current=null)=>activeReference(transaction,'system.staff',id,'INVALID_STAFF',{allowInactiveId:current}),
  });
@@ -40,6 +43,6 @@ export function createStaffReader(staff) {
  * --------------------------
  * Katman: users modülü / personel ve görevler (Adım 10). Personel, giriş hesabı olsun olmasın her çalışanın kaydıdır: ad,
  * sicil no, görev (bölümüyle) ve isteğe bağlı kullanıcı hesabı. Telefon, adres gibi kişisel veri tutulmaz. Silme yok; pasife
- * alınır. İş emri kapağındaki sorumlular ve (Adım 11) işlemi gerçekleştiren/kontrol eden bu listeden seçilir. Operatörün
- * tablet PIN'i Adım 11'de eklenir.
+ * alınır. İş emri kapağındaki sorumlular ve (Adım 11) işlemi gerçekleştiren/kontrol eden bu listeden seçilir. Atölye PIN'i
+ * ayrı dosyada (pin.js); listede yalnız durumu (has_pin, pin_temporary, pin_locked) görünür, özet hiçbir yanıta girmez.
  */

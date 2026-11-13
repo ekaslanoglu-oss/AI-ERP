@@ -13,7 +13,10 @@ const PART_COLUMNS=`p.id::text AS id,p.customer_id::text AS customer_id,c.code A
 const PART_FROM=`production.parts p JOIN sales.customers c ON c.id=p.customer_id JOIN accounting.parties pa ON pa.id=c.party_id`;
 // İş emri satırı: termin, kafile no ve malzeme sipariş kaleminden okunur (tek kaynak).
 const WORK_ORDER_COLUMNS=`w.id::text AS id,w.order_id::text AS order_id,w.order_line_id::text AS order_line_id,w.number,w.status,w.is_urgent,w.urgent_note,
- w.method,w.first_article_required,w.released_at,
+ w.method,w.first_article_required,w.released_at,w.completed_at,w.completed_quantity::text AS completed_quantity,
+ (SELECT json_build_object('step_no',cop.step_no,'name',COALESCE(cot.name,cpt.name),'status',cop.status) FROM production.work_order_operations cop
+  LEFT JOIN production.operation_types cot ON cot.id=cop.operation_type_id LEFT JOIN external.process_types cpt ON cpt.id=cop.process_type_id
+  WHERE cop.work_order_id=w.id AND cop.status<>'completed' ORDER BY cop.step_no LIMIT 1) AS current_step,
  (SELECT string_agg(COALESCE(ot.name,pt.name),' → ' ORDER BY op.step_no) FROM production.work_order_operations op
   LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
   WHERE op.work_order_id=w.id AND (ot.category IS NULL OR ot.category IN ('machining','manual'))) AS routing_summary,
@@ -103,6 +106,9 @@ export function createProductionRepository(db) {
   // Kalemlerin açık iş emirlerini kilitleyerek okur.
   lockOpenWorkOrders:(orderLineIds,transaction)=>orderLineIds.length?write(`SELECT id::text AS id,number,status,order_line_id::text AS order_line_id FROM production.work_orders
    WHERE order_line_id IN (:orderLineIds) AND status<>'cancelled' ORDER BY number FOR UPDATE`,{orderLineIds},transaction):Promise.resolve([]),
+  // Herhangi bir adımı başlamış iş emirleri (Adım 11; iptal kısıtı).
+  startedWorkOrders:(ids,transaction)=>ids.length?query(`SELECT DISTINCT work_order_id::text AS id FROM production.work_order_operations
+   WHERE work_order_id IN (:ids) AND status<>'planned'`,{ids},transaction):Promise.resolve([]),
   // İş emirlerini iptal eder.
   async cancelWorkOrders(ids,reason,actorId,transaction) {
    if(!ids.length) return;
@@ -117,6 +123,7 @@ export function createProductionRepository(db) {
    const where=[],replacements={limit:filter.limit,offset:filter.offset};
    if(filter.status==='open') where.push(`w.status IN ('planned','released')`);
    if(filter.status==='cancelled') where.push(`w.status='cancelled'`);
+   if(filter.status==='completed') where.push(`w.status='completed'`);
    if(filter.urgent) where.push(`w.is_urgent AND w.status IN ('planned','released')`);
    if(filter.q){where.push('(w.number ILIKE :q OR o.customer_po ILIKE :q OR l.part_no ILIKE :q OR l.lot_no ILIKE :q OR c.code ILIKE :q OR pa.legal_name ILIKE :q)');replacements.q=likePattern(filter.q);}
    const sql=where.length?'WHERE '+where.join(' AND '):'';

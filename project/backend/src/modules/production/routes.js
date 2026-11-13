@@ -24,6 +24,25 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.post('/work-orders/:id/actions/release',requirePermission(P.workOrdersRelease),controller.release);
  router.get('/work-orders/:id',requirePermission(P.workOrdersRead),controller.getWorkOrder);
  router.post('/work-orders/:id/actions/mark-urgent',requirePermission(P.workOrdersMarkUrgent),controller.markUrgent);
+ // İş emri ilerlemesi (Adım 11, ofis) ve adet kaydı iptali.
+ router.get('/work-orders/:id/progress',requirePermission(P.workOrdersRead),controller.progress);
+ router.post('/operation-entries/:id/actions/cancel',requirePermission(P.operationsCorrect),controller.cancelEntry);
+ // Atölye (Adım 11): pano, adım, kalite kutusu ve PIN'li komutlar.
+ const S=P.shopFloorUse;
+ router.get('/shop-floor/staff',requirePermission(S),controller.shopStaff);
+ router.get('/shop-floor/work-orders',requirePermission(S),controller.shopBoard);
+ router.get('/shop-floor/inbox',requirePermission(S),controller.shopInbox);
+ router.get('/shop-floor/operations/:id',requirePermission(S),controller.shopOperation);
+ router.post('/shop-floor/pin',requirePermission(S),controller.changePin);
+ router.post('/shop-floor/operations/:id/actions/start',requirePermission(S),controller.start);
+ router.post('/shop-floor/operations/:id/actions/new-setup',requirePermission(S),controller.newSetup);
+ router.post('/shop-floor/operations/:id/actions/record',requirePermission(S),controller.record);
+ router.post('/shop-floor/operations/:id/actions/complete',requirePermission(S),controller.complete);
+ router.post('/shop-floor/setups/:id/actions/measure-first-piece',requirePermission(S),controller.measureFirstPiece);
+ router.post('/shop-floor/setups/:id/actions/decide-first-piece',requirePermission(S),controller.decideFirstPiece);
+ router.post('/shop-floor/entries/:id/actions/check',requirePermission(S),controller.checkEntry);
+ router.post('/shop-floor/nonconformances/:id/actions/disposition',requirePermission(S),controller.disposition);
+ router.post('/shop-floor/nonconformances/:id/actions/close-rework',requirePermission(S),controller.closeRework);
  // Henüz uygulanmamış kaynaklar.
  for(const path of ['/part-revisions','/routings','/boms','/operations']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
@@ -35,4 +54,5 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  * --------------------------
  * Katman: production modülü / route tanımları. app.js bunu /api/v1/production altına bağlar.
  * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. Rota, reçete, operasyon 501.
+ * Atölye uçları (/shop-floor) tek izinle açılır; işlemi yapan kişi ve yetkisi (kalite bölümü) PIN'le serviste belirlenir.
  */

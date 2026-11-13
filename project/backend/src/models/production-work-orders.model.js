@@ -108,7 +108,10 @@ export function defineModel(sequelize) {
   part_revision_id:{...idField('part_revision_id')},
   number:{type:DataTypes.TEXT,allowNull:false},
   quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
-  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'planned',validate:{isIn:[['planned','released','cancelled']]}},
+  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'planned',validate:{isIn:[['planned','released','completed','cancelled']]}},
+  // Adım 11 (migration 20261114000100-shop-floor.js): son adım bitince tamamlanır.
+  completed_at:{type:DataTypes.DATE,allowNull:true},
+  completed_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:true},
   // Adım 10 (migration 20261112000100-work-order-routing.js): imalat yöntemi, ilk ürün, FRM-10 kapak bilgileri, sorumlular, malzeme beyanı, üretime açma.
   method:{type:DataTypes.TEXT,allowNull:true,validate:{isIn:[['purchase','in_house','subcontract']]}},
   first_article_required:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},

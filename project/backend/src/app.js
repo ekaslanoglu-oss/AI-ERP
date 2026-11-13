@@ -11,6 +11,8 @@ import { buildAccountingRouter } from './modules/accounting/index.js';
 import { buildSalesRouter } from './modules/sales/index.js';
 // Parça kartı ve iş emri route'ları (Adım 09).
 import { buildProductionRouter } from './modules/production/index.js';
+// Kalite (Adım 11): uygunsuzluk raporları.
+import { buildQualityRouter } from './modules/quality/index.js';
 // İstemciye gösterilebilir ortak hata sınıfı (AuthError da bundan türer).
 import { HttpError } from './core/http-error.js';
 // Netlify imzalı proxy doğrulaması ve istemci IP'si.
@@ -26,7 +28,7 @@ import { env } from './config/environment.js';
 // DB bağlantısı, modeller ve sağlık kontrolleri.
 import { sequelize, models, checkDatabase, checkReadiness } from './config/database-sequelize.js';
 // Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
-export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter,
+export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter, qualityRouter,
   // Proxy imza ayarı; testler kendi anahtarını verebilir. Anahtar yoksa imza istenmez (yerel/test).
   proxySigning = { secret: env.proxySigningSecret, siteOrigins: env.clientOrigins } } = {}) {
   // Yeni Express uygulaması.
@@ -123,7 +125,7 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   else app.use('/api/v1/settings',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
   // Cari ve satış route'ları: test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek router; yoksa 503.
   for(const [path,given,build] of [['/api/v1/accounting',accountingRouter,buildAccountingRouter],['/api/v1/sales',salesRouter,buildSalesRouter],
-    ['/api/v1/production',productionRouter,buildProductionRouter]]) {
+    ['/api/v1/production',productionRouter,buildProductionRouter],['/api/v1/quality',qualityRouter,buildQualityRouter]]) {
     // Router (auth ara katmanlarıyla).
     const router = given || (sequelize && env.authSecret ? build({db:sequelize,guard:requestGuard(env.clientOrigins),requirePermission,
       // Oturum doğrulaması auth modülünün kuralıyla.

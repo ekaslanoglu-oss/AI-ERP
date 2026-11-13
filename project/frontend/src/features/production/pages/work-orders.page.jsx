@@ -10,8 +10,8 @@ import { PRODUCTION_PERMISSIONS as P,can } from '../permissions.js';
 import WorkOrderPlan from './work-order-plan.jsx';
 const METHODS={purchase:'Hazır alım',in_house:'İmalat',subcontract:'Fason'};
 // Seçenek adları.
-const STATUS={planned:'Planlandı',released:'Üretimde',cancelled:'İptal'};
-const FILTERS={open:'Açık',cancelled:'İptal edilen',all:'Tümü'};
+const STATUS={planned:'Planlandı',released:'Üretimde',completed:'Tamamlandı',cancelled:'İptal'};
+const FILTERS={open:'Açık',completed:'Tamamlanan',cancelled:'İptal edilen',all:'Tümü'};
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const day=value=>value?value.split('-').reverse().join('.'):'—';
@@ -46,7 +46,7 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
  return <section aria-labelledby="work-orders-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="work-orders-title" className="font-semibold">İş emirleri</h2>
   <p className="mt-2 text-sm text-slate-500">Her sipariş bir iş emri numarası (IE-yıl-sıra) alır; kalemleri bu numaranın altında -001, -002… olarak dizilir. Acil kalemi olan sipariş en üstte,
-   sonra en yakın termin gelir. Rota, tezgâh, kalite ve dış proses durumları ilgili adımlarda bu ekrana eklenecek.</p>
+   sonra en yakın termin gelir. Üretimdeki iş emrinde sıradaki adım görünür; ayrıntıda üretim takibi ve FRM-10 çıktısı vardır.</p>
   <form onSubmit={event=>{event.preventDefault();load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-5">
    <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium">Ara (iş emri no, PO, parça no, kafile, müşteri)</span>
     <input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></label>
@@ -77,7 +77,9 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
      <td className={'py-2 pr-3 '+dueStyle(wo.due_date,wo.status)}>{day(wo.due_date)}</td>
      <td className="py-2 pr-3">{[wo.material_grade,wo.material_size].filter(Boolean).join(' · ')||'—'}</td>
      <td className="py-2 pr-3 text-xs">{wo.processes.length?wo.processes.map(p=>`${p.name} (${p.stage==='pre'?'önce':'sonra'})`).join(', '):'—'}</td>
-     <td className={'py-2 pr-3 '+(wo.status==='released'?'font-medium text-teal-800':'')}>{STATUS[wo.status]}</td>
+     <td className={'py-2 pr-3 '+(wo.status==='released'?'font-medium text-teal-800':'')}>{STATUS[wo.status]}
+      {wo.status==='completed'&&wo.completed_quantity!==null&&Number(wo.completed_quantity)<Number(wo.quantity)&&<span className="block text-xs font-medium text-red-700">eksik: {quantity(wo.completed_quantity)} / {quantity(wo.quantity)}</span>}
+      {wo.status==='released'&&wo.current_step&&<span className="block text-xs font-normal text-slate-600">{wo.current_step.step_no}. {wo.current_step.name}{wo.current_step.status==='started'?' (devam)':''}</span>}</td>
      <td className="whitespace-nowrap py-2">{canMark&&!cancelled&&(wo.is_urgent
       ?<button type="button" className={ghost} disabled={busy} onClick={()=>mark(wo,false,'')}>Aciliyeti kaldır</button>
       :<button type="button" className={ghost} disabled={busy} onClick={()=>setUrgent({id:wo.id,note:''})}>Acil</button>)}</td>

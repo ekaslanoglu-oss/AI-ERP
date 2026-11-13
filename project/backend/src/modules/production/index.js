@@ -18,18 +18,25 @@ export const buildProductionOperations=db=>createProductionOperations(createProd
 import { createPlanRepository } from './plan.repository.js';
 import { createPlanService } from './plan.service.js';
 import { buildDefinitionReaders,buildProcessTypeReader,buildCompanyProfileReader } from '../settings/index.js';
-import { buildStaffReader } from '../users/index.js';
+import { buildStaffReader,buildStaffPins } from '../users/index.js';
+// Atölye (Adım 11): PIN (users), uygunsuzluk ve ölçüm (quality).
+import { createShopFloorRepository } from './shop-floor.repository.js';
+import { createShopFloorService } from './shop-floor.service.js';
+import { buildNonconformanceOperations,buildMeasurementOperations } from '../quality/index.js';
+export const buildShopFloorService=db=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db),staff:buildStaffReader(db),
+ nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db)});
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildProductionRouter({db,guard,authenticate,requirePermission}) {
+ const shop=buildShopFloorService(db);
  const plan=createPlanService(createPlanRepository(db),{definitions:buildDefinitionReaders(db),processTypes:buildProcessTypeReader(db),staff:buildStaffReader(db),
-  companyProfile:buildCompanyProfileReader(db)});
- return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan),{guard,authenticate,requirePermission});
+  companyProfile:buildCompanyProfileReader(db),progress:shop});
+ return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: production modülü / public arayüz. Durum: parts (okuma/güncelleme) ve work-orders (açılış, okuma, acil işareti)
- * UYGULANDI (Adım 09); part-revisions uçları, routings, boms, operations PLANLANDI (501).
+ * UYGULANDI (Adım 09); iş emri planı (Adım 10); atölye takibi, ilk parça, adet kaydı, kalite onayı (Adım 11, /shop-floor); part-revisions uçları, routings, boms, operations PLANLANDI (501).
  * Modüller arası erişim yalnız bu dosya üzerinden: sales sipariş onayı buildProductionOperations ile parça kartı ve iş emri açar.
  */

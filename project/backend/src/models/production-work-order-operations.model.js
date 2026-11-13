@@ -98,7 +98,7 @@ export const modelPlan = Object.freeze({
   "constraints": [
     "UNIQUE (work_order_id, step_no) DEFERRABLE",
     "external_process ↔ process_type_id",
-    "started/completed Adım 11"
+    "status planned | started | completed (Adım 11, 20261114000100-shop-floor.js)"
   ],
   "source": "K-040…K-043; FRM-10; Adım 10",
   "modelPath": "backend/src/models/production-work-order-operations.model.js",
@@ -122,6 +122,17 @@ export function defineModel(sequelize) {
   document_no:{type:DataTypes.TEXT,allowNull:true},
   planned_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:true},
   notes:{type:DataTypes.TEXT,allowNull:true},
-  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'planned',validate:{isIn:[['planned']]}},
+  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'planned',validate:{isIn:[['planned','started','completed']]}},
+  // Adım 11 (migration 20261114000100-shop-floor.js): başlatan/bitiren personel ve zamanlar; ilk parça gereği başlarken dondurulur.
+  first_piece_required:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  // Planlamacı CNC adımında ilk parça onayını kapatabilir (K-053).
+  first_piece_waived:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  // İlk ürünlerin kafileye geri katıldığı seri adım (K-054); işaret yoksa talaşlı olmayan ilk seri adım.
+  first_articles_join:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  started_at:{type:DataTypes.DATE,allowNull:true},
+  started_by_staff_id:{...idField('started_by_staff_id'),allowNull:true},
+  completed_at:{type:DataTypes.DATE,allowNull:true},
+  completed_by_staff_id:{...idField('completed_by_staff_id'),allowNull:true},
+  short_close_reason:{type:DataTypes.TEXT,allowNull:true},
  },{sequelize,schema:'production',tableName:'work_order_operations',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

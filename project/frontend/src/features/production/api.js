@@ -16,6 +16,15 @@ export const getPlanTemplate=(id,query)=>api('/production/work-orders/'+encodeUR
 export const getWorkOrderDocument=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/document');
 export const updateWorkOrderPlan=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/update-plan',{method:'POST',body,idempotencyKey:key});
 export const releaseWorkOrder=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/release',{method:'POST',body,idempotencyKey:key});
+// Atölye (Adım 11): pano, adım, kalite kutusu, personel; PIN'li komutlar (gövdede staff_id + pin).
+export const shopStaff=()=>api('/production/shop-floor/staff');
+export const shopBoard=filters=>api('/production/shop-floor/work-orders'+queryString(filters));
+export const shopInbox=()=>api('/production/shop-floor/inbox');
+export const shopOperation=id=>api('/production/shop-floor/operations/'+encodeURIComponent(id));
+export const shopCommand=(path,body,key)=>api('/production/shop-floor'+path,{method:'POST',body,idempotencyKey:key});
+// Ofis: iş emri ilerlemesi ve adet kaydı iptali.
+export const getWorkOrderProgress=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/progress');
+export const cancelOperationEntry=(id,body,key)=>api('/production/operation-entries/'+encodeURIComponent(id)+'/actions/cancel',{method:'POST',body,idempotencyKey:key});
 // Parça kartları.
 export const listParts=filters=>api('/production/parts'+queryString(filters));
 export const getPart=id=>api('/production/parts/'+encodeURIComponent(id));

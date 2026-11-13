@@ -13,7 +13,8 @@ const DEPARTMENTS={production:'Üretim',quality:'Kalite',planning:'Planlama',sal
 const KINDS={machine:'Tezgâh / makine',measuring:'Ölçüm aleti',other:'Diğer ekipman'};
 const CATEGORIES={lifecycle:'Sipariş / sevk adımı',machining:'Talaşlı (föylü)',manual:'Elle / diğer',inspection:'Kontrol'};
 // Genel tanım listesi: satır içi düzenleme, ekleme, pasife alma. columns: {key,label,type:'text'|'select'|'checkbox',options,width,upper,locked(row)}.
-function DefinitionList({title,description,path,columns,blank,canUpdate,onSessionExpired,options={}}) {
+// extra: isteğe bağlı ek sütun {label, render(row, reload)} (ör. personel PIN'i).
+function DefinitionList({title,description,path,columns,blank,canUpdate,onSessionExpired,options={},extra=null}) {
  const service=useRef(definitionApi(path)).current, keys=useRef(commandKeys());
  const [items,setItems]=useState(null),[edits,setEdits]=useState({}),[draft,setDraft]=useState(blank),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const fields=columns.map(c=>c.key);
@@ -45,16 +46,38 @@ function DefinitionList({title,description,path,columns,blank,canUpdate,onSessio
   {error&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-3 rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
   {!items?<p className="mt-4 text-sm text-slate-500">Getiriliyor…</p>:<div className="mt-4 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
-   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr>{columns.map(c=><th key={c.key} className="py-2 pr-2">{c.label}</th>)}<th className="py-2 pr-2">Etkin</th><th/></tr></thead>
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr>{columns.map(c=><th key={c.key} className="py-2 pr-2">{c.label}</th>)}<th className="py-2 pr-2">Etkin</th>{extra&&<th className="py-2 pr-2">{extra.label}</th>}<th/></tr></thead>
    <tbody>{items.map(row=>{const e=edits[row.id];return <tr key={row.id} className={'border-b border-stone-100 '+(row.active?'':'text-slate-400')}>
     {columns.map(c=><td key={c.key} className="py-2 pr-2">{input(c,e[c.key],value=>setEdits({...edits,[row.id]:{...e,[c.key]:value}}),{row,disabled:busy||!canUpdate})}</td>)}
     <td className="py-2 pr-2"><input type="checkbox" checked={e.active} disabled={busy||!canUpdate} onChange={x=>setEdits({...edits,[row.id]:{...e,active:x.target.checked}})} aria-label="Etkin"/></td>
+    {extra&&<td className="py-2 pr-2">{extra.render(row,load)}</td>}
     <td className="py-2">{canUpdate&&<button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>}</td>
    </tr>;})}</tbody></table></div>}
   {canUpdate&&<form onSubmit={e=>{e.preventDefault();const b=body(draft);run(()=>service.create(b,keys.current.keyFor({add:b})),'Eklendi.').then(done=>{if(done)setDraft(blank);});}}
    className="mt-4 flex flex-wrap items-end gap-2 rounded-lg bg-stone-50 p-3">
    {columns.map(c=><label key={c.key} className="text-sm"><span className="mb-1 block text-xs font-medium">{c.label}</span>{input(c,draft[c.key],value=>setDraft({...draft,[c.key]:value}),{disabled:busy})}</label>)}
    <button className={button} disabled={busy}>Ekle</button></form>}
+ </div>;
+}
+// Personel atölye PIN'i (Adım 11): durum, geçici PIN verme, kilit açma (users.staff.pin).
+function StaffPin({row,reload,onSessionExpired}) {
+ const [pin,setPin]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const keys=useRef(commandKeys());
+ async function run(path,body,done) {
+  setBusy(true);setMessage('');
+  try {await api('/users/staff/'+encodeURIComponent(row.id)+'/actions/'+path,{method:'POST',body,idempotencyKey:keys.current.keyFor({id:row.id,path,body})});keys.current.reset();setPin(null);setMessage(done);await reload();}
+  catch(e){if(e.status===401)onSessionExpired();else setMessage(e.message);}
+  finally{setBusy(false);}
+ }
+ const state=row.pin_locked?'Kilitli':!row.has_pin?'PIN yok':row.pin_temporary?'Geçici (değiştirilmeli)':'Var';
+ return <div className="min-w-48 text-xs">
+  <span className={row.pin_locked?'font-semibold text-red-700':!row.has_pin?'text-amber-700':''}>{state}</span>
+  {row.active&&(pin===null?<button type="button" className="ml-2 text-teal-800 underline" disabled={busy} onClick={()=>setPin('')}>{row.has_pin?'Yeni geçici PIN':'PIN ver'}</button>
+   :<span className="mt-1 flex gap-1"><input className={small+' !w-24'} type="password" inputMode="numeric" maxLength={6} autoComplete="off" placeholder="4–6 rakam" value={pin}
+     onChange={e=>setPin(e.target.value.replace(/\D/g,''))}/><button type="button" className={ghost+' !px-2 !py-1'} disabled={busy||pin.length<4} onClick={()=>run('set-pin',{pin},'Geçici PIN verildi; kişi ilk kullanımda kendi PIN\'ini belirler.')}>Kaydet</button>
+     <button type="button" className={ghost+' !px-2 !py-1'} onClick={()=>setPin(null)}>Vazgeç</button></span>)}
+  {row.pin_locked&&<button type="button" className="ml-2 text-teal-800 underline" disabled={busy} onClick={()=>run('unlock-pin',{},'Kilit açıldı.')}>Kilidi aç</button>}
+  {message&&<span className="mt-1 block text-slate-600">{message}</span>}
  </div>;
 }
 // Tanımlar sekmesi: personel, görevler, makine ve ekipman, tezgâh grupları, işlem türleri, dış proses türleri (her biri kendi izniyle).
@@ -88,8 +111,9 @@ export default function DefinitionsPage({user,onSessionExpired}) {
    className={'rounded-full px-3 py-1.5 text-sm '+(section===key?'bg-teal-800 text-white':'border border-stone-300 hover:bg-stone-50')}>{label}</button>)}</nav>
   <div className="mt-6">
    {section==='staff'&&<DefinitionList key="staff" title="Personel" path="/users/staff" canUpdate={can('users.staff.update')} {...props}
-    description="Her çalışan: ad soyad, sicil no ve görev. Giriş hesabı isteğe bağlı (operatörün hesabı olmayabilir). Telefon, adres gibi kişisel veri tutulmaz."
+    description="Her çalışan: ad soyad, sicil no ve görev. Giriş hesabı isteğe bağlı (operatörün hesabı olmayabilir). Telefon, adres gibi kişisel veri tutulmaz. Atölye ekranında işlem yapacak kişiye geçici PIN verin; kişi ilk kullanımda kendi PIN'ini belirler. Kalite onayı veren kişinin görevi Kalite bölümünde olmalı."
     blank={{full_name:'',employee_no:'',job_title_id:'',user_id:''}}
+    extra={can('users.staff.pin')?{label:'Atölye PIN',render:(row,reload)=><StaffPin row={row} reload={reload} onSessionExpired={onSessionExpired}/>}:null}
     columns={[{key:'full_name',label:'Ad soyad',max:120},{key:'employee_no',label:'Sicil no',max:30},{key:'job_title_id',label:'Görev',type:'select',optional:false},
      ...(can('users.users.read')?[{key:'user_id',label:'Giriş hesabı',type:'select'}]:[])]}/>}
    {section==='job-titles'&&<DefinitionList key="jt" title="Görevler" path="/users/job-titles" canUpdate={can('users.staff.update')} {...props}

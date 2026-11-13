@@ -14,7 +14,9 @@ import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDe
 // Müşteriler ekranı ve sekme görünürlüğü.
 import { CustomersPage,QuotesPage,OrdersPage,canReadCustomers,canReadQuotes,canReadOrders } from './features/sales/index.js';
 // İş emirleri ve parça kartı ekranları (Adım 09).
-import { WorkOrdersPage,PartsPage,canReadWorkOrders,canReadParts } from './features/production/index.js';
+import { WorkOrdersPage,PartsPage,ShopFloorPage,canReadWorkOrders,canReadParts,canUseShopFloor } from './features/production/index.js';
+// Uygunsuzluk raporları (Adım 11).
+import { NonconformancesPage,canReadNonconformances } from './features/quality/index.js';
 // Kendi parolasını değiştirme formu.
 import { ChangePasswordForm } from './features/auth/index.js';
 
@@ -142,7 +144,7 @@ function Workspace({user,onLogout,onRefresh}) {
  const [orderFocus,setOrderFocus]=useState(null);
  // Kullanıcının görebileceği sekmeler (yalnız arayüz; asıl denetim sunucuda).
  const tabs=[['account','Hesap & erişim'],...(canReadQuotes(user)?[['quotes','Teklifler']]:[]),...(canReadOrders(user)?[['orders','Siparişler']]:[]),
-  ...(canReadWorkOrders(user)?[['work-orders','İş emirleri']]:[]),...(canReadParts(user)?[['parts','Parçalar']]:[]),...(canReadCustomers(user)?[['customers','Müşteriler']]:[]),...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
+  ...(canUseShopFloor(user)?[['shop-floor','Atölye']]:[]),...(canReadWorkOrders(user)?[['work-orders','İş emirleri']]:[]),...(canReadNonconformances(user)?[['nonconformances','Uygunsuzluklar']]:[]),...(canReadParts(user)?[['parts','Parçalar']]:[]),...(canReadCustomers(user)?[['customers','Müşteriler']]:[]),...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
   // Denetim sekmeleri.
   ...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[]),
   // Olay teslimleri sekmesi.
@@ -207,6 +209,9 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Sipariş, iş emri, parça ve dış proses türü sekmeleri (Adım 09). */}
    {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
    {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
+   {/* Atölye ve uygunsuzluklar (Adım 11). */}
+   {view==='shop-floor'&&<ShopFloorPage user={user} onSessionExpired={expired}/>}
+   {view==='nonconformances'&&<NonconformancesPage onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
    {view==='definitions'&&<DefinitionsPage user={user} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}

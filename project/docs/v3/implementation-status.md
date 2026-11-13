@@ -1,3 +1,16 @@
+# 13 Kasım 2026 — Adım 11
+
+Atölye takibi, ilk parça onayı, ölçüm ve uygunsuzluk uygulandı (K-044…K-050):
+- Atölye ekranı (tablet/telefon): ortak terminal hesabı + personel PIN'i (geçici PIN, zorunlu değişiklik, 5 hatada 15 dk kilit).
+- Adım başlatma (tezgâh seçimi), adet kaydı (sağlam/hatalı), kısmi aktarım sınırı, kontrol eden onayı (kalite bölümü, farklı kişi), adımı bitirme; son adım iş emrini tamamlar.
+- İlk parça: talaşlı adımın her ayarında ölçüm + kalite kararı; red → uygunsuzluk raporu, yeni ayar.
+- Ölçüler iş emri adımında (balon no, nominal, limitler / uygun-uygun değil); ara ölçümler ölçüm oranına göre; tolerans dışı değer saklanır ve parça hatalı sayılır.
+- Uygunsuzluk raporu UYG-YYYY-NNNN: etkilenen adet bloke; hurda / yeniden işlem / olduğu gibi kullan (sapma no) / iade; Uygunsuzluklar sekmesi ve rapor çıktısı.
+- FRM-10 işlem sırası ve kumpas ölçüm formu atölye kayıtlarıyla dolu basılır; imalat şablonunda Tesviye.
+- Tablolar: `production.work_order_characteristics`, `operation_setups`, `operation_entries`, `quality.measurements`, `quality.nonconformances`.
+
+Kapsam ve sınırlar: [Adım 11](../implementation/011-atolye-kalite.md).
+
 # 12 Kasım 2026 — Adım 10
 
 İş emri hazırlığı uygulandı (K-039…K-043, FRM-10):

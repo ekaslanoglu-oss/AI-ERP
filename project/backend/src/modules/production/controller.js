@@ -10,8 +10,25 @@ function send(res,result) {
  res.status(result.status).json(result.body);
 }
 // Parça ve iş emri uçlarının controller fonksiyonları.
-export function createProductionController(service,plan) {
+export function createProductionController(service,plan,shop) {
  return {
+  // Atölye (Adım 11).
+  shopStaff:asyncHandler(async(_req,res)=>res.json(await shop.staffList())),
+  shopBoard:asyncHandler(async(req,res)=>res.json(await shop.board(req.query))),
+  shopInbox:asyncHandler(async(_req,res)=>res.json(await shop.inbox())),
+  shopOperation:asyncHandler(async(req,res)=>res.json(await shop.operation(req.params.id))),
+  progress:asyncHandler(async(req,res)=>res.json(await shop.progress(req.params.id))),
+  changePin:asyncHandler(async(req,res)=>send(res,await shop.changePin(context(req),req.body))),
+  start:asyncHandler(async(req,res)=>send(res,await shop.start(context(req),req.params.id,req.body))),
+  newSetup:asyncHandler(async(req,res)=>send(res,await shop.newSetup(context(req),req.params.id,req.body))),
+  record:asyncHandler(async(req,res)=>send(res,await shop.record(context(req),req.params.id,req.body))),
+  complete:asyncHandler(async(req,res)=>send(res,await shop.complete(context(req),req.params.id,req.body))),
+  measureFirstPiece:asyncHandler(async(req,res)=>send(res,await shop.measureFirstPiece(context(req),req.params.id,req.body))),
+  decideFirstPiece:asyncHandler(async(req,res)=>send(res,await shop.decideFirstPiece(context(req),req.params.id,req.body))),
+  checkEntry:asyncHandler(async(req,res)=>send(res,await shop.checkEntry(context(req),req.params.id,req.body))),
+  disposition:asyncHandler(async(req,res)=>send(res,await shop.disposition(context(req),req.params.id,req.body))),
+  closeRework:asyncHandler(async(req,res)=>send(res,await shop.closeRework(context(req),req.params.id,req.body))),
+  cancelEntry:asyncHandler(async(req,res)=>send(res,await shop.cancelEntry(context(req),req.params.id,req.body))),
   // İş emri planı (Adım 10).
   planOptions:asyncHandler(async(_req,res)=>res.json(await plan.options())),
   getPlan:asyncHandler(async(req,res)=>res.json(await plan.getPlan(req.params.id))),

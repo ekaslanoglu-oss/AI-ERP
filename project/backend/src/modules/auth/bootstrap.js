@@ -72,6 +72,11 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['settings.operation-types.update','İşlem türü ekleme ve düzenleme'],
  ['users.staff.read','Personel ve görev listesini görüntüleme'],
  ['users.staff.update','Personel ve görev ekleme ve düzenleme'],
+ // Atölye takibi ve kalite (migration 20261114000100 ile aynı kod ve açıklamalar).
+ ['production.shop-floor.use','Atölye ekranı: personel PIN\'iyle adım başlatma, adet kaydı, ilk parça ölçümü, kalite onayı ve uygunsuzluk kararı'],
+ ['production.operations.correct','Atölye adet kaydını gerekçeyle iptal etme'],
+ ['users.staff.pin','Personele geçici atölye PIN\'i verme ve PIN kilidini açma'],
+ ['quality.nonconformances.read','Uygunsuzluk raporlarını görüntüleme ve basma'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

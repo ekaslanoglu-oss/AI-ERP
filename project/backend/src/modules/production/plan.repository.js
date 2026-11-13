@@ -9,7 +9,7 @@ const PLAN_COLUMNS=`w.id::text AS id,w.number,w.status,w.quantity::text AS quant
  w.measurement_ratio::text AS measurement_ratio,w.cam_revision,w.cam_archive,w.design_archive,to_char(w.planned_start_date,'YYYY-MM-DD') AS planned_start_date,
  to_char(w.target_date,'YYYY-MM-DD') AS target_date,w.project_manager_id::text AS project_manager_id,w.production_manager_id::text AS production_manager_id,
  w.quality_manager_id::text AS quality_manager_id,w.planning_engineer_id::text AS planning_engineer_id,
- w.material_ready_confirmed_at,mu.full_name AS material_ready_confirmed_by_name,w.released_at,ru.full_name AS released_by_name,
+ w.material_ready_confirmed_at,mu.full_name AS material_ready_confirmed_by_name,w.released_at,ru.full_name AS released_by_name,w.completed_at,
  w.part_revision_id::text AS part_revision_id,w.order_id::text AS order_id,w.order_line_id::text AS order_line_id,
  o.work_order_number,o.customer_po,o.status AS order_status,to_char(o.due_date,'YYYY-MM-DD') AS order_due_date,
  l.line_no,l.part_no,l.description,l.drawing_revision,l.quantity::text AS line_quantity,l.lot_no,l.material_grade,l.material_size,
@@ -23,12 +23,17 @@ const PLAN_FROM=`production.work_orders w JOIN sales.orders o ON o.id=w.order_id
 const OPERATION_COLUMNS=`op.id::text AS id,op.step_no,op.execution,op.operation_type_id::text AS operation_type_id,ot.name AS operation_type_name,ot.code AS operation_type_code,
  ot.category AS operation_category,ot.requires_machine_group,op.process_type_id::text AS process_type_id,pt.name AS process_type_name,
  op.machine_group_id::text AS machine_group_id,mg.name AS machine_group_name,op.machine_id::text AS machine_id,m.code AS machine_code,
- op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.status,
+ op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.status,op.first_piece_required,op.first_piece_waived,op.first_articles_join,op.started_at,op.completed_at,
+ sts.full_name AS started_by_name,cps.full_name AS completed_by_name,
+ COALESCE((SELECT json_agg(json_build_object('id',ch.id::text,'balloon_no',ch.balloon_no,'description',ch.description,'kind',ch.kind,'nominal',ch.nominal::text,
+  'lower_limit',ch.lower_limit::text,'upper_limit',ch.upper_limit::text,'unit',ch.unit,'instrument',ch.instrument) ORDER BY ch.sort_order)
+  FROM production.work_order_characteristics ch WHERE ch.operation_id=op.id),'[]'::json) AS characteristics,
  (SELECT json_build_object('sequence_label',s.sequence_label,'fixture_no',s.fixture_no,'vise_no',s.vise_no,'cam_program_no',s.cam_program_no,
   'cam_program_revision',s.cam_program_revision,'cycle_minutes',s.cycle_minutes::text,'setup_minutes',s.setup_minutes::text,'raw_material_size',s.raw_material_size,
   'measurement_ratio',s.measurement_ratio::text,'notes',s.notes,'sub_operations',s.sub_operations) FROM production.work_order_operation_sheets s WHERE s.operation_id=op.id) AS sheet`;
 const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
- LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.machine_groups mg ON mg.id=op.machine_group_id LEFT JOIN system.machines m ON m.id=op.machine_id`;
+ LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.machine_groups mg ON mg.id=op.machine_group_id LEFT JOIN system.machines m ON m.id=op.machine_id
+ LEFT JOIN system.staff sts ON sts.id=op.started_by_staff_id LEFT JOIN system.staff cps ON cps.id=op.completed_by_staff_id`;
 // İş emri planı veri erişimi.
 export function createPlanRepository(db) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
@@ -73,16 +78,21 @@ export function createPlanRepository(db) {
     {...cover,id,version,actorId},transaction);
    return row??null;
   },
-  // İşlem sırasını bütünüyle yeniden yazar (bu adımda hiçbir adım başlamamıştır).
-  async replaceOperations(workOrderId,operations,actorId,transaction) {
-   await write(`DELETE FROM production.work_order_operation_sheets s USING production.work_order_operations op
-    WHERE s.operation_id=op.id AND op.work_order_id=CAST(:workOrderId AS bigint) RETURNING s.id`,{workOrderId},transaction);
-   await write('DELETE FROM production.work_order_operations WHERE work_order_id=CAST(:workOrderId AS bigint) RETURNING id',{workOrderId},transaction);
+  // İşlem sırasının başlamamış kısmını yeniden yazar: başlamış adımlar (ilk keep adım) korunur, kalanı silinip sırayla eklenir.
+  async replaceOperations(workOrderId,operations,actorId,transaction,keep=0) {
+   const planned=`SELECT id FROM production.work_order_operations WHERE work_order_id=CAST(:workOrderId AS bigint) AND status='planned'`;
+   await write(`DELETE FROM production.work_order_operation_sheets WHERE operation_id IN (${planned}) RETURNING id`,{workOrderId},transaction);
+   await write(`DELETE FROM production.work_order_characteristics WHERE operation_id IN (${planned}) RETURNING id`,{workOrderId},transaction);
+   await write(`DELETE FROM production.work_order_operations WHERE work_order_id=CAST(:workOrderId AS bigint) AND status='planned' RETURNING id`,{workOrderId},transaction);
    for(const [index,item] of operations.entries()) {
+    if(index<keep) continue;
     const [row]=await write(`INSERT INTO production.work_order_operations(created_by,updated_by,work_order_id,step_no,execution,operation_type_id,process_type_id,machine_group_id,
-     machine_id,description,document_no,planned_quantity,notes) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),:step,:execution,CAST(:operation_type_id AS bigint),
-     CAST(:process_type_id AS bigint),CAST(:machine_group_id AS bigint),CAST(:machine_id AS bigint),:description,:document_no,CAST(:planned_quantity AS numeric),:notes)
-     RETURNING id::text AS id`,{...item,step:index+1,workOrderId,actorId},transaction);
+     machine_id,description,document_no,planned_quantity,notes,first_piece_waived,first_articles_join) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),:step,:execution,CAST(:operation_type_id AS bigint),
+     CAST(:process_type_id AS bigint),CAST(:machine_group_id AS bigint),CAST(:machine_id AS bigint),:description,:document_no,CAST(:planned_quantity AS numeric),:notes,:waived,:joins)
+     RETURNING id::text AS id`,{...item,waived:item.first_piece_waived===true,joins:item.first_articles_join===true,step:index+1,workOrderId,actorId},transaction);
+    for(const [order,ch] of (item.characteristics??[]).entries()) await write(`INSERT INTO production.work_order_characteristics(created_by,updated_by,operation_id,sort_order,balloon_no,
+     description,kind,nominal,lower_limit,upper_limit,unit,instrument) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),:order,:balloon_no,:description,:kind,
+     CAST(:nominal AS numeric),CAST(:lower_limit AS numeric),CAST(:upper_limit AS numeric),:unit,:instrument) RETURNING id`,{...ch,order:order+1,operationId:row.id,actorId},transaction);
     if(item.sheet) await write(`INSERT INTO production.work_order_operation_sheets(created_by,updated_by,operation_id,sequence_label,fixture_no,vise_no,cam_program_no,
      cam_program_revision,cycle_minutes,setup_minutes,raw_material_size,measurement_ratio,notes,sub_operations) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),
      :sequence_label,:fixture_no,:vise_no,:cam_program_no,:cam_program_revision,CAST(:cycle_minutes AS numeric),CAST(:setup_minutes AS numeric),:raw_material_size,
@@ -105,6 +115,6 @@ export function createPlanRepository(db) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: production modülü / iş emri planı repository (Adım 10). İşlem sırası ve föyler, bu adımda hiçbir adım başlamadığı için
- * tam liste olarak yeniden yazılır (Adım 11'de başlamış adımlar korunacak). Sipariş, müşteri, tür ve makine tabloları yalnız okunur.
+ * Katman: production modülü / iş emri planı repository (Adım 10). İşlem sırasının başlamamış kısmı (föy ve ölçüleriyle) tam liste
+ * olarak yeniden yazılır; başlamış/bitmiş adımlar (Adım 11) ve onlara bağlı ayar, kayıt ve ölçümler korunur. Sipariş, müşteri, tür ve makine tabloları yalnız okunur.
  */

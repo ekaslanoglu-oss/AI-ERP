@@ -4,7 +4,8 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
   CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision,
   ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
-  MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet }) {
+  MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet,
+  WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -115,12 +116,36 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   WorkOrder.belongsTo(User,{as:'materialConfirmer',foreignKey:{name:'material_ready_confirmed_by',allowNull:true},onDelete:'RESTRICT'});
   for(const [as,field] of [['defaultProductionManager','default_production_manager_id'],['defaultQualityManager','default_quality_manager_id'],['defaultPlanningEngineer','default_planning_engineer_id']])
    CompanyProfile.belongsTo(Staff,{as,foreignKey:{name:field,allowNull:true},onDelete:'RESTRICT'});
+  // Atölye takibi ve kalite (Adım 11).
+  WorkOrderOperation.hasMany(WorkOrderCharacteristic,{as:'characteristics',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  WorkOrderCharacteristic.belongsTo(WorkOrderOperation,{as:'operation',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  WorkOrderOperation.hasMany(OperationSetup,{as:'setups',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  OperationSetup.belongsTo(WorkOrderOperation,{as:'operation',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  OperationSetup.belongsTo(Machine,{as:'machine',foreignKey:{name:'machine_id',allowNull:true},onDelete:'RESTRICT'});
+  WorkOrderOperation.hasMany(OperationEntry,{as:'entries',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  OperationEntry.belongsTo(WorkOrderOperation,{as:'operation',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  OperationEntry.belongsTo(OperationSetup,{as:'setup',foreignKey:{name:'setup_id',allowNull:true},onDelete:'RESTRICT'});
+  OperationEntry.belongsTo(User,{as:'canceller',foreignKey:{name:'cancelled_by',allowNull:true},onDelete:'RESTRICT'});
+  Measurement.belongsTo(WorkOrderCharacteristic,{as:'characteristic',foreignKey:'characteristic_id',onDelete:'RESTRICT'});
+  Measurement.belongsTo(WorkOrderOperation,{as:'operation',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  Measurement.belongsTo(OperationSetup,{as:'setup',foreignKey:{name:'setup_id',allowNull:true},onDelete:'RESTRICT'});
+  Measurement.belongsTo(OperationEntry,{as:'entry',foreignKey:{name:'entry_id',allowNull:true},onDelete:'RESTRICT'});
+  Nonconformance.belongsTo(WorkOrder,{as:'workOrder',foreignKey:'work_order_id',onDelete:'RESTRICT'});
+  Nonconformance.belongsTo(WorkOrderOperation,{as:'operation',foreignKey:'operation_id',onDelete:'RESTRICT'});
+  Nonconformance.belongsTo(OperationSetup,{as:'setup',foreignKey:{name:'setup_id',allowNull:true},onDelete:'RESTRICT'});
+  Nonconformance.belongsTo(OperationEntry,{as:'entry',foreignKey:{name:'entry_id',allowNull:true},onDelete:'RESTRICT'});
+  // Personel bağları (gerçekleştiren, kontrol eden, karar veren…).
+  for(const [model,fields] of [[WorkOrderOperation,['started_by_staff_id','completed_by_staff_id']],[OperationSetup,['started_by_staff_id','decided_by_staff_id']],
+   [OperationEntry,['performed_by_staff_id','checked_by_staff_id']],[Measurement,['measured_by_staff_id']],
+   [Nonconformance,['detected_by_staff_id','disposition_by_staff_id','closed_by_staff_id']]])
+   for(const field of fields) model.belongsTo(Staff,{as:field.replace(/_staff_id$/,'').replace(/_([a-z])/g,(_,c)=>c.toUpperCase())+'Staff',foreignKey:{name:field,allowNull:true},onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery,
     NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
     CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent,
     ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
-    MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet]) {
+    MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet,
+    WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).

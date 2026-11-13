@@ -52,6 +52,12 @@ import { defineModel as defineJobTitle } from './system-job-titles.model.js';
 import { defineModel as defineStaff } from './system-staff.model.js';
 import { defineModel as defineWorkOrderOperation } from './production-work-order-operations.model.js';
 import { defineModel as defineWorkOrderOperationSheet } from './production-work-order-operation-sheets.model.js';
+// Atölye takibi ve kalite (Adım 11, migration 20261114000100).
+import { defineModel as defineWorkOrderCharacteristic } from './production-work-order-characteristics.model.js';
+import { defineModel as defineOperationSetup } from './production-operation-setups.model.js';
+import { defineModel as defineOperationEntry } from './production-operation-entries.model.js';
+import { defineModel as defineMeasurement } from './quality-measurements.model.js';
+import { defineModel as defineNonconformance } from './quality-nonconformances.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -114,6 +120,12 @@ export function initModels(sequelize) {
     Staff: defineStaff(sequelize),
     WorkOrderOperation: defineWorkOrderOperation(sequelize),
     WorkOrderOperationSheet: defineWorkOrderOperationSheet(sequelize),
+    // production.work_order_characteristics/operation_setups/operation_entries, quality.measurements/nonconformances (migration 20261114000100).
+    WorkOrderCharacteristic: defineWorkOrderCharacteristic(sequelize),
+    OperationSetup: defineOperationSetup(sequelize),
+    OperationEntry: defineOperationEntry(sequelize),
+    Measurement: defineMeasurement(sequelize),
+    Nonconformance: defineNonconformance(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.
@@ -130,7 +142,7 @@ export function initModels(sequelize) {
  * Mimari kural: "src/models merkezi". Uygulamanın kullandığı tüm modeller yalnız buradan kaydedilir ve tek bir
  * dondurulmuş nesne olarak döner; modüller modelleri bu nesne üzerinden alır.
  * Şu an 7 kimlik modeli (system şeması), 2 denetim izi modeli, tekrar istek koruması modeli, 3 outbox modeli, numara sayacı (core şeması), 3 cari modeli (accounting), 2 müşteri modeli
- * (sales), teklif modelleri (Adım 08) ve sipariş/parça/iş emri modelleri (Adım 09), tanımlar/personel/işlem sırası modelleri (Adım 10) uygulanmıştır; diğer tablolar *.model.js dosyalarında
+ * (sales), teklif modelleri (Adım 08) ve sipariş/parça/iş emri modelleri (Adım 09), tanımlar/personel/işlem sırası modelleri (Adım 10), atölye ve kalite modelleri (Adım 11) uygulanmıştır; diğer tablolar *.model.js dosyalarında
  * TASARIM_ADAYI olarak durur ve buraya eklenmez. Yeni bir model, migration'ı yazıldığında buraya ve associations.js'e eklenir.
  * initModels DB bağlantısı açmaz, tablo oluşturmaz; yalnız tanımları bağlantıya kaydeder.
  */

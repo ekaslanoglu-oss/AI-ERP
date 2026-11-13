@@ -132,7 +132,7 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const template=(await get(`/production/work-orders/${wo1.id}/plan-template?source=method&method=in_house&first_article=true`)).data.item;
   const types=new Map((await get('/settings/operation-types')).data.items.map(x=>[x.id,x.name]));
   const names=template.operations.map(op=>op.execution==='external_process'?(op.process_type_id===heat.id?'Isıl işlem':'Kaplama'):types.get(op.operation_type_id));
-  assert.deepEqual(names,['Hammadde siparişi','Hammadde girdi kontrol','İlk ürün üretimi','İlk ürün kontrolü','Isıl işlem','Kaplama','Son kontrol (CMM)','Paketleme','Sevkiyat']);
+  assert.deepEqual(names,['Hammadde siparişi','Hammadde girdi kontrol','İlk ürün üretimi','İlk ürün kontrolü','Isıl işlem','Tesviye','Kaplama','Son kontrol (CMM)','Paketleme','Sevkiyat']);
   const purchase=(await get(`/production/work-orders/${wo3.id}/plan-template?source=method&method=purchase`)).data.item;
   assert.deepEqual(purchase.operations.map(op=>types.get(op.operation_type_id)),['Parça siparişi','Girdi kontrol','Son kontrol (CMM)','Paketleme','Sevkiyat']);
   assert.equal((await get(`/production/work-orders/${wo1.id}/plan-template?source=method&method=other`)).data.error,'INVALID_FILTER');
@@ -155,7 +155,7 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const replay=await command(`/production/work-orders/${wo1.id}/actions/update-plan`,body,{key});
   assert.equal(replay.res.headers.get('idempotency-replayed'),'true');assert.deepEqual(replay.data,saved);
   plan1=await planOf(wo1.id);
-  assert.deepEqual([plan1.method,plan1.first_article_required,plan1.measurement_ratio,plan1.operations.length],['in_house',true,'100.00',10]);
+  assert.deepEqual([plan1.method,plan1.first_article_required,plan1.measurement_ratio,plan1.operations.length],['in_house',true,'100.00',11]);
   assert.deepEqual(plan1.operations[5].sheet.sub_operations,['Mengene bağlama','Kaba boşaltma','Finiş']);
   assert.equal(plan1.operations[5].sheet.setup_minutes,'120');
   // Değişiklik yoksa sürüm artmaz.
@@ -189,7 +189,7 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
  await t.test('Previous work order template copies the plan; purchase work order releases without machines',async()=>{
   const previous=(await get(`/production/work-orders/${wo2.id}/plan-template?source=previous`)).data.item;
   assert.equal(previous.work_order_number,wo1.number);assert.equal(previous.method,'in_house');
-  assert.equal(previous.operations.length,10);assert.equal(previous.operations[5].sheet.vise_no,'MNG-02');
+  assert.equal(previous.operations.length,11);assert.equal(previous.operations[5].sheet.vise_no,'MNG-02');
   // Pasif makine şablonda boşalır.
   ok(await command(`/settings/machines/${cnc.id}/actions/update`,{version:cnc.version,code:'CNC-002',name:'Örnek 5 eksen',kind:'machine',machine_group_id:fiveAxis.id,active:false}));
   const again=(await get(`/production/work-orders/${wo2.id}/plan-template?source=previous`)).data.item;
@@ -206,14 +206,14 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const doc=(await get(`/production/work-orders/${wo1.id}/document`)).data.item;
   assert.deepEqual([doc.form.code,doc.form.revision,doc.cover.work_order_number,doc.cover.first_article,doc.cover.lot_no,doc.cover.production_manager,doc.cover.quality_manager],
    ['FRM-10','00',wo1.number,true,'LS008','Ali Örnek','Ayşe Deneme']);
-  assert.equal(doc.operations.length,10);
+  assert.equal(doc.operations.length,11);
   // Talaşlı föy: ilk ürün üretimi ve frezeleme (iki talaşlı adım).
   assert.deepEqual(doc.sheets.map(s=>s.sequence_label),['1. Operasyon','1. Operasyon']);
   assert.equal(doc.sheets[1].raw_material_size,'6x100x105');
   assert.ok(!JSON.stringify(doc).includes('unit_price'));
   const group=(await get('/production/work-orders')).data.items.find(g=>g.order.customer_po==='PO-A');
   assert.equal(group.work_orders[0].status,'released');
-  assert.equal(group.work_orders[0].routing_summary,'İlk ürün üretimi → Isıl işlem → Frezeleme → Kaplama');
+  assert.equal(group.work_orders[0].routing_summary,'İlk ürün üretimi → Isıl işlem → Frezeleme → Tesviye → Kaplama');
   // Yalnız okuma izni: plan ve form okunur; düzenleme, üretime açma ve tanımlar 403.
   const role=ok(await command('/users/roles',{code:'viewer',name:'İzleyici'}),201).item;
   ok(await command(`/users/roles/${role.id}/actions/assign-permissions`,{version:role.version,permission_codes:['production.work-orders.read']}));

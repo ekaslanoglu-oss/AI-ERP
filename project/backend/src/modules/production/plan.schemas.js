@@ -3,7 +3,8 @@ import { bad,plainBody,versionValue,requiredText,optionalText,booleanValue,onlyQ
 // Sabit listeler.
 export const METHODS=Object.freeze(['purchase','in_house','subcontract']);
 export const EXECUTIONS=Object.freeze(['in_house','subcontract','external_process']);
-export const MAX_OPERATIONS=60, MAX_SUB_OPERATIONS=20;
+export const MAX_OPERATIONS=60, MAX_SUB_OPERATIONS=20, MAX_CHARACTERISTICS=100;
+export const CHARACTERISTIC_KINDS=Object.freeze(['variable','attribute']);
 const ID=/^[1-9][0-9]{0,17}$/;
 // İsteğe bağlı kimlik.
 const optionalId=(value,code)=>{
@@ -41,16 +42,43 @@ function sheetValue(sheet) {
   notes:sheet.notes===undefined||sheet.notes===null||(typeof sheet.notes==='string'&&!sheet.notes.trim())?null:requiredText(sheet.notes,2000,'INVALID_SHEET',{multiline:true}),
   sub_operations:subs.map(item=>requiredText(item,100,'INVALID_SHEET'))};
 }
+// İşaretli ondalık (ölçü değeri, limit): en çok 10 tam + 4 ondalık hane; float kabul edilmez.
+export function signedDecimal(value,code) {
+ if(typeof value!=='string' || !/^-?[0-9]{1,10}(\.[0-9]{1,4})?$/.test(value.trim())) throw bad(code);
+ const text=value.trim();
+ return text==='-0'?'0':text;
+}
+// Ölçülecek karakteristik (K-048): balon no, tanım, tür; değişkende nominal ve alt ≤ üst limit, nitelikte (uygun/uygun değil) değer yok.
+function characteristicValue(item) {
+ plainBody(item,['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument']);
+ if(!CHARACTERISTIC_KINDS.includes(item.kind)) throw bad('INVALID_CHARACTERISTIC');
+ const value={balloon_no:requiredText(item.balloon_no,20,'INVALID_CHARACTERISTIC'),description:optionalText(item.description,200,'INVALID_CHARACTERISTIC'),kind:item.kind,
+  nominal:null,lower_limit:null,upper_limit:null,unit:optionalText(item.unit,10,'INVALID_CHARACTERISTIC'),instrument:optionalText(item.instrument,50,'INVALID_CHARACTERISTIC')};
+ const empty=v=>v===undefined||v===null||v==='';
+ if(item.kind==='attribute') {
+  if(!empty(item.nominal)||!empty(item.lower_limit)||!empty(item.upper_limit)) throw bad('INVALID_CHARACTERISTIC');
+  return value;
+ }
+ value.nominal=signedDecimal(item.nominal,'INVALID_LIMITS');value.lower_limit=signedDecimal(item.lower_limit,'INVALID_LIMITS');value.upper_limit=signedDecimal(item.upper_limit,'INVALID_LIMITS');
+ if(Number(value.lower_limit)>Number(value.upper_limit)) throw bad('INVALID_LIMITS');
+ return value;
+}
 // İşlem sırası satırı.
 function operationValue(item) {
- plainBody(item,['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes','sheet']);
+ plainBody(item,['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes','sheet','characteristics','first_piece_waived','first_articles_join']);
+ const characteristics=item.characteristics??[];
+ if(!Array.isArray(characteristics) || characteristics.length>MAX_CHARACTERISTICS) throw bad('INVALID_CHARACTERISTIC');
  if(!EXECUTIONS.includes(item.execution)) throw bad('INVALID_OPERATION');
  return {execution:item.execution,operation_type_id:optionalId(item.operation_type_id,'INVALID_OPERATION'),process_type_id:optionalId(item.process_type_id,'INVALID_OPERATION'),
   machine_group_id:optionalId(item.machine_group_id,'INVALID_OPERATION'),machine_id:optionalId(item.machine_id,'INVALID_OPERATION'),
   description:optionalText(item.description,200,'INVALID_OPERATION'),document_no:optionalText(item.document_no,100,'INVALID_OPERATION'),
   planned_quantity:optionalDecimal(item.planned_quantity,{scale:4,positive:true},'INVALID_QUANTITY'),
   notes:item.notes===undefined||item.notes===null||(typeof item.notes==='string'&&!item.notes.trim())?null:requiredText(item.notes,1000,'INVALID_OPERATION',{multiline:true}),
-  sheet:sheetValue(item.sheet)};
+  sheet:sheetValue(item.sheet),characteristics:characteristics.map(characteristicValue),
+  // İlk parça onayı planda kapatılabilir (K-053); verilmezse açık.
+  first_piece_waived:booleanValue(item.first_piece_waived??false,'INVALID_OPERATION'),
+  // İlk ürünlerin kafileye katıldığı adım işareti (K-054).
+  first_articles_join:booleanValue(item.first_articles_join??false,'INVALID_OPERATION')};
 }
 // Kapak alanları.
 export const COVER_FIELDS=Object.freeze(['method','first_article_required','measurement_ratio','cam_revision','cam_archive','design_archive','planned_start_date','target_date',
@@ -89,6 +117,7 @@ export function templateQuery(query={}) {
  * --------------------------
  * Katman: production modülü / iş emri planı girdi şeması (Adım 10, K-039…K-043, FRM-10).
  * Plan tam belgedir: kapak alanları, imalat yöntemi ve işlem sırasının tam listesi (her satırda isteğe bağlı talaşlı imalat föyü).
+ * Adım 11: talaşlı ve kontrol adımlarında ölçülecek karakteristikler (balon no, nominal, alt/üst limit veya uygun/uygun değil).
  * Süreler dakika (string ondalık, 2 hane), ölçüm aralığı % (0 < x ≤ 100). Tür, tezgâh, makine ve personel kimliklerinin varlığı,
  * etkinliği ve yönteme uygunluğu serviste (DB ile) denetlenir.
  */

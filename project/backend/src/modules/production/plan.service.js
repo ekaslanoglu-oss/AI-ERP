@@ -9,20 +9,25 @@ import { planInput,releaseInput,templateQuery,COVER_FIELDS,STAFF_FIELDS } from '
 // Şablon adımları (sistem işlem türü kodları). Hazır alımda yalnız bunlar (K-040).
 const TEMPLATE_HEAD={purchase:['part_order','incoming_inspection'],in_house:['raw_material_order','raw_material_inspection'],subcontract:['subcontract_order','incoming_inspection']};
 const TEMPLATE_TAIL=['final_inspection','packaging','shipping'];
+// Ölçü (karakteristik) girilebilen adımlar: içeride talaşlı ve kontrol adımları (K-048).
+const MEASURED_CATEGORIES=['machining','inspection'];
 const FIRST_ARTICLE=['first_article_production','first_article_inspection'];
 // Ondalık ve boş değer karşılaştırması için normalleştirme.
 const decimal=value=>value===null||value===undefined?null:(String(value).includes('.')?String(value).replace(/0+$/,'').replace(/\.$/,''):String(value));
 const SHEET_KEYS=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations'];
 const normalizeSheet=sheet=>sheet?Object.fromEntries(SHEET_KEYS.map(key=>[key,key==='sub_operations'?(sheet[key]??[]):['cycle_minutes','setup_minutes','measurement_ratio'].includes(key)?decimal(sheet[key]):(sheet[key]??null)])):null;
 const OPERATION_KEYS=['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes'];
-const normalizeOperation=item=>({...Object.fromEntries(OPERATION_KEYS.map(key=>[key,key==='planned_quantity'?decimal(item[key]):(item[key]??null)])),sheet:normalizeSheet(item.sheet)});
+const CHARACTERISTIC_KEYS=['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument'];
+const normalizeCharacteristic=ch=>Object.fromEntries(CHARACTERISTIC_KEYS.map(key=>[key,['nominal','lower_limit','upper_limit'].includes(key)?decimal(ch[key]):(ch[key]??null)]));
+const normalizeOperation=item=>({...Object.fromEntries(OPERATION_KEYS.map(key=>[key,key==='planned_quantity'?decimal(item[key]):(item[key]??null)])),sheet:normalizeSheet(item.sheet),
+ characteristics:(item.characteristics??[]).map(normalizeCharacteristic),first_piece_waived:item.first_piece_waived===true,first_articles_join:item.first_articles_join===true});
 const iso=value=>value instanceof Date?value.toISOString():value??null;
 // Plan yanıtı.
 function presentPlan(row,operations) {
  return {id:row.id,number:row.number,status:row.status,quantity:row.quantity,version:row.version,is_urgent:row.is_urgent===true,
   ...Object.fromEntries(COVER_FIELDS.map(key=>[key,row[key]??(key==='first_article_required'?false:null)])),
   material_ready_confirmed_at:iso(row.material_ready_confirmed_at),material_ready_confirmed_by_name:row.material_ready_confirmed_by_name??null,
-  released_at:iso(row.released_at),released_by_name:row.released_by_name??null,
+  released_at:iso(row.released_at),released_by_name:row.released_by_name??null,completed_at:iso(row.completed_at),
   order:{id:row.order_id,work_order_number:row.work_order_number,customer_po:row.customer_po,status:row.order_status,due_date:row.order_due_date},
   line:{id:row.order_line_id,line_no:row.line_no,part_no:row.part_no,description:row.description,drawing_revision:row.drawing_revision,quantity:row.line_quantity,
    lot_no:row.lot_no,material_grade:row.material_grade,material_size:row.material_size,due_date:row.due_date},
@@ -32,11 +37,14 @@ const presentOperation=op=>({id:op.id,step_no:op.step_no,execution:op.execution,
  operation_type_code:op.operation_type_code??null,operation_category:op.operation_category??null,requires_machine_group:op.requires_machine_group===true,
  process_type_id:op.process_type_id,process_type_name:op.process_type_name??null,machine_group_id:op.machine_group_id,machine_group_name:op.machine_group_name??null,
  machine_id:op.machine_id,machine_code:op.machine_code??null,description:op.description??null,document_no:op.document_no??null,planned_quantity:op.planned_quantity??null,
- notes:op.notes??null,status:op.status,sheet:op.sheet?normalizeSheet(op.sheet):null});
+ notes:op.notes??null,status:op.status,sheet:op.sheet?normalizeSheet(op.sheet):null,
+ characteristics:(op.characteristics??[]).map(ch=>({id:ch.id,...normalizeCharacteristic(ch)})),first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,first_piece_required:op.first_piece_required===true,
+ started_at:iso(op.started_at),started_by_name:op.started_by_name??null,completed_at:iso(op.completed_at),completed_by_name:op.completed_by_name??null});
 // İşlem adı (formda): tür veya dış proses adı + açıklama.
 const operationName=op=>[op.operation_type_name??op.process_type_name,op.description].filter(Boolean).join(' / ');
 // İş emri planı servisi. readers: tanım listeleri (settings), processTypes (settings), staff (users), companyProfile (settings).
-export function createPlanService(repository,{definitions,processTypes,staff,companyProfile}) {
+// progress: atölye ilerlemesi (Adım 11; FRM-10'un uygulama sütunları ve kumpas formu için).
+export function createPlanService(repository,{definitions,processTypes,staff,companyProfile,progress=null}) {
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
  // İşlem sırası doğrulaması. strict=true üretime açmada (tamamlık): tezgâh grubu ve "Diğer" açıklaması.
  async function validate(transaction,method,operations,current,{strict=false}={}) {
@@ -50,8 +58,13 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    if(!row || (!row.active && !used(key).has(id))) throw new HttpError(422,code);
    return row;
   };
+  let firstArticleSeen=false, joins=0;
   for(const op of operations) {
    const type=allowed(found.types,'operation_type_id',op.operation_type_id,'UNKNOWN_OPERATION_TYPE');
+   // İlk ürünlerin katılacağı adım (K-054): en çok bir tane; ilk ürün üretiminden sonraki miktarlı seri adım olmalı.
+   if(type?.code==='first_article_production') firstArticleSeen=true;
+   if(op.first_articles_join && (++joins>1 || !firstArticleSeen || ['first_article_production','first_article_inspection','raw_material_order','part_order','subcontract_order'].includes(type?.code)))
+    throw new HttpError(422,'FIRST_ARTICLE_JOIN_INVALID');
    allowed(found.processes,'process_type_id',op.process_type_id,'UNKNOWN_PROCESS_TYPE');
    allowed(found.groups,'machine_group_id',op.machine_group_id,'UNKNOWN_MACHINE_GROUP');
    const machine=allowed(found.machines,'machine_id',op.machine_id,'UNKNOWN_MACHINE');
@@ -60,8 +73,11 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    } else if(!type || op.process_type_id) throw new HttpError(422,'INVALID_OPERATION');
    // Hazır alım: yalnız içeride yaşam döngüsü ve kontrol adımları (K-040).
    if(method==='purchase' && (op.execution!=='in_house' || !['lifecycle','inspection'].includes(type?.category))) throw new HttpError(422,'PURCHASE_HAS_OPERATIONS');
-   // Föy yalnız içeride talaşlı adımda.
+   // Föy yalnız içeride talaşlı adımda; ölçüler içeride talaşlı ve kontrol adımlarında (balon no adımda tekil).
    if(op.sheet && !(op.execution==='in_house' && type?.category==='machining')) throw new HttpError(422,'SHEET_NOT_ALLOWED');
+   const characteristics=op.characteristics??[];
+   if(characteristics.length && !(op.execution==='in_house' && MEASURED_CATEGORIES.includes(type?.category))) throw new HttpError(422,'CHARACTERISTICS_NOT_ALLOWED');
+   if(new Set(characteristics.map(ch=>ch.balloon_no.toLocaleUpperCase('tr-TR'))).size!==characteristics.length) throw new HttpError(422,'DUPLICATE_BALLOON');
    if(machine && op.machine_group_id && machine.machine_group_id && machine.machine_group_id!==op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_MISMATCH');
    if(strict && op.execution==='in_house' && type?.requires_machine_group && !op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_REQUIRED');
    if(strict && type?.code==='other' && !op.description) throw new HttpError(422,'DESCRIPTION_REQUIRED');
@@ -81,7 +97,8 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
   const process=stage=>(plan.line_processes??[]).filter(item=>item.stage===stage&&active.has(String(item.process_type_id))).map(item=>({execution:'external_process',
    operation_type_id:null,process_type_id:String(item.process_type_id),machine_group_id:null,machine_id:null,description:null,document_no:plan.part_no,planned_quantity:plan.quantity,notes:null,sheet:null}));
   const head=TEMPLATE_HEAD[method].map(step);
-  const middle=method==='purchase'?[]:[...(firstArticle?FIRST_ARTICLE.map(step):[]),...process('pre'),...process('post')];
+  // İmalatta Tesviye, işlem sonrası dış proseslerden (yoksa son kontrolden) hemen önce (K-050).
+  const middle=method==='purchase'?[]:[...(firstArticle?FIRST_ARTICLE.map(step):[]),...process('pre'),...(method==='in_house'?[step('deburring')]:[]),...process('post')];
   return [...head,...middle,...TEMPLATE_TAIL.map(step)].filter(Boolean);
  }
  return {
@@ -114,7 +131,9 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const ok=(map,id)=>!id||map.get(id)?.active===true;
     const operations=rows.filter(r=>ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)).map(r=>({...normalizeOperation(presentOperation(r)),
      machine_group_id:ok(found_.groups,r.machine_group_id)?r.machine_group_id:null,machine_id:ok(found_.machines,r.machine_id)?r.machine_id:null,
-     planned_quantity:r.operation_type_code&&FIRST_ARTICLE.includes(r.operation_type_code)?decimal(r.planned_quantity):plan.quantity}));
+     planned_quantity:r.operation_type_code&&FIRST_ARTICLE.includes(r.operation_type_code)?decimal(r.planned_quantity):plan.quantity,
+     // İlk parça onayını kapatma kararı kopyalanmaz; her iş emrinde yeniden verilir.
+     first_piece_waived:false}));
     return {item:{source:'previous',work_order_number:previous.number,method:previous.method,first_article_required:previous.first_article_required,operations}};
    });
   },
@@ -127,6 +146,11 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     if(!['planned','released'].includes(plan.status)) throw new HttpError(409,'WORK_ORDER_NOT_OPEN');
     if(plan.status==='released' && !input.reason) throw new HttpError(400,'REASON_REQUIRED');
     const current=(await repository.operations(targetId,t)).map(presentOperation);
+    // Başlamış adımlar (her zaman baştaki adımlar) aynen kalmalı; yöntem değişemez (Adım 11).
+    const started=current.filter(op=>op.status!=='planned');
+    if(started.length && input.cover.method!==plan.method) throw new HttpError(409,'METHOD_LOCKED');
+    if(started.some((op,index)=>!input.operations[index] || JSON.stringify(normalizeOperation(op))!==JSON.stringify(normalizeOperation(input.operations[index]))))
+     throw new HttpError(409,'OPERATION_STARTED');
     await validate(t,input.cover.method,input.operations,current);
     for(const key of STAFF_FIELDS) await staff.check(t,input.cover[key],plan[key]);
     const before={},after={};
@@ -137,10 +161,11 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const operationsChanged=JSON.stringify(current.map(normalizeOperation))!==JSON.stringify(input.operations.map(normalizeOperation));
     if(!Object.keys(after).length && !operationsChanged) return {status:200,body:{item:{id:targetId,version:plan.version,status:plan.status}}};
     if(!await repository.updateCover(targetId,input.version,input.cover,context.actor.id,t)) throw new HttpError(409,'VERSION_CONFLICT');
-    if(operationsChanged) await repository.replaceOperations(targetId,input.operations,context.actor.id,t);
+    if(operationsChanged) await repository.replaceOperations(targetId,input.operations,context.actor.id,t,started.length);
     await audit(t,context,{action:'production.work-order.plan-updated',entityType:'production.work_orders',entityId:targetId,reason:input.reason,
      before:{...before,...(operationsChanged?{operations:current.map(operationName)}:{})},
-     after:{...after,...(operationsChanged?{operations:input.operations.length}:{}),status:plan.status}});
+     after:{...after,...(operationsChanged?{operations:input.operations.length,first_piece_waived_steps:input.operations.map((op,i)=>op.first_piece_waived?i+1:null).filter(Boolean)}:{}),
+      status:plan.status}});
     const saved=await repository.getPlan(targetId,t);
     return {status:200,body:{item:{id:targetId,version:saved.version,status:saved.status}}};
    });
@@ -174,16 +199,42 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const {profile}=await companyProfile.get(t);
     const names=new Map((await repository.staffNames(STAFF_FIELDS.map(key=>plan[key]).filter(Boolean),t)).map(row=>[row.id,row.full_name]));
     const machining=operations.filter(op=>op.execution==='in_house'&&op.operation_category==='machining');
+    // Atölye ilerlemesi (Adım 11): adım başına tarih, adet, kişiler, UYG no ve ölçümler.
+    const done=new Map((progress?await progress.documentData(t,value):[]).map(item=>[item.id,item]));
+    const unique=list=>[...new Set(list.filter(Boolean))];
+    const execution=op=>{
+     const item=done.get(op.id);
+     if(!item) return {};
+     const entries=item.entries.filter(e=>e.check_status!=='cancelled');
+     return {started_at:item.started_at,completed_at:item.completed_at,good:item.quantity_step?item.good:null,nonconforming:item.quantity_step?item.nonconforming:null,
+      performed_by:unique([item.started_by_name,...entries.map(e=>e.performed_by_name)]),checked_by:unique(entries.map(e=>e.checked_by_name)),
+      nonconformances:item.nonconformances.map(n=>n.number),machines_used:unique(item.setups.map(s=>s.machine_code))};
+    };
+    // Kumpas ölçüm formu: ölçüsü olan adımlar; ilk parça (her ayar) ve örnek ölçümler.
+    const measurementForms=operations.filter(op=>op.characteristics.length).map(op=>{
+     const item=done.get(op.id), sheetIndex=machining.findIndex(m=>m.id===op.id);
+     const values=item?[...item.setups.flatMap(s=>s.measurements.map(m=>({...m,label:'İP'+(item.setups.length>1?s.setup_no:'')}))),
+      ...item.entries.filter(e=>e.check_status!=='cancelled').flatMap(e=>e.measurements.map(m=>({...m,label:e.entry_no+'/'+m.piece_no})))]:[];
+     const approved=item?.setups.filter(s=>s.first_piece_status==='approved')??[];
+     return {step_no:op.step_no,name:operationName(op),sequence_label:sheetIndex>=0?(op.sheet?.sequence_label??`${sheetIndex+1}. Operasyon`):operationName(op),
+      measurement_ratio:op.sheet?.measurement_ratio??plan.measurement_ratio??null,
+      first_piece_approvals:approved.map(s=>({setup_no:s.setup_no,machine:s.machine_code,by:s.decided_by_name,at:s.decided_at})),
+      columns:[...new Set(values.map(v=>v.label))],
+      characteristics:op.characteristics.map(ch=>({...ch,values:values.filter(v=>v.characteristic_id===ch.id).map(v=>({label:v.label,value:v.value,ok:v.attribute_ok,result:v.result,
+       instrument:v.instrument,by:v.measured_by_name}))})),
+      measured_by:unique(values.map(v=>v.measured_by_name))};
+    });
     return {item:{form:{code:profile?.wo_form_code??null,published_on:profile?.wo_form_published_on??null,revision:profile?.wo_form_revision??null,company:profile?.short_name??null},
      cover:{work_order_number:plan.number,first_article:plan.first_article_required===true,producer:profile?.short_name??null,customer_po:plan.customer_po,
       due_date:plan.due_date,order_quantity:plan.line_quantity,lot_no:plan.lot_no,lot_quantity:plan.quantity,part_no:plan.part_no,part_name:plan.description,
       measurement_ratio:plan.measurement_ratio,customer:plan.customer_name,drawing_revision:plan.drawing_revision,cam_revision:plan.cam_revision,cam_archive:plan.cam_archive,
-      design_archive:plan.design_archive,planned_start_date:plan.planned_start_date,target_date:plan.target_date,completed_at:null,
+      design_archive:plan.design_archive,planned_start_date:plan.planned_start_date,target_date:plan.target_date,completed_at:iso(plan.completed_at),
       project_manager:names.get(plan.project_manager_id)??null,production_manager:names.get(plan.production_manager_id)??null,
       quality_manager:names.get(plan.quality_manager_id)??null,planning_engineer:names.get(plan.planning_engineer_id)??null,
       material:[plan.material_grade,plan.material_size].filter(Boolean).join(' · ')||null,status:plan.status},
      operations:operations.map(op=>({step_no:op.step_no,name:operationName(op),execution:op.execution,machine:op.machine_code,machine_group:op.machine_group_name,
-      document_no:op.document_no,planned_quantity:op.planned_quantity,notes:op.notes})),
+      document_no:op.document_no,planned_quantity:op.planned_quantity,notes:op.notes,...execution(op)})),
+     measurement_forms:measurementForms,
      // Föy alanları önce, sonra varsayılanlar (boş föyde sıra etiketi ve ham malzeme ölçüsü siparişten).
      sheets:machining.map((op,index)=>({...(op.sheet??normalizeSheet({})),step_no:op.step_no,name:operationName(op),
       sequence_label:op.sheet?.sequence_label??`${index+1}. Operasyon`,machine:op.machine_code,machine_group:op.machine_group_name,

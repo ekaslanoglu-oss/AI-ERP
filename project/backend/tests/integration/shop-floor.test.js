@@ -1,0 +1,435 @@
+// Node'un yerleşik test çalıştırıcısı.
+import test from 'node:test';
+// Katı karşılaştırmalı doğrulama fonksiyonları.
+import assert from 'node:assert/strict';
+// Benzersiz Idempotency-Key üretimi.
+import { randomUUID } from 'node:crypto';
+// Gerçek test DB bağlantısı.
+import { Sequelize } from 'sequelize';
+// Ortak bağlantı ayarları.
+import settings from '../../config/values.cjs';
+// Model kayıt fonksiyonu.
+import { initModels } from '../../src/models/index.js';
+// Test edilecek uygulama fabrikası.
+import { createApp } from '../../src/app.js';
+// Auth ve diğer router'lar.
+import { buildAuthRouter,bootstrapAdmin,buildAuthenticator,requestGuard,requirePermission } from '../../src/modules/auth/index.js';
+import { buildAuditRouter } from '../../src/modules/audit/index.js';
+import { buildUsersRouter } from '../../src/modules/users/index.js';
+import { buildSettingsRouter } from '../../src/modules/settings/index.js';
+import { buildAccountingRouter } from '../../src/modules/accounting/index.js';
+import { buildSalesRouter } from '../../src/modules/sales/index.js';
+import { buildProductionRouter } from '../../src/modules/production/index.js';
+import { buildQualityRouter } from '../../src/modules/quality/index.js';
+// Test DB adresi ve sıfırlama.
+import { url,resetTestDatabase } from './test-db.js';
+// Geçerli IBAN (uydurma).
+function iban(country,bban) {
+ const digits=(bban+country+'00').replace(/[A-Z]/g,char=>String(char.charCodeAt(0)-55));
+ let remainder=0; for(const digit of digits) remainder=(remainder*10+Number(digit))%97;
+ return country+String(98-remainder).padStart(2,'0')+bban;
+}
+// Ana test: PIN, atölye akışı, ilk parça, ölçüm, uygunsuzluk, kısmi aktarım, iş emri tamamlanması.
+test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP integration',async t=>{
+ await resetTestDatabase();
+ const db=new Sequelize(url,{...settings.connectionOptions(process.env.DB_SSL==='true'),pool:{max:12,min:0}});
+ const models=initModels(db);let server;
+ t.after(async()=>{if(server) await new Promise(resolve=>{server.close(resolve);server.closeIdleConnections();});await db.close();});
+ const rows=(sql,replacements={})=>db.query(sql,{replacements,type:Sequelize.QueryTypes.SELECT});
+ const adminPassword='Shopfloor-admin-password-2026!';
+ await bootstrapAdmin(db,models,{email:'shop-admin@example.test',fullName:'Atölye Yöneticisi',password:adminPassword});
+ const origin='http://localhost:5173',secret='shop-floor-integration-secret-'.repeat(3),guard=requestGuard([origin]);
+ const authenticate=buildAuthenticator({db,models,secret}),deps={db,guard,authenticate,requirePermission};
+ server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),
+  usersRouter:buildUsersRouter({...deps,secret}),settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps),
+  productionRouter:buildProductionRouter(deps),qualityRouter:buildQualityRouter(deps)}).listen(0,'127.0.0.1');
+ await new Promise(resolve=>server.once('listening',resolve));
+ const base='http://127.0.0.1:'+server.address().port+'/api/v1';
+ async function request(path,{method='GET',body,cookie,key}={}){
+  const res=await fetch(base+path,{method,headers:{Origin:origin,'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{}),...(key?{'Idempotency-Key':key}:{})},body:body?JSON.stringify(body):undefined});
+  return {res,data:res.status===204?null:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0]};
+ }
+ const login=async(email,password)=>(await request('/auth/login',{method:'POST',body:{email,password}})).cookie;
+ const cookie=await login('shop-admin@example.test',adminPassword);
+ const command=(path,body,{as=cookie,key=randomUUID()}={})=>request(path,{method:'POST',body,cookie:as,key});
+ const get=(path,as=cookie)=>request(path,{cookie:as});
+ const ok=(result,status=200)=>{assert.equal(result.res.status,status,JSON.stringify(result.data));return result.data;};
+ const fails=(result,error,status)=>{assert.equal(result.data.error,error,JSON.stringify(result.data));if(status) assert.equal(result.res.status,status);};
+ async function userWith(code,permissions) {
+  const role=(await command('/users/roles',{code,name:code})).data.item;
+  ok(await command(`/users/roles/${role.id}/actions/assign-permissions`,{version:role.version,permission_codes:permissions}));
+  const temporary='Gecici-parola-2026!',personal='Kisisel-parola-2026!',email=code+'@example.test';
+  ok(await command('/users/users',{email,full_name:code,role_codes:[code],temporary_password:temporary}),201);
+  const first=await login(email,temporary);
+  ok(await request('/auth/password/change',{method:'POST',body:{current_password:temporary,new_password:personal},cookie:first}));
+  return login(email,personal);
+ }
+ let terminal, operator, inspector, engineer, cnc1, cnc2, fiveAxis, wo, plan, ops, quote;
+ const PIN={op:'4826',qc:'593718',qe:'6148'};
+ // Terminal komutları (ortak hesap): personel + PIN.
+ const as=(who,extra={})=>({staff_id:who.id,pin:PIN[who.key],...extra});
+ const shop=(path,body,options={})=>command('/production/shop-floor'+path,body,{as:terminal,...options});
+ const operation=async id=>(await get('/production/shop-floor/operations/'+id,terminal)).data.item;
+ const step=index=>ops[index].id;
+ const planOf=async id=>(await get(`/production/work-orders/${id}/plan`)).data.item;
+ const planBody=(p,changes={})=>({version:p.version,method:p.method,first_article_required:p.first_article_required,measurement_ratio:p.measurement_ratio,
+  cam_revision:p.cam_revision,cam_archive:p.cam_archive,design_archive:p.design_archive,planned_start_date:p.planned_start_date,target_date:p.target_date,
+  project_manager_id:p.project_manager_id,production_manager_id:p.production_manager_id,quality_manager_id:p.quality_manager_id,planning_engineer_id:p.planning_engineer_id,
+  operations:p.operations.map(op=>({execution:op.execution,operation_type_id:op.operation_type_id,process_type_id:op.process_type_id,machine_group_id:op.machine_group_id,
+   machine_id:op.machine_id,description:op.description,document_no:op.document_no,planned_quantity:op.planned_quantity,notes:op.notes,sheet:op.sheet,first_piece_waived:op.first_piece_waived,first_articles_join:op.first_articles_join,
+   characteristics:op.characteristics.map(({id:_id,...ch})=>ch)})),...changes});
+
+ await t.test('Migration: tables, permissions, Tesviye system code',async()=>{
+  const me=(await get('/auth/me')).data.user;
+  for(const code of ['production.shop-floor.use','production.operations.correct','users.staff.pin','quality.nonconformances.read']) assert.ok(me.permissions.includes(code),code);
+  const types=(await get('/settings/operation-types')).data.items;
+  assert.equal(types.find(x=>x.name==='Tesviye').code,'deburring');
+  const tables=(await rows(`SELECT table_schema||'.'||table_name AS name FROM information_schema.tables WHERE table_schema IN ('production','quality')`)).map(r=>r.name);
+  for(const name of ['production.work_order_characteristics','production.operation_setups','production.operation_entries','quality.measurements','quality.nonconformances'])
+   assert.ok(tables.includes(name),name);
+  terminal=await userWith('shop_terminal',['production.shop-floor.use']);
+ });
+
+ await t.test('PIN: admin sets a temporary PIN, first use forces a change, five failures lock, admin unlocks; no hash leaks',async()=>{
+  const titles=(await get('/users/job-titles')).data.items, title=name=>titles.find(x=>x.name===name).id;
+  operator={...ok(await command('/users/staff',{full_name:'Operatör Örnek',employee_no:'P-01',job_title_id:title('Operatör'),user_id:null}),201).item,key:'op'};
+  inspector={...ok(await command('/users/staff',{full_name:'Kalite Deneme',employee_no:'K-01',job_title_id:title('Kalite kontrol teknisyeni'),user_id:null}),201).item,key:'qc'};
+  engineer={...ok(await command('/users/staff',{full_name:'Mühendis Deneme',employee_no:'K-02',job_title_id:title('Kalite mühendisi'),user_id:null}),201).item,key:'qe'};
+  fails(await command(`/users/staff/${operator.id}/actions/set-pin`,{pin:'1234'}),'WEAK_PIN',422);
+  fails(await command(`/users/staff/${operator.id}/actions/set-pin`,{pin:'12a4'}),'INVALID_PIN',400);
+  fails(await command(`/users/staff/${operator.id}/actions/set-pin`,{pin:'7391'},{as:terminal}),'FORBIDDEN',403);
+  for(const who of [operator,inspector,engineer]) ok(await command(`/users/staff/${who.id}/actions/set-pin`,{pin:'7391'}));
+  const listed=(await get('/production/shop-floor/staff',terminal)).data.items.find(x=>x.id===operator.id);
+  assert.deepEqual([listed.has_pin,listed.pin_temporary,listed.department],[true,true,'production']);
+  assert.ok(!JSON.stringify((await get('/users/staff')).data).includes('scrypt'));
+  // Geçici PIN ile işlem yapılamaz; personel kendi PIN'ini belirler.
+  fails(await shop('/operations/1/actions/start',{staff_id:operator.id,pin:'7391'}),'PIN_CHANGE_REQUIRED',403);
+  fails(await shop('/pin',{staff_id:operator.id,pin:'7391',new_pin:'1111'}),'WEAK_PIN',422);
+  fails(await shop('/pin',{staff_id:operator.id,pin:'0000',new_pin:PIN.op}),'PIN_INVALID',422);
+  for(const who of [operator,inspector,engineer]) ok(await shop('/pin',{staff_id:who.id,pin:'7391',new_pin:PIN[who.key]}));
+  assert.equal((await get('/production/shop-floor/staff',terminal)).data.items.find(x=>x.id===operator.id).pin_temporary,false);
+  // Yanlış PIN: 4 hata PIN_INVALID, 5. hata kilit; doğru PIN de kilitliyken reddedilir (doğru PIN sayacı sıfırlamıştı).
+  for(let i=0;i<4;i++) fails(await shop('/pin',{staff_id:operator.id,pin:'0000',new_pin:'5820'}),'PIN_INVALID');
+  fails(await shop('/pin',{staff_id:operator.id,pin:'0000',new_pin:'5820'}),'PIN_LOCKED',423);
+  fails(await shop('/operations/1/actions/start',as(operator)),'PIN_LOCKED',423);
+  assert.equal((await get('/production/shop-floor/staff',terminal)).data.items.find(x=>x.id===operator.id).pin_locked,true);
+  ok(await command(`/users/staff/${operator.id}/actions/unlock-pin`,{}));
+  const actions=(await rows(`SELECT action,after FROM core.audit_logs WHERE entity_type='system.staff' AND action LIKE 'users.staff.access%' ORDER BY id`));
+  assert.ok(actions.some(a=>a.action==='users.staff.access-locked'));assert.ok(actions.some(a=>a.action==='users.staff.access-unlocked'));
+  assert.ok(!JSON.stringify(actions).includes(PIN.op));
+  const stored=await rows(`SELECT request_hash FROM core.idempotency_records`);assert.ok(stored.length>0);
+ });
+
+ await t.test('Setup: machines, order, plan with characteristics and Tesviye template, release',async()=>{
+  fiveAxis=(await get('/settings/machine-groups')).data.items.find(x=>x.code==='5X');
+  cnc1=ok(await command('/settings/machines',{code:'CNC-101',name:'5 eksen A',kind:'machine',machine_group_id:fiveAxis.id}),201).item;
+  cnc2=ok(await command('/settings/machines',{code:'CNC-102',name:'5 eksen B',kind:'machine',machine_group_id:fiveAxis.id}),201).item;
+  ok(await command('/settings/company-profile/actions/update',{version:0,legal_name:'Örnek Havacılık Ltd. Şti.',short_name:'ÖRNEK',address:'Sanayi Mah. No:1 Ankara',
+   wo_form_code:'FRM-10',wo_form_published_on:'2023-05-22',wo_form_revision:'00',bank_accounts:[{currency:'TRY',bank_name:'Örnek Bank',iban:iban('TR','0001001000000000000001')}]}));
+  const customer=ok(await command('/sales/customers',{code_prefix:'TST',party:{legal_name:'Test Savunma A.Ş.',tax_id:'2222222222',addresses:[{kind:'billing',address:'Örnek Cad. 1',city:'Ankara'}]}}),201).item;
+  const created=ok(await command('/sales/quotes',{customer_id:customer.id}),201).item, detail=(await get('/sales/quotes/'+created.id)).data.item;
+  const updated=ok(await command(`/sales/quotes/${created.id}/actions/update`,{version:detail.version,currency:'TRY',vat_rate:'20',validity_days:30,lead_time_value:null,lead_time_unit:null,
+   delivery_place:null,freight_by:null,payment_terms:null,customer_rfq_no:null,contact_name:null,contact_email:null,notes:null,lines:[{part_no:'PRT-500',description:'Burç',drawing_revision:'A',quantity:'10',unit_price:'25'}]}));
+  const sent=ok(await command(`/sales/quotes/${created.id}/actions/send`,{version:updated.item.version}));
+  ok(await command(`/sales/quotes/${created.id}/actions/accept`,{version:sent.item.version}));
+  quote=(await get('/sales/quotes/'+created.id)).data.item;
+  const converted=ok(await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'PO-SF-1'}),201);
+  let order=(await get('/sales/orders/'+converted.item.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:'PO-SF-1',order_date:order.order_date,due_date:'2031-06-01',delivery_place:null,
+   freight_by:null,payment_terms:null,notes:null,lines:[{id:order.lines[0].id,quote_line_id:order.lines[0].quote_line_id,quantity:'10',due_date:null,lot_no:'LOT-77',
+    material_grade:'AL 7075',material_size:'Ø30x50',processes:[]}]}));
+  order=(await get('/sales/orders/'+order.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/confirm`,{version:order.version}));
+  wo=(await get('/sales/orders/'+order.id)).data.item.lines[0].work_order;
+  // İmalat şablonu: Tesviye son kontrolden hemen önce (dış proses yok).
+  const template=(await get(`/production/work-orders/${wo.id}/plan-template?source=method&method=in_house`)).data.item;
+  const types=(await get('/settings/operation-types')).data.items, typeName=new Map(types.map(x=>[x.id,x.name]));
+  assert.deepEqual(template.operations.map(op=>typeName.get(op.operation_type_id)),['Hammadde siparişi','Hammadde girdi kontrol','Tesviye','Son kontrol','Paketleme','Sevkiyat']);
+  const milling=types.find(x=>x.name==='Frezeleme');
+  const characteristics=[{balloon_no:'1',description:'Ø20 çap',kind:'variable',nominal:'20',lower_limit:'19.95',upper_limit:'20.05',unit:'mm',instrument:'KMP-05'},
+   {balloon_no:'2',description:'Çapak yok',kind:'attribute'}];
+  const operations=[...template.operations.slice(0,2),{execution:'in_house',operation_type_id:milling.id,process_type_id:null,machine_group_id:fiveAxis.id,machine_id:cnc1.id,
+   description:'1.OP',document_no:'PRT-500',planned_quantity:'10',notes:null,sheet:{sequence_label:'1. Operasyon',measurement_ratio:'50',sub_operations:[]},characteristics},
+   ...template.operations.slice(2).map(op=>typeName.get(op.operation_type_id)==='Son kontrol'?{...op,characteristics:[{balloon_no:'1',kind:'attribute',description:'Genel görünüş'}]}:op)];
+  plan=await planOf(wo.id);
+  const body=planBody(plan,{method:'in_house',operations});
+  // Ölçü yalnız talaşlı ve kontrol adımlarında; balon no adımda tekil.
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===0?{...op,characteristics:[{balloon_no:'1',kind:'attribute'}]}:op)}),'CHARACTERISTICS_NOT_ALLOWED',422);
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===2?{...op,characteristics:[...characteristics,{balloon_no:'1',kind:'attribute'}]}:op)}),'DUPLICATE_BALLOON',422);
+  ok(await command(`/production/work-orders/${wo.id}/actions/update-plan`,body));
+  plan=await planOf(wo.id);
+  assert.deepEqual(plan.operations[2].characteristics.map(ch=>[ch.balloon_no,ch.lower_limit,ch.upper_limit]),[['1','19.95','20.05'],['2',null,null]]);
+  ok(await command(`/production/work-orders/${wo.id}/actions/release`,{version:plan.version,material_ready:true}));
+  plan=await planOf(wo.id);ops=plan.operations;
+  assert.equal(ops.length,7);
+ });
+
+ await t.test('Order steps carry no quantity; inspection steps need quality staff and are approved on entry; partial transfer limit',async()=>{
+  fails(await shop(`/operations/${step(1)}/actions/start`,as(operator)),'PREVIOUS_STEP_NOT_COMPLETED',409);
+  ok(await shop(`/operations/${step(0)}/actions/start`,as(operator)));
+  fails(await shop(`/operations/${step(0)}/actions/record`,as(operator,{good_quantity:'1'})),'NOT_A_QUANTITY_STEP',409);
+  ok(await shop(`/operations/${step(0)}/actions/complete`,as(operator)));
+  ok(await shop(`/operations/${step(1)}/actions/start`,as(inspector)));
+  fails(await shop(`/operations/${step(1)}/actions/record`,as(operator,{good_quantity:'10'})),'QUALITY_STAFF_REQUIRED',422);
+  const recorded=ok(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'10'}))).item;
+  assert.deepEqual([recorded.good,recorded.remaining,recorded.entries[0].check_status,recorded.entries[0].checked_by_name],['10','0','approved','Kalite Deneme']);
+  fails(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'1'})),'QUANTITY_EXCEEDS_AVAILABLE',409);
+  ok(await shop(`/operations/${step(1)}/actions/complete`,as(inspector)));
+ });
+
+ await t.test('First piece: machine required, measurements stored even out of tolerance, quality decides, rejection opens a report and needs a new setup',async()=>{
+  const id=step(2);
+  fails(await shop(`/operations/${id}/actions/start`,as(operator)),'MACHINE_REQUIRED',422);
+  let item=ok(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc1.id}))).item;
+  assert.deepEqual([item.status,item.first_piece_required,item.last_setup.first_piece_status,item.last_setup.machine_code],['started',true,'pending','CNC-101']);
+  fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'})),'FIRST_PIECE_NOT_APPROVED',409);
+  const [ch1,ch2]=item.characteristics, setup1=item.last_setup.id;
+  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,ok:true}]})),'INVALID_MEASUREMENT',422);
+  item=ok(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,value:'20.20'},{characteristic_id:ch2.id,ok:true}]}))).item;
+  assert.deepEqual(item.setups[0].measurements.map(m=>[m.value,m.result,m.instrument]),[['20.2000','fail','KMP-05'],[null,'pass',null]]);
+  fails(await shop(`/setups/${setup1}/actions/decide-first-piece`,as(operator,{decision:'approved'})),'QUALITY_STAFF_REQUIRED',422);
+  fails(await shop(`/setups/${setup1}/actions/decide-first-piece`,as(inspector,{decision:'approved'})),'FIRST_PIECE_HAS_FAILURES',422);
+  item=ok(await shop(`/setups/${setup1}/actions/decide-first-piece`,as(inspector,{decision:'rejected',nonconformance_description:'Ø20 çap 20,20 ölçüldü'}))).item;
+  assert.equal(item.last_setup.first_piece_status,'rejected');
+  assert.deepEqual(item.nonconformances.map(n=>[n.source,n.quantity,n.status]),[['first_piece','1.0000','open']]);
+  assert.match(item.nonconformances[0].number,/^UYG-\d{4}-0001$/);
+  assert.deepEqual([item.consumed,item.remaining],['1','9']);
+  fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'})),'FIRST_PIECE_NOT_APPROVED',409);
+  // Yeni ayar (makine değişti): ilk parça yeniden; ölçülmeden onay yok.
+  fails(await shop(`/operations/${id}/actions/new-setup`,as(operator,{machine_id:cnc2.id})),'REASON_REQUIRED',400);
+  item=ok(await shop(`/operations/${id}/actions/new-setup`,as(operator,{machine_id:cnc2.id,reason:'Tezgâh değişti'}))).item;
+  const setup2=item.last_setup.id;
+  assert.deepEqual([item.last_setup.setup_no,item.last_setup.machine_code,item.last_setup.first_piece_status],[2,'CNC-102','pending']);
+  fails(await shop(`/operations/${id}/actions/new-setup`,as(operator,{machine_id:cnc2.id,reason:'x'})),'FIRST_PIECE_PENDING',409);
+  fails(await shop(`/setups/${setup2}/actions/decide-first-piece`,as(inspector,{decision:'approved'})),'FIRST_PIECE_NOT_MEASURED',422);
+  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,value:'20'}]})),'FIRST_PIECE_NOT_PENDING',409);
+  ok(await shop(`/setups/${setup2}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,value:'20.01'},{characteristic_id:ch2.id,ok:true}]})));
+  item=ok(await shop(`/setups/${setup2}/actions/decide-first-piece`,as(inspector,{decision:'approved',note:'Uygun'}))).item;
+  assert.equal(item.last_setup.first_piece_status,'approved');
+  const audit=await rows(`SELECT action,after FROM core.audit_logs WHERE action LIKE 'quality.first-piece.%' ORDER BY id`);
+  assert.deepEqual(audit.map(a=>a.action),['quality.first-piece.measured','quality.first-piece.rejected','quality.first-piece.measured','quality.first-piece.approved']);
+  assert.equal(audit[1].after.staff_name,'Kalite Deneme');
+ });
+
+ await t.test('Entries: out-of-tolerance pieces must be counted as nonconforming; limit and concurrency; checker is quality and not the performer',async()=>{
+  const id=step(2), item=await operation(id), [ch1]=item.characteristics;
+  // Tolerans dışı parça sağlam sayılamaz; kayıt geri alınır.
+  fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'2',measurements:[{characteristic_id:ch1.id,piece_no:1,value:'20.30'}]})),'FAILED_PIECES_NOT_COUNTED',422);
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM production.operation_entries WHERE operation_id=:id`,{id}))[0].n,0);
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM quality.measurements WHERE context='sample'`))[0].n,0);
+  // 7 sağlam + 1 hatalı (tolerans dışı) → UYG raporu; ölçümler saklanır.
+  let result=ok(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'7',nonconforming_quantity:'1',nonconformance_description:'Ø20 büyük',
+   measurements:[{characteristic_id:ch1.id,piece_no:1,value:'20.00'},{characteristic_id:ch1.id,piece_no:8,value:'20.30'}]}))).item;
+  assert.deepEqual([result.good,result.consumed,result.remaining,result.entries[0].check_status],['7','9','1','pending']);
+  assert.deepEqual(result.entries[0].measurements.map(m=>m.result),['pass','fail']);
+  assert.equal(result.entries[0].nonconformance_numbers.length,1);
+  assert.deepEqual([result.sampling.ratio,result.sampling.required,result.sampling.measured],['50.00',4,2]);
+  fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'2'})),'QUANTITY_EXCEEDS_AVAILABLE',409);
+  // Kalan 1 parça için eşzamanlı iki kayıt: biri kazanır.
+  const both=await Promise.all([1,2].map(()=>shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'}))));
+  assert.deepEqual(both.map(r=>r.res.status).sort(),[200,409]);
+  // Tekrar istek aynı yanıtı döner, ikinci kayıt açmaz.
+  result=await operation(id);
+  const pending=result.entries.filter(e=>e.check_status==='pending');
+  assert.equal(pending.length,2);
+  fails(await shop(`/entries/${pending[0].id}/actions/check`,as(operator)),'QUALITY_STAFF_REQUIRED',422);
+  const key=randomUUID(), checked=ok(await shop(`/entries/${pending[0].id}/actions/check`,as(inspector),{key}));
+  const replay=await shop(`/entries/${pending[0].id}/actions/check`,as(inspector),{key});
+  assert.equal(replay.res.headers.get('idempotency-replayed'),'true');assert.deepEqual(replay.data,checked);
+  fails(await shop(`/entries/${pending[0].id}/actions/check`,as(engineer)),'ENTRY_NOT_PENDING',409);
+  fails(await shop(`/operations/${id}/actions/complete`,as(operator)),'ENTRIES_PENDING_CHECK',409);
+  ok(await shop(`/entries/${pending[1].id}/actions/check`,as(engineer)));
+  fails(await shop(`/operations/${id}/actions/complete`,as(operator)),'NONCONFORMANCE_OPEN',409);
+ });
+
+ await t.test('Nonconformance dispositions: deviation number for use-as-is, rework closed by quality; recovered pieces return to good',async()=>{
+  const id=step(2);
+  let item=await operation(id);
+  const [firstPiece,production]=item.nonconformances;
+  fails(await shop(`/nonconformances/${firstPiece.id}/actions/disposition`,as(inspector,{disposition:'use_as_is'})),'DEVIATION_NO_REQUIRED',422);
+  fails(await shop(`/nonconformances/${firstPiece.id}/actions/disposition`,as(operator,{disposition:'scrap'})),'QUALITY_STAFF_REQUIRED',422);
+  ok(await shop(`/nonconformances/${firstPiece.id}/actions/disposition`,as(inspector,{disposition:'use_as_is',customer_deviation_no:'SAP-2026-01'})));
+  item=ok(await shop(`/nonconformances/${production.id}/actions/disposition`,as(inspector,{disposition:'rework',note:'Çap yeniden işlenecek'}))).item;
+  assert.deepEqual(item.nonconformances.map(n=>[n.status,n.disposition]),[['closed','use_as_is'],['rework','rework']]);
+  fails(await shop(`/nonconformances/${firstPiece.id}/actions/close-rework`,as(inspector,{accepted_quantity:'1'})),'NONCONFORMANCE_NOT_IN_REWORK',409);
+  fails(await shop(`/nonconformances/${production.id}/actions/close-rework`,as(inspector,{accepted_quantity:'2'})),'INVALID_ACCEPTED_QUANTITY',422);
+  item=ok(await shop(`/nonconformances/${production.id}/actions/close-rework`,as(inspector,{accepted_quantity:'1',note:'Uygun'}))).item;
+  assert.deepEqual([item.good,item.nonconforming,item.recovered,item.open_nonconformances],['10','2','2',0]);
+  // Ofis raporu ve listesi; terminal hesabı okuyamaz.
+  const list=(await get('/quality/nonconformances?status=all')).data;
+  assert.equal(list.total,2);
+  const report=(await get('/quality/nonconformances/'+production.id)).data.item;
+  assert.deepEqual([report.work_order.number,report.work_order.lot_no,report.disposition,report.recovered_quantity,report.detected_by.name],[wo.number,'LOT-77','rework','1.0000','Operatör Örnek']);
+  assert.ok(report.measurements.some(m=>m.result==='fail'&&m.value==='20.3000'));
+  fails(await get('/quality/nonconformances',terminal),'FORBIDDEN',403);
+  fails(await get('/production/work-orders',terminal),'FORBIDDEN',403);
+  ok(await shop(`/operations/${id}/actions/complete`,as(operator)));
+ });
+
+ await t.test('Plan after start: started steps are locked, later steps editable with a reason; method locked; cancel blocked',async()=>{
+  plan=await planOf(wo.id);
+  const body=planBody(plan,{reason:'Ek kontrol adımı'});
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:body.operations.map((op,i)=>i===2?{...op,description:'değişti'}:op)}),'OPERATION_STARTED',409);
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:body.operations.slice(1)}),'OPERATION_STARTED',409);
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,method:'subcontract'}),'METHOD_LOCKED',409);
+  // Başlamamış Tesviye adımına not eklemek serbest; başlamış adımlar ve kayıtları korunur.
+  ok(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:body.operations.map((op,i)=>i===3?{...op,notes:'Keskin kenar kırılacak'}:op)}));
+  plan=await planOf(wo.id);ops=plan.operations;
+  assert.equal(ops[3].notes,'Keskin kenar kırılacak');
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM production.operation_entries`))[0].n,3);
+  const order=(await get('/sales/orders/'+plan.order.id)).data.item;
+  fails(await command(`/sales/orders/${order.id}/lines/${order.lines[0].id}/actions/cancel`,{version:order.version,reason:'deneme'}),'WORK_ORDER_STARTED',409);
+ });
+
+ await t.test('Entry cancellation (office) with reason; used quantity cannot be cancelled; completion closes the work order; FRM-10 data filled',async()=>{
+  const deburr=step(3), final=step(4);
+  ok(await shop(`/operations/${deburr}/actions/start`,as(operator)));
+  let item=ok(await shop(`/operations/${deburr}/actions/record`,as(operator,{good_quantity:'10'}))).item;
+  const wrong=item.entries[0].id;
+  const correct=await userWith('corrector',['production.operations.correct','production.work-orders.read']);
+  fails(await command(`/production/operation-entries/${wrong}/actions/cancel`,{reason:'x'},{as:terminal}),'FORBIDDEN',403);
+  fails(await command(`/production/operation-entries/${wrong}/actions/cancel`,{},{as:correct}),'REASON_REQUIRED',400);
+  item=ok(await command(`/production/operation-entries/${wrong}/actions/cancel`,{reason:'Adet yanlış girildi'},{as:correct})).item;
+  assert.deepEqual([item.good,item.entries[0].check_status,item.entries[0].cancel_reason],['0','cancelled','Adet yanlış girildi']);
+  fails(await command(`/production/operation-entries/${wrong}/actions/cancel`,{reason:'x'},{as:correct}),'ENTRY_ALREADY_CANCELLED',409);
+  item=ok(await shop(`/operations/${deburr}/actions/record`,as(operator,{good_quantity:'10'}))).item;
+  const right=item.entries[1].id;
+  // Son kontrol tesviye bitmeden başlar (kısmi aktarım); kalite kaydı onaylı girer.
+  ok(await shop(`/operations/${final}/actions/start`,as(inspector)));
+  ok(await shop(`/operations/${final}/actions/record`,as(inspector,{good_quantity:'10'})));
+  fails(await command(`/production/operation-entries/${right}/actions/cancel`,{reason:'deneme'},{as:correct}),'ENTRY_QUANTITY_USED',409);
+  fails(await shop(`/operations/${final}/actions/complete`,as(inspector)),'PREVIOUS_STEP_NOT_COMPLETED',409);
+  ok(await shop(`/entries/${right}/actions/check`,as(inspector)));
+  ok(await shop(`/operations/${deburr}/actions/complete`,as(operator)));
+  ok(await shop(`/operations/${final}/actions/complete`,as(inspector)));
+  for(const index of [5,6]) {
+   const performer=index===5?inspector:operator;
+   ok(await shop(`/operations/${step(index)}/actions/start`,as(performer)));
+   const recorded=ok(await shop(`/operations/${step(index)}/actions/record`,as(performer,{good_quantity:'10'}))).item;
+   if(index===5) fails(await shop(`/entries/${recorded.entries[0].id}/actions/check`,as(inspector)),'SELF_CHECK_NOT_ALLOWED',422);
+   ok(await shop(`/entries/${recorded.entries[0].id}/actions/check`,as(engineer)));
+   ok(await shop(`/operations/${step(index)}/actions/complete`,as(operator)));
+  }
+  plan=await planOf(wo.id);
+  assert.equal(plan.status,'completed');assert.ok(plan.completed_at);
+  const list=(await get('/production/work-orders?status=completed')).data;
+  assert.equal(list.items[0].work_orders[0].status,'completed');
+  // Board yalnız üretimdekileri gösterir.
+  assert.equal((await get('/production/shop-floor/work-orders',terminal)).data.items.length,0);
+  // FRM-10: işlem sırası uygulama sütunları ve dolu kumpas formları.
+  const doc=(await get(`/production/work-orders/${wo.id}/document`)).data.item;
+  const milling=doc.operations[2];
+  assert.deepEqual([milling.good,milling.nonconforming,milling.machines_used],['10','2',['CNC-101','CNC-102']]);
+  assert.deepEqual(milling.performed_by,['Operatör Örnek']);assert.deepEqual(milling.checked_by.sort(),['Kalite Deneme','Mühendis Deneme'].sort());
+  assert.equal(milling.nonconformances.length,2);assert.ok(doc.cover.completed_at);
+  const form=doc.measurement_forms.find(f=>f.step_no===3);
+  assert.deepEqual(form.first_piece_approvals.map(a=>[a.setup_no,a.machine,a.by]),[[2,'CNC-102','Kalite Deneme']]);
+  assert.deepEqual(form.characteristics[0].values.map(v=>[v.label,v.value,v.result]),[['İP1','20.2000','fail'],['İP2','20.0100','pass'],['1/1','20.0000','pass'],['1/8','20.3000','fail']]);
+  // Ofis ilerlemesi: bütün adımlar bitmiş.
+  const progress=(await get(`/production/work-orders/${wo.id}/progress`)).data.item;
+  assert.ok(progress.operations.every(op=>op.status==='completed'));
+  // Audit: personel kimliği her atölye kaydında.
+  const recorded=await rows(`SELECT after FROM core.audit_logs WHERE action='production.operation.recorded'`);
+  assert.ok(recorded.every(r=>r.after.staff_id&&r.after.staff_name));
+  assert.ok(!JSON.stringify(await rows(`SELECT before,after FROM core.audit_logs`)).includes(PIN.qc));
+ });
+
+ await t.test('First article steps count separately and gate series steps; first piece only on CNC-group steps; short close needs a reason',async()=>{
+  const converted=ok(await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'PO-SF-2'}),201);
+  let order=(await get('/sales/orders/'+converted.item.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:'PO-SF-2',order_date:order.order_date,due_date:'2031-06-01',delivery_place:null,
+   freight_by:null,payment_terms:null,notes:null,lines:[{id:order.lines[0].id,quote_line_id:order.lines[0].quote_line_id,quantity:'10',due_date:null,lot_no:'LOT-78',
+    material_grade:'AL 7075',material_size:'Ø30x50',processes:[]}]}));
+  order=(await get('/sales/orders/'+order.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/confirm`,{version:order.version}));
+  const wo2=(await get('/sales/orders/'+order.id)).data.item.lines[0].work_order;
+  const template=(await get(`/production/work-orders/${wo2.id}/plan-template?source=method&method=in_house&first_article=true`)).data.item;
+  const types=(await get('/settings/operation-types')).data.items, codeOf=new Map(types.map(x=>[x.id,x.code])), named=name=>types.find(x=>x.name===name).id;
+  const extra=(type,group)=>({execution:'in_house',operation_type_id:type,process_type_id:null,machine_group_id:group,machine_id:null,description:null,document_no:'PRT-500',
+   planned_quantity:'10',notes:null,sheet:null});
+  // Sıra: hammadde siparişi, hammadde girdi kontrol, ilk ürün üretimi (2), ilk ürün kontrolü (2), frezeleme (CNC), taşlama (grupsuz), tornalama (CNC, ilk parça onayı planda kapalı),
+  // tesviye, son kontrol, paketleme, sevkiyat.
+  const operations=template.operations.flatMap(op=>{
+   const code=codeOf.get(op.operation_type_id);
+   if(code==='first_article_production') return [{...op,machine_group_id:fiveAxis.id,planned_quantity:'2'}];
+   if(code==='first_article_inspection') return [{...op,planned_quantity:'2'},extra(named('Frezeleme'),fiveAxis.id),{...extra(named('Taşlama'),null),first_articles_join:true},{...extra(named('Tornalama'),fiveAxis.id),first_piece_waived:true}];
+   return [op];
+  });
+  let p=await planOf(wo2.id);
+  // İlk ürünlerin katılacağı adım: tek ve ilk ürün üretiminden sonraki seri adım olmalı.
+  const body2=planBody(p,{method:'in_house',first_article_required:true,operations});
+  fails(await command(`/production/work-orders/${wo2.id}/actions/update-plan`,{...body2,operations:operations.map((op,i)=>i===1?{...op,first_articles_join:true}:op)}),'FIRST_ARTICLE_JOIN_INVALID',422);
+  fails(await command(`/production/work-orders/${wo2.id}/actions/update-plan`,{...body2,operations:operations.map((op,i)=>i===4?{...op,first_articles_join:true}:op)}),'FIRST_ARTICLE_JOIN_INVALID',422);
+  ok(await command(`/production/work-orders/${wo2.id}/actions/update-plan`,planBody(p,{method:'in_house',first_article_required:true,operations})));
+  p=await planOf(wo2.id);
+  ok(await command(`/production/work-orders/${wo2.id}/actions/release`,{version:p.version,material_ready:true}));
+  p=await planOf(wo2.id);
+  const s=p.operations.map(op=>op.id);
+  assert.equal(s.length,11);
+  assert.deepEqual(p.operations.map(op=>op.first_piece_waived).slice(4,7),[false,false,true]);
+  const [planAudit]=await rows(`SELECT after FROM core.audit_logs WHERE action='production.work-order.plan-updated' AND entity_id=:id ORDER BY id`,{id:wo2.id});
+  assert.deepEqual(planAudit.after.first_piece_waived_steps,[7]);
+  const approveFirstPiece=async item=>ok(await shop(`/setups/${item.last_setup.id}/actions/decide-first-piece`,as(inspector,{decision:'approved'})));
+  const recordChecked=async(id,quantity)=>{const item=ok(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:quantity}))).item;
+   ok(await shop(`/entries/${item.entries.at(-1).id}/actions/check`,as(inspector)));};
+  ok(await shop(`/operations/${s[0]}/actions/start`,as(operator)));ok(await shop(`/operations/${s[0]}/actions/complete`,as(operator)));
+  ok(await shop(`/operations/${s[1]}/actions/start`,as(inspector)));ok(await shop(`/operations/${s[1]}/actions/record`,as(inspector,{good_quantity:'10'})));
+  ok(await shop(`/operations/${s[1]}/actions/complete`,as(inspector)));
+  // İlk ürün üretimi: yan adım, sınırı planlanan 2 adet; CNC gruplu olduğu için ilk parça onayı ister.
+  let item=ok(await shop(`/operations/${s[2]}/actions/start`,as(operator,{machine_id:cnc1.id}))).item;
+  assert.deepEqual([item.side_step,item.available,item.first_piece_required],[true,'2',true]);
+  await approveFirstPiece(item);
+  fails(await shop(`/operations/${s[2]}/actions/record`,as(operator,{good_quantity:'3'})),'QUANTITY_EXCEEDS_AVAILABLE',409);
+  await recordChecked(s[2],'2');
+  // İlk ürün adımları bitmeden seri adım başlamaz.
+  fails(await shop(`/operations/${s[4]}/actions/start`,as(operator,{machine_id:cnc1.id})),'PREVIOUS_STEP_NOT_COMPLETED',409);
+  ok(await shop(`/operations/${s[2]}/actions/complete`,as(operator)));
+  ok(await shop(`/operations/${s[3]}/actions/start`,as(inspector)));
+  item=ok(await shop(`/operations/${s[3]}/actions/record`,as(inspector,{good_quantity:'2'}))).item;
+  assert.deepEqual([item.side_step,item.available,item.remaining],[true,'2','0']);
+  fails(await shop(`/operations/${s[4]}/actions/start`,as(operator,{machine_id:cnc1.id})),'PREVIOUS_STEP_NOT_COMPLETED',409);
+  ok(await shop(`/operations/${s[3]}/actions/complete`,as(inspector)));
+  // Seri frezeleme: ilk ürünler kafileye dahil → kafile 10 − 2 ilk ürün = 8.
+  item=ok(await shop(`/operations/${s[4]}/actions/start`,as(operator,{machine_id:cnc1.id}))).item;
+  assert.deepEqual([item.side_step,item.available,item.first_piece_required],[false,'8',true]);
+  await approveFirstPiece(item);
+  await recordChecked(s[4],'5');
+  // Kalan 3 adet: gerekçesiz bitirilemez; eksik kapatma gerekçesi kaydedilir ve audit'e yazılır.
+  fails(await shop(`/operations/${s[4]}/actions/complete`,as(operator)),'SHORT_CLOSE_REASON_REQUIRED',422);
+  item=ok(await shop(`/operations/${s[4]}/actions/complete`,as(operator,{short_close_reason:'Malzeme yetmedi'}))).item;
+  assert.deepEqual([item.status,item.short_close_reason,item.remaining],['completed','Malzeme yetmedi','3']);
+  const [closed]=await rows(`SELECT after FROM core.audit_logs WHERE action='production.operation.completed' AND entity_id=:id`,{id:s[4]});
+  assert.deepEqual([closed.after.short_closed,closed.after.remaining],[true,'3']);
+  // Taşlama: talaşlı ama tezgâh grubu yok → ilk parça onayı istenmez, makine sorulmaz. Planda ilk ürünlerin katılacağı adım olarak
+  // işaretli: önceki seri adımın 5 sağlamı + kabul edilen 2 ilk ürün = 7.
+  item=ok(await shop(`/operations/${s[5]}/actions/start`,as(operator))).item;
+  assert.deepEqual([item.first_piece_required,item.first_articles_join,item.available,item.last_setup],[false,true,'7',null]);
+  await recordChecked(s[5],'7');
+  ok(await shop(`/operations/${s[5]}/actions/complete`,as(operator)));
+  // Tornalama: CNC gruplu ama ilk parça onayı planda kapatılmış → tezgâh seçilir, onay beklenmeden adet girilir.
+  item=ok(await shop(`/operations/${s[6]}/actions/start`,as(operator,{machine_id:cnc1.id}))).item;
+  assert.deepEqual([item.first_piece_required,item.first_piece_waived,item.last_setup.first_piece_status,item.available],[false,true,'not_required','7']);
+  await recordChecked(s[6],'7');
+  ok(await shop(`/operations/${s[6]}/actions/complete`,as(operator)));
+  // İlk ürünler taşlamada katıldı; tesviye 7 adetle çalışır (ikinci kez eklenmez). Kalan adımlar 7 adetle biter; iş emri eksik adetle tamamlanır.
+  assert.equal((await operation(s[7])).available,'7');
+  for(const index of [7,8,9,10]) {
+   const quality=index===8;
+   ok(await shop(`/operations/${s[index]}/actions/start`,as(quality?inspector:operator)));
+   if(quality) ok(await shop(`/operations/${s[index]}/actions/record`,as(inspector,{good_quantity:'7'}))); else await recordChecked(s[index],'7');
+   ok(await shop(`/operations/${s[index]}/actions/complete`,as(quality?inspector:operator)));
+  }
+  const listed=(await get('/production/work-orders?status=completed&q=PO-SF-2')).data.items[0].work_orders[0];
+  assert.deepEqual([listed.status,listed.quantity,listed.completed_quantity],['completed','10.0000','7.0000']);
+ });
+});
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Test / atölye takibi ve kalite (Adım 11, K-044…K-050) — gerçek test DB'si ve HTTP.
+ * Kabul: PIN (geçici, zorunlu değişiklik, kilit, sızıntı yok); miktarsız sipariş adımı; kontrol adımında kalite personeli;
+ * kısmi aktarım sınırı ve eşzamanlı kayıt; ilk parça (makine, tolerans dışı ölçüm saklanır, red → UYG, yeni ayar); tolerans dışı
+ * parça hatalı sayılmalı (B06); kontrol eden kalite ve farklı kişi; UYG kararları ve kurtarılan adet (B04); başlamış adımın plan
+ * kilidi; kayıt iptali; iş emrinin tamamlanması; FRM-10 verisinin dolması; tekrar isteğin aynı yanıtı.
+ */

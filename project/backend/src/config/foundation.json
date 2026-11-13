@@ -1,5 +1,5 @@
 {
-  "migration": "20261112000100-work-order-routing.js",
+  "migration": "20261114000100-shop-floor.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -39,6 +39,11 @@
     "system.job_titles",
     "system.staff",
     "production.work_order_operations",
-    "production.work_order_operation_sheets"
+    "production.work_order_operation_sheets",
+    "production.work_order_characteristics",
+    "production.operation_setups",
+    "production.operation_entries",
+    "quality.measurements",
+    "quality.nonconformances"
   ]
 }

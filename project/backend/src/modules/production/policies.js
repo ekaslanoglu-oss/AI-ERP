@@ -6,6 +6,8 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
  workOrdersRead:'production.work-orders.read',workOrdersMarkUrgent:'production.work-orders.mark-urgent',
  // İş emri planı ve üretime açma (Adım 10; migration 20261112000100).
  workOrdersUpdate:'production.work-orders.update',workOrdersRelease:'production.work-orders.release',
+ // Atölye (Adım 11; migration 20261114000100): PIN'li atölye işlemleri ve kayıt iptali.
+ shopFloorUse:'production.shop-floor.use',operationsCorrect:'production.operations.correct',
 });
 
 /*

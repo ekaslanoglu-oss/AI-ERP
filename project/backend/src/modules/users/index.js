@@ -14,11 +14,14 @@ export { modulePlan } from './events.js';
 import { buildJobTitles,buildStaff,createStaffReader } from './staff.js';
 export { STAFF_PERMISSIONS } from './policies.js';
 export const buildStaffReader=db=>createStaffReader(buildStaff(db));
+// Atölye PIN'i (Adım 11): doğrulama ve kendi PIN'ini belirleme production atölye uçlarında kullanılır.
+import { createStaffPins } from './pin.js';
+export const buildStaffPins=db=>createStaffPins(db);
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → controller → router.
 export function buildUsersRouter({db,secret,guard,authenticate,requirePermission}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir.
  return createUsersRouter(createUsersController(createUsersService(createUsersRepository(db),{secret})),{guard,authenticate,requirePermission},
-  {staff:buildStaff(db),jobTitles:buildJobTitles(db)});
+  {staff:buildStaff(db),jobTitles:buildJobTitles(db),pins:createStaffPins(db)});
 // buildUsersRouter sonu.
 }
 

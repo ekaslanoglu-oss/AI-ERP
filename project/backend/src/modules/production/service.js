@@ -116,10 +116,12 @@ export function createProductionOperations(repository) {
     after:{number,order_id:orderId,order_line_id:orderLineId,part_revision_id:partRevisionId,quantity,status:'planned'}});
    return {id,number};
   },
-  // Kalemlerin açık iş emirlerini iptal eder. Üretime açılmış iş emri de, hiçbir adımı başlamadıysa iptal edilir (Adım 11'de başlayan adım 409 verecek).
+  // Kalemlerin açık iş emirlerini iptal eder. Üretime açılmış iş emri de, hiçbir adımı başlamadıysa iptal edilir; başlamış adım 409.
   async cancelWorkOrders(transaction,{orderLineIds,reason},meta) {
    const open=await repository.lockOpenWorkOrders(orderLineIds,transaction);
    if(open.some(row=>!['planned','released'].includes(row.status))) throw new HttpError(409,'WORK_ORDER_STARTED');
+   // Adım 11: herhangi bir adımı başlamış iş emri iptal edilemez.
+   if((await repository.startedWorkOrders(open.map(row=>row.id),transaction)).length) throw new HttpError(409,'WORK_ORDER_STARTED');
    await repository.cancelWorkOrders(open.map(row=>row.id),reason,meta.actorId,transaction);
    for(const row of open) await audit(transaction,{...meta,reason},{action:'production.work-order.cancelled',entityType:'production.work_orders',entityId:row.id,
     before:{status:row.status},after:{status:'cancelled',number:row.number}});

@@ -75,5 +75,11 @@ export function defineModel(sequelize) {
   full_name:{type:DataTypes.TEXT,allowNull:false},
   employee_no:{type:DataTypes.TEXT,allowNull:true},
   active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
+  // Adım 11 (migration 20261114000100-shop-floor.js): atölye PIN'i (scrypt özeti; düz PIN saklanmaz), geçici işaret, hatalı deneme ve kilit.
+  pin_hash:{type:DataTypes.TEXT,allowNull:true},
+  pin_temporary:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  pin_failed_attempts:{type:DataTypes.INTEGER,allowNull:false,defaultValue:0},
+  pin_locked_until:{type:DataTypes.DATE,allowNull:true},
+  pin_changed_at:{type:DataTypes.DATE,allowNull:true},
  },{sequelize,schema:'system',tableName:'staff',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

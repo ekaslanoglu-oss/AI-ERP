@@ -40,6 +40,11 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
   const options={requirePermission,idempotencyHeader:IDEMPOTENCY_HEADER};
   mountDefinition(router,'/staff',staff.staff,{read:S.staffRead,update:S.staffUpdate},options);
   mountDefinition(router,'/job-titles',staff.jobTitles,{read:S.staffRead,update:S.staffUpdate},options);
+  // Atölye PIN'i (Adım 11): geçici PIN verme ve kilit açma.
+  const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(IDEMPOTENCY_HEADER)});
+  const handle=work=>(req,res,next)=>Promise.resolve(work(req)).then(result=>{if(result.replayed) res.set('Idempotency-Replayed','true');res.status(result.status).json(result.body);}).catch(next);
+  router.post('/staff/:id/actions/set-pin',requirePermission(S.staffPin),handle(req=>staff.pins.set(context(req),req.params.id,req.body)));
+  router.post('/staff/:id/actions/unlock-pin',requirePermission(S.staffPin),handle(req=>staff.pins.unlock(context(req),req.params.id,req.body)));
  }
  // Operatör yetkinlikleri henüz uygulanmadı (MES ile gelecek): sahte başarı yok.
  router.use('/skills',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));

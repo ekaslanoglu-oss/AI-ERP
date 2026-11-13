@@ -1,7 +1,7 @@
 // Ortak girdi doğrulayıcıları.
 import { bad,plainBody,versionValue,optionalText,booleanValue,bodyId,onlyQuery,paging,searchText,activeFilter } from '../../core/validation.js';
 // İş emri liste süzgeci: open = planlanmış (iptal olmayan) iş emri olan siparişler.
-export const WORK_ORDER_FILTERS=Object.freeze(['open','cancelled','all']);
+export const WORK_ORDER_FILTERS=Object.freeze(['open','completed','cancelled','all']);
 // Parça listesi süzgeci.
 export function partListQuery(query={}) {
  onlyQuery(query,['q','customer_id','active','limit','offset']);
