@@ -1,5 +1,5 @@
 {
-  "migration": "20261114000100-shop-floor.js",
+  "migration": "20261115000100-quality-decide.js",
   "tables": [
     "system.users",
     "system.roles",

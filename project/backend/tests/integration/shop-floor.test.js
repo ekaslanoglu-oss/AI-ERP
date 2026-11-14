@@ -64,11 +64,14 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   ok(await request('/auth/password/change',{method:'POST',body:{current_password:temporary,new_password:personal},cookie:first}));
   return login(email,personal);
  }
- let terminal, operator, inspector, engineer, cnc1, cnc2, fiveAxis, wo, plan, ops, quote;
+ let terminal, desk, operator, inspector, engineer, cnc1, cnc2, fiveAxis, wo, plan, ops, quote;
  const PIN={op:'4826',qc:'593718',qe:'6148'};
  // Terminal komutları (ortak hesap): personel + PIN.
  const as=(who,extra={})=>({staff_id:who.id,pin:PIN[who.key],...extra});
- const shop=(path,body,options={})=>command('/production/shop-floor'+path,body,{as:terminal,...options});
+ // Kalite kararı uçları ve kalite personelinin işlemleri kalite hesabından (desk), diğerleri atölye terminalinden gider (K-055).
+ const QUALITY_PATH=/measure-first-piece$|decide-first-piece$|\/actions\/check$|\/actions\/disposition$|\/actions\/close-rework$/;
+ const shop=(path,body,options={})=>command('/production/shop-floor'+path,body,
+  {as:QUALITY_PATH.test(path)||[inspector?.id,engineer?.id].includes(body?.staff_id)?desk:terminal,...options});
  const operation=async id=>(await get('/production/shop-floor/operations/'+id,terminal)).data.item;
  const step=index=>ops[index].id;
  const planOf=async id=>(await get(`/production/work-orders/${id}/plan`)).data.item;
@@ -81,13 +84,14 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
 
  await t.test('Migration: tables, permissions, Tesviye system code',async()=>{
   const me=(await get('/auth/me')).data.user;
-  for(const code of ['production.shop-floor.use','production.operations.correct','users.staff.pin','quality.nonconformances.read']) assert.ok(me.permissions.includes(code),code);
+  for(const code of ['production.shop-floor.use','production.operations.correct','users.staff.pin','quality.nonconformances.read','quality.inspections.decide']) assert.ok(me.permissions.includes(code),code);
   const types=(await get('/settings/operation-types')).data.items;
   assert.equal(types.find(x=>x.name==='Tesviye').code,'deburring');
   const tables=(await rows(`SELECT table_schema||'.'||table_name AS name FROM information_schema.tables WHERE table_schema IN ('production','quality')`)).map(r=>r.name);
   for(const name of ['production.work_order_characteristics','production.operation_setups','production.operation_entries','quality.measurements','quality.nonconformances'])
    assert.ok(tables.includes(name),name);
   terminal=await userWith('shop_terminal',['production.shop-floor.use']);
+  desk=await userWith('quality_desk',['production.shop-floor.use','quality.inspections.decide']);
  });
 
  await t.test('PIN: admin sets a temporary PIN, first use forces a change, five failures lock, admin unlocks; no hash leaks',async()=>{
@@ -170,7 +174,9 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   fails(await shop(`/operations/${step(0)}/actions/record`,as(operator,{good_quantity:'1'})),'NOT_A_QUANTITY_STEP',409);
   ok(await shop(`/operations/${step(0)}/actions/complete`,as(operator)));
   ok(await shop(`/operations/${step(1)}/actions/start`,as(inspector)));
-  fails(await shop(`/operations/${step(1)}/actions/record`,as(operator,{good_quantity:'10'})),'QUALITY_STAFF_REQUIRED',422);
+  fails(await shop(`/operations/${step(1)}/actions/record`,as(operator,{good_quantity:'10'}),{as:desk}),'QUALITY_STAFF_REQUIRED',422);
+  // K-055: kontrol adımının kaydı atölye terminalinden girilemez (kalite PIN'iyle bile).
+  fails(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'10'}),{as:terminal}),'QUALITY_ACCOUNT_REQUIRED',403);
   const recorded=ok(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'10'}))).item;
   assert.deepEqual([recorded.good,recorded.remaining,recorded.entries[0].check_status,recorded.entries[0].checked_by_name],['10','0','approved','Kalite Deneme']);
   fails(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'1'})),'QUANTITY_EXCEEDS_AVAILABLE',409);
@@ -184,10 +190,15 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   assert.deepEqual([item.status,item.first_piece_required,item.last_setup.first_piece_status,item.last_setup.machine_code],['started',true,'pending','CNC-101']);
   fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'})),'FIRST_PIECE_NOT_APPROVED',409);
   const [ch1,ch2]=item.characteristics, setup1=item.last_setup.id;
-  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,ok:true}]})),'INVALID_MEASUREMENT',422);
-  item=ok(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,value:'20.20'},{characteristic_id:ch2.id,ok:true}]}))).item;
+  // K-055: ilk parçayı kalite ölçer; operatör PIN'i ve atölye terminali reddedilir.
+  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,value:'20.20'}]})),'QUALITY_STAFF_REQUIRED',422);
+  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(inspector,{measurements:[{characteristic_id:ch1.id,value:'20.20'}]}),{as:terminal}),'FORBIDDEN',403);
+  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(inspector,{measurements:[{characteristic_id:ch1.id,ok:true}]})),'INVALID_MEASUREMENT',422);
+  item=ok(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(inspector,{measurements:[{characteristic_id:ch1.id,value:'20.20'},{characteristic_id:ch2.id,ok:true}]}))).item;
   assert.deepEqual(item.setups[0].measurements.map(m=>[m.value,m.result,m.instrument]),[['20.2000','fail','KMP-05'],[null,'pass',null]]);
   fails(await shop(`/setups/${setup1}/actions/decide-first-piece`,as(operator,{decision:'approved'})),'QUALITY_STAFF_REQUIRED',422);
+  // K-055: ilk parça kararı atölye terminalinden verilemez.
+  fails(await shop(`/setups/${setup1}/actions/decide-first-piece`,as(inspector,{decision:'rejected',nonconformance_description:'x'}),{as:terminal}),'FORBIDDEN',403);
   fails(await shop(`/setups/${setup1}/actions/decide-first-piece`,as(inspector,{decision:'approved'})),'FIRST_PIECE_HAS_FAILURES',422);
   item=ok(await shop(`/setups/${setup1}/actions/decide-first-piece`,as(inspector,{decision:'rejected',nonconformance_description:'Ø20 çap 20,20 ölçüldü'}))).item;
   assert.equal(item.last_setup.first_piece_status,'rejected');
@@ -202,8 +213,8 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   assert.deepEqual([item.last_setup.setup_no,item.last_setup.machine_code,item.last_setup.first_piece_status],[2,'CNC-102','pending']);
   fails(await shop(`/operations/${id}/actions/new-setup`,as(operator,{machine_id:cnc2.id,reason:'x'})),'FIRST_PIECE_PENDING',409);
   fails(await shop(`/setups/${setup2}/actions/decide-first-piece`,as(inspector,{decision:'approved'})),'FIRST_PIECE_NOT_MEASURED',422);
-  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,value:'20'}]})),'FIRST_PIECE_NOT_PENDING',409);
-  ok(await shop(`/setups/${setup2}/actions/measure-first-piece`,as(operator,{measurements:[{characteristic_id:ch1.id,value:'20.01'},{characteristic_id:ch2.id,ok:true}]})));
+  fails(await shop(`/setups/${setup1}/actions/measure-first-piece`,as(inspector,{measurements:[{characteristic_id:ch1.id,value:'20'}]})),'FIRST_PIECE_NOT_PENDING',409);
+  ok(await shop(`/setups/${setup2}/actions/measure-first-piece`,as(inspector,{measurements:[{characteristic_id:ch1.id,value:'20.01'},{characteristic_id:ch2.id,ok:true}]})));
   item=ok(await shop(`/setups/${setup2}/actions/decide-first-piece`,as(inspector,{decision:'approved',note:'Uygun'}))).item;
   assert.equal(item.last_setup.first_piece_status,'approved');
   const audit=await rows(`SELECT action,after FROM core.audit_logs WHERE action LIKE 'quality.first-piece.%' ORDER BY id`);
@@ -233,6 +244,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   const pending=result.entries.filter(e=>e.check_status==='pending');
   assert.equal(pending.length,2);
   fails(await shop(`/entries/${pending[0].id}/actions/check`,as(operator)),'QUALITY_STAFF_REQUIRED',422);
+  fails(await shop(`/entries/${pending[0].id}/actions/check`,as(inspector),{as:terminal}),'FORBIDDEN',403);
   const key=randomUUID(), checked=ok(await shop(`/entries/${pending[0].id}/actions/check`,as(inspector),{key}));
   const replay=await shop(`/entries/${pending[0].id}/actions/check`,as(inspector),{key});
   assert.equal(replay.res.headers.get('idempotency-replayed'),'true');assert.deepEqual(replay.data,checked);
@@ -248,6 +260,8 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   const [firstPiece,production]=item.nonconformances;
   fails(await shop(`/nonconformances/${firstPiece.id}/actions/disposition`,as(inspector,{disposition:'use_as_is'})),'DEVIATION_NO_REQUIRED',422);
   fails(await shop(`/nonconformances/${firstPiece.id}/actions/disposition`,as(operator,{disposition:'scrap'})),'QUALITY_STAFF_REQUIRED',422);
+  fails(await shop(`/nonconformances/${firstPiece.id}/actions/disposition`,as(inspector,{disposition:'scrap'}),{as:terminal}),'FORBIDDEN',403);
+  fails(await shop(`/nonconformances/${firstPiece.id}/actions/close-rework`,as(inspector,{accepted_quantity:'1'}),{as:terminal}),'FORBIDDEN',403);
   ok(await shop(`/nonconformances/${firstPiece.id}/actions/disposition`,as(inspector,{disposition:'use_as_is',customer_deviation_no:'SAP-2026-01'})));
   item=ok(await shop(`/nonconformances/${production.id}/actions/disposition`,as(inspector,{disposition:'rework',note:'Çap yeniden işlenecek'}))).item;
   assert.deepEqual(item.nonconformances.map(n=>[n.status,n.disposition]),[['closed','use_as_is'],['rework','rework']]);

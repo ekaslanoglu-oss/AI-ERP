@@ -73,10 +73,12 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['users.staff.read','Personel ve görev listesini görüntüleme'],
  ['users.staff.update','Personel ve görev ekleme ve düzenleme'],
  // Atölye takibi ve kalite (migration 20261114000100 ile aynı kod ve açıklamalar).
- ['production.shop-floor.use','Atölye ekranı: personel PIN\'iyle adım başlatma, adet kaydı, ilk parça ölçümü, kalite onayı ve uygunsuzluk kararı'],
+ ['production.shop-floor.use','Atölye ekranı: personel PIN\'iyle adım başlatma, adet kaydı ve adım bitirme'],
  ['production.operations.correct','Atölye adet kaydını gerekçeyle iptal etme'],
  ['users.staff.pin','Personele geçici atölye PIN\'i verme ve PIN kilidini açma'],
  ['quality.nonconformances.read','Uygunsuzluk raporlarını görüntüleme ve basma'],
+ // Kalite kararı (migration 20261115000100, K-055).
+ ['quality.inspections.decide','Kalite işlemleri (kalite personelinin PIN\'iyle): ilk parça ölçümü ve kararı, adet kaydı kontrol onayı, kontrol adımı kaydı, uygunsuzluk kararı ve yeniden işlem kontrolü'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

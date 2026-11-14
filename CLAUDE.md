@@ -5,7 +5,7 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (12 migration, sonuncusu `20261114000100-shop-floor`; canlıya alındığında Neon'da da 12):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (13 migration, sonuncusu `20261115000100-quality-decide`; canlıya alındığında Neon'da da 13):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17).
@@ -15,7 +15,7 @@ Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerç
 - Teklif (Adım 08): `sales/quotes.*` (numara `ABC20260001`, revizyon aynı kayıtta, gönderimde `sales.quote_revisions`'a dondurma, isteğe bağlı fiyat oluşturma, `sales.quotes.costing` izni), `settings/company-profile.*` (firma bilgileri + para birimi başına banka hesabı).
 - Sipariş (Adım 09): `sales/orders.*` (yalnız kabul edilmiş tekliften, müşteri PO ile; termin sipariş üst bilgisinde, kalemde isteğe bağlı; onaylıya kalem eklenmez; onayda iş emri numarası `IE-2026-0001`, kalem iş emri `-001`), teklif kopyalama; `production` modülünde `parts` (onayda otomatik açılır) ve `work-orders` (açılış, gruplu liste, acil); `settings/process-types.*`.
 - İş emri hazırlığı (Adım 10): `production/plan.*` (yöntem, FRM-10 kapak, işlem sırası, föy, şablon, üretime açma, FRM-10 verisi); tanım listeleri `core/definitions.js` ile (`settings/definitions.js`: tezgâh grupları, makineler, işlem türleri; `users/staff.js`: görevler, personel).
-- Atölye ve kalite (Adım 11): `production/shop-floor.*` (PIN'li atölye komutları: başlat, ayar, ilk parça ölçümü/kararı, adet kaydı, kontrol onayı, bitir; kısmi aktarım; iş emri tamamlanması), `users/pin.js` (personel PIN'i), `quality/nonconformances.js` (UYG raporu) ve `quality/measurements.js`; ölçüler plan adımında (`production.work_order_characteristics`).
+- Atölye ve kalite (Adım 11): `production/shop-floor.*` (PIN'li atölye komutları: başlat, ayar, ilk parça ölçümü/kararı, adet kaydı, kontrol onayı, bitir; kısmi aktarım; iş emri tamamlanması), `users/pin.js` (personel PIN'i), `quality/nonconformances.js` (UYG raporu) ve `quality/measurements.js`; ölçüler plan adımında (`production.work_order_characteristics`). Kalite kararı uçları ayrıca `quality.inspections.decide` ister (K-055; atölye terminali rolünde yok).
 - Testler `createApp`'e `proxySigning: {secret: null}` verir (yerel `.env`'de `PROXY_SIGNING_SECRET` olsa da).
 - Frontend: giriş, hesap, Teklifler, Siparişler, Atölye (tablet), İş emirleri (ayrıntı + üretim takibi + FRM-10), Uygunsuzluklar, Parçalar, Tanımlar, Firma bilgileri, Müşteriler, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar, Teslim hataları sekmeleri (router yok).
 

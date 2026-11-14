@@ -211,6 +211,7 @@ const messages={
  STAFF_NOT_AVAILABLE:'Personel bulunamadı veya pasif.',
  INVALID_STAFF:'Personeli seçin.',
  QUALITY_STAFF_REQUIRED:'Bu işlemi yalnız kalite bölümündeki personel yapabilir.',
+ QUALITY_ACCOUNT_REQUIRED:'Kontrol adımının kaydı kalite hesabından girilir; bu hesabın kalite kararı yetkisi yok.',
  SELF_CHECK_NOT_ALLOWED:'Kaydı giren kişi kendi kaydını onaylayamaz; başka bir kalite personeli onaylamalı.',
  WORK_ORDER_NOT_RELEASED:'İş emri üretimde değil.',
  OPERATION_ALREADY_STARTED:'Bu adım zaten başlatılmış. Güncel hâl yüklendi.',

@@ -1,5 +1,7 @@
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
+// Kalite kararı izni (K-055): kontrol adımının kaydı da kalite kararıdır.
+import { QUALITY_PERMISSIONS } from '../quality/index.js';
 // Ortak komut çatısı.
 import { runCommand,found } from '../../core/command.js';
 // Kimlik doğrulaması.
@@ -250,6 +252,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   async measureFirstPiece(context,id,body) {
    const input=firstPieceMeasureInput(body);
    return act(context,{kind:'setup',id,name:'production.first-piece.measure',input},async(t,{workOrder,flow,person,targetId})=>{
+    // İlk parçayı kalite ölçer (K-055).
+    requireQuality(person);
     const setup=await repository.setup(targetId,t), {op}=operationIn(flow,setup.operation_id);
     if(op.status!=='started') throw new HttpError(409,'OPERATION_NOT_STARTED');
     if(setup.first_piece_status!=='pending' || op.last_setup_id!==setup.id) throw new HttpError(409,'FIRST_PIECE_NOT_PENDING');
@@ -298,7 +302,11 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     if(!op.quantity_step) throw new HttpError(409,'NOT_A_QUANTITY_STEP');
     if(op.first_piece_required && op.last_first_piece!=='approved') throw new HttpError(409,'FIRST_PIECE_NOT_APPROVED');
     const inspection=op.category==='inspection';
-    if(inspection) requireQuality(person);
+    // Kontrol adımının kaydı ikinci onay beklemez (K-051); bu yüzden kalite hesabı ve kalite personeli ister (K-055).
+    if(inspection) {
+     if(!context.actor.permissions.includes(QUALITY_PERMISSIONS.inspectionsDecide)) throw new HttpError(403,'QUALITY_ACCOUNT_REQUIRED');
+     requireQuality(person);
+    }
     const total=units(input.good)+units(input.nonconforming);
     if(op.consumed+total>op.available) throw new HttpError(409,'QUANTITY_EXCEEDS_AVAILABLE');
     const characteristics=input.measurements.length?await repository.characteristics([op.id],t):[];

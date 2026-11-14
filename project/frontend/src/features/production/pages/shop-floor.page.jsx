@@ -43,7 +43,9 @@ function MeasureInput({ch,value,onChange}) {
 const limits=ch=>ch.kind==='attribute'?'uygun / uygun değil':`${num(ch.nominal)} (${num(ch.lower_limit)} – ${num(ch.upper_limit)})${ch.unit?' '+ch.unit:''}`;
 const toMeasurement=(ch,value,extra={})=>value===''||value===undefined?null:{characteristic_id:ch.id,...(ch.kind==='attribute'?{ok:value==='true'}:{value:decimal(value)}),...extra};
 // Atölye sekmesi: iş listesi, adım ekranı, kalite kutusu, PIN değiştirme.
-export default function ShopFloorPage({onSessionExpired}) {
+export default function ShopFloorPage({user,onSessionExpired}) {
+ // Kalite kararı izni (K-055): yoksa karar düğmeleri gösterilmez (atölye tableti); asıl denetim backend'de.
+ const quality=user.permissions.includes('quality.inspections.decide');
  const [view,setView]=useState({name:'board'}),[staff,setStaff]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='PIN_CHANGE_REQUIRED')setView({name:'pin'});}};
@@ -57,7 +59,7 @@ export default function ShopFloorPage({onSessionExpired}) {
  }
  const tab=(name,label)=><button type="button" onClick={()=>{setView({name});setError('');setNotice('');}}
   className={'rounded-full px-5 py-2.5 text-base font-medium '+(view.name===name||(name==='board'&&view.name==='operation')?'bg-slate-950 text-white':'border border-stone-300 bg-white')}>{label}</button>;
- const props={staff,run,fail,setError,openOperation:id=>{setView({name:'operation',id});setError('');setNotice('');}};
+ const props={staff,run,fail,setError,quality,openOperation:id=>{setView({name:'operation',id});setError('');setNotice('');}};
  return <section aria-labelledby="shop-title" className="space-y-5 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
   <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="shop-title" className="text-xl font-semibold">Atölye</h2>
    <nav className="flex flex-wrap gap-2">{tab('board','İş listesi')}{tab('inbox','Kalite kutusu')}{tab('pin','PIN değiştir')}</nav></div>
@@ -101,13 +103,13 @@ function Board({openOperation,fail}) {
  </div>;
 }
 // Adım ekranı: föy, adetler, ilk parça, adet kaydı, kayıtlar, uygunsuzluklar.
-function Operation({id,staff,run,fail,onBack}) {
+function Operation({id,staff,run,fail,onBack,quality}) {
  const [op,setOp]=useState(null),[form,setForm]=useState(null);
  const load=()=>shopOperation(id).then(d=>setOp(d.item)).catch(fail);
  useEffect(()=>{load();},[id]);// adım değişince
  if(!op) return <p className="text-base text-slate-500">Adım getiriliyor…</p>;
  const act=async(path,body,message)=>{const data=await run(path,body,message);if(data){setOp(data.item);setForm(null);}};
- const fp=op.last_setup?.first_piece_status, canRecord=op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved');
+ const fp=op.last_setup?.first_piece_status, canRecord=op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved')&&(op.category!=='inspection'||quality);
  const open=name=>setForm({name,person:blankPerson,values:{}});
  const sheet=op.sheet;
  return <div className="space-y-5">
@@ -134,13 +136,15 @@ function Operation({id,staff,run,fail,onBack}) {
   {/* Eylem düğmeleri. */}
   {!form&&<div className="flex flex-wrap gap-3">
    {op.status==='planned'&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}
-   {op.status==='started'&&fp==='pending'&&op.characteristics.length>0&&<button type="button" className={big} onClick={()=>open('measure')}>İlk parça ölçümü</button>}
-   {op.status==='started'&&fp==='pending'&&<button type="button" className={big} onClick={()=>open('decide')}>İlk parça kararı (kalite)</button>}
+   {op.status==='started'&&fp==='pending'&&quality&&op.characteristics.length>0&&<button type="button" className={big} onClick={()=>open('measure')}>İlk parça ölçümü</button>}
+   {op.status==='started'&&fp==='pending'&&quality&&<button type="button" className={big} onClick={()=>open('decide')}>İlk parça kararı (kalite)</button>}
    {op.status==='started'&&op.quantity_step&&op.last_setup&&fp!=='pending'&&<button type="button" className={ghost} onClick={()=>open('setup')}>Yeni ayar</button>}
    {canRecord&&<button type="button" className={big} onClick={()=>open('record')}>Adet kaydı</button>}
    {op.status==='started'&&<button type="button" className={ghost} onClick={()=>open('complete')}>Adımı bitir</button>}
    <button type="button" className={ghost} onClick={load}>Yenile</button>
   </div>}
+  {!quality&&op.status==='started'&&!form&&(fp==='pending'||(op.quantity_step&&op.category==='inspection'))&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">
+   {fp==='pending'?'İlk parça kalitede: ölçümü ve kararı kalite kendi hesabından girer.':'Kontrol adımının kaydını kalite kendi hesabından girer.'}</p>}
   {op.status==='started'&&op.first_piece_required&&fp==='rejected'&&!form&&<p className="rounded-xl bg-red-50 p-3 text-base text-red-800">İlk parça reddedildi; üretim durdu. Ayarı düzeltip "Yeni ayar" açın.</p>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();submit();}}>
    {form.name==='start'&&<><h4 className="text-lg font-semibold">Adımı başlat</h4>
@@ -169,11 +173,11 @@ function Operation({id,staff,run,fail,onBack}) {
     {op.quantity_step&&Number(op.remaining)>0&&<><p className="rounded-xl bg-red-50 p-3 text-base text-red-800">Kalan {qty(op.remaining)} adet işlenmedi. Adım <strong>eksik kapatılacak</strong>; sonraki adımlar {qty(op.good)} adetle devam eder.</p>
      <Field label="Eksik kapatma gerekçesi (zorunlu)"><input className={input} required maxLength={1000} value={form.values.short??''} onChange={e=>setForm({...form,values:{...form.values,short:e.target.value}})}/></Field></>}
     {op.sampling.required>op.sampling.measured&&<p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Uyarı: ölçüm oranına göre {op.sampling.required} parça ölçülmeliydi, {op.sampling.measured} ölçüldü.</p>}</>}
-   <Person staff={staff} qualityOnly={form.name==='decide'} value={form.person} onChange={person=>setForm({...form,person})} label={form.name==='decide'?'Kalite personeli':'Kim yapıyor?'}/>
+   <Person staff={staff} qualityOnly={['decide','measure'].includes(form.name)} value={form.person} onChange={person=>setForm({...form,person})} label={['decide','measure'].includes(form.name)?'Kalite personeli':'Kim yapıyor?'}/>
    <div className="flex flex-wrap gap-3"><button className={form.values.decision==='rejected'?danger:big}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
   </form>}
-  <Entries op={op} staff={staff} act={act}/>
-  <Reports op={op} staff={staff} act={act}/>
+  <Entries op={op} staff={staff} act={act} quality={quality}/>
+  <Reports op={op} staff={staff} act={act} quality={quality}/>
   {op.setups.length>0&&<details className="rounded-xl border border-stone-200 p-3 text-sm"><summary className="cursor-pointer font-medium">Ayarlar ve ilk parça geçmişi</summary>
    <ul className="mt-2 space-y-1">{op.setups.map(s=><li key={s.id}>Ayar {s.setup_no} · {s.machine_code??'—'} · {s.started_by_name} {time(s.started_at)}{s.reason?` · ${s.reason}`:''} · <strong>{FIRST_PIECE[s.first_piece_status]||'—'}</strong>
     {s.decided_by_name&&<> ({s.decided_by_name} {time(s.decided_at)})</>}</li>)}</ul></details>}
@@ -228,7 +232,7 @@ function RecordForm({op,form,setForm}) {
  </>;
 }
 // Kayıtlar: kontrol onayı (kalite).
-function Entries({op,staff,act}) {
+function Entries({op,staff,act,quality}) {
  const [check,setCheck]=useState(null);
  if(!op.entries.length) return null;
  return <div><h4 className="text-lg font-semibold">Kayıtlar</h4>
@@ -237,7 +241,7 @@ function Entries({op,staff,act}) {
     {e.nonconformance_numbers.length>0&&<span className="text-red-700"> · {e.nonconformance_numbers.join(', ')}</span>}</p>
    <p className="text-sm text-slate-600">{e.check_status==='approved'?`Kontrol eden: ${e.checked_by_name} ${time(e.checked_at)}`:e.check_status==='pending'?'Kontrol bekliyor':`İptal: ${e.cancel_reason}`}
     {e.measurements.length>0&&` · ${e.measurements.length} ölçüm (${e.measurements.filter(m=>m.result==='fail').length} tolerans dışı)`}{e.notes&&` · ${e.notes}`}</p>
-   {e.check_status==='pending'&&op.status==='started'&&(check?.id===e.id
+   {e.check_status==='pending'&&op.status==='started'&&quality&&(check?.id===e.id
     ?<form className="mt-2 space-y-3" onSubmit={async ev=>{ev.preventDefault();await act(`/entries/${e.id}/actions/check`,check.person,'Kayıt onaylandı.');setCheck(null);}}>
       <Person staff={staff} qualityOnly label="Kontrol eden (kalite)" value={check.person} onChange={person=>setCheck({...check,person})}/>
       <div className="flex gap-3"><button className={big}>Onayla</button><button type="button" className={ghost} onClick={()=>setCheck(null)}>Vazgeç</button></div></form>
@@ -245,14 +249,15 @@ function Entries({op,staff,act}) {
   </li>)}</ul></div>;
 }
 // Uygunsuzluk raporları: karar ve yeniden işlem kapanışı (kalite).
-function Reports({op,staff,act}) {
+function Reports({op,staff,act,quality}) {
  const [edit,setEdit]=useState(null);
  if(!op.nonconformances.length) return null;
  return <div><h4 className="text-lg font-semibold">Uygunsuzluk raporları</h4>
   <ul className="mt-2 space-y-2">{op.nonconformances.map(n=><li key={n.id} className={'rounded-xl border p-3 '+(n.status==='closed'?'border-stone-200':'border-red-300 bg-red-50/40')}>
    <p className="text-base"><strong className="font-mono">{n.number}</strong> · {qty(n.quantity)} adet · {NC_STATUS[n.status]}{n.disposition&&` · ${DISPOSITIONS[n.disposition]}`}{Number(n.recovered_quantity)>0&&` · sağlama dönen ${qty(n.recovered_quantity)}`}</p>
    <p className="text-sm text-slate-600">{n.description} · {n.detected_by_name} {time(n.detected_at)}</p>
-   {n.status!=='closed'&&(edit?.id===n.id?<NonconformanceForm report={n} staff={staff} state={edit} setState={setEdit} act={act}/>
+   {n.status!=='closed'&&!quality&&<p className="mt-2 text-sm text-slate-500">Kararı kalite kendi hesabından verir.</p>}
+   {n.status!=='closed'&&quality&&(edit?.id===n.id?<NonconformanceForm report={n} staff={staff} state={edit} setState={setEdit} act={act}/>
     :<button type="button" className={ghost+' mt-2'} onClick={()=>setEdit({id:n.id,person:blankPerson,values:{}})}>{n.status==='open'?'Karar ver (kalite)':'Yeniden işlem kontrolü (kalite)'}</button>)}
   </li>)}</ul></div>;
 }
@@ -276,7 +281,7 @@ function NonconformanceForm({report,staff,state,setState,act}) {
  </form>;
 }
 // Kalite kutusu: kontrol bekleyen kayıtlar, ilk parça kararları, açık uygunsuzluklar.
-function Inbox({staff,run,fail,openOperation}) {
+function Inbox({staff,run,fail,openOperation,quality}) {
  const [data,setData]=useState(null),[check,setCheck]=useState(null),[edit,setEdit]=useState(null);
  const load=()=>shopInbox().then(setData).catch(fail);
  useEffect(()=>{load();},[]);// ilk yükleme
@@ -284,7 +289,8 @@ function Inbox({staff,run,fail,openOperation}) {
  if(!data) return <p className="text-base text-slate-500">Getiriliyor…</p>;
  const where=x=><><span className="font-mono">{x.work_order_number}</span> · {x.part_no} · {x.step_no}. {x.operation_name}</>;
  return <div className="space-y-6">
-  <div className="flex justify-end"><button type="button" className={ghost} onClick={load}>Yenile</button></div>
+  <div className="flex flex-wrap items-center justify-between gap-2">{quality?<span/>:<p className="text-sm text-slate-600">Onay ve kararları kalite kendi hesabından verir; bu ekranda yalnız bekleyenler görünür.</p>}
+   <button type="button" className={ghost} onClick={load}>Yenile</button></div>
   <section><h3 className="text-lg font-semibold">İlk parça kararı bekleyenler ({data.setups.length})</h3>
    {!data.setups.length&&<p className="text-sm text-slate-500">Yok.</p>}
    <ul className="mt-2 space-y-2">{data.setups.map(s=><li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/50 p-3">
@@ -297,7 +303,7 @@ function Inbox({staff,run,fail,openOperation}) {
     {check?.id===e.id?<form className="mt-2 space-y-3" onSubmit={async ev=>{ev.preventDefault();await act(`/entries/${e.id}/actions/check`,check.person,'Kayıt onaylandı.');setCheck(null);}}>
      <Person staff={staff.filter(s=>s.id!==e.performed_by_staff_id)} qualityOnly label="Kontrol eden (kalite)" value={check.person} onChange={person=>setCheck({...check,person})}/>
      <div className="flex gap-3"><button className={big}>Onayla</button><button type="button" className={ghost} onClick={()=>setCheck(null)}>Vazgeç</button></div></form>
-    :<div className="mt-2 flex gap-2"><button type="button" className={ghost} onClick={()=>setCheck({id:e.id,person:blankPerson})}>Kontrol et</button>
+    :<div className="mt-2 flex gap-2">{quality&&<button type="button" className={ghost} onClick={()=>setCheck({id:e.id,person:blankPerson})}>Kontrol et</button>}
       <button type="button" className={ghost} onClick={()=>openOperation(e.operation_id)}>Adımı aç</button></div>}</li>)}</ul></section>
   <section><h3 className="text-lg font-semibold">Açık uygunsuzluklar ({data.nonconformances.length})</h3>
    {!data.nonconformances.length&&<p className="text-sm text-slate-500">Yok.</p>}
@@ -305,7 +311,7 @@ function Inbox({staff,run,fail,openOperation}) {
     <p className="text-base"><strong className="font-mono">{n.number}</strong> · {where(n)} · {qty(n.quantity)} adet · {NC_STATUS[n.status]}</p>
     <p className="text-sm text-slate-600">{n.description} · {n.detected_by_name}</p>
     {edit?.id===n.id?<NonconformanceForm report={n} staff={staff} state={edit} setState={setEdit} act={act}/>
-     :<button type="button" className={ghost+' mt-2'} onClick={()=>setEdit({id:n.id,person:blankPerson,values:{}})}>{n.status==='open'?'Karar ver':'Yeniden işlem kontrolü'}</button>}</li>)}</ul></section>
+     :quality&&<button type="button" className={ghost+' mt-2'} onClick={()=>setEdit({id:n.id,person:blankPerson,values:{}})}>{n.status==='open'?'Karar ver':'Yeniden işlem kontrolü'}</button>}</li>)}</ul></section>
  </div>;
 }
 // Kendi PIN'ini belirleme (geçici PIN sonrası zorunlu).
