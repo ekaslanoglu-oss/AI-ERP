@@ -91,7 +91,10 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   for(const name of ['production.work_order_characteristics','production.operation_setups','production.operation_entries','quality.measurements','quality.nonconformances'])
    assert.ok(tables.includes(name),name);
   terminal=await userWith('shop_terminal',['production.shop-floor.use']);
-  desk=await userWith('quality_desk',['production.shop-floor.use','quality.inspections.decide']);
+  // K-060: kalite hesabı atölye izni olmadan da atölye ekranını ve kalite uçlarını kullanır.
+  desk=await userWith('quality_desk',['quality.inspections.decide']);
+  assert.equal((await get('/production/shop-floor/work-orders',desk)).res.status,200);
+  fails(await get('/production/shop-floor/work-orders',await userWith('no_shop',['production.work-orders.read'])),'FORBIDDEN',403);
  });
 
  await t.test('PIN: admin sets a temporary PIN, first use forces a change, five failures lock, admin unlocks; no hash leaks',async()=>{

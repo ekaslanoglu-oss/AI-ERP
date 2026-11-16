@@ -10,7 +10,8 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
 export const can=(user,code)=>user.permissions.includes(code);
 export const canReadWorkOrders=user=>can(user,PRODUCTION_PERMISSIONS.workOrdersRead);
 export const canReadParts=user=>can(user,PRODUCTION_PERMISSIONS.partsRead);
-export const canUseShopFloor=user=>can(user,PRODUCTION_PERMISSIONS.shopFloorUse);
+// Atölye ekranı: atölye terminali izni veya kalite işlemleri izni (K-060; kalite onaylarını bu ekrandan verir).
+export const canUseShopFloor=user=>can(user,PRODUCTION_PERMISSIONS.shopFloorUse)||can(user,'quality.inspections.decide');
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

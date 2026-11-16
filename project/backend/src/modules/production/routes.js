@@ -30,21 +30,23 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.get('/work-orders/:id/progress',requirePermission(P.workOrdersRead),controller.progress);
  router.post('/operation-entries/:id/actions/cancel',requirePermission(P.operationsCorrect),controller.cancelEntry);
  // Atölye (Adım 11): pano, adım, kalite kutusu ve PIN'li komutlar.
+ // Atölye ekranını atölye terminali de kalite hesabı da açar (K-060): atölye uçları iki izinden biriyle, kalite uçları yalnız kalite izniyle.
  const S=P.shopFloorUse, Q=QUALITY_PERMISSIONS.inspectionsDecide;
- router.get('/shop-floor/staff',requirePermission(S),controller.shopStaff);
- router.get('/shop-floor/work-orders',requirePermission(S),controller.shopBoard);
- router.get('/shop-floor/inbox',requirePermission(S),controller.shopInbox);
- router.get('/shop-floor/operations/:id',requirePermission(S),controller.shopOperation);
- router.post('/shop-floor/pin',requirePermission(S),controller.changePin);
- router.post('/shop-floor/operations/:id/actions/start',requirePermission(S),controller.start);
- router.post('/shop-floor/operations/:id/actions/new-setup',requirePermission(S),controller.newSetup);
- router.post('/shop-floor/operations/:id/actions/record',requirePermission(S),controller.record);
- router.post('/shop-floor/operations/:id/actions/complete',requirePermission(S),controller.complete);
- router.post('/shop-floor/setups/:id/actions/measure-first-piece',requirePermission(S),requirePermission(Q),controller.measureFirstPiece);
- router.post('/shop-floor/setups/:id/actions/decide-first-piece',requirePermission(S),requirePermission(Q),controller.decideFirstPiece);
- router.post('/shop-floor/entries/:id/actions/check',requirePermission(S),requirePermission(Q),controller.checkEntry);
- router.post('/shop-floor/nonconformances/:id/actions/disposition',requirePermission(S),requirePermission(Q),controller.disposition);
- router.post('/shop-floor/nonconformances/:id/actions/close-rework',requirePermission(S),requirePermission(Q),controller.closeRework);
+ const shop=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(S)?S:Q)(req,res,next);
+ router.get('/shop-floor/staff',shop,controller.shopStaff);
+ router.get('/shop-floor/work-orders',shop,controller.shopBoard);
+ router.get('/shop-floor/inbox',shop,controller.shopInbox);
+ router.get('/shop-floor/operations/:id',shop,controller.shopOperation);
+ router.post('/shop-floor/pin',shop,controller.changePin);
+ router.post('/shop-floor/operations/:id/actions/start',shop,controller.start);
+ router.post('/shop-floor/operations/:id/actions/new-setup',shop,controller.newSetup);
+ router.post('/shop-floor/operations/:id/actions/record',shop,controller.record);
+ router.post('/shop-floor/operations/:id/actions/complete',shop,controller.complete);
+ router.post('/shop-floor/setups/:id/actions/measure-first-piece',requirePermission(Q),controller.measureFirstPiece);
+ router.post('/shop-floor/setups/:id/actions/decide-first-piece',requirePermission(Q),controller.decideFirstPiece);
+ router.post('/shop-floor/entries/:id/actions/check',requirePermission(Q),controller.checkEntry);
+ router.post('/shop-floor/nonconformances/:id/actions/disposition',requirePermission(Q),controller.disposition);
+ router.post('/shop-floor/nonconformances/:id/actions/close-rework',requirePermission(Q),controller.closeRework);
  // Henüz uygulanmamış kaynaklar.
  for(const path of ['/part-revisions','/routings','/boms','/operations']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));

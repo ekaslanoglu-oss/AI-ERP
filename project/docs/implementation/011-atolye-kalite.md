@@ -45,7 +45,7 @@
 - `quality.nonconformances`: UYG raporu (numara, iş emri, adım, ayar/kayıt, kaynak, adet, açıklama, tespit eden, durum `open`/`rework`/`closed`, karar, sapma no, karar veren, kurtarılan adet, kapanış).
 
 ## İzinler
-- `production.shop-floor.use` — atölye ekranı ve PIN'li üretim işlemleri (başlat, yeni ayar, adet kaydı, bitir).
+- `production.shop-floor.use` — atölye ekranı ve PIN'li üretim işlemleri (başlat, yeni ayar, adet kaydı, bitir). Kalite izni olan hesap da bu ekranı açar (K-060).
 - `quality.inspections.decide` — kalite işlemleri (K-055, migration `20261115000100-quality-decide`): ilk parça ölçümü ve kararı, kayıt kontrol onayı, kontrol adımı kaydı, uygunsuzluk kararı, yeniden işlem kontrolü. Hesapta bu izin, PIN sahibinde kalite bölümü birlikte aranır; "Atölye terminali" rolünde yoktur, kaliteci kendi hesabını kullanır.
 - `production.operations.correct` — adet kaydını gerekçeyle iptal.
 - `users.staff.pin` — personele geçici PIN verme, kilidi açma.
