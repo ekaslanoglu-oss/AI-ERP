@@ -5,7 +5,7 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (15 migration, sonuncusu `20261116000200-process-type-stage-unique`; canlıya alındığında Neon'da da 15):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (16 migration, sonuncusu `20261116000300-job-title-step-roles`; canlıya alındığında Neon'da da 16):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17).

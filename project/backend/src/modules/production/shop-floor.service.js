@@ -2,6 +2,8 @@
 import { HttpError } from '../../core/http-error.js';
 // Kalite kararı izni (K-055): kontrol adımının kaydı da kalite kararıdır.
 import { QUALITY_PERMISSIONS } from '../quality/index.js';
+// Atölye terminali izni (K-063).
+import { PRODUCTION_PERMISSIONS } from './policies.js';
 // Ortak komut çatısı.
 import { runCommand,found } from '../../core/command.js';
 // Kimlik doğrulaması.
@@ -75,6 +77,21 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
+ // Hesap kuralı (K-063): kontrol adımı dışındaki adımların başlat / yeni ayar / adet kaydı / bitir işlemleri yalnız atölye terminali izni olan
+ // hesaptan yapılır; yalnız kalite izni olan hesap üretim adımına işlem giremez (K-055'in simetriği).
+ const requireTerminal=(context,op)=>{
+  if(op.execution==='in_house'&&op.category==='inspection') return;
+  if(!context.actor.permissions.includes(PRODUCTION_PERMISSIONS.shopFloorUse)) throw new HttpError(403,'SHOP_TERMINAL_REQUIRED');
+ };
+ // Görev bazlı adım yetkisi (K-062). action 'start': başlat / yeni ayar; 'work': adet kaydı / bitir.
+ // Sipariş-sevk, fason ve dış proses adımı: works_lifecycle. Kontrol adımı: kalite bölümü. Talaşlı adım: başlatma starts_machining, çalışma works_machining.
+ // Elle/diğer adım (tesviye vb.): works_manual (kendi başlatır, adet girer, bitirir).
+ const requireStepRole=(person,op,action)=>{
+  const allowed=op.execution!=='in_house'||op.category==='lifecycle'?person.works_lifecycle:op.category==='inspection'?null
+   :op.category==='machining'?(action==='work'?person.works_machining:person.starts_machining):person.works_manual;
+  if(allowed===null) return requireQuality(person);
+  if(allowed!==true) throw new HttpError(422,'STAFF_NOT_AUTHORIZED_FOR_STEP');
+ };
  // İş emrinin adım durumları + akış + uygunsuzluklar.
  async function state(t,workOrder) {
   const operations=await repository.operationStates([workOrder.id],t);
@@ -166,6 +183,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   async staffList() {
    const rows=await repository.transaction(t=>staff.listActive(t));
    return {items:rows.map(row=>({id:row.id,full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
+    starts_machining:row.starts_machining===true,works_machining:row.works_machining===true,works_manual:row.works_manual===true,works_lifecycle:row.works_lifecycle===true,
     has_pin:row.has_pin===true,pin_temporary:row.pin_temporary===true,pin_locked:row.pin_locked===true}))};
   },
   // Atölye panosu: üretimdeki iş emirleri ve adımlarının durumu.
@@ -220,15 +238,21 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     const {op,index}=operationIn(flow,targetId);
     if(op.status!=='planned') throw new HttpError(409,'OPERATION_ALREADY_STARTED');
     checkCanStart(flow.operations,index);
+    requireTerminal(context,op);
+    requireStepRole(person,op,'start');
     const machine=await resolveMachine(t,op,input.machineId);
+    // Planlanandan farklı tezgâh (K-061): gerekçe zorunlu; ayara ve audit'e yazılır.
+    const deviates=Boolean(machine&&op.machine_id&&machine.id!==op.machine_id);
+    if(deviates && !input.machineReason) throw new HttpError(422,'MACHINE_CHANGE_REASON_REQUIRED');
+    const machineReason=deviates?input.machineReason:null;
     // İlk parça onayı yalnız CNC (tezgâh gruplu) talaşlı adımda (K-051) ve planda kapatılmadıysa (K-053).
     const firstPiece=op.execution==='in_house'&&op.category==='machining'&&Boolean(op.machine_group_id||op.requires_machine_group)&&op.first_piece_waived!==true;
     await repository.startOperation(targetId,{staffId:person.id,firstPiece,actorId:context.actor.id},t);
     let setup=null;
-    if(op.quantity_step && (firstPiece||machine)) setup=await repository.insertSetup(targetId,{machineId:machine?.id??null,reason:null,staffId:person.id,
+    if(op.quantity_step && (firstPiece||machine)) setup=await repository.insertSetup(targetId,{machineId:machine?.id??null,reason:machineReason,staffId:person.id,
      firstPieceStatus:firstPiece?'pending':'not_required',actorId:context.actor.id},t);
-    await audit(t,context,{action:'production.operation.started',entityType:'production.work_order_operations',entityId:targetId,before:{status:'planned'},
-     after:operationAudit(person,{status:'started',work_order:workOrder.number,step_no:op.step_no,machine:machine?.code??null,first_piece_required:firstPiece,first_piece_waived:op.first_piece_waived===true,setup_no:setup?.setup_no??null})});
+    await audit(t,context,{action:'production.operation.started',entityType:'production.work_order_operations',entityId:targetId,before:{status:'planned'},reason:machineReason,
+     after:operationAudit(person,{status:'started',work_order:workOrder.number,step_no:op.step_no,machine:machine?.code??null,...(deviates?{planned_machine:op.planned_machine_code}:{}),first_piece_required:firstPiece,first_piece_waived:op.first_piece_waived===true,setup_no:setup?.setup_no??null})});
     return reply(t,targetId);
    });
   },
@@ -240,11 +264,14 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     if(op.status!=='started') throw new HttpError(409,'OPERATION_NOT_STARTED');
     if(!op.quantity_step || !(op.first_piece_required || op.machine_group_id || op.requires_machine_group)) throw new HttpError(409,'SETUP_NOT_APPLICABLE');
     if(op.last_first_piece==='pending') throw new HttpError(409,'FIRST_PIECE_PENDING');
+    requireTerminal(context,op);
+    requireStepRole(person,op,'start');
     const machine=await resolveMachine(t,op,input.machineId);
     const setup=await repository.insertSetup(targetId,{machineId:machine?.id??null,reason:input.reason,staffId:person.id,
      firstPieceStatus:op.first_piece_required?'pending':'not_required',actorId:context.actor.id},t);
     await audit(t,context,{action:'production.operation.setup-started',entityType:'production.operation_setups',entityId:setup.id,reason:input.reason,
-     after:operationAudit(person,{work_order:workOrder.number,step_no:op.step_no,setup_no:setup.setup_no,machine:machine?.code??null,first_piece_required:op.first_piece_required===true})});
+     after:operationAudit(person,{work_order:workOrder.number,step_no:op.step_no,setup_no:setup.setup_no,machine:machine?.code??null,
+      ...(machine&&op.machine_id&&machine.id!==op.machine_id?{planned_machine:op.planned_machine_code}:{}),first_piece_required:op.first_piece_required===true})});
     return reply(t,targetId);
    });
   },
@@ -301,6 +328,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     if(op.status!=='started') throw new HttpError(409,'OPERATION_NOT_STARTED');
     if(!op.quantity_step) throw new HttpError(409,'NOT_A_QUANTITY_STEP');
     if(op.first_piece_required && op.last_first_piece!=='approved') throw new HttpError(409,'FIRST_PIECE_NOT_APPROVED');
+    requireTerminal(context,op);
+    requireStepRole(person,op,'work');
     const inspection=op.category==='inspection';
     // Kontrol adımının kaydı ikinci onay beklemez (K-051); bu yüzden kalite hesabı ve kalite personeli ister (K-055).
     if(inspection) {
@@ -348,6 +377,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     const {op,index}=operationIn(flow,targetId);
     if(op.status!=='started') throw new HttpError(409,'OPERATION_NOT_STARTED');
     if(flow.operations.slice(0,index).some(row=>row.status!=='completed')) throw new HttpError(409,'PREVIOUS_STEP_NOT_COMPLETED');
+    requireTerminal(context,op);
+    requireStepRole(person,op,'work');
     if(op.quantity_step) {
      if(!op.entry_count) throw new HttpError(422,'NO_ENTRIES');
      if(op.pending_entries) throw new HttpError(409,'ENTRIES_PENDING_CHECK');

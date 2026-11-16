@@ -64,7 +64,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   ok(await request('/auth/password/change',{method:'POST',body:{current_password:temporary,new_password:personal},cookie:first}));
   return login(email,personal);
  }
- let terminal, desk, operator, inspector, engineer, cnc1, cnc2, fiveAxis, wo, plan, ops, quote;
+ let operatorTitle, terminal, desk, operator, inspector, engineer, cnc1, cnc2, fiveAxis, wo, plan, ops, quote;
  const PIN={op:'4826',qc:'593718',qe:'6148'};
  // Terminal komutları (ortak hesap): personel + PIN.
  const as=(who,extra={})=>({staff_id:who.id,pin:PIN[who.key],...extra});
@@ -99,6 +99,13 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
 
  await t.test('PIN: admin sets a temporary PIN, first use forces a change, five failures lock, admin unlocks; no hash leaks',async()=>{
   const titles=(await get('/users/job-titles')).data.items, title=name=>titles.find(x=>x.name===name).id;
+  // K-062 başlangıç değerleri: operatör yalnız talaşlıda çalışır; atölye sorumlusu hepsini yapar; tesviyeci yalnız elle adımda.
+  const roles=name=>{const x=titles.find(row=>row.name===name);return [x.starts_machining,x.works_machining,x.works_manual,x.works_lifecycle];};
+  assert.deepEqual([roles('Operatör'),roles('Atölye sorumlusu'),roles('Tesviye operatörü'),roles('Depo sorumlusu'),roles('Kalite mühendisi')],
+   [[false,true,false,false],[true,true,true,true],[false,false,true,false],[false,false,false,true],[false,false,false,false]]);
+  // Bu testte operatör bütün üretim adımlarını yapar; kısıt aşağıda ayrıca sınanır.
+  operatorTitle=titles.find(x=>x.name==='Operatör');
+  operatorTitle=ok(await command(`/users/job-titles/${operatorTitle.id}/actions/update`,{version:operatorTitle.version,name:operatorTitle.name,department:'production',starts_machining:true,works_machining:true,works_manual:true,works_lifecycle:true,active:true})).item;
   operator={...ok(await command('/users/staff',{full_name:'Operatör Örnek',employee_no:'P-01',job_title_id:title('Operatör'),user_id:null}),201).item,key:'op'};
   inspector={...ok(await command('/users/staff',{full_name:'Kalite Deneme',employee_no:'K-01',job_title_id:title('Kalite kontrol teknisyeni'),user_id:null}),201).item,key:'qc'};
   engineer={...ok(await command('/users/staff',{full_name:'Mühendis Deneme',employee_no:'K-02',job_title_id:title('Kalite mühendisi'),user_id:null}),201).item,key:'qe'};
@@ -189,6 +196,15 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
  await t.test('First piece: machine required, measurements stored even out of tolerance, quality decides, rejection opens a report and needs a new setup',async()=>{
   const id=step(2);
   fails(await shop(`/operations/${id}/actions/start`,as(operator)),'MACHINE_REQUIRED',422);
+  // K-062: görevi talaşlı adımı başlatmaya yetkili olmayan personel başlatamaz; kalite personeli de üretim adımını başlatamaz.
+  operatorTitle=ok(await command(`/users/job-titles/${operatorTitle.id}/actions/update`,{version:operatorTitle.version,name:operatorTitle.name,department:'production',starts_machining:false,works_machining:true,works_manual:true,works_lifecycle:true,active:true})).item;
+  fails(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc1.id})),'STAFF_NOT_AUTHORIZED_FOR_STEP',422);
+  fails(await shop(`/operations/${id}/actions/start`,as(inspector,{machine_id:cnc1.id}),{as:terminal}),'STAFF_NOT_AUTHORIZED_FOR_STEP',422);
+  // K-063: üretim adımı kalite hesabından başlatılamaz (yetkili personelin PIN'iyle bile).
+  fails(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc1.id}),{as:desk}),'SHOP_TERMINAL_REQUIRED',403);
+  operatorTitle=ok(await command(`/users/job-titles/${operatorTitle.id}/actions/update`,{version:operatorTitle.version,name:operatorTitle.name,department:'production',starts_machining:true,works_machining:true,works_manual:true,works_lifecycle:true,active:true})).item;
+  // K-061: planlanandan (cnc1) farklı tezgâh gerekçesiz başlatılamaz.
+  fails(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc2.id})),'MACHINE_CHANGE_REASON_REQUIRED',422);
   let item=ok(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc1.id}))).item;
   assert.deepEqual([item.status,item.first_piece_required,item.last_setup.first_piece_status,item.last_setup.machine_code],['started',true,'pending','CNC-101']);
   fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'})),'FIRST_PIECE_NOT_APPROVED',409);
@@ -319,10 +335,14 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   ok(await shop(`/entries/${right}/actions/check`,as(inspector)));
   ok(await shop(`/operations/${deburr}/actions/complete`,as(operator)));
   ok(await shop(`/operations/${final}/actions/complete`,as(inspector)));
+  // Kendi kaydını onaylayamama sınaması için kalite teknisyeni görevine sipariş/sevk adımı yetkisi verilir (K-062); işlem atölye terminalinden girilir (K-063).
+  const qcTitle=(await get('/users/job-titles')).data.items.find(x=>x.name==='Kalite kontrol teknisyeni');
+  fails(await shop(`/operations/${step(5)}/actions/start`,as(inspector),{as:terminal}),'STAFF_NOT_AUTHORIZED_FOR_STEP',422);
+  ok(await command(`/users/job-titles/${qcTitle.id}/actions/update`,{version:qcTitle.version,name:qcTitle.name,department:'quality',starts_machining:false,works_machining:false,works_manual:false,works_lifecycle:true,active:true}));
   for(const index of [5,6]) {
    const performer=index===5?inspector:operator;
-   ok(await shop(`/operations/${step(index)}/actions/start`,as(performer)));
-   const recorded=ok(await shop(`/operations/${step(index)}/actions/record`,as(performer,{good_quantity:'10'}))).item;
+   ok(await shop(`/operations/${step(index)}/actions/start`,as(performer),{as:terminal}));
+   const recorded=ok(await shop(`/operations/${step(index)}/actions/record`,as(performer,{good_quantity:'10'}),{as:terminal})).item;
    if(index===5) fails(await shop(`/entries/${recorded.entries[0].id}/actions/check`,as(inspector)),'SELF_CHECK_NOT_ALLOWED',422);
    ok(await shop(`/entries/${recorded.entries[0].id}/actions/check`,as(engineer)));
    ok(await shop(`/operations/${step(index)}/actions/complete`,as(operator)));

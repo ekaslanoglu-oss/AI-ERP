@@ -126,7 +126,11 @@ export default function DefinitionsPage({user,onSessionExpired}) {
     columns={[{key:'full_name',label:'Ad soyad',max:120},{key:'employee_no',label:'Sicil no',max:30},{key:'job_title_id',label:'Görev',type:'select',optional:false},
      ...(can('users.users.read')?[{key:'user_id',label:'Giriş hesabı',type:'select'}]:[])]}/>}
    {section==='job-titles'&&<DefinitionList key="jt" title="Görevler" path="/users/job-titles" canUpdate={can('users.staff.update')} {...props}
-    blank={{name:'',department:'production'}} columns={[{key:'name',label:'Görev'},{key:'department',label:'Bölüm',type:'select',optional:false,options:Object.entries(DEPARTMENTS)}]}/>}
+    description="Atölye ekranında PIN'ini giren kişinin görevi, hangi adımda ne yapabileceğini belirler. 'Talaşlı başlatır': talaşlı adımı başlatır ve yeni ayar açar (üretim sorumlusu). 'Talaşlıda çalışır': talaşlı adımda adet girer ve adımı bitirir (operatör). 'Elle adımda çalışır': tesviye, markalama gibi adımı kendi başlatır, adet girer, bitirir. 'Sipariş/sevk': sipariş, fason, dış proses, paketleme ve sevkiyat adımlarını başlatır ve bitirir. Kontrol adımları ve kalite işlemleri bölümü Kalite olan görevlere aittir."
+    blank={{name:'',department:'production',starts_machining:false,works_machining:false,works_manual:false,works_lifecycle:false}}
+    columns={[{key:'name',label:'Görev'},{key:'department',label:'Bölüm',type:'select',optional:false,options:Object.entries(DEPARTMENTS)},
+     {key:'starts_machining',label:'Talaşlı başlatır',type:'checkbox'},{key:'works_machining',label:'Talaşlıda çalışır',type:'checkbox'},
+     {key:'works_manual',label:'Elle adımda çalışır',type:'checkbox'},{key:'works_lifecycle',label:'Sipariş/sevk',type:'checkbox'}]}/>}
    {section==='machines'&&<DefinitionList key="m" title="Makine ve ekipman" path="/settings/machines" canUpdate={can('settings.machines.update')} {...props}
     description="FRM-10'daki makine/ekipman no (ör. CNC-002, CMM-001, LZR-001, KMP-05). Tezgâh grubu yalnız tezgâhlarda seçilir. Kalibrasyon takibi sonraki adımlarda."
     blank={{code:'',name:'',kind:'machine',machine_group_id:''}}

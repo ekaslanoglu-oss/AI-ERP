@@ -36,8 +36,10 @@ const measurements=(list,options)=>{
 };
 // Başlat: tezgâhlı adımda makine.
 export function startInput(body) {
- plainBody(body,['staff_id','pin','machine_id']);
- return {...person(body),machineId:optionalId(body.machine_id,'INVALID_MACHINE')};
+ plainBody(body,['staff_id','pin','machine_id','machine_reason']);
+ // machine_reason: planlanandan farklı tezgâh seçildiyse gerekçe (K-061); servis zorunluluğu denetler.
+ const reason=body.machine_reason===undefined||body.machine_reason===null||(typeof body.machine_reason==='string'&&!body.machine_reason.trim())?null:requiredText(body.machine_reason,500,'INVALID_REASON');
+ return {...person(body),machineId:optionalId(body.machine_id,'INVALID_MACHINE'),machineReason:reason};
 }
 // Yeni ayar: makine ve gerekçe (tezgâh, program veya bağlama değişikliği).
 export function newSetupInput(body) {

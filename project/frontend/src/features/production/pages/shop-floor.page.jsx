@@ -22,9 +22,13 @@ const decimal=value=>String(value??'').trim().replace(',','.');
 function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
-// Kişi + PIN alanları (her atölye komutunda). qualityOnly: yalnız kalite bölümü listelenir.
-function Person({staff,value,onChange,qualityOnly=false,label='Kim yapıyor?'}) {
- const list=staff.filter(s=>s.has_pin&&(!qualityOnly||s.department==='quality'));
+// Adımda işlem yapabilecek personel (K-062): görevin adım yetkilerine göre. action 'start': başlat / yeni ayar; 'work': adet kaydı / bitir.
+const stepStaff=(op,action)=>s=>op.execution!=='in_house'||op.category==='lifecycle'?s.works_lifecycle:op.category==='inspection'?s.department==='quality'
+ :op.category==='machining'?(action==='work'?s.works_machining:s.starts_machining):s.works_manual;
+// Kişi + PIN alanları (her atölye komutunda). qualityOnly: yalnız kalite bölümü listelenir. allow: ek süzgeç (adım yetkisi).
+function Person({staff,value,onChange,qualityOnly=false,allow=null,label='Kim yapıyor?'}) {
+ const list=staff.filter(s=>s.has_pin&&(!qualityOnly||s.department==='quality')&&(!allow||allow(s)));
+ if(!list.length) return <p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Bu işlem için yetkili ve PIN'i olan personel yok. Yetkiler Tanımlar &gt; Görevler ekranında, PIN Tanımlar &gt; Personel ekranında verilir.</p>;
  return <div className="grid gap-3 sm:grid-cols-2">
   <Field label={label}><select className={input} value={value.staff_id} required onChange={e=>onChange({...value,staff_id:e.target.value})}>
    <option value="">Adınızı seçin…</option>{list.map(s=><option key={s.id} value={s.id}>{s.full_name} — {s.job_title_name}{s.pin_locked?' (kilitli)':''}</option>)}</select></Field>
@@ -46,6 +50,8 @@ const toMeasurement=(ch,value,extra={})=>value===''||value===undefined?null:{cha
 export default function ShopFloorPage({user,onSessionExpired}) {
  // Kalite kararı izni (K-055): yoksa karar düğmeleri gösterilmez (atölye tableti); asıl denetim backend'de.
  const quality=user.permissions.includes('quality.inspections.decide');
+ // Atölye terminali izni (K-063): yoksa (yalnız kalite hesabı) üretim adımlarının düğmeleri görünmez.
+ const terminal=user.permissions.includes('production.shop-floor.use');
  const [view,setView]=useState({name:'board'}),[staff,setStaff]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='PIN_CHANGE_REQUIRED')setView({name:'pin'});}};
@@ -59,7 +65,7 @@ export default function ShopFloorPage({user,onSessionExpired}) {
  }
  const tab=(name,label)=><button type="button" onClick={()=>{setView({name});setError('');setNotice('');}}
   className={'rounded-full px-5 py-2.5 text-base font-medium '+(view.name===name||(name==='board'&&view.name==='operation')?'bg-slate-950 text-white':'border border-stone-300 bg-white')}>{label}</button>;
- const props={staff,run,fail,setError,quality,openOperation:id=>{setView({name:'operation',id});setError('');setNotice('');}};
+ const props={staff,run,fail,setError,quality,terminal,openOperation:id=>{setView({name:'operation',id});setError('');setNotice('');}};
  return <section aria-labelledby="shop-title" className="space-y-5 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
   <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="shop-title" className="text-xl font-semibold">Atölye</h2>
    <nav className="flex flex-wrap gap-2">{tab('board','İş listesi')}{tab('inbox','Kalite kutusu')}{tab('pin','PIN değiştir')}</nav></div>
@@ -103,13 +109,19 @@ function Board({openOperation,fail}) {
  </div>;
 }
 // Adım ekranı: föy, adetler, ilk parça, adet kaydı, kayıtlar, uygunsuzluklar.
-function Operation({id,staff,run,fail,onBack,quality}) {
+// Planlanandan farklı tezgâh uyarısı (K-061).
+const Deviation=({planned,actual})=>planned&&actual&&planned!==actual?<span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">planlanandan farklı (plan: {planned})</span>:null;
+function Operation({id,staff,run,fail,onBack,quality,terminal}) {
  const [op,setOp]=useState(null),[form,setForm]=useState(null);
  const load=()=>shopOperation(id).then(d=>setOp(d.item)).catch(fail);
  useEffect(()=>{load();},[id]);// adım değişince
  if(!op) return <p className="text-base text-slate-500">Adım getiriliyor…</p>;
  const act=async(path,body,message)=>{const data=await run(path,body,message);if(data){setOp(data.item);setForm(null);}};
- const fp=op.last_setup?.first_piece_status, canRecord=op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved')&&(op.category!=='inspection'||quality);
+ // Planlanan tezgâh (seçim listesindeyse) ve seçimin ondan farklı olup olmadığı (K-061).
+ const plannedId=op.machines?.find(m=>m.code===op.planned_machine_code)?.id, deviates=machineId=>Boolean(op.requires_machine&&op.planned_machine_code&&machineId&&op.machines.find(m=>m.id===machineId)?.code!==op.planned_machine_code);
+ // Bu hesap bu adımda başlat / ayar / kayıt / bitir yapabilir mi (K-063)? Kontrol adımı her iki hesaptan, diğerleri yalnız atölye terminalinden.
+ const mayWork=terminal||(op.execution==='in_house'&&op.category==='inspection');
+ const fp=op.last_setup?.first_piece_status, canRecord=mayWork&&op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved')&&(op.category!=='inspection'||quality);
  const open=name=>setForm({name,person:blankPerson,values:{}});
  const sheet=op.sheet;
  return <div className="space-y-5">
@@ -117,7 +129,7 @@ function Operation({id,staff,run,fail,onBack,quality}) {
    <p className="mt-2 text-sm text-slate-600"><span className="font-mono">{op.work_order.number}</span> · <span className="font-mono">{op.work_order.part_no}</span>
     {op.work_order.drawing_revision&&<> rev. {op.work_order.drawing_revision}</>} · {op.work_order.part_name} · kafile {op.work_order.lot_no??'—'} · {op.work_order.material??''}</p>
    <h3 className="mt-1 text-2xl font-semibold">{op.step_no}. {op.name}</h3>
-   <p className="text-base">{STATUS[op.status]}{op.machine_group_name&&<> · {op.machine_group_name}</>}{op.last_setup?.machine_code&&<> · <strong>{op.last_setup.machine_code}</strong> (ayar {op.last_setup.setup_no})</>}
+   <p className="text-base">{STATUS[op.status]}{op.machine_group_name&&<> · {op.machine_group_name}</>}{op.last_setup?.machine_code&&<> · <strong>{op.last_setup.machine_code}</strong> (ayar {op.last_setup.setup_no})<Deviation planned={op.planned_machine_code} actual={op.last_setup.machine_code}/></>}
     {op.started_by_name&&<span className="text-sm text-slate-500"> · başlatan {op.started_by_name} {time(op.started_at)}</span>}</p>
    <div className="mt-2 flex flex-wrap gap-1.5">{op.steps.map(s=><span key={s.id} className={'rounded-full border px-2 py-0.5 text-xs '+(s.id===op.id?'border-slate-900 font-semibold':STATUS_STYLE[s.status])}>{s.step_no}. {s.name}</span>)}</div>
   </div>
@@ -133,14 +145,15 @@ function Operation({id,staff,run,fail,onBack,quality}) {
   {op.short_close_reason&&<p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Eksik kapatıldı: {op.short_close_reason}</p>}
   {op.first_articles_join&&<p className="text-sm text-slate-600">Kabul edilen ilk ürünler bu adımda kafileye katılır.</p>}
   {op.side_step&&<p className="text-sm text-slate-600">İlk ürün adımı: ilk ürünler kafileye dahildir; bu adımlar bitmeden seri adımlar başlamaz. Kabul edilen ilk ürünler planda seçilen adımda (seçilmediyse talaşlı adımlardan sonra) kafileye katılır.</p>}
+  {!mayWork&&op.status!=='completed'&&!form&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">Üretim adımı: başlatma, adet kaydı ve bitirme atölye tabletinden yapılır. Bu hesaptan yalnız kalite işlemleri yapılır.</p>}
   {/* Eylem düğmeleri. */}
   {!form&&<div className="flex flex-wrap gap-3">
-   {op.status==='planned'&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}
+   {op.status==='planned'&&mayWork&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}
    {op.status==='started'&&fp==='pending'&&quality&&op.characteristics.length>0&&<button type="button" className={big} onClick={()=>open('measure')}>İlk parça ölçümü</button>}
    {op.status==='started'&&fp==='pending'&&quality&&<button type="button" className={big} onClick={()=>open('decide')}>İlk parça kararı (kalite)</button>}
-   {op.status==='started'&&op.quantity_step&&op.last_setup&&fp!=='pending'&&<button type="button" className={ghost} onClick={()=>open('setup')}>Yeni ayar</button>}
+   {op.status==='started'&&mayWork&&op.quantity_step&&op.last_setup&&fp!=='pending'&&<button type="button" className={ghost} onClick={()=>open('setup')}>Yeni ayar</button>}
    {canRecord&&<button type="button" className={big} onClick={()=>open('record')}>Adet kaydı</button>}
-   {op.status==='started'&&<button type="button" className={ghost} onClick={()=>open('complete')}>Adımı bitir</button>}
+   {op.status==='started'&&mayWork&&<button type="button" className={ghost} onClick={()=>open('complete')}>Adımı bitir</button>}
    <button type="button" className={ghost} onClick={load}>Yenile</button>
   </div>}
   {!quality&&op.status==='started'&&!form&&(fp==='pending'||(op.quantity_step&&op.category==='inspection'))&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">
@@ -148,13 +161,16 @@ function Operation({id,staff,run,fail,onBack,quality}) {
   {op.status==='started'&&op.first_piece_required&&fp==='rejected'&&!form&&<p className="rounded-xl bg-red-50 p-3 text-base text-red-800">İlk parça reddedildi; üretim durdu. Ayarı düzeltip "Yeni ayar" açın.</p>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();submit();}}>
    {form.name==='start'&&<><h4 className="text-lg font-semibold">Adımı başlat</h4>
-    {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??op.machines.find(m=>m.code===op.planned_machine_code)?.id??''}
-     onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}><option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}</option>)}</select></Field>}
+    {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??plannedId??''}
+     onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}><option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}{m.code===op.planned_machine_code?' (planlanan)':''}</option>)}</select></Field>}
+    {deviates(form.values.machine_id??plannedId)&&<><p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Planlanan tezgâh <strong>{op.planned_machine_code}</strong>; farklı tezgâh seçtiniz. Nedenini yazın.</p>
+     <Field label="Neden farklı tezgâh?"><input className={input} required maxLength={500} value={form.values.machine_reason??''} onChange={e=>setForm({...form,values:{...form.values,machine_reason:e.target.value}})}/></Field></>}
     {op.requires_machine&&op.category==='machining'&&(op.first_piece_waived?<p className="text-sm text-amber-800">Bu adımda ilk parça onayı planda kapatılmış.</p>
      :<p className="text-sm text-slate-600">CNC adımı: ilk parça ölçülüp kalite onaylamadan adet girilemez.</p>)}</>}
    {form.name==='setup'&&<><h4 className="text-lg font-semibold">Yeni ayar (tezgâh, program veya bağlama değişti)</h4>
     {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??''} onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}>
-     <option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}</option>)}</select></Field>}
+     <option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}{m.code===op.planned_machine_code?' (planlanan)':''}</option>)}</select></Field>}
+    {deviates(form.values.machine_id)&&<p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Planlanan tezgâh <strong>{op.planned_machine_code}</strong>; farklı tezgâh seçtiniz. Nedeni aşağıya yazın.</p>}
     <Field label="Neden?"><input className={input} required maxLength={500} value={form.values.reason??''} onChange={e=>setForm({...form,values:{...form.values,reason:e.target.value}})}/></Field></>}
    {form.name==='measure'&&<><h4 className="text-lg font-semibold">İlk parça ölçümü (ayar {op.last_setup.setup_no})</h4>
     <div className="space-y-2">{op.characteristics.map(ch=><div key={ch.id} className="grid items-end gap-2 sm:grid-cols-[1fr_12rem]">
@@ -173,19 +189,20 @@ function Operation({id,staff,run,fail,onBack,quality}) {
     {op.quantity_step&&Number(op.remaining)>0&&<><p className="rounded-xl bg-red-50 p-3 text-base text-red-800">Kalan {qty(op.remaining)} adet işlenmedi. Adım <strong>eksik kapatılacak</strong>; sonraki adımlar {qty(op.good)} adetle devam eder.</p>
      <Field label="Eksik kapatma gerekçesi (zorunlu)"><input className={input} required maxLength={1000} value={form.values.short??''} onChange={e=>setForm({...form,values:{...form.values,short:e.target.value}})}/></Field></>}
     {op.sampling.required>op.sampling.measured&&<p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Uyarı: ölçüm oranına göre {op.sampling.required} parça ölçülmeliydi, {op.sampling.measured} ölçüldü.</p>}</>}
-   <Person staff={staff} qualityOnly={['decide','measure'].includes(form.name)} value={form.person} onChange={person=>setForm({...form,person})} label={['decide','measure'].includes(form.name)?'Kalite personeli':'Kim yapıyor?'}/>
+   <Person staff={staff} qualityOnly={['decide','measure'].includes(form.name)} allow={['decide','measure'].includes(form.name)?null:stepStaff(op,['start','setup'].includes(form.name)?'start':'work')} value={form.person} onChange={person=>setForm({...form,person})} label={['decide','measure'].includes(form.name)?'Kalite personeli':'Kim yapıyor?'}/>
    <div className="flex flex-wrap gap-3"><button className={form.values.decision==='rejected'?danger:big}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
   </form>}
   <Entries op={op} staff={staff} act={act} quality={quality}/>
   <Reports op={op} staff={staff} act={act} quality={quality}/>
   {op.setups.length>0&&<details className="rounded-xl border border-stone-200 p-3 text-sm"><summary className="cursor-pointer font-medium">Ayarlar ve ilk parça geçmişi</summary>
-   <ul className="mt-2 space-y-1">{op.setups.map(s=><li key={s.id}>Ayar {s.setup_no} · {s.machine_code??'—'} · {s.started_by_name} {time(s.started_at)}{s.reason?` · ${s.reason}`:''} · <strong>{FIRST_PIECE[s.first_piece_status]||'—'}</strong>
+   <ul className="mt-2 space-y-1">{op.setups.map(s=><li key={s.id}>Ayar {s.setup_no} · {s.machine_code??'—'}<Deviation planned={op.planned_machine_code} actual={s.machine_code}/> · {s.started_by_name} {time(s.started_at)}{s.reason?` · ${s.reason}`:''} · <strong>{FIRST_PIECE[s.first_piece_status]||'—'}</strong>
     {s.decided_by_name&&<> ({s.decided_by_name} {time(s.decided_at)})</>}</li>)}</ul></details>}
  </div>;
  // Formu gönderir.
  async function submit() {
   const p=form.person, v=form.values;
-  if(form.name==='start') return act(`/operations/${op.id}/actions/start`,{...p,machine_id:op.requires_machine?(v.machine_id??op.machines.find(m=>m.code===op.planned_machine_code)?.id??null):null},'Adım başlatıldı.');
+  if(form.name==='start') {const machine_id=op.requires_machine?(v.machine_id??plannedId??null):null;
+   return act(`/operations/${op.id}/actions/start`,{...p,machine_id,...(deviates(machine_id)&&v.machine_reason?.trim()?{machine_reason:v.machine_reason.trim()}:{})},'Adım başlatıldı.');}
   if(form.name==='setup') return act(`/operations/${op.id}/actions/new-setup`,{...p,machine_id:op.requires_machine?v.machine_id:null,reason:v.reason},'Yeni ayar açıldı.');
   if(form.name==='measure') return act(`/setups/${op.last_setup.id}/actions/measure-first-piece`,{...p,measurements:op.characteristics.map(ch=>toMeasurement(ch,v[ch.id])).filter(Boolean)},'İlk parça ölçümü kaydedildi.');
   if(form.name==='decide') return act(`/setups/${op.last_setup.id}/actions/decide-first-piece`,{...p,decision:v.decision,note:v.note||null,nonconformance_description:v.description||null},
@@ -294,7 +311,7 @@ function Inbox({staff,run,fail,openOperation,quality}) {
   <section><h3 className="text-lg font-semibold">İlk parça kararı bekleyenler ({data.setups.length})</h3>
    {!data.setups.length&&<p className="text-sm text-slate-500">Yok.</p>}
    <ul className="mt-2 space-y-2">{data.setups.map(s=><li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/50 p-3">
-    <p className="text-base">{where(s)} · ayar {s.setup_no} · {s.machine_code??'—'} · {s.started_by_name} · {s.measurement_count?`${s.measurement_count} ölçüm${s.failed_count?`, ${s.failed_count} tolerans dışı`:''}`:'ölçülmedi'}</p>
+    <p className="text-base">{where(s)} · ayar {s.setup_no} · {s.machine_code??'—'}{s.planned_machine_code&&s.machine_code&&s.planned_machine_code!==s.machine_code&&<span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">planlanandan farklı (plan: {s.planned_machine_code}{s.reason?' — '+s.reason:''})</span>} · {s.started_by_name} · {s.measurement_count?`${s.measurement_count} ölçüm${s.failed_count?`, ${s.failed_count} tolerans dışı`:''}`:'ölçülmedi'}</p>
     <button type="button" className={ghost} onClick={()=>openOperation(s.operation_id)}>Adımı aç</button></li>)}</ul></section>
   <section><h3 className="text-lg font-semibold">Kontrol bekleyen kayıtlar ({data.entries.length})</h3>
    {!data.entries.length&&<p className="text-sm text-slate-500">Yok.</p>}

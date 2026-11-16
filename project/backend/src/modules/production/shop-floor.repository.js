@@ -143,12 +143,12 @@ export function createShopFloorRepository(db) {
    JOIN system.staff ps ON ps.id=e.performed_by_staff_id WHERE e.check_status='pending' AND w.status='released' ORDER BY e.recorded_at LIMIT 200`,{},transaction)
    .then(rows=>rows.map(r=>({...r,recorded_at:iso(r.recorded_at)}))),
   pendingSetups:transaction=>query(`SELECT s.id::text AS id,s.setup_no,s.operation_id::text AS operation_id,op.step_no,COALESCE(ot.name,pt.name) AS operation_name,
-   w.id::text AS work_order_id,w.number AS work_order_number,l.part_no,m.code AS machine_code,st.full_name AS started_by_name,s.started_at,
+   w.id::text AS work_order_id,w.number AS work_order_number,l.part_no,m.code AS machine_code,pm.code AS planned_machine_code,s.reason,st.full_name AS started_by_name,s.started_at,
    (SELECT count(*)::int FROM quality.measurements q WHERE q.setup_id=s.id) AS measurement_count,
    (SELECT count(*)::int FROM quality.measurements q WHERE q.setup_id=s.id AND q.result='fail') AS failed_count
    FROM production.operation_setups s JOIN production.work_order_operations op ON op.id=s.operation_id JOIN production.work_orders w ON w.id=op.work_order_id
    JOIN sales.order_lines l ON l.id=w.order_line_id LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
-   LEFT JOIN system.machines m ON m.id=s.machine_id JOIN system.staff st ON st.id=s.started_by_staff_id
+   LEFT JOIN system.machines m ON m.id=s.machine_id LEFT JOIN system.machines pm ON pm.id=op.machine_id JOIN system.staff st ON st.id=s.started_by_staff_id
    WHERE s.first_piece_status='pending' AND w.status='released' ORDER BY s.started_at LIMIT 200`,{},transaction).then(rows=>rows.map(r=>({...r,started_at:iso(r.started_at)}))),
   // Herhangi bir adımı başlamış iş emirleri (iptal kısıtı).
   startedWorkOrders:(workOrderIds,transaction)=>workOrderIds.length?query(`SELECT DISTINCT work_order_id::text AS id FROM production.work_order_operations

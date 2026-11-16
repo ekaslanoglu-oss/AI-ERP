@@ -33,6 +33,26 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
+      "name": "starts_machining",
+      "type": "bool",
+      "nullable": false
+    },
+    {
+      "name": "works_machining",
+      "type": "bool",
+      "nullable": false
+    },
+    {
+      "name": "works_manual",
+      "type": "bool",
+      "nullable": false
+    },
+    {
+      "name": "works_lifecycle",
+      "type": "bool",
+      "nullable": false
+    },
+    {
       "name": "active",
       "type": "bool",
       "nullable": false
@@ -55,6 +75,11 @@ export function defineModel(sequelize) {
  return sequelize.define('JobTitle',{...commonAttributes(),
   name:{type:DataTypes.TEXT,allowNull:false},
   department:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['production','quality','planning','sales','warehouse','purchasing','management','other']]}},
+  // Atölye adım yetkileri (K-062, migration 20261116000300).
+  starts_machining:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  works_machining:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  works_manual:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  works_lifecycle:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
   active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
  },{sequelize,schema:'system',tableName:'job_titles',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

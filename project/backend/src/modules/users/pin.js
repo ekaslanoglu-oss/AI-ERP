@@ -50,7 +50,7 @@ export function createStaffPins(db) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const audit=(transaction,context,entry)=>appendAudit(transaction,{...entry,entityType:'system.staff',actorId:context.actor.id,requestId:context.requestId});
  const lockRow=(id,transaction)=>query(`SELECT s.id::text AS id,s.full_name,s.active,s.pin_hash,s.pin_temporary,s.pin_failed_attempts,
-  (s.pin_locked_until IS NOT NULL AND s.pin_locked_until>now()) AS locked,j.name AS job_title_name,j.department
+  (s.pin_locked_until IS NOT NULL AND s.pin_locked_until>now()) AS locked,j.name AS job_title_name,j.department,j.starts_machining,j.works_machining,j.works_manual,j.works_lifecycle
   FROM system.staff s JOIN system.job_titles j ON j.id=s.job_title_id WHERE s.id=CAST(:id AS bigint) FOR UPDATE OF s`,{id},transaction).then(rows=>rows[0]??null);
  // PIN doğrulaması kendi transaction'ında: hatalı deneme sayacı, çağıran komut geri alınsa da kalır.
  async function verify(context,staffId,pin,{allowTemporary=false}={}) {
@@ -69,7 +69,8 @@ export function createStaffPins(db) {
    }
    if(row.pin_failed_attempts) await query(`UPDATE system.staff SET pin_failed_attempts=0 WHERE id=CAST(:id AS bigint) RETURNING id`,{id},t);
    if(row.pin_temporary && !allowTemporary) return {error:[403,'PIN_CHANGE_REQUIRED']};
-   return {staff:{id:row.id,full_name:row.full_name,job_title_name:row.job_title_name,department:row.department}};
+   return {staff:{id:row.id,full_name:row.full_name,job_title_name:row.job_title_name,department:row.department,starts_machining:row.starts_machining===true,
+    works_machining:row.works_machining===true,works_manual:row.works_manual===true,works_lifecycle:row.works_lifecycle===true}};
   });
   if(outcome.error) throw new HttpError(...outcome.error);
   return outcome.staff;
