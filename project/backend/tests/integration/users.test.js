@@ -346,7 +346,25 @@ test('Users module: SQL and HTTP integration',async t=>{
   const roles=await request('/users/roles',{cookie:adminCookie});assert.ok(roles.data.items.find(role=>role.code==='viewer').user_count>=1);
   // Hiçbir yanıtta özet veya izin sürümü yok.
   const text=JSON.stringify([page.data,next.data,viewers.data,roles.data]);for(const secret of ['scrypt','password_hash','permission_version','pin_hash']) assert.ok(!text.includes(secret),secret);
-  // Silme ucu yok; yetkinlikler 501.
+  // Rol silme (K-057): atanmış rol ve sistem yöneticisi rolü silinmez; atanmamış rol izin bağlarıyla silinir ve audit'e yazılır.
+  const inUse=roles.data.items.find(role=>role.code==='viewer');
+  const refused=await command(`/users/roles/${inUse.id}/actions/delete`,{version:inUse.version},adminCookie);
+  assert.deepEqual([refused.res.status,refused.data.error],[409,'ROLE_IN_USE']);
+  const adminRow=roles.data.items.find(role=>role.code==='system_admin');
+  assert.equal((await command(`/users/roles/${adminRow.id}/actions/delete`,{version:adminRow.version},adminCookie)).data.error,'PROTECTED_ROLE');
+  let spare=(await command('/users/roles',{code:'gecici_rol',name:'Geçici rol'},adminCookie)).data.item;
+  spare=(await command(`/users/roles/${spare.id}/actions/assign-permissions`,{version:spare.version,permission_codes:['users.users.read']},adminCookie)).data.item;
+  assert.equal((await command(`/users/roles/${spare.id}/actions/delete`,{version:spare.version+1},adminCookie)).data.error,'VERSION_CONFLICT');
+  assert.ok([401,403].includes((await command(`/users/roles/${spare.id}/actions/delete`,{version:spare.version},userCookie)).res.status));
+  const gone=await command(`/users/roles/${spare.id}/actions/delete`,{version:spare.version},adminCookie);
+  assert.deepEqual([gone.res.status,gone.data.deleted,gone.data.id],[200,true,spare.id]);
+  assert.equal((await request('/users/roles/'+spare.id,{cookie:adminCookie})).res.status,404);
+  assert.equal((await rows('SELECT count(*)::int AS n FROM system.role_permissions WHERE role_id=CAST(:id AS bigint)',{id:spare.id}))[0].n,0);
+  const [deletion]=await rows(`SELECT before FROM core.audit_logs WHERE action='users.role.deleted' AND entity_id=:id`,{id:spare.id});
+  assert.deepEqual([deletion.before.code,deletion.before.name,deletion.before.permission_codes],['gecici_rol','Geçici rol',['users.users.read']]);
+  // Silinen rolün kodu yeniden kullanılabilir.
+  assert.equal((await command('/users/roles',{code:'gecici_rol',name:'Geçici rol'},adminCookie)).res.status,201);
+  // Kullanıcı silme ucu yok; yetkinlikler 501.
   assert.equal((await request('/users/users/'+user.id,{method:'DELETE',cookie:adminCookie})).res.status,404);assert.equal((await request('/users/skills',{cookie:adminCookie})).res.status,501);
  // Alt test sonu.
  });

@@ -250,6 +250,11 @@ export function updateRoleInput(body) {
  return {version:versionValue(body.version),...(body.name!==undefined?{name:roleNameValue(body.name)}:{}),...(body.active!==undefined?{active:body.active}:{})};
 // updateRoleInput sonu.
 }
+// POST /roles/:id/actions/delete gövdesi: yalnız sürüm.
+export function deleteRoleInput(body) {
+ plainBody(body,['version']);
+ return {version:versionValue(body.version)};
+}
 // POST /roles/:id/actions/assign-permissions gövdesi: rolün izinlerinin tam listesi.
 export function assignPermissionsInput(body) {
  // İzinli alanlar.

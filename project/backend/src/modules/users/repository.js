@@ -222,6 +222,14 @@ export function createUsersRepository(db) {
    return row.id;
   // insertRole sonu.
   },
+  // Rolü izin bağlarıyla siler (kullanıcı bağı varsa FK reddeder; servis önceden denetler). Silinen satır veya null.
+  async deleteRole(id,version,transaction) {
+   const [role]=await write('SELECT id FROM system.roles WHERE id=CAST(:id AS bigint) AND version=:version FOR UPDATE',{id,version},transaction);
+   if(!role) return null;
+   await write('DELETE FROM system.role_permissions WHERE role_id=CAST(:id AS bigint) RETURNING id',{id},transaction);
+   const rows=await write('DELETE FROM system.roles WHERE id=CAST(:id AS bigint) RETURNING id::text AS id',{id},transaction);
+   return rows[0]??null;
+  },
   // Rol alanlarını iyimser kilitle günceller; sürüm uymazsa null.
   async updateRole(id,version,fields,actorId,transaction) {
    // Güncellenebilir alanlar (allowlist).

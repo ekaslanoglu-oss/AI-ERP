@@ -12,6 +12,8 @@ const TEMPLATE_TAIL=['final_inspection','packaging','shipping'];
 // Ölçü (karakteristik) girilebilen adımlar: içeride talaşlı ve kontrol adımları (K-048).
 const MEASURED_CATEGORIES=['machining','inspection'];
 const FIRST_ARTICLE=['first_article_production','first_article_inspection'];
+// İşlem türü bu yapılış şeklinde seçilebilir mi (K-058)? Dış proseste işlem türü yoktur.
+const executionAllowed=(type,execution)=>!type||execution==='external_process'||(execution==='subcontract'?type.subcontract_allowed===true:type.in_house_allowed===true);
 // Ondalık ve boş değer karşılaştırması için normalleştirme.
 const decimal=value=>value===null||value===undefined?null:(String(value).includes('.')?String(value).replace(/0+$/,'').replace(/\.$/,''):String(value));
 const SHEET_KEYS=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations'];
@@ -58,6 +60,8 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    if(!row || (!row.active && !used(key).has(id))) throw new HttpError(422,code);
    return row;
   };
+  // Planda zaten kayıtlı tür–yapılış çifti, işaret sonradan kaldırılsa da kalabilir (pasif tür gibi).
+  const usedPairs=new Set(current.map(op=>op.operation_type_id+':'+op.execution));
   let firstArticleSeen=false, joins=0;
   for(const op of operations) {
    const type=allowed(found.types,'operation_type_id',op.operation_type_id,'UNKNOWN_OPERATION_TYPE');
@@ -71,6 +75,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    if(op.execution==='external_process') {
     if(!op.process_type_id || op.operation_type_id || op.sheet) throw new HttpError(422,'INVALID_OPERATION');
    } else if(!type || op.process_type_id) throw new HttpError(422,'INVALID_OPERATION');
+   if(!executionAllowed(type,op.execution) && !usedPairs.has(op.operation_type_id+':'+op.execution)) throw new HttpError(422,'OPERATION_EXECUTION_NOT_ALLOWED');
    // Hazır alım: yalnız içeride yaşam döngüsü ve kontrol adımları (K-040).
    if(method==='purchase' && (op.execution!=='in_house' || !['lifecycle','inspection'].includes(type?.category))) throw new HttpError(422,'PURCHASE_HAS_OPERATIONS');
    // Föy yalnız içeride talaşlı adımda; ölçüler içeride talaşlı ve kontrol adımlarında (balon no adımda tekil).
@@ -90,7 +95,8 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    const type=types.get(code);
    if(!type) return null;
    const production=['first_article_production','first_article_inspection'].includes(code);
-   return {execution:code==='subcontract_order'?'subcontract':'in_house',operation_type_id:type.id,process_type_id:null,machine_group_id:null,machine_id:null,description:null,
+   // Yapılış: fason siparişi fason; diğerleri içeride (tür içeride işaretli değilse fason).
+   return {execution:(code==='subcontract_order'&&type.subcontract_allowed)||!type.in_house_allowed?'subcontract':'in_house',operation_type_id:type.id,process_type_id:null,machine_group_id:null,machine_id:null,description:null,
     document_no:['part_order','raw_material_order','subcontract_order'].includes(code)?null:plan.part_no,planned_quantity:production?null:plan.quantity,notes:null,sheet:null};
   };
   const active=new Set((await processTypes.listActive(transaction)).map(row=>String(row.id)));
@@ -117,7 +123,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    const value=recordId(id);
    return repository.transaction(async t=>({item:presentPlan(found(await repository.getPlan(value,t)),await repository.operations(value,t))}));
   },
-  // Şablon: yönteme göre veya aynı parça revizyonunun önceki iş emrinden (pasif tür atlanır, pasif makine/grup boşaltılır). Kaydedilmez.
+  // Şablon: yönteme göre veya aynı parça revizyonunun önceki iş emrinden (pasif tür ve artık izinli olmayan yapılış atlanır, pasif makine/grup boşaltılır). Kaydedilmez.
   async template(id,query) {
    const value=recordId(id), filter=templateQuery(query);
    return repository.transaction(async t=>{
@@ -129,7 +135,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const found_=await repository.lookup(t,{operationTypes:rows.map(r=>r.operation_type_id).filter(Boolean),processTypes:rows.map(r=>r.process_type_id).filter(Boolean),
      machineGroups:rows.map(r=>r.machine_group_id).filter(Boolean),machines:rows.map(r=>r.machine_id).filter(Boolean)});
     const ok=(map,id)=>!id||map.get(id)?.active===true;
-    const operations=rows.filter(r=>ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)).map(r=>({...normalizeOperation(presentOperation(r)),
+    const operations=rows.filter(r=>ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)&&executionAllowed(found_.types.get(r.operation_type_id),r.execution)).map(r=>({...normalizeOperation(presentOperation(r)),
      machine_group_id:ok(found_.groups,r.machine_group_id)?r.machine_group_id:null,machine_id:ok(found_.machines,r.machine_id)?r.machine_id:null,
      planned_quantity:r.operation_type_code&&FIRST_ARTICLE.includes(r.operation_type_code)?decimal(r.planned_quantity):plan.quantity,
      // İlk parça onayını kapatma kararı kopyalanmaz; her iş emrinde yeniden verilir.

@@ -26,6 +26,11 @@ export function createProcessTypesRepository(db) {
     RETURNING id::text AS id`,{...values,actorId},transaction);
    return row.id;
   },
+  // Siler (yalnız hiçbir sipariş kalemi veya iş emri adımı kullanmıyorsa; FK RESTRICT hatası çağırana gider).
+  async remove(id,transaction) {
+   const [row]=await write('DELETE FROM external.process_types WHERE id=CAST(:id AS bigint) RETURNING id',{id},transaction);
+   return row??null;
+  },
   // Sürüm koşuluyla günceller.
   async update(id,version,values,actorId,transaction) {
    const [row]=await write(`UPDATE external.process_types SET name=:name,default_stage=:default_stage,active=:active,version=version+1,updated_at=now(),updated_by=:actorId

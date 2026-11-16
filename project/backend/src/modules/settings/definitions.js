@@ -23,19 +23,26 @@ export const buildMachines=db=>createDefinitionService(db,{name:'settings.machin
 export const buildOperationTypes=db=>createDefinitionService(db,{name:'settings.operation-types',action:'settings.operation-type',table:'production.operation_types',
  entityType:'production.operation_types',from:'production.operation_types t',
  order:`t.active DESC,array_position(ARRAY['lifecycle','machining','manual','inspection'],t.category),lower(t.name)`,
- select:`t.id::text AS id,t.code,t.name,t.category,t.requires_machine_group,t.active,t.version`,
+ select:`t.id::text AS id,t.code,t.name,t.category,t.requires_machine_group,t.in_house_allowed,t.subcontract_allowed,t.active,t.version`,
  fields:{name:text(100,'INVALID_NAME'),category:choice(['lifecycle','machining','manual','inspection'],'INVALID_CATEGORY'),
-  requires_machine_group:flag('INVALID_REQUIRES_MACHINE_GROUP')},
+  requires_machine_group:flag('INVALID_REQUIRES_MACHINE_GROUP'),
+  // Yapılış (K-058): iş emri işlem sırasında tür yalnız işaretli yapılış şekillerinde listelenir.
+  in_house_allowed:flag('INVALID_EXECUTION_FLAGS'),subcontract_allowed:flag('INVALID_EXECUTION_FLAGS')},
  conflicts:{operation_types_name_unique:'DUPLICATE_NAME'},
  check:async(_transaction,values,current)=>{
   // Sistem türünün kategorisi değişmez (ör. "Son kontrol" kontrol türü kalır).
   if(current?.code && current.category!==values.category) throw new HttpError(422,'READ_ONLY_FIELD');
- }});
+  // En az bir yapılış şekli işaretli olmalı.
+  if(!values.in_house_allowed && !values.subcontract_allowed) throw new HttpError(422,'EXECUTION_REQUIRED');
+ },
+ // Sistem türü (kodlu) silinmez: şablonlar ve atölye kuralları kodla bulur.
+ removable:async(_transaction,current)=>{if(current.code) throw new HttpError(422,'SYSTEM_DEFINITION');}});
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: settings modülü / tanım listeleri (Adım 10): tezgâh grupları, makine ve ekipman, işlem türleri. Ortak kalıp
- * core/definitions.js: liste, ekle, güncelle (pasife alma dahil), audit; silme yok. Kodlar büyük harfe çevrilir ve tekildir.
+ * core/definitions.js: liste, ekle, güncelle (pasife alma dahil), kullanılmamış kaydı silme (K-056), audit. Kodlar büyük harfe çevrilir ve tekildir.
  * Sistem işlem türlerinin (code dolu) kodu ve kategorisi değişmez; ad değiştirilebilir, pasife alınabilir.
+ * İşlem türünün yapılış işaretleri (içeride / fason, K-058) iş emri işlem sırasındaki listeyi belirler.
  */

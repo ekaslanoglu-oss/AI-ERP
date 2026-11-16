@@ -22,10 +22,11 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  // Firma profili ve banka hesapları (tek kayıt).
  router.get('/company-profile',requirePermission(P.companyProfileRead),controller.getCompanyProfile);
  router.post('/company-profile/actions/update',requirePermission(P.companyProfileUpdate),controller.updateCompanyProfile);
- // Dış proses türleri (Adım 09). Silme yok; pasife alma güncellemeyle.
+ // Dış proses türleri (Adım 09). Pasife alma güncellemeyle; yalnız kullanılmamış tür silinir (K-056).
  router.get('/process-types',requirePermission(P.processTypesRead),controller.listProcessTypes);
  router.post('/process-types',requirePermission(P.processTypesUpdate),controller.createProcessType);
  router.post('/process-types/:id/actions/update',requirePermission(P.processTypesUpdate),controller.updateProcessType);
+ router.post('/process-types/:id/actions/delete',requirePermission(P.processTypesUpdate),controller.deleteProcessType);
  // Tezgâh grupları, makine ve ekipman, işlem türleri (Adım 10).
  if(definitions) {
   const options={requirePermission,idempotencyHeader:IDEMPOTENCY_HEADER};

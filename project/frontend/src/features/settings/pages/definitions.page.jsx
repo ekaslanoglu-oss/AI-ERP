@@ -12,7 +12,7 @@ const small='field !px-2 !py-2';
 const DEPARTMENTS={production:'Üretim',quality:'Kalite',planning:'Planlama',sales:'Satış',warehouse:'Depo',purchasing:'Satın alma',management:'Yönetim',other:'Diğer'};
 const KINDS={machine:'Tezgâh / makine',measuring:'Ölçüm aleti',other:'Diğer ekipman'};
 const CATEGORIES={lifecycle:'Sipariş / sevk adımı',machining:'Talaşlı (föylü)',manual:'Elle / diğer',inspection:'Kontrol'};
-// Genel tanım listesi: satır içi düzenleme, ekleme, pasife alma. columns: {key,label,type:'text'|'select'|'checkbox',options,width,upper,locked(row)}.
+// Genel tanım listesi: satır içi düzenleme, ekleme, pasife alma / etkinleştirme, silme (yalnız kullanılmamış kayıt). columns: {key,label,type:'text'|'select'|'checkbox',options,width,upper,locked(row)}.
 // extra: isteğe bağlı ek sütun {label, render(row, reload)} (ör. personel PIN'i).
 function DefinitionList({title,description,path,columns,blank,canUpdate,onSessionExpired,options={},extra=null}) {
  const service=useRef(definitionApi(path)).current, keys=useRef(commandKeys());
@@ -33,6 +33,13 @@ function DefinitionList({title,description,path,columns,blank,canUpdate,onSessio
   finally{setBusy(false);}
  }
  const changed=row=>JSON.stringify(edits[row.id])!==JSON.stringify({...pick(row),active:row.active});
+ const label=row=>row.full_name||row.name||row.code||'Kayıt';
+ // Pasife al / etkinleştir: kayıtlı değerlerle, yalnız durum değişir (kaydedilmemiş düzenlemeler gönderilmez).
+ const toggle=row=>{const b={version:row.version,...body(pick(row)),active:!row.active};
+  return run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),row.active?'Pasife alındı; yeni kayıtlarda seçilemez.':'Etkinleştirildi.');};
+ // Sil: yalnız hiç kullanılmamış kayıt; kullanılmışsa sunucu reddeder.
+ const remove=row=>{if(!window.confirm('"'+label(row)+'" silinsin mi? Bu işlem geri alınamaz. Kullanılmış kayıt silinemez; pasife alınır.')) return null;
+  const b={version:row.version};return run(()=>service.remove(row.id,b,keys.current.keyFor({remove:row.id,b})),'Silindi.');};
  const input=(column,value,onChange,{row=null,disabled})=>{
   const locked=column.locked?.(row);
   if(column.type==='checkbox') return <input type="checkbox" checked={value===true} disabled={disabled||locked} onChange={e=>onChange(e.target.checked)} aria-label={column.label}/>;
@@ -46,12 +53,14 @@ function DefinitionList({title,description,path,columns,blank,canUpdate,onSessio
   {error&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-3 rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
   {!items?<p className="mt-4 text-sm text-slate-500">Getiriliyor…</p>:<div className="mt-4 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
-   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr>{columns.map(c=><th key={c.key} className="py-2 pr-2">{c.label}</th>)}<th className="py-2 pr-2">Etkin</th>{extra&&<th className="py-2 pr-2">{extra.label}</th>}<th/></tr></thead>
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr>{columns.map(c=><th key={c.key} className="py-2 pr-2">{c.label}</th>)}<th className="py-2 pr-2">Durum</th>{extra&&<th className="py-2 pr-2">{extra.label}</th>}<th/></tr></thead>
    <tbody>{items.map(row=>{const e=edits[row.id];return <tr key={row.id} className={'border-b border-stone-100 '+(row.active?'':'text-slate-400')}>
     {columns.map(c=><td key={c.key} className="py-2 pr-2">{input(c,e[c.key],value=>setEdits({...edits,[row.id]:{...e,[c.key]:value}}),{row,disabled:busy||!canUpdate})}</td>)}
-    <td className="py-2 pr-2"><input type="checkbox" checked={e.active} disabled={busy||!canUpdate} onChange={x=>setEdits({...edits,[row.id]:{...e,active:x.target.checked}})} aria-label="Etkin"/></td>
+    <td className="py-2 pr-2">{row.active?'Etkin':'Pasif'}</td>
     {extra&&<td className="py-2 pr-2">{extra.render(row,load)}</td>}
-    <td className="py-2">{canUpdate&&<button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>}</td>
+    <td className="py-2">{canUpdate&&<div className="flex flex-nowrap gap-2"><button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>
+     <button type="button" className={ghost+' whitespace-nowrap'} disabled={busy} onClick={()=>toggle(row)}>{row.active?'Pasife al':'Etkinleştir'}</button>
+     <button type="button" className={ghost+' !border-red-300 text-red-700'} disabled={busy} onClick={()=>remove(row)}>Sil</button></div>}</td>
    </tr>;})}</tbody></table></div>}
   {canUpdate&&<form onSubmit={e=>{e.preventDefault();const b=body(draft);run(()=>service.create(b,keys.current.keyFor({add:b})),'Eklendi.').then(done=>{if(done)setDraft(blank);});}}
    className="mt-4 flex flex-wrap items-end gap-2 rounded-lg bg-stone-50 p-3">
@@ -106,7 +115,7 @@ export default function DefinitionsPage({user,onSessionExpired}) {
  const props={onSessionExpired,options:lists};
  return <section aria-labelledby="definitions-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="definitions-title" className="font-semibold">Tanımlar</h2>
-  <p className="mt-2 text-sm text-slate-500">Yönetilen listeler tek yerde. Kullanılmış kayıt silinmez, pasife alınır; her değişiklik denetim kaydına yazılır.</p>
+  <p className="mt-2 text-sm text-slate-500">Yönetilen listeler tek yerde. Pasife alınan kayıt yeni işlerde seçilemez, eski kayıtlarda görünmeye devam eder. Yalnız hiç kullanılmamış kayıt silinebilir; her değişiklik denetim kaydına yazılır.</p>
   <nav aria-label="Tanım listeleri" className="mt-5 flex flex-wrap gap-2">{sections.map(([key,label])=><button key={key} type="button" aria-current={section===key?'page':undefined} onClick={()=>setSection(key)}
    className={'rounded-full px-3 py-1.5 text-sm '+(section===key?'bg-teal-800 text-white':'border border-stone-300 hover:bg-stone-50')}>{label}</button>)}</nav>
   <div className="mt-6">
@@ -126,10 +135,10 @@ export default function DefinitionsPage({user,onSessionExpired}) {
    {section==='machine-groups'&&<DefinitionList key="mg" title="Tezgâh grupları" path="/settings/machine-groups" canUpdate={can('settings.machines.update')} {...props}
     blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}
    {section==='operation-types'&&<DefinitionList key="ot" title="İşlem türleri" path="/settings/operation-types" canUpdate={can('settings.operation-types.update')} {...props}
-    description="İş emri işlem sırasında seçilen türler. Talaşlı türlerde operasyon föyü doldurulur; 'tezgâh grubu zorunlu' işaretli türde üretime açmadan önce tezgâh grubu seçilmelidir. Sistem türlerinin kategorisi değişmez."
-    blank={{name:'',category:'manual',requires_machine_group:false}}
+    description="İş emri işlem sırasında seçilen türler. 'İçeride' işaretli tür, yapılış İçeride seçildiğinde; 'Fason' işaretli tür, yapılış Fason seçildiğinde listelenir (en az biri işaretli olmalı). Yeni tür aşağıdan eklenir; kullanılmamış tür silinir, kullanılmış tür pasife alınır. Talaşlı türlerde operasyon föyü doldurulur; 'tezgâh grubu zorunlu' işaretli türde üretime açmadan önce tezgâh grubu seçilmelidir. Sistem türlerinin kategorisi değişmez."
+    blank={{name:'',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false}}
     columns={[{key:'name',label:'Ad'},{key:'category',label:'Kategori',type:'select',optional:false,options:Object.entries(CATEGORIES),locked:row=>Boolean(row?.code)},
-     {key:'requires_machine_group',label:'Tezgâh grubu zorunlu',type:'checkbox'}]}/>}
+     {key:'requires_machine_group',label:'Tezgâh grubu zorunlu',type:'checkbox'},{key:'in_house_allowed',label:'İçeride',type:'checkbox'},{key:'subcontract_allowed',label:'Fason',type:'checkbox'}]}/>}
    {section==='process-types'&&<ProcessTypesPage canUpdate={can('settings.process-types.update')} onSessionExpired={onSessionExpired}/>}
   </div>
  </section>;
@@ -140,5 +149,5 @@ export default function DefinitionsPage({user,onSessionExpired}) {
  * --------------------------
  * Katman: Frontend / settings özelliği — "Tanımlar" ekranı (Adım 10). Yönetilen listeler tek sekmede alt başlıklarla; arka planda her
  * liste kendi modülünde ve kendi izniyle (users.staff.*, settings.machines.*, settings.operation-types.*, settings.process-types.*).
- * Satır içi düzenleme, ekleme ve pasife alma; silme yok. Asıl doğrulama ve yetki backend'dedir.
+ * Satır içi düzenleme, ekleme, pasife alma ve kullanılmamış kaydı silme (K-056). Asıl doğrulama ve yetki backend'dedir.
  */

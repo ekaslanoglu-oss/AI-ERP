@@ -41,6 +41,11 @@ export function ensureProtectedPermissions(roleCode,nextCodes) {
 // ensureProtectedPermissions sonu.
 }
 // system_admin rolü pasife alınamaz.
+// Rol silme (K-057): sistem yöneticisi rolü silinmez; bir kullanıcıya atanmış rol silinmez (önce kullanıcılardan kaldırılır).
+export function ensureRoleMayBeDeleted(roleCode,userCount) {
+ if(roleCode===ADMIN_ROLE) throw new HttpError(422,'PROTECTED_ROLE');
+ if(userCount>0) throw new HttpError(409,'ROLE_IN_USE');
+}
 export function ensureRoleMayChangeActive(roleCode,nextActive) {
  // Yönetici rolünü kapatmak herkesi kilitler.
  if(roleCode===ADMIN_ROLE && nextActive===false) throw new HttpError(422,'PROTECTED_ROLE');

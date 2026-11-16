@@ -56,12 +56,12 @@ export function createPlanRepository(db) {
    return row??null;
   },
   // Sistem işlem türleri (kod → kayıt).
-  systemTypes:transaction=>query(`SELECT id::text AS id,code,name,active FROM production.operation_types WHERE code IS NOT NULL`,{},transaction),
+  systemTypes:transaction=>query(`SELECT id::text AS id,code,name,active,in_house_allowed,subcontract_allowed FROM production.operation_types WHERE code IS NOT NULL`,{},transaction),
   // Kimliklere göre kayıtlar (doğrulama için; pasifler dahil).
   async lookup(transaction,{operationTypes,processTypes,machineGroups,machines}) {
    const get=(sql,ids)=>ids.length?query(sql,{ids},transaction):Promise.resolve([]);
    const [types,processes,groups,machineRows]=await Promise.all([
-    get(`SELECT id::text AS id,code,name,category,requires_machine_group,active FROM production.operation_types WHERE id IN (:ids)`,operationTypes),
+    get(`SELECT id::text AS id,code,name,category,requires_machine_group,in_house_allowed,subcontract_allowed,active FROM production.operation_types WHERE id IN (:ids)`,operationTypes),
     get(`SELECT id::text AS id,name,active FROM external.process_types WHERE id IN (:ids)`,processTypes),
     get(`SELECT id::text AS id,name,active FROM system.machine_groups WHERE id IN (:ids)`,machineGroups),
     get(`SELECT id::text AS id,code,kind,machine_group_id::text AS machine_group_id,active FROM system.machines WHERE id IN (:ids)`,machines)]);

@@ -9,9 +9,9 @@ import { hashPassword } from '../auth/index.js';
 // Girdi doğrulayıcıları.
 import { recordId, userListQuery, roleListQuery, permissionListQuery, createUserInput, updateUserInput, activationInput,
  // Parola ve rol komutları.
- resetPasswordInput, createRoleInput, updateRoleInput, assignPermissionsInput } from './schemas.js';
+ resetPasswordInput, createRoleInput, updateRoleInput, deleteRoleInput, assignPermissionsInput } from './schemas.js';
 // Kayıt kuralları.
-import { ADMIN_ROLE, forbidSelf, ensureAdminRemains, ensureProtectedPermissions, ensureRoleMayChangeActive } from './policies.js';
+import { ADMIN_ROLE, forbidSelf, ensureAdminRemains, ensureProtectedPermissions, ensureRoleMayChangeActive, ensureRoleMayBeDeleted } from './policies.js';
 // Yanıt alan filtreleri.
 import { presentUser, presentRole, presentPermission, presentPage } from './presenter.js';
 // Kayıt yoksa 404.
@@ -343,6 +343,18 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
    // Komut sonu.
    });
   // updateRole sonu.
+  },
+  // Rol silme (K-057): atanmamış rol izin bağlarıyla silinir; kod, ad ve izinleri audit'te kalır.
+  async deleteRole(context,id,body) {
+   const targetId=recordId(id), input=deleteRoleInput(body);
+   return command(context,'users.roles.delete',{id:targetId,body:input},async transaction=>{
+    const current=found(await repository.getRole(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    ensureRoleMayBeDeleted(current.code,current.user_count??0);
+    updated(await repository.deleteRole(targetId,input.version,transaction));
+    await audit(transaction,context,{action:'users.role.deleted',entityType:'system.roles',entityId:targetId,
+     before:{code:current.code,name:current.name,active:current.active,permission_codes:[...current.permission_codes].sort()}});
+    return {status:200,body:{deleted:true,id:targetId}};
+   });
   },
   // POST /roles/:id/actions/assign-permissions: rolün izinlerini verilen tam listeye eşitler.
   async assignPermissions(context,id,body) {

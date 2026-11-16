@@ -77,6 +77,8 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  // Başlamış adımlar (her zaman baştakiler) değiştirilemez; yöntem kilitlenir (Adım 11).
  const startedCount=form.operations.filter(op=>op.status!=='planned').length, locked=index=>index<startedCount;
  const types=new Map(options.operation_types.map(t=>[t.id,t]));
+ // İşlem türü bu yapılış şeklinde listelenir mi (K-058)? Listede olmayan (pasif) tür engellenmez.
+ const allows=(type,execution)=>!type||(execution==='subcontract'?type.subcontract_allowed:type.in_house_allowed);
  const set=(key,value)=>setForm({...form,[key]:value});
  const setOp=(index,op)=>set('operations',form.operations.map((row,i)=>i===index?op:row));
  const move=(index,delta)=>{const list=[...form.operations];const [row]=list.splice(index,1);list.splice(index+delta,0,row);set('operations',list);};
@@ -152,14 +154,15 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
      const disabled=busy||!editable||locked(index), measured=op.execution==='in_house'&&['machining','inspection'].includes(type?.category);
      return [<tr key={op.key} className={'border-b border-stone-100 align-top '+(locked(index)?'bg-stone-50':'')}>
       <td className="py-2 pr-2 pt-3">{index+1}{op.status!=='planned'&&<span className="block text-[10px] text-teal-800">{STEP_STATUS[op.status]}</span>}</td>
-      <td className="py-2 pr-2"><select className={small} value={op.execution} disabled={disabled} onChange={e=>setOp(index,{...op,execution:e.target.value,sheet:e.target.value==='in_house'?op.sheet:null})}>
+      <td className="py-2 pr-2"><select className={small} value={op.execution} disabled={disabled} onChange={e=>{const execution=e.target.value, keep=execution==='external_process'||allows(type,execution);
+       setOp(index,{...op,execution,operation_type_id:keep?op.operation_type_id:'',sheet:execution==='in_house'&&keep?op.sheet:null});}}>
        {Object.entries(EXECUTIONS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td>
       <td className="py-2 pr-2">{external
        ?<select className={small} value={op.process_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,process_type_id:e.target.value})}><option value="">Dış proses…</option>
-        {options.process_types.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}{op.process_type_id&&!options.process_types.some(t=>t.id===op.process_type_id)&&<option value={op.process_type_id}>Pasif tür</option>}</select>
+        {options.process_types.map(t=><option key={t.id} value={t.id}>{t.name} ({t.default_stage==='pre'?'talaşlı öncesi':'talaşlı sonrası'})</option>)}{op.process_type_id&&!options.process_types.some(t=>t.id===op.process_type_id)&&<option value={op.process_type_id}>Pasif tür</option>}</select>
        :<select className={small} value={op.operation_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,operation_type_id:e.target.value,
          sheet:op.execution==='in_house'&&types.get(e.target.value)?.category==='machining'?op.sheet:null})}><option value="">İşlem…</option>
-        {options.operation_types.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}{op.operation_type_id&&!type&&<option value={op.operation_type_id}>Pasif tür</option>}</select>}</td>
+        {options.operation_types.filter(t=>allows(t,op.execution)||t.id===op.operation_type_id).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}{op.operation_type_id&&!type&&<option value={op.operation_type_id}>Pasif tür</option>}</select>}</td>
       <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_group_id} disabled={disabled} onChange={e=>setOp(index,{...op,machine_group_id:e.target.value})}>
        <option value="">{type?.requires_machine_group&&op.execution==='in_house'?'Seçin (zorunlu)':'—'}</option>{options.machine_groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}</td>
       <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_id} disabled={disabled} onChange={e=>setOp(index,{...op,machine_id:e.target.value})}>

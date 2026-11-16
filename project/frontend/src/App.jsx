@@ -142,17 +142,24 @@ function Workspace({user,onLogout,onRefresh}) {
  const [selectedView,setView]=useState('account');
  // Teklif ekranından açılan sipariş (sekmeler arası geçiş; router yok).
  const [orderFocus,setOrderFocus]=useState(null);
- // Kullanıcının görebileceği sekmeler (yalnız arayüz; asıl denetim sunucuda).
- const tabs=[['account','Hesap & erişim'],...(canReadQuotes(user)?[['quotes','Teklifler']]:[]),...(canReadOrders(user)?[['orders','Siparişler']]:[]),
-  ...(canUseShopFloor(user)?[['shop-floor','Atölye']]:[]),...(canReadWorkOrders(user)?[['work-orders','İş emirleri']]:[]),...(canReadNonconformances(user)?[['nonconformances','Uygunsuzluklar']]:[]),...(canReadParts(user)?[['parts','Parçalar']]:[]),...(canReadCustomers(user)?[['customers','Müşteriler']]:[]),...(canReadUsers(user)?[['users','Kullanıcılar']]:[]),...(canReadRoles(user)?[['roles','Roller']]:[]),
-  // Denetim sekmeleri.
-  ...(canReadAuditLogs(user)?[['audit','Denetim kayıtları']]:[]),...(canReadAccessLogs(user)?[['access','Hassas okumalar']]:[]),
-  // Olay teslimleri sekmesi.
-  ...(canReadFailedDeliveries(user)?[['deliveries','Teslim hataları']]:[]),
-  // Firma bilgileri (teklif çıktısındaki yüklenici bilgileri).
-  ...(canReadCompanyProfile(user)?[['company','Firma bilgileri']]:[]),...(canReadDefinitions(user)?[['definitions','Tanımlar']]:[])];
+ // Ana başlıklar ve altlarındaki ekranlar; yalnız kullanıcının görebildikleri kalır (yalnız arayüz; asıl denetim sunucuda).
+ const groups=[
+  ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['customers','Müşteriler',canReadCustomers(user)]]],
+  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
+  ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
+  ['definitions','Tanımlar',[['definitions','Tanımlar',canReadDefinitions(user)],['company','Firma bilgileri',canReadCompanyProfile(user)]]],
+  ['admin','Yönetim',[['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
+   ['access','Hassas okumalar',canReadAccessLogs(user)],['deliveries','Teslim hataları',canReadFailedDeliveries(user)]]],
+  ['account','Hesabım',[['account','Hesap & erişim',true]]],
+ ].map(([key,label,items])=>[key,label,items.filter(([,,visible])=>visible)]).filter(([,,items])=>items.length);
+ const tabs=groups.flatMap(([,,items])=>items);
  // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen sekme yerine hesap sekmesi açılır.
  const view=tabs.some(([key])=>key===selectedView)?selectedView:'account';
+ // Açık ekranın ana başlığı; her başlıkta en son açılan ekran hatırlanır.
+ const group=groups.find(([,,items])=>items.some(([key])=>key===view));
+ const [lastViews,setLastViews]=useState({});
+ const open=key=>{const owner=groups.find(([,,items])=>items.some(([item])=>item===key));setView(key);setOrderFocus(null);if(owner)setLastViews(last=>({...last,[owner[0]]:key}));};
+ const openGroup=([key,,items])=>open(items.some(([item])=>item===lastViews[key])?lastViews[key]:items[0][0]);
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
  const expired=()=>onLogout('Oturumunuz sona erdi. Yeniden giriş yapın.');
  // Katalog düğmesi yalnız bu izni olan kullanıcıya gösterilir (asıl denetim sunucuda).
@@ -192,11 +199,16 @@ function Workspace({user,onLogout,onRefresh}) {
   {/* Üst çubuk sonu. */}
   </div></header>
   {/* Ana içerik. */}
-  <main className="mx-auto max-w-6xl px-6 py-12 sm:px-10">
-   {/* Sekme çubuğu (birden çok sekme varsa). */}
-   {tabs.length>1&&<nav aria-label="Çalışma alanı bölümleri" className="mb-10 flex flex-wrap gap-2">{tabs.map(([key,label])=>
-    <button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>{setView(key);setOrderFocus(null);}}
-     className={'rounded-full px-4 py-2 text-sm font-medium '+(view===key?'bg-slate-950 text-white':'border border-stone-300 text-slate-700 hover:bg-white')}>{label}</button>)}</nav>}
+  <main className="mx-auto max-w-6xl px-6 py-8 sm:px-10">
+   {/* Ana başlıklar (birden çok varsa). */}
+   {groups.length>1&&<nav aria-label="Ana başlıklar" className="flex flex-wrap gap-2">{groups.map(item=>
+    <button key={item[0]} type="button" aria-current={group?.[0]===item[0]?'true':undefined} onClick={()=>openGroup(item)}
+     className={'rounded-full px-4 py-2 text-sm font-medium '+(group?.[0]===item[0]?'bg-slate-950 text-white':'border border-stone-300 text-slate-700 hover:bg-white')}>{item[1]}</button>)}</nav>}
+   {/* Seçili başlığın ekranları (birden çok varsa). */}
+   {group&&group[2].length>1&&<nav aria-label={group[1]+' ekranları'} className="mt-4 flex flex-wrap gap-6 border-b border-stone-200">{group[2].map(([key,label])=>
+    <button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>open(key)}
+     className={'-mb-px border-b-2 px-1 pb-3 text-sm font-medium '+(view===key?'border-teal-700 text-teal-800':'border-transparent text-slate-500 hover:text-slate-800')}>{label}</button>)}</nav>}
+   <div className="mb-8"/>
    {/* Denetim kayıtları sekmesi. */}
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
    {/* Hassas okuma kayıtları sekmesi. */}
@@ -205,7 +217,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Müşteriler sekmesi. */}
    {view==='customers'&&<CustomersPage user={user} onSessionExpired={expired}/>}
    {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}
-   {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired} onOpenOrder={id=>{setOrderFocus(id);setView('orders');}}/>}
+   {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired} onOpenOrder={id=>{open('orders');setOrderFocus(id);}}/>}
    {/* Sipariş, iş emri, parça ve dış proses türü sekmeleri (Adım 09). */}
    {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
    {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
@@ -276,8 +288,6 @@ function Workspace({user,onLogout,onRefresh}) {
    </section>
    {/* Hesap sekmesi sonu. */}
    </>}
-   {/* Sürüm kapsamı bilgisi. */}
-   <p className="mt-8 text-sm leading-6 text-slate-500">Bu sürümde hesap, erişim, kullanıcı/rol yönetimi, denetim kaydı, müşteri, teklif, sipariş, iş emri açılışı ve parça kartı açıktır. Rota, üretim takibi, stok, kalite ve sevkiyat ekranları henüz kullanıma açılmadı.</p>
   {/* Ana içerik sonu. */}
   </main>
  {/* Sayfa sonu. */}
@@ -347,7 +357,8 @@ export default function App() {
  * Mimari karar: oturum durumu frontend'de saklanmaz (localStorage/belirteç yok); HttpOnly çerez sunucuda doğrulanır ve
  * sayfa her açıldığında /auth/me ile sorulur. Girişten sonra da /me çağrılarak çerezin gerçekten kabul edildiği doğrulanır.
  * Frontend yetki kararı vermez; düğmeleri izin listesine göre gizlemek yalnız kullanıcı deneyimidir, asıl denetim backend'dedir.
- * Çalışma alanında izne göre sekmeler vardır: hesap (parola değiştirme dahil), kullanıcılar ve roller (features/users),
+ * Çalışma alanı iki katmanlı gezinir: ana başlıklar (Satış, Üretim, Kalite, Tanımlar, Yönetim, Hesabım) ve seçili başlığın ekranları; izni olmayan
+ * ekran ve boş kalan başlık gösterilmez. Ekranlar: hesap (parola değiştirme dahil), kullanıcılar ve roller (features/users),
  * denetim kayıtları ve hassas okumalar (features/audit), teslim hataları (features/settings), müşteriler (features/sales). İzin kaybedilen sekme yerine
  * hesap sekmesi açılır.
  * Henüz router yoktur; hedef mimaride ekranlar frontend/src/features/<modül>/pages altına taşınacak ve bir router

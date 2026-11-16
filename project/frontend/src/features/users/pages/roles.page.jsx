@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici (tekrar koruması).
 import { commandKeys } from '../../../lib/api.js';
 // Rol ve izin çağrıları.
-import { listRoles, getRole, createRole, updateRole, assignPermissions, listPermissions } from '../api.js';
+import { listRoles, getRole, createRole, updateRole, deleteRole, assignPermissions, listPermissions } from '../api.js';
 // İzin kodları, korunan yönetici rolü ve yardımcılar.
 import { USERS_PERMISSIONS as P, ADMIN_ROLE, PROTECTED_ADMIN_PERMISSIONS, can } from '../permissions.js';
 // Düğme stilleri.
@@ -44,13 +44,21 @@ function CreateRole({onCreated,onCancel,handle}) {
 // CreateRole sonu.
 }
 // Seçili rolün ayrıntısı: ad/etkinlik ve izinler.
-function EditRole({item,catalog,actor,onChanged,onReload,handle}) {
+function EditRole({item,catalog,actor,onChanged,onDeleted,onReload,handle}) {
  // Ad ve seçili izinler.
  const [name,setName]=useState(item.name);const [selected,setSelected]=useState(item.permission_codes);
  // Durum, hata, bilgi.
  const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');
  // Komut anahtarları.
- const keys=useRef({update:commandKeys(),permissions:commandKeys()}).current;
+ const keys=useRef({update:commandKeys(),permissions:commandKeys(),remove:commandKeys()}).current;
+ // Rol silme: yalnız kullanıcıya atanmamış rol (sunucu da denetler).
+ async function remove() {
+  if(busy||!window.confirm(item.name+' rolü silinsin mi? Bu işlem geri alınamaz.'))return;
+  setBusy(true);setError('');setNotice('');
+  const body={version:item.version};
+  try {await deleteRole(item.id,body,keys.remove.keyFor(body));keys.remove.reset();onDeleted(item);}
+  catch(e){if(!handle(e,true))setError(e.message);setBusy(false);}
+ }
  // Kayıt değişince form yenilenir.
  useEffect(()=>{setName(item.name);setSelected(item.permission_codes);},[item]);
  // Yönetici rolü mü (korumalı).
@@ -80,9 +88,11 @@ function EditRole({item,catalog,actor,onChanged,onReload,handle}) {
    <h4 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Rol bilgisi</h4>
    <div className="flex flex-wrap items-end gap-2"><div className="min-w-60 flex-1"><Field label="Rol adı"><input maxLength={120} disabled={busy} value={name} onChange={e=>setName(e.target.value)} className="field"/></Field></div>
     <button type="button" disabled={busy||!name.trim()||name.trim()===item.name} onClick={()=>run('update',updateRole,{version:item.version,name},'Rol adı kaydedildi.')} className={secondary}>Adı kaydet</button></div>
-   {admin?<p className="text-sm text-slate-500">Sistem yöneticisi rolü pasife alınamaz.</p>
-    :<button type="button" disabled={busy} onClick={()=>{if(item.active&&!window.confirm(item.name+' rolü pasife alınsın mı? Bu role sahip '+item.user_count+' kullanıcı rolün izinlerini kaybedecek ve oturumları kapanacak.'))return;
-      run('update',updateRole,{version:item.version,active:!item.active},item.active?'Rol pasife alındı.':'Rol etkinleştirildi.');}} className={secondary}>{item.active?'Rolü pasife al':'Rolü etkinleştir'}</button>}
+   {admin?<p className="text-sm text-slate-500">Sistem yöneticisi rolü pasife alınamaz ve silinemez.</p>
+    :<div className="flex flex-wrap items-center gap-2"><button type="button" disabled={busy} onClick={()=>{if(item.active&&!window.confirm(item.name+' rolü pasife alınsın mı? Bu role sahip '+item.user_count+' kullanıcı rolün izinlerini kaybedecek ve oturumları kapanacak.'))return;
+      run('update',updateRole,{version:item.version,active:!item.active},item.active?'Rol pasife alındı.':'Rol etkinleştirildi.');}} className={secondary}>{item.active?'Rolü pasife al':'Rolü etkinleştir'}</button>
+     <button type="button" disabled={busy||item.user_count>0} onClick={remove} className={secondary+' !border-red-300 text-red-700'}>Rolü sil</button>
+     {item.user_count>0&&<span className="text-xs text-slate-500">Silmek için önce rolü {item.user_count} kullanıcıdan kaldırın.</span>}</div>}
   </div>}
   {/* İzinler. */}
   <div className="space-y-3 border-t border-stone-200 pt-5">
@@ -155,7 +165,7 @@ export default function RolesPage({user,onSessionExpired,onSelfChanged}) {
     {busy&&<p role="status" className="text-sm text-slate-500">Yükleniyor…</p>}
    </div>
    {/* Ayrıntı. */}
-   <div className="xl:col-span-3">{selected?<EditRole key={selected.id} item={selected} catalog={catalog} actor={user} handle={handle} onChanged={changed} onReload={()=>open(selected.id)}/>
+   <div className="xl:col-span-3">{selected?<EditRole key={selected.id} item={selected} catalog={catalog} actor={user} handle={handle} onChanged={changed} onDeleted={item=>{setSelected(null);setNotice(item.name+' rolü silindi.');load();}} onReload={()=>open(selected.id)}/>
     :<p className="rounded-2xl border border-dashed border-stone-300 p-6 text-sm text-slate-500">İzinlerini görmek ve düzenlemek için listeden bir rol seçin.</p>}</div>
   </div>
  </section>;

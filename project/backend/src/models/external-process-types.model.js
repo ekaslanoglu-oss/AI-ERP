@@ -40,7 +40,7 @@ export const modelPlan = Object.freeze({
   ],
   "relations": [],
   "constraints": [
-    "UNIQUE lower(name)",
+    "UNIQUE (lower(name), default_stage) — aynı ad farklı aşamada ayrı kayıt olabilir (K-059, migration 20261116000200)",
     "default_stage: pre | post"
   ],
   "source": "İş akışı belgesi v1.2 Bölüm 3; Adım 09",

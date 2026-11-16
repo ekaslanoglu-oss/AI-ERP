@@ -3,7 +3,7 @@ import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı.
 import { runCommand,found } from '../../core/command.js';
 // Kimlik doğrulaması.
-import { recordId } from '../../core/validation.js';
+import { recordId,plainBody,versionValue,foreignKeyViolation } from '../../core/validation.js';
 // Audit yazıcı.
 import { appendAudit } from '../../core/audit/append.js';
 // Girdi şemaları.
@@ -45,6 +45,21 @@ export function createProcessTypesService(repository) {
     return {status:200,body:{item:presentProcessType(await repository.get(targetId,transaction))}};
    });
   },
+  // Silme (K-056): yalnız hiç kullanılmamış tür; kullanılmışsa 409 DEFINITION_IN_USE (pasife alınmalı).
+  async remove(context,id,body) {
+   const targetId=recordId(id);
+   plainBody(body,['version']);
+   const version=versionValue(body.version);
+   return runCommand(repository.transaction,context,{name:'settings.process-types.delete',parts:{id:targetId,version}},async transaction=>{
+    const current=found(await repository.get(targetId,transaction,{lock:true}));
+    if(current.version!==version) throw new HttpError(409,'VERSION_CONFLICT');
+    try {await repository.remove(targetId,transaction);}
+    catch(error){if(foreignKeyViolation(error)) throw new HttpError(409,'DEFINITION_IN_USE');throw error;}
+    await audit(transaction,context,{action:'settings.process-type.deleted',entityType:'external.process_types',entityId:targetId,
+     before:{name:current.name,default_stage:current.default_stage,active:current.active}});
+    return {status:200,body:{deleted:true,id:targetId}};
+   });
+  },
  };
 }
 // Diğer modüller (sales) için salt okuma: çağıranın transaction'ında etkin türler ve kimliğe göre kayıtlar.
@@ -57,6 +72,6 @@ export const createProcessTypeReader=repository=>Object.freeze({
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: settings modülü / dış proses türü servisi (Adım 09). Liste, ekleme, güncelleme (pasife alma dahil); her komut
- * Idempotency-Key, iyimser kilit ve audit'lidir. Aynı ad (büyük/küçük harf duyarsız) ikinci kez 409 DUPLICATE_NAME.
+ * Idempotency-Key, iyimser kilit ve audit'lidir. Aynı ad (büyük/küçük harf duyarsız) aynı aşamada ikinci kez 409 DUPLICATE_NAME; farklı aşamada ayrı kayıt olabilir (K-059).
  * Sipariş kalemleri türü kimlikle bağlar; pasif tür yeni kaleme seçilemez ama mevcut kayıtlarda görünür.
  */

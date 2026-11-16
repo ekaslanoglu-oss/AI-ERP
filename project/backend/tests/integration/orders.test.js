@@ -100,7 +100,11 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
 
  await t.test('Process types: create, case-insensitive unique name, deactivate',async()=>{
   const created=await command('/settings/process-types',{name:'Pasivasyon',default_stage:'post'});assert.equal(created.res.status,201,JSON.stringify(created.data));
-  assert.equal((await command('/settings/process-types',{name:'pasivasyon',default_stage:'pre'})).data.error,'DUPLICATE_NAME');
+  // K-059: aynı ad aynı aşamada reddedilir; farklı aşamada ayrı kayıt olur.
+  assert.equal((await command('/settings/process-types',{name:'pasivasyon',default_stage:'post'})).data.error,'DUPLICATE_NAME');
+  const twin=await command('/settings/process-types',{name:'pasivasyon',default_stage:'pre'});assert.equal(twin.res.status,201,JSON.stringify(twin.data));
+  assert.equal((await command(`/settings/process-types/${twin.data.item.id}/actions/update`,{version:twin.data.item.version,name:'pasivasyon',default_stage:'post',active:true})).data.error,'DUPLICATE_NAME');
+  assert.equal((await command(`/settings/process-types/${twin.data.item.id}/actions/delete`,{version:twin.data.item.version})).res.status,200);
   assert.equal((await command('/settings/process-types',{name:'X',default_stage:'middle'})).data.error,'INVALID_STAGE');
   const off=await command(`/settings/process-types/${created.data.item.id}/actions/update`,{version:0,name:'Pasivasyon',default_stage:'post',active:false});
   assert.equal(off.res.status,200);assert.equal(off.data.item.active,false);

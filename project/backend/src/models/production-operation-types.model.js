@@ -1,4 +1,4 @@
-/** UYGULANDI: production.operation_types Model.init eşdeğeri. Tabloyu yalnız migration 20261112000100-work-order-routing oluşturur. */
+/** UYGULANDI: production.operation_types Model.init eşdeğeri. Tabloyu migration 20261112000100-work-order-routing oluşturur; yapılış işaretleri 20261116000100 (K-058). */
 // Sequelize veri tipleri.
 import { DataTypes } from 'sequelize';
 // Ortak alanlar.
@@ -43,6 +43,16 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
+      "name": "in_house_allowed",
+      "type": "bool",
+      "nullable": false
+    },
+    {
+      "name": "subcontract_allowed",
+      "type": "bool",
+      "nullable": false
+    },
+    {
       "name": "active",
       "type": "bool",
       "nullable": false
@@ -51,7 +61,8 @@ export const modelPlan = Object.freeze({
   "relations": [],
   "constraints": [
     "UNIQUE code (sistem türleri; şablonlar bu kodla bulur)",
-    "UNIQUE lower(name)"
+    "UNIQUE lower(name)",
+    "CHECK in_house_allowed OR subcontract_allowed"
   ],
   "source": "FRM-10 işlem sırası; Adım 10",
   "modelPath": "backend/src/models/production-operation-types.model.js",
@@ -68,6 +79,8 @@ export function defineModel(sequelize) {
   name:{type:DataTypes.TEXT,allowNull:false},
   category:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['lifecycle','machining','manual','inspection']]}},
   requires_machine_group:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  in_house_allowed:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
+  subcontract_allowed:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
   active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
  },{sequelize,schema:'production',tableName:'operation_types',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

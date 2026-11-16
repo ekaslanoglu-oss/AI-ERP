@@ -32,6 +32,8 @@ export const getRole=id=>api('/users/roles/'+encodeURIComponent(id));
 export const createRole=(body,key)=>command('/users/roles',body,key);
 // Rol güncelleme (ad, etkinlik): {item}.
 export const updateRole=(id,body,key)=>command(`/users/roles/${encodeURIComponent(id)}/actions/update`,body,key);
+// Rol silme (yalnız kullanıcıya atanmamış rol): {deleted,id}.
+export const deleteRole=(id,body,key)=>command(`/users/roles/${encodeURIComponent(id)}/actions/delete`,body,key);
 // Rol izinlerini tam listeye eşitleme: {item}.
 export const assignPermissions=(id,body,key)=>command(`/users/roles/${encodeURIComponent(id)}/actions/assign-permissions`,body,key);
 // İzin kataloğu: {items}.

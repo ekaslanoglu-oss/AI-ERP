@@ -31,6 +31,8 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
  router.get('/roles/:id',requirePermission(P.rolesRead),controller.getRole);
  router.post('/roles',requirePermission(P.rolesCreate),controller.createRole);
  router.post('/roles/:id/actions/update',requirePermission(P.rolesUpdate),controller.updateRole);
+ // Rol silme (K-057): yalnız kullanıcıya atanmamış rol; rol düzenleme izniyle.
+ router.post('/roles/:id/actions/delete',requirePermission(P.rolesUpdate),controller.deleteRole);
  router.post('/roles/:id/actions/assign-permissions',requirePermission(P.rolesAssignPermissions),controller.assignPermissions);
  // İzin kataloğu (salt okuma).
  router.get('/permissions',requirePermission(P.permissionsRead),controller.listPermissions);

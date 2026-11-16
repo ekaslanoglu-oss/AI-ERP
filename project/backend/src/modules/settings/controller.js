@@ -27,6 +27,11 @@ export function createSettingsController(service,companyProfile,processTypes) {
    if(result.replayed) res.set('Idempotency-Replayed','true');
    res.status(result.status).json(result.body);
   }),
+  deleteProcessType:asyncHandler(async(req,res)=>{
+   const result=await processTypes.remove(context(req),req.params.id,req.body);
+   if(result.replayed) res.set('Idempotency-Replayed','true');
+   res.status(result.status).json(result.body);
+  }),
   // GET /failed-deliveries.
   listFailedDeliveries:asyncHandler(async(req,res)=>res.json(await service.listFailedDeliveries(req.query))),
   // GET /failed-deliveries/:id.

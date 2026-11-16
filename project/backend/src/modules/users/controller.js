@@ -38,6 +38,8 @@ export function createUsersController(service) {
   createRole:asyncHandler(async(req,res)=>send(res,await service.createRole(context(req),req.body))),
   // POST /roles/:id/actions/update.
   updateRole:asyncHandler(async(req,res)=>send(res,await service.updateRole(context(req),req.params.id,req.body))),
+  // POST /roles/:id/actions/delete.
+  deleteRole:asyncHandler(async(req,res)=>send(res,await service.deleteRole(context(req),req.params.id,req.body))),
   // POST /roles/:id/actions/assign-permissions.
   assignPermissions:asyncHandler(async(req,res)=>send(res,await service.assignPermissions(context(req),req.params.id,req.body))),
   // GET /permissions.

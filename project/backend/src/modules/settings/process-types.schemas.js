@@ -24,5 +24,5 @@ export function processTypeUpdateInput(body) {
  * --------------------------
  * Katman: settings modülü / dış proses türü girdi şeması (Adım 09).
  * Ad 1–100 karakter (büyük/küçük harf duyarsız tekil, DB indeksi); aşama 'pre' (talaşlı imalat öncesi) veya 'post' (sonrası).
- * Silme yoktur: kullanılmış tür siparişlerde kalır, yalnız pasife alınır.
+ * Yalnız hiç kullanılmamış tür silinir (K-056); kullanılmış tür siparişlerde kalır, pasife alınır.
  */

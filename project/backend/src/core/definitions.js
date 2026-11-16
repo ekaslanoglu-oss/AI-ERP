@@ -5,7 +5,7 @@ import { HttpError } from './http-error.js';
 // Ortak komut çatısı.
 import { runCommand,found } from './command.js';
 // Girdi doğrulayıcıları.
-import { plainBody,versionValue,booleanValue,recordId,bad,requiredText,optionalText,bodyId } from './validation.js';
+import { plainBody,versionValue,booleanValue,recordId,bad,requiredText,optionalText,bodyId,foreignKeyViolation } from './validation.js';
 // Etkin transaction denetimi.
 import { requireTransaction } from './transaction.js';
 // Audit yazıcı.
@@ -23,9 +23,10 @@ export const pattern=(regex,code,{upper=false,nullable=false}={})=>({parse:value
  if(!regex.test(result)) throw bad(code);
  return result;
 }});
-// Basit tanım listesi servisi: liste, ekle, güncelle (pasife alma dahil). Silme yok; her değişiklik audit'li, sürüm kilitli, idempotent.
+// Basit tanım listesi servisi: liste, ekle, güncelle (pasife alma dahil), sil (yalnız hiç kullanılmamış kayıt; K-056). Her değişiklik audit'li, sürüm kilitli, idempotent.
+// removable(transaction, current): silmeden önce iş kuralı denetimi (ör. sistem kaydı silinmez).
 // name: komut adı (idempotency kapsamı), action: audit eylem öneki (ör. settings.machine). fields: { alan: {parse, cast?} } — oluşturmada ve güncellemede tam belge. check(transaction, values, current): FK ve iş kuralı denetimi.
-export function createDefinitionService(db,{name,action,table,entityType,select,from,order,fields,conflicts={},check=async()=>{},readOnlyFields=[]}) {
+export function createDefinitionService(db,{name,action,table,entityType,select,from,order,fields,conflicts={},check=async()=>{},readOnlyFields=[],removable=async()=>{}}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const keys=Object.keys(fields);
  const value=key=>fields[key].cast?`CAST(:${key} AS ${fields[key].cast})`:`:${key}`;
@@ -74,6 +75,22 @@ export function createDefinitionService(db,{name,action,table,entityType,select,
     return {status:200,body:{item:await get(targetId,tx)}};
    });
   },
+  // Silme (K-056): yalnız hiçbir kayıtta kullanılmamış tanım. Kullanım, tabloya bağlı yabancı anahtarlarla (hepsi ON DELETE RESTRICT)
+  // veritabanında denetlenir; kullanılmışsa 409 DEFINITION_IN_USE (pasife alınmalı). Silinen değerler audit'te kalır.
+  async remove(context,id,body) {
+   const targetId=recordId(id);
+   plainBody(body,['version']);
+   const version=versionValue(body.version);
+   return runCommand(transaction,context,{name:name+'.delete',parts:{id:targetId,version}},async tx=>{
+    const current=found(await get(targetId,tx,{lock:true}));
+    if(current.version!==version) throw new HttpError(409,'VERSION_CONFLICT');
+    await removable(tx,current);
+    try {await query(`DELETE FROM ${table} WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId},tx);}
+    catch(error){if(foreignKeyViolation(error)) throw new HttpError(409,'DEFINITION_IN_USE');throw error;}
+    await audit(tx,context,{action:action+'.deleted',entityId:targetId,before:Object.fromEntries([...keys,'active'].map(key=>[key,current[key]??null]))});
+    return {status:200,body:{deleted:true,id:targetId}};
+   });
+  },
  });
 }
 // Bir tabloda kimliğin var ve etkin olduğunu denetler (FK alanları için).
@@ -89,12 +106,13 @@ export async function activeReference(transaction,table,id,code,{allowInactiveId
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: Çekirdek (core) / tanım listeleri (Adım 10). Tezgâh grubu, makine, işlem türü, görev ve personel gibi yönetilen listeler
- * aynı kalıpla çalışır: liste, ekle, tam belge güncelle (pasife alma active=false ile). Silme yoktur; kullanılmış kayıt pasife alınır.
+ * aynı kalıpla çalışır: liste, ekle, tam belge güncelle (pasife alma active=false ile), sil. Yalnız hiç kullanılmamış kayıt silinir
+ * (K-056); kullanılmış kayıt pasife alınır.
  * Her komut Idempotency-Key + tek transaction + audit + iyimser kilit (core/command.js). Tablo ve sütun adları kod içinden gelir
  * (kullanıcı girdisi değildir); değerler parametreli. Liste sahibi modül, kendi tablosu için bu servisi kurar ve kendi izniyle bağlar.
  */
 
-// Tanım listesini bir router'a bağlar: GET liste (okuma izni), POST ekle ve POST :id/actions/update (yazma izni).
+// Tanım listesini bir router'a bağlar: GET liste (okuma izni), POST ekle, POST :id/actions/update ve POST :id/actions/delete (yazma izni).
 export function mountDefinition(router,path,service,{read,update},{requirePermission,idempotencyHeader}) {
  const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(idempotencyHeader)});
  const handle=work=>(req,res,next)=>Promise.resolve(work(req)).then(result=>{
@@ -104,4 +122,5 @@ export function mountDefinition(router,path,service,{read,update},{requirePermis
  router.get(path,requirePermission(read),handle(()=>service.listItems()));
  router.post(path,requirePermission(update),handle(req=>service.create(context(req),req.body)));
  router.post(path+'/:id/actions/update',requirePermission(update),handle(req=>service.update(context(req),req.params.id,req.body)));
+ router.post(path+'/:id/actions/delete',requirePermission(update),handle(req=>service.remove(context(req),req.params.id,req.body)));
 }

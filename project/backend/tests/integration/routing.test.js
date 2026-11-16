@@ -79,6 +79,9 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   assert.deepEqual((await get('/settings/machine-groups')).data.items.map(x=>x.code),['3X','4X','5X','TORNA']);
   const types=(await get('/settings/operation-types')).data.items;
   assert.equal(types.length,27);assert.ok(types.find(x=>x.code==='first_article_production').requires_machine_group);
+  // Yapılış işaretleri (K-058): fason siparişi yalnız fason; talaşlı ve elle türler ikisi; sipariş/sevk ve kontrol yalnız içeride.
+  const flags=name=>{const x=types.find(type=>type.name===name);return [x.in_house_allowed,x.subcontract_allowed];};
+  assert.deepEqual([flags('Fason sipariş'),flags('Frezeleme'),flags('Tesviye'),flags('Son kontrol'),flags('Sevkiyat')],[[false,true],[true,true],[true,true],[true,false],[true,false]]);
   assert.equal((await get('/users/job-titles')).data.items.length,11);
  });
 
@@ -92,9 +95,10 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const types=(await get('/settings/operation-types')).data.items;
   milling=types.find(x=>x.name==='Frezeleme');faProduction=types.find(x=>x.code==='first_article_production');
   const final=types.find(x=>x.code==='final_inspection');
-  assert.equal((await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol',category:'manual',requires_machine_group:false,active:true})).data.error,'READ_ONLY_FIELD');
-  ok(await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol (CMM)',category:'inspection',requires_machine_group:false,active:true}));
-  assert.equal((await command('/settings/operation-types',{name:'frezeleme',category:'machining',requires_machine_group:true})).data.error,'DUPLICATE_NAME');
+  assert.equal((await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false,active:true})).data.error,'READ_ONLY_FIELD');
+  assert.equal((await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol',category:'inspection',requires_machine_group:false,in_house_allowed:false,subcontract_allowed:false,active:true})).data.error,'EXECUTION_REQUIRED');
+  ok(await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol (CMM)',category:'inspection',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false,active:true}));
+  assert.equal((await command('/settings/operation-types',{name:'frezeleme',category:'machining',requires_machine_group:true,in_house_allowed:true,subcontract_allowed:true})).data.error,'DUPLICATE_NAME');
   const titles=(await get('/users/job-titles')).data.items;
   const productionManager=titles.find(x=>x.name==='Üretim müdürü'), qualityManager=titles.find(x=>x.name==='Kalite müdürü');
   staffA=ok(await command('/users/staff',{full_name:'Ali Örnek',employee_no:'S-001',job_title_id:productionManager.id,user_id:null}),201).item;
@@ -151,6 +155,12 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const torna=(await get('/settings/machine-groups')).data.items.find(x=>x.code==='TORNA');
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===5?{...op,machine_group_id:torna.id}:op)})).data.error,'MACHINE_GROUP_MISMATCH');
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,measurement_ratio:100})).data.error,'INVALID_MEASUREMENT_RATIO');
+  // K-058: yalnız içeride işaretli tür (girdi kontrol) fason yapılışla, yalnız fason işaretli tür (fason sipariş) içeride yapılışla kaydedilemez; frezeleme fason olabilir.
+  const subOrder=(await get('/settings/operation-types')).data.items.find(x=>x.code==='subcontract_order');
+  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===1?{...op,execution:'subcontract'}:op)})).data.error,'OPERATION_EXECUTION_NOT_ALLOWED');
+  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===1?{...op,operation_type_id:subOrder.id}:op)})).data.error,'OPERATION_EXECUTION_NOT_ALLOWED');
+  const fasonTemplate=(await get(`/production/work-orders/${wo1.id}/plan-template?source=method&method=subcontract`)).data.item;
+  assert.deepEqual(fasonTemplate.operations.slice(0,2).map(op=>op.execution),['subcontract','in_house']);
   const key=randomUUID(), saved=ok(await command(`/production/work-orders/${wo1.id}/actions/update-plan`,body,{key}));
   const replay=await command(`/production/work-orders/${wo1.id}/actions/update-plan`,body,{key});
   assert.equal(replay.res.headers.get('idempotency-replayed'),'true');assert.deepEqual(replay.data,saved);
@@ -231,6 +241,45 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const order=(await get('/sales/orders/'+plan1.order.id)).data.item;
   ok(await command(`/sales/orders/${order.id}/lines/${order.lines[0].id}/actions/cancel`,{version:order.version,reason:'Müşteri iptali'}));
   assert.equal((await planOf(wo1.id)).status,'cancelled');
+ });
+
+ await t.test('Definitions: an unused record is deleted with audit; used and system records are refused',async()=>{
+  // Kullanılmamış makine silinir; değerleri audit'te kalır.
+  const spare=ok(await command('/settings/machines',{code:'TMP-01',name:'Geçici',kind:'other',machine_group_id:null}),201).item;
+  assert.equal((await command(`/settings/machines/${spare.id}/actions/delete`,{version:spare.version+1})).data.error,'VERSION_CONFLICT');
+  const key=randomUUID(), removed=await command(`/settings/machines/${spare.id}/actions/delete`,{version:spare.version},{key});
+  assert.deepEqual([removed.res.status,removed.data.deleted,removed.data.id],[200,true,spare.id]);
+  // Aynı anahtarla tekrar: ikinci kez silmez, aynı yanıt.
+  const replay=await command(`/settings/machines/${spare.id}/actions/delete`,{version:spare.version},{key});
+  assert.equal(replay.res.headers.get('idempotency-replayed'),'true');
+  assert.ok(!(await get('/settings/machines')).data.items.some(x=>x.id===spare.id));
+  assert.equal((await command(`/settings/machines/${spare.id}/actions/delete`,{version:spare.version})).res.status,404);
+  const [log]=await rows(`SELECT before FROM core.audit_logs WHERE action='settings.machine.deleted' AND entity_id=:id`,{id:spare.id});
+  assert.deepEqual([log.before.code,log.before.name,log.before.active],['TMP-01','Geçici',true]);
+  // Kullanılmış kayıtlar: makinesi olan tezgâh grubu, personeli olan görev, iş emrinde geçen personel ve makine.
+  assert.equal((await command(`/settings/machine-groups/${fiveAxis.id}/actions/delete`,{version:fiveAxis.version})).data.error,'DEFINITION_IN_USE');
+  const title=(await get('/users/job-titles')).data.items.find(x=>x.name==='Üretim müdürü');
+  const used=await command(`/users/job-titles/${title.id}/actions/delete`,{version:title.version});
+  assert.deepEqual([used.res.status,used.data.error],[409,'DEFINITION_IN_USE']);
+  const person=(await get('/users/staff')).data.items.find(x=>x.id===staffA.id);
+  assert.equal((await command(`/users/staff/${person.id}/actions/delete`,{version:person.version})).data.error,'DEFINITION_IN_USE');
+  assert.ok((await get('/users/staff')).data.items.some(x=>x.id===staffA.id));
+  // Sistem işlem türü silinmez; kullanılmamış özel tür silinir.
+  const types=(await get('/settings/operation-types')).data.items, system=types.find(x=>x.code==='final_inspection');
+  const refused=await command(`/settings/operation-types/${system.id}/actions/delete`,{version:system.version});
+  assert.deepEqual([refused.res.status,refused.data.error],[422,'SYSTEM_DEFINITION']);
+  const custom=ok(await command('/settings/operation-types',{name:'Geçici işlem',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false}),201).item;
+  ok(await command(`/settings/operation-types/${custom.id}/actions/delete`,{version:custom.version}));
+  // Dış proses türü: kullanılmamış silinir, sipariş kaleminde geçen silinmez.
+  const processes=(await get('/settings/process-types')).data.items;
+  const fresh=ok(await command('/settings/process-types',{name:'Geçici proses',default_stage:'post'}),201).item;
+  ok(await command(`/settings/process-types/${fresh.id}/actions/delete`,{version:fresh.version}));
+  const [usedProcess]=await rows('SELECT process_type_id::text AS id FROM sales.order_line_processes LIMIT 1');
+  const inUse=processes.find(x=>x.id===usedProcess.id);
+  assert.equal((await command(`/settings/process-types/${inUse.id}/actions/delete`,{version:inUse.version})).data.error,'DEFINITION_IN_USE');
+  // Yalnız okuma izni olan hesap silemez.
+  const viewer=await login('viewer@example.test','Kisisel-parola-2026!');
+  assert.equal((await command(`/settings/machines/${cnc.id}/actions/delete`,{version:0},{as:viewer})).res.status,403);
  });
 });
 

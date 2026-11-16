@@ -108,6 +108,8 @@ export function activeFilter(value) {
 // LIKE özel karakterleri kaçışlanır; arama metni desen olarak yorumlanmaz.
 export const likePattern=text=>'%'+text.replace(/[\\%_]/g,match=>'\\'+match)+'%';
 // PostgreSQL tekillik ihlalinin kısıt adı (yoksa null).
+// Kayıt başka bir tablodan kullanılıyor: PostgreSQL 23503 (foreign_key_violation) veya 23001 (restrict_violation; ON DELETE RESTRICT, yeni sürümler).
+export const foreignKeyViolation=error=>['23503','23001'].includes(error?.original?.code??error?.parent?.code);
 export const uniqueViolation=error=>(error?.original?.code==='23505'||error?.parent?.code==='23505')?(error.original?.constraint??error.parent?.constraint??''):null;
 
 /*
