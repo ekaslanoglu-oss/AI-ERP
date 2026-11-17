@@ -155,8 +155,9 @@ function Decision({action,busy,onSubmit,onCancel}) {
  return <form onSubmit={e=>{e.preventDefault();onSubmit(accept?{reference:reference.trim()||null,note:note.trim()||null}:{reason});}} className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
   <h4 className="text-sm font-semibold">{title}</h4>
   {accept?<div className="grid gap-3 sm:grid-cols-2">
-   <Field label="Müşteri onay/sipariş referansı"><input className="field" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></Field>
-   <Field label="Not"><input className="field" value={note} maxLength={1000} disabled={busy} onChange={e=>setNote(e.target.value)}/></Field>
+   <Field label="Kabul dayanağı (isteğe bağlı)"><input className="field" value={reference} maxLength={100} disabled={busy} placeholder="ör. 12.11 tarihli e-posta, RFQ no" onChange={e=>setReference(e.target.value)}/>
+    <span className="mt-1 block text-xs text-slate-500">Müşterinin kabulünü neye dayanarak kaydettiğiniz. Müşteri PO numarası siparişe dönüştürürken ayrıca istenir.</span></Field>
+   <Field label="Not (isteğe bağlı)"><input className="field" value={note} maxLength={1000} disabled={busy} onChange={e=>setNote(e.target.value)}/></Field>
   </div>:<Field label="Gerekçe (zorunlu)" className="block"><textarea className="field" rows={2} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>}
   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
  </form>;
@@ -226,7 +227,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
    <button type="button" className={ghost} disabled={busy} onClick={()=>onPrint(()=>getQuoteDocument(id))}>{item.status==='draft'?'Ön izleme / yazdır':'Yazdır'}</button>
   </div>
   {item.decision&&<p className="rounded-lg bg-stone-50 p-3 text-sm">{STATUS[item.status]}: {new Date(item.decision.at).toLocaleString('tr-TR')} · {item.decision.by.name}
-   {item.decision.reference&&<> · Referans: {item.decision.reference}</>}{item.decision.reason&&<> · {item.decision.reason}</>}</p>}
+   {item.decision.reference&&<> · Kabul dayanağı: {item.decision.reference}</>}{item.decision.reason&&<> · {item.decision.reason}</>}</p>}
   <form onSubmit={save} className="space-y-6">
    {/* Başlık alanları. */}
    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

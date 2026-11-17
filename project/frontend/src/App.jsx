@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { api } from './lib/api.js';
 // Firma logosu (çalışma alanı üst çubuğu; şeffaf zemin, açık renk arka plan için).
 import logo from './assets/admasol-logo.png';
+// Giriş ekranı arka planı (uzay–havacılık–talaşlı imalat görseli; logo görselin içinde).
+import loginBackground from './assets/login-background.jpg';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
@@ -57,36 +59,19 @@ function Login({onLogin,initialError}) {
   finally {setBusy(false);}
  // submit sonu.
  }
- // Sayfa: geniş ekranda iki sütun (solda tanıtım, sağda form).
- return <main className="min-h-screen bg-stone-50 text-slate-950 lg:grid lg:grid-cols-2">
-  {/* Sol koyu tanıtım paneli. */}
-  <aside className="relative flex flex-col justify-between overflow-hidden bg-slate-950 p-8 text-white sm:p-12 lg:min-h-screen lg:p-16">
-   {/* Logo ve ürün adı. */}
-   <div className="flex items-center gap-3"><Mark/><div className="font-semibold tracking-wider">ADMASOL <span className="block text-xs font-normal tracking-[.2em] text-slate-400">ERP + MES</span></div></div>
-   {/* Tanıtım metinleri bloğu. */}
-   <div className="py-12 lg:py-20">
-    {/* Üst başlık etiketi. */}
-    <p className="mb-6 text-xs font-semibold uppercase tracking-[.22em] text-teal-300">Talaşlı imalat yönetimi</p>
-    {/* Ana slogan. */}
-    <h1 className="max-w-lg text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">İşin başından<br/>son parçasına.</h1>
-    {/* Açıklama cümlesi. */}
-    <p className="mt-6 max-w-md leading-7 text-slate-400">Ekibinizin ortak çalışma alanına güvenli giriş yapın.</p>
-    {/* Özellik rozetleri kapsayıcısı. */}
-    <div className="mt-10 flex flex-wrap gap-3 text-xs text-slate-300">
-     {/* Her özellik için bir yuvarlak rozet. */}
-     {['Kimlik doğrulama','Rol tabanlı erişim','Oturum kontrolü'].map(x=><span key={x} className="rounded-full border border-slate-700 px-4 py-2">{x}</span>)}
-    {/* Rozetler sonu. */}
-    </div>
-   {/* Tanıtım metinleri sonu. */}
-   </div>
-   {/* Alt bilgi satırı. */}
-   <p className="text-xs text-slate-500">Yetkili personel erişimi • Ofis çalışma alanı</p>
-  {/* Sol panel sonu. */}
-  </aside>
-  {/* Sağ form bölümü. */}
-  <section className="flex items-center justify-center px-6 py-12 sm:px-12">
-   {/* Form genişliğini sınırlayan kapsayıcı. */}
-   <div className="w-full max-w-md">
+ // Sayfa: tam ekran arka plan görseli; geniş ekranda form sağda yarı saydam kartta, dar ekranda ortada.
+ return <main className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-950">
+  {/* Arka plan görseli (süs; logo görselin içinde) ve okunurluk için koyu geçiş. */}
+  <img src={loginBackground} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[28%_center]"/>
+  <div aria-hidden="true" className="absolute inset-0 bg-slate-950/55 lg:bg-gradient-to-r lg:from-slate-950/10 lg:via-slate-950/25 lg:to-slate-950/75"/>
+  {/* Ekran okuyucu için sayfa başlığı. */}
+  <h1 className="sr-only">ADMASOL ERP + MES</h1>
+  <div className="relative flex min-h-screen flex-col">
+   {/* Üst satır: ürün adı. */}
+   <p className="px-6 pt-6 text-xs font-semibold uppercase tracking-[.22em] text-teal-200 sm:px-10">ERP + MES · Talaşlı imalat yönetimi</p>
+   {/* Form kartı. */}
+   <section className="flex flex-1 items-center justify-center px-6 py-10 sm:px-10 lg:justify-end lg:pr-16">
+    <div className="w-full max-w-md rounded-2xl bg-white/95 p-8 shadow-2xl ring-1 ring-white/20 backdrop-blur sm:p-10">
     {/* Küçük üst başlık. */}
     <p className="text-sm font-medium text-teal-700">Hesabınıza erişin</p>
     {/* Form başlığı. */}
@@ -121,11 +106,12 @@ function Login({onLogin,initialError}) {
     {/* Hesap/parola yardım notu. */}
     <p className="mt-6 text-xs leading-6 text-slate-500">Hesabınız yoksa veya parolanızı unuttuysanız sistem yöneticinize başvurun.</p>
     {/* Güvenlik hatırlatması (30 dk boşta kalma süresi backend ile aynı). */}
-    <div className="mt-10 border-t border-stone-200 pt-5 text-xs leading-5 text-slate-400">Ortak bilgisayarda işiniz bittiğinde çıkış yapın. Oturum, 30 dakika işlem yapılmadığında sona erer.</div>
-   {/* Form kapsayıcısı sonu. */}
-   </div>
-  {/* Sağ bölüm sonu. */}
-  </section>
+    <div className="mt-8 border-t border-stone-200 pt-5 text-xs leading-5 text-slate-500">Ortak bilgisayarda işiniz bittiğinde çıkış yapın. Oturum, 30 dakika işlem yapılmadığında sona erer.</div>
+    </div>
+   </section>
+   {/* Alt bilgi satırı. */}
+   <p className="px-6 pb-6 text-xs text-slate-300 sm:px-10">Yetkili personel erişimi • Ofis çalışma alanı</p>
+  </div>
  {/* Sayfa sonu. */}
  </main>;
 // Login sonu.
