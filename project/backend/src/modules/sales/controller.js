@@ -13,7 +13,7 @@ function send(res,result) {
 // send sonu.
 }
 // Müşteri ve şart uçlarının controller fonksiyonları.
-export function createSalesController(service,quotes,orders) {
+export function createSalesController(service,quotes,orders,shipments=null) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
   // Müşteriler.
@@ -53,6 +53,15 @@ export function createSalesController(service,quotes,orders) {
   updateOrderLine:asyncHandler(async(req,res)=>send(res,await orders.updateLineInfo(context(req),req.params.id,req.params.lineId,req.body))),
   changeOrderLineDue:asyncHandler(async(req,res)=>send(res,await orders.changeDue(context(req),req.params.id,req.params.lineId,req.body))),
   cancelOrderLine:asyncHandler(async(req,res)=>send(res,await orders.cancelLine(context(req),req.params.id,req.params.lineId,req.body))),
+  // Sevkiyat (Adım 12).
+  listShipments:asyncHandler(async(req,res)=>res.json(await shipments.list(req.query))),
+  readyShipments:asyncHandler(async(_req,res)=>res.json(await shipments.ready())),
+  getShipment:asyncHandler(async(req,res)=>res.json(await shipments.detail(req.params.id))),
+  createShipment:asyncHandler(async(req,res)=>send(res,await shipments.create(context(req),req.body))),
+  approveShipment:asyncHandler(async(req,res)=>send(res,await shipments.approve(context(req),req.params.id,req.body))),
+  inspectShipment:asyncHandler(async(req,res)=>send(res,await shipments.inspect(context(req),req.params.id,req.body))),
+  shipShipment:asyncHandler(async(req,res)=>send(res,await shipments.ship(context(req),req.params.id,req.body))),
+  cancelShipment:asyncHandler(async(req,res)=>send(res,await shipments.cancel(context(req),req.params.id,req.body))),
  // Controller sonu.
  };
 // createSalesController sonu.

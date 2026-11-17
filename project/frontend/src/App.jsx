@@ -12,7 +12,7 @@ import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/
 import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
  canReadDefinitions } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
-import { CustomersPage,QuotesPage,OrdersPage,canReadCustomers,canReadQuotes,canReadOrders } from './features/sales/index.js';
+import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments } from './features/sales/index.js';
 // İş emirleri ve parça kartı ekranları (Adım 09).
 import { WorkOrdersPage,PartsPage,ShopFloorPage,canReadWorkOrders,canReadParts,canUseShopFloor } from './features/production/index.js';
 // Uygunsuzluk raporları (Adım 11).
@@ -144,7 +144,7 @@ function Workspace({user,onLogout,onRefresh}) {
  const [orderFocus,setOrderFocus]=useState(null);
  // Ana başlıklar ve altlarındaki ekranlar; yalnız kullanıcının görebildikleri kalır (yalnız arayüz; asıl denetim sunucuda).
  const groups=[
-  ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['customers','Müşteriler',canReadCustomers(user)]]],
+  ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
   ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
   ['definitions','Tanımlar',[['definitions','Tanımlar',canReadDefinitions(user)],['company','Firma bilgileri',canReadCompanyProfile(user)]]],
@@ -202,8 +202,15 @@ function Workspace({user,onLogout,onRefresh}) {
   <main className="mx-auto max-w-6xl px-6 py-8 sm:px-10">
    {/* Ana başlıklar (birden çok varsa). */}
    {groups.length>1&&<nav aria-label="Ana başlıklar" className="flex flex-wrap gap-2">{groups.map(item=>
-    <button key={item[0]} type="button" aria-current={group?.[0]===item[0]?'true':undefined} onClick={()=>openGroup(item)}
-     className={'rounded-full px-4 py-2 text-sm font-medium '+(group?.[0]===item[0]?'bg-slate-950 text-white':'border border-stone-300 text-slate-700 hover:bg-white')}>{item[1]}</button>)}</nav>}
+    // Fareyle üstüne gelince (veya klavyeyle odaklanınca) alt ekranlar açılır; dokunmatik ekranda başlığa dokunmak yeterlidir.
+    <div key={item[0]} className="group relative">
+     <button type="button" aria-current={group?.[0]===item[0]?'true':undefined} aria-haspopup={item[2].length>1?'menu':undefined} onClick={()=>openGroup(item)}
+      className={'rounded-full px-4 py-2 text-sm font-medium '+(group?.[0]===item[0]?'bg-slate-950 text-white':'border border-stone-300 text-slate-700 hover:bg-white')}>{item[1]}</button>
+     {item[2].length>1&&<div role="menu" aria-label={item[1]} className="absolute left-0 top-full z-20 hidden min-w-48 pt-1 group-hover:block group-focus-within:block">
+      <div className="rounded-xl border border-stone-200 bg-white py-1 shadow-lg">{item[2].map(([key,label])=>
+       <button key={key} type="button" role="menuitem" onClick={event=>{open(key);event.currentTarget.blur();}}
+        className={'block w-full px-4 py-2 text-left text-sm '+(view===key?'font-semibold text-teal-800':'text-slate-700 hover:bg-stone-50')}>{label}</button>)}</div></div>}
+    </div>)}</nav>}
    {/* Seçili başlığın ekranları (birden çok varsa). */}
    {group&&group[2].length>1&&<nav aria-label={group[1]+' ekranları'} className="mt-4 flex flex-wrap gap-6 border-b border-stone-200">{group[2].map(([key,label])=>
     <button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>open(key)}
@@ -221,6 +228,8 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Sipariş, iş emri, parça ve dış proses türü sekmeleri (Adım 09). */}
    {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
    {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
+   {/* Sevkiyat, COC ve denetim (Adım 12). */}
+   {view==='shipments'&&<ShipmentsPage user={user} onSessionExpired={expired}/>}
    {/* Atölye ve uygunsuzluklar (Adım 11). */}
    {view==='shop-floor'&&<ShopFloorPage user={user} onSessionExpired={expired}/>}
    {view==='nonconformances'&&<NonconformancesPage onSessionExpired={expired}/>}

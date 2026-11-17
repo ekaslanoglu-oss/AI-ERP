@@ -1,5 +1,5 @@
 {
-  "migration": "20261116000300-job-title-step-roles.js",
+  "migration": "20261116000400-shipments.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -44,6 +44,7 @@
     "production.operation_setups",
     "production.operation_entries",
     "quality.measurements",
-    "quality.nonconformances"
+    "quality.nonconformances",
+    "sales.shipments"
   ]
 }

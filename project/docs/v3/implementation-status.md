@@ -1,3 +1,9 @@
+# 17 Kasım 2026 — Adım 12
+Sevkiyat, COC ve ana yüklenici denetimi uygulandı: `sales/shipments.js` (hazırla → kalite onayı + COC no → denetim → sevk et; kısmi sevk), `sales.shipments` tablosu
+(migration `20261116000400-shipments`), Satış → Sevkiyat ekranı ve sade COC çıktısı. Sevk kaydı plandaki sevkiyat adımını ilerletir; bütün adet sevk edilince iş emri,
+sipariş kalemi ve sipariş kapanır. Aynı günlerde: tanım/rol silme (K-056, K-057), işlem türü yapılışı (K-058), dış proses aşaması (K-059), atölye yetkileri (K-060…K-063),
+ana başlıklı menü. Kapsam ve sınırlar: [Adım 12](../implementation/012-sevkiyat-coc.md).
+
 # 13 Kasım 2026 — Adım 11
 
 Atölye takibi, ilk parça onayı, ölçüm ve uygunsuzluk uygulandı (K-044…K-050):

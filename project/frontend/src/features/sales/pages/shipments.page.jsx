@@ -1,5 +1,186 @@
-/** PLANLANDI: Müşteri teklif sipariş sevkiyat / shipments. Gerçek veri/işlem içermez; router'a otomatik bağlı değil. */
-export default function SalesShipmentsPage() {
-  return <section aria-label="Müşteri teklif sipariş sevkiyat"><h1>Müşteri teklif sipariş sevkiyat — shipments</h1>
-    <p role="status">Bu ekran henüz uygulanmadı. Sahte veri veya başarı sonucu gösterilmez.</p></section>;
+// React kancaları.
+import { useEffect, useRef, useState } from 'react';
+// Komut anahtarı üretici.
+import { commandKeys } from '../../../lib/api.js';
+// Sevkiyat istekleri.
+import { listShipments,readyShipments,getShipment,createShipment,shipmentAction } from '../api.js';
+// Firma logosu (COC çıktısı).
+import logo from '../../../assets/admasol-logo.png';
+const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
+const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
+const STATUS={draft:'Kalite onayı bekliyor',approved:'Denetim bekliyor',accepted:'Sevke hazır',shipped:'Sevk edildi',rejected:'Denetimde reddedildi',cancelled:'İptal'};
+const FILTERS={open:'Açık',shipped:'Sevk edilen',closed:'Ret / iptal',all:'Tümü'};
+const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
+const day=value=>value?new Date(value+'T00:00:00').toLocaleDateString('tr-TR'):'—';
+const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'—';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const decimal=value=>String(value??'').trim().replace(',','.');
+function Field({label,children,className=''}) {
+ return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
+// Sevkiyat sekmesi (Adım 12): sevke hazır iş emirlerinden sevkiyat hazırlama, kalite onayı (COC), ana yüklenici denetimi, sevk ve COC çıktısı.
+export default function ShipmentsPage({user,onSessionExpired}) {
+ const can=code=>user.permissions.includes(code), manage=can('sales.shipments.manage'), quality=can('quality.inspections.decide');
+ const [filters,setFilters]=useState({q:'',status:'open'}),[page,setPage]=useState(null),[ready,setReady]=useState(null),[item,setItem]=useState(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(null),[printing,setPrinting]=useState(false);
+ const keys=useRef(commandKeys());
+ const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
+ async function load(current=filters,offset=0) {
+  setBusy(true);setError('');
+  try {setPage(await listShipments({...current,offset}));if(manage)setReady((await readyShipments()).items);}
+  catch(e){fail(e);}
+  finally{setBusy(false);}
+ }
+ useEffect(()=>{load();},[]);// ilk yükleme
+ const open=id=>getShipment(id).then(d=>{setItem(d.item);setError('');setNotice('');}).catch(fail);
+ // Komut: başarıda ayrıntı ve liste tazelenir.
+ async function run(work,message) {
+  setBusy(true);setError('');setNotice('');
+  try {const data=await work();keys.current.reset();setNotice(message);if(data?.item)setItem((await getShipment(data.item.id)).item);await load();return true;}
+  catch(e){fail(e);if(e.code==='VERSION_CONFLICT'&&item)open(item.id);return false;}
+  finally{setBusy(false);}
+ }
+ if(printing&&item?.certificate) return <Certificate item={item} onClose={()=>setPrinting(false)}/>;
+ return <section aria-labelledby="shipments-title" className="rounded-2xl border border-stone-200 bg-white p-6">
+  <h2 id="shipments-title" className="font-semibold">Sevkiyat</h2>
+  <p className="mt-2 text-sm text-slate-500">Son adımlardan geçen parçalar kısmi olarak sevk edilebilir. Sıra: sevkiyatı hazırla → kalite onayı (COC numarası verilir) → ana yüklenici denetimi → sevk et.
+   Bütün adet sevk edilince iş emri tamamlanır, sipariş kalemi kapanır.</p>
+  {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+  {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
+  {item?<Detail item={item} busy={busy} manage={manage} quality={quality} keys={keys} run={run} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
+   {/* Sevke hazır iş emirleri. */}
+   {manage&&<div className="mt-6"><h3 className="text-sm font-semibold">Sevke hazır iş emirleri</h3>
+    {ready&&!ready.length&&<p className="mt-2 text-sm text-slate-500">Sevk edilebilir adedi olan iş emri yok. Adet, sevkiyat adımından önceki adımda (ör. paketleme) sağlam kayıt girildikçe oluşur.</p>}
+    {ready&&ready.length>0&&<div className="mt-2 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
+     <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-3">İş emri</th><th className="py-2 pr-3">Parça</th><th className="py-2 pr-3">Müşteri / PO</th>
+      <th className="py-2 pr-3">Termin</th><th className="py-2 pr-3">Sevk edilebilir</th><th/></tr></thead>
+     <tbody>{ready.map(w=><tr key={w.id} className="border-b border-stone-100 align-top">
+      <td className="py-2 pr-3 font-mono">{w.number}</td>
+      <td className="py-2 pr-3"><span className="font-mono">{w.part_no}</span><span className="block text-xs text-slate-500">{w.part_name} · kafile {w.lot_no??'—'}</span></td>
+      <td className="py-2 pr-3">{w.customer_code}<span className="block text-xs text-slate-500">PO {w.customer_po}</span></td>
+      <td className="py-2 pr-3">{day(w.due_date)}</td>
+      <td className="py-2 pr-3">{qty(w.available_quantity)} / {qty(w.quantity)}</td>
+      <td className="py-2">{draft?.id===w.id?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();const body={work_order_id:w.id,quantity:decimal(draft.quantity),notes:draft.notes.trim()||null};
+        run(()=>createShipment(body,keys.current.keyFor({create:body})),'Sevkiyat hazırlandı; kalite onayı bekliyor.').then(done=>{if(done)setDraft(null);});}}>
+        <Field label="Adet"><input className="field !w-24 !py-2" inputMode="decimal" required value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></Field>
+        <Field label="Not"><input className="field !w-48 !py-2" maxLength={1000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></Field>
+        <button className={button} disabled={busy}>Hazırla</button><button type="button" className={ghost} onClick={()=>setDraft(null)}>Vazgeç</button></form>
+       :<button type="button" className={ghost} disabled={busy} onClick={()=>setDraft({id:w.id,quantity:String(Number(w.available_quantity)).replace('.',','),notes:''})}>Sevkiyat hazırla</button>}</td></tr>)}</tbody></table></div>}</div>}
+   {/* Sevkiyat listesi. */}
+   <form onSubmit={e=>{e.preventDefault();load(filters);}} className="mt-8 grid gap-4 sm:grid-cols-4">
+    <Field label="Ara (sevk no, COC no, iş emri, parça, PO, müşteri kodu)" className="sm:col-span-2"><input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></Field>
+    <Field label="Durum"><select className="field" value={filters.status} disabled={busy} onChange={e=>setFilters({...filters,status:e.target.value})}>
+     {Object.entries(FILTERS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>
+    <div className="flex items-end"><button className={button} disabled={busy}>Listele</button></div>
+   </form>
+   {page&&!page.items.length&&!busy&&<p role="status" className="mt-6 text-sm text-slate-500">Süzgeçlere uyan sevkiyat yok.</p>}
+   {page&&page.items.length>0&&<div className="mt-6 overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm">
+    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-3">Sevk no</th><th className="py-2 pr-3">İş emri / parça</th><th className="py-2 pr-3">Müşteri / PO</th>
+     <th className="py-2 pr-3">Adet</th><th className="py-2 pr-3">COC no</th><th className="py-2 pr-3">Durum</th><th className="py-2">Sevk tarihi</th></tr></thead>
+    <tbody>{page.items.map(s=><tr key={s.id} className="border-b border-stone-100 align-top">
+     <td className="py-2 pr-3"><button type="button" className="font-mono text-teal-800 underline underline-offset-4" onClick={()=>open(s.id)}>{s.number}</button></td>
+     <td className="py-2 pr-3"><span className="font-mono">{s.work_order.number}</span><span className="block text-xs text-slate-500"><span className="font-mono">{s.line.part_no}</span> · kafile {s.line.lot_no??'—'}</span></td>
+     <td className="py-2 pr-3">{s.customer.code}<span className="block text-xs text-slate-500">PO {s.order.customer_po}</span></td>
+     <td className="py-2 pr-3">{qty(s.quantity)}</td><td className="py-2 pr-3 font-mono">{s.coc_number??'—'}</td><td className="py-2 pr-3">{STATUS[s.status]}</td><td className="py-2">{day(s.shipped_on)}</td></tr>)}</tbody></table></div>}
+   {page&&(page.offset>0||page.has_more)&&<div className="mt-5 flex items-center gap-3 text-sm">
+    <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+    <button className={ghost} disabled={busy||!page.has_more} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+  </>}
+ </section>;
+}
+// Sevkiyat ayrıntısı ve duruma göre eylemler.
+function Detail({item,busy,manage,quality,keys,run,onBack,onPrint}) {
+ const s=item, [form,setForm]=useState(null);
+ const act=(action,body,message)=>run(()=>shipmentAction(s.id,action,body,keys.current.keyFor({id:s.id,action,body})),message).then(done=>{if(done)setForm(null);});
+ const set=(key,value)=>setForm({...form,[key]:value});
+ const row=(label,value)=><div><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-0.5">{value||'—'}</dd></div>;
+ const open=!['shipped','rejected','cancelled'].includes(s.status);
+ return <div className="mt-6 space-y-5">
+  <div className="flex flex-wrap items-start justify-between gap-3">
+   <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Sevkiyatlar</button>
+    <h3 className="mt-2 text-xl font-semibold"><span className="font-mono">{s.number}</span><span className="ml-3 rounded-full bg-stone-100 px-2.5 py-1 align-middle text-xs font-medium">{STATUS[s.status]}</span></h3></div>
+   {s.certificate&&<button type="button" className={ghost} onClick={onPrint}>COC yazdır</button>}
+  </div>
+  <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+   {row('İş emri',<span className="font-mono">{s.work_order.number}</span>)}{row('Parça',<><span className="font-mono">{s.line.part_no}</span>{s.line.drawing_revision?' rev. '+s.line.drawing_revision:''}</>)}
+   {row('Parça adı',s.line.part_name)}{row('Kafile no',s.line.lot_no)}{row('Müşteri',s.customer.code+' · '+s.customer.name)}{row('Müşteri PO',s.order.customer_po)}
+   {row('Sevk adedi',qty(s.quantity)+' / sipariş '+qty(s.line.quantity))}{row('Hazırlayan',[s.created_by,time(s.created_at)].filter(Boolean).join(' · '))}
+   {row('COC no',s.coc_number&&<span className="font-mono">{s.coc_number}</span>)}{row('Kalite onayı',s.quality_approved_by&&s.quality_approved_by+' · '+time(s.quality_approved_at))}
+   {row('Denetim',s.inspection&&(s.inspection.result==='accepted'?'Kabul':'Ret')+' · '+day(s.inspection.inspected_on)+(s.inspection.inspector_name?' · '+s.inspection.inspector_name:''))}
+   {row('Denetimi kaydeden',s.inspection&&s.inspection.recorded_by)}{row('Sevk tarihi',s.shipped_on&&day(s.shipped_on))}{row('İrsaliye no',s.waybill_no)}{row('Taşıyıcı / teslim alan',s.carrier)}
+   {row('Sevk eden',s.shipped_by)}
+  </dl>
+  {[['Not',s.notes],['Kalite notu',s.quality_note],['Denetim notu',s.inspection?.note],['İptal gerekçesi',s.cancel_reason]].filter(([,v])=>v).map(([l,v])=><p key={l} className="rounded-lg bg-stone-50 p-3 text-sm"><span className="font-medium">{l}:</span> {v}</p>)}
+  {/* Eylem düğmeleri. */}
+  {!form&&<div className="flex flex-wrap gap-3">
+   {s.status==='draft'&&(quality?<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'approve',note:''})}>Kalite onayı ver (COC)</button>
+    :<p className="text-sm text-slate-500">Kalite onayını kalite izni olan hesap verir.</p>)}
+   {s.status==='approved'&&(quality?<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'inspect',result:'accepted',inspected_on:today(),inspector_name:'',note:''})}>Denetim sonucunu gir</button>
+    :<p className="text-sm text-slate-500">Denetim sonucunu kalite izni olan hesap girer.</p>)}
+   {s.status==='accepted'&&manage&&<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'ship',shipped_on:today(),waybill_no:'',carrier:''})}>Sevk et</button>}
+   {open&&manage&&<button type="button" className={ghost+' !border-red-300 text-red-700'} disabled={busy} onClick={()=>setForm({name:'cancel',reason:''})}>Sevkiyatı iptal et</button>}
+  </div>}
+  {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();const v=s.version, text=value=>value.trim()||null;
+    if(form.name==='approve') act('approve',{version:v,note:text(form.note)},'Kalite onayı verildi; COC numarası atandı.');
+    if(form.name==='inspect') act('inspect',{version:v,result:form.result,inspected_on:form.inspected_on,inspector_name:text(form.inspector_name),note:text(form.note)},form.result==='accepted'?'Denetim kabulü kaydedildi; sevke hazır.':'Denetim reddi kaydedildi; adet yeniden sevk edilebilir.');
+    if(form.name==='ship') act('ship',{version:v,shipped_on:form.shipped_on,waybill_no:text(form.waybill_no),carrier:text(form.carrier)},'Sevk edildi.');
+    if(form.name==='cancel') act('cancel',{version:v,reason:form.reason.trim()},'Sevkiyat iptal edildi; adet yeniden sevk edilebilir.');}}>
+   {form.name==='approve'&&<><h4 className="font-semibold">Kalite onayı</h4>
+    <p className="text-sm text-slate-600">{qty(s.quantity)} adet için uygunluk onayı verilir ve sıradaki COC numarası atanır. Numara geri alınmaz.</p>
+    <Field label="Kalite notu (isteğe bağlı)"><input className="field" maxLength={1000} value={form.note} onChange={e=>set('note',e.target.value)}/></Field></>}
+   {form.name==='inspect'&&<><h4 className="font-semibold">Ana yüklenici denetimi</h4>
+    <div className="grid gap-4 sm:grid-cols-3">
+     <Field label="Sonuç"><select className="field" value={form.result} onChange={e=>set('result',e.target.value)}><option value="accepted">Kabul</option><option value="rejected">Ret</option></select></Field>
+     <Field label="Denetim tarihi"><input type="date" className="field" required value={form.inspected_on} onChange={e=>set('inspected_on',e.target.value)}/></Field>
+     <Field label="Denetçi (isteğe bağlı)"><input className="field" maxLength={120} value={form.inspector_name} onChange={e=>set('inspector_name',e.target.value)}/></Field></div>
+    <Field label={form.result==='rejected'?'Ret gerekçesi (zorunlu)':'Not (isteğe bağlı)'}><input className="field" maxLength={1000} required={form.result==='rejected'} value={form.note} onChange={e=>set('note',e.target.value)}/></Field>
+    {form.result==='rejected'&&<p className="text-sm text-amber-800">Ret kaydı sevkiyatı kapatır; adet yeniden sevk edilebilir olur. Parçalar için uygunsuzluk işlemi ayrıca yürütülür.</p>}</>}
+   {form.name==='ship'&&<><h4 className="font-semibold">Sevk et</h4>
+    <div className="grid gap-4 sm:grid-cols-3">
+     <Field label="Sevk tarihi"><input type="date" className="field" required value={form.shipped_on} onChange={e=>set('shipped_on',e.target.value)}/></Field>
+     <Field label="İrsaliye no (isteğe bağlı)"><input className="field" maxLength={50} value={form.waybill_no} onChange={e=>set('waybill_no',e.target.value)}/></Field>
+     <Field label="Taşıyıcı / teslim alan (isteğe bağlı)"><input className="field" maxLength={200} value={form.carrier} onChange={e=>set('carrier',e.target.value)}/></Field></div>
+    <p className="text-sm text-slate-600">Sevk kaydı geri alınamaz. İrsaliye muhasebe programında kesilir; burada yalnız numarası yazılır.</p></>}
+   {form.name==='cancel'&&<><h4 className="font-semibold">Sevkiyatı iptal et</h4>
+    <Field label="Gerekçe"><input className="field" required maxLength={1000} value={form.reason} onChange={e=>set('reason',e.target.value)}/></Field>
+    {s.coc_number&&<p className="text-sm text-amber-800">{s.coc_number} numarası bu kayıtta kalır ve yeniden kullanılmaz.</p>}</>}
+   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
+  </form>}
+ </div>;
+}
+const cell='border border-stone-500 px-2 py-1.5 align-top';
+const head='border border-stone-500 bg-sky-50 px-2 py-1.5 text-left text-[9px] font-bold uppercase';
+// COC (uygunluk sertifikası) çıktısı: sade form; firmanın şablonu geldiğinde ona göre düzenlenecek.
+function Certificate({item,onClose}) {
+ const s=item, c=s.certificate, row=(label,value)=><tr><th className={head+' w-1/3'}>{label}</th><td className={cell}>{value||'—'}</td></tr>;
+ return <div className="print-area fixed inset-0 z-50 overflow-auto bg-stone-200 p-6">
+  <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2"><button type="button" className={button} onClick={()=>window.print()}>Yazdır / PDF</button>
+   <button type="button" className={ghost+' bg-white'} onClick={onClose}>Kapat</button></div>
+  <article className="mx-auto max-w-[210mm] bg-white p-[10mm] text-[11px] text-black shadow print:shadow-none">
+   <table className="w-full border-collapse"><tbody><tr>
+    <td className="w-1/4 border border-stone-600 p-2 text-center"><img src={logo} alt="Firma logosu" className="mx-auto h-[12mm] w-auto object-contain"/></td>
+    <td className="border border-stone-600 p-2 text-center text-base font-bold">UYGUNLUK SERTİFİKASI<span className="block text-[10px] font-normal">CERTIFICATE OF CONFORMANCE</span></td>
+    <td className="w-1/4 border border-stone-600 p-2 text-center font-mono text-sm font-bold">{c.coc_number}</td></tr></tbody></table>
+   <table className="mt-4 w-full border-collapse"><tbody>
+    {row('Üretici',[c.company.legal_name??c.company.short_name,c.company.address].filter(Boolean).join(' — '))}
+    {row('Müşteri',s.customer.name)}{row('Müşteri sipariş no (PO)',s.order.customer_po)}{row('Parça no',s.line.part_no)}{row('Parça adı',s.line.part_name)}
+    {row('Resim revizyonu',s.line.drawing_revision)}{row('Malzeme',s.line.material_grade)}{row('Kafile no',s.line.lot_no)}{row('İş emri no',s.work_order.number)}
+    {row('Sevk no',s.number)}{row('Sevk adedi',qty(s.quantity))}{row('Belge tarihi',time(c.issued_at))}
+   </tbody></table>
+   <p className="mt-5 leading-5">Bu belgede tanımlanan ürünlerin, sipariş şartlarına, ilgili teknik resim ve şartnamelere uygun olarak üretildiğini, gerekli kontrol ve muayenelerden
+    geçirildiğini ve kayıtlarının firmamızda saklandığını beyan ederiz.</p>
+   {s.quality_note&&<p className="mt-3"><span className="font-bold">Not:</span> {s.quality_note}</p>}
+   <table className="mt-8 w-full border-collapse"><tbody><tr>
+    <td className={cell+' h-[26mm] w-1/2'}><span className="block text-[9px] font-bold uppercase">Kalite onayı</span>{c.approved_by}<span className="block">{time(c.issued_at)}</span></td>
+    <td className={cell+' h-[26mm] w-1/2'}><span className="block text-[9px] font-bold uppercase">İmza / kaşe</span></td></tr></tbody></table>
+  </article>
+ </div>;
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / sales özelliği — "Sevkiyat" ekranı (Adım 12). Sevke hazır iş emirlerinden kısmi adetle sevkiyat hazırlanır; kalite onayı COC
+ * numarasını verir; ana yüklenici denetimi kabul/ret girilir; kabul edilen sevkiyat sevk edilir. COC çıktısı sade formdur (tarayıcının yazdır/PDF'i).
+ * Düğmeler izne göre görünür (sales.shipments.manage, quality.inspections.decide); asıl doğrulama ve yetki backend'dedir. Fiyat gösterilmez.
+ */

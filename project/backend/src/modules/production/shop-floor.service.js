@@ -178,7 +178,50 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   return machine;
  }
  const reply=async(t,operationId)=>({status:200,body:await operationDetail(t,operationId)});
+ // Sevkiyat adımı tabletten işlenmez; ofisteki sevk kaydıyla ilerler (Adım 12, K-066).
+ const forbidShipping=op=>{if(op.type_code==='shipping') throw new HttpError(409,'SHIPPING_FROM_OFFICE');};
+ // Sevk kaydı veya önceki adımın bitişi sonrası: sevkiyat adımını başlatır; önceki adımlar bitmiş ve bütün adet sevk edilmişse bitirir, son adımsa iş emrini tamamlar.
+ async function shipmentChanged(t,meta,workOrderId) {
+  const workOrder=await repository.workOrderHead(workOrderId,t);
+  const flow=(await state(t,workOrder)).operations, index=flow.findIndex(op=>op.type_code==='shipping');
+  if(index<0 || workOrder.status!=='released') return {completed:workOrder.status==='completed'};
+  const op=flow[index];
+  if(units(op.shipped_quantity)<=0n) return {completed:false};
+  const entry={actorId:meta.actorId,requestId:meta.requestId,entityType:'production.work_order_operations',entityId:op.id};
+  let status=op.status;
+  if(status==='planned') {
+   await repository.startOperation(op.id,{staffId:null,firstPiece:false,actorId:meta.actorId},t);
+   await repository.audit({...entry,action:'production.operation.started',before:{status:'planned'},after:{status:'started',work_order:workOrder.number,step_no:op.step_no,source:'shipment'}},t);
+   status='started';
+  }
+  if(status!=='started' || flow.slice(0,index).some(row=>row.status!=='completed') || op.consumed<op.available) return {completed:false};
+  await repository.completeOperation(op.id,{staffId:null,reason:null,actorId:meta.actorId},t);
+  await repository.audit({...entry,action:'production.operation.completed',before:{status:'started'},after:{status:'completed',work_order:workOrder.number,step_no:op.step_no,
+   good:unitsText(op.good),source:'shipment'}},t);
+  if(flow.some(row=>row.id!==op.id&&row.status!=='completed')) return {completed:false};
+  await repository.completeWorkOrder(workOrder.id,{quantity:unitsText(op.good),actorId:meta.actorId},t);
+  await repository.audit({actorId:meta.actorId,requestId:meta.requestId,action:'production.work-order.completed',entityType:'production.work_orders',entityId:workOrder.id,before:{status:'released'},
+   after:{status:'completed',number:workOrder.number,quantity:workOrder.quantity,completed_quantity:unitsText(op.good)}},t);
+  return {completed:true};
+ }
  return {
+  // --- Sevkiyat (Adım 12): sales modülü çağırır, çağıranın transaction'ında. ---
+  // İş emri satırını kilitler; başlığı döner (yoksa null).
+  lockForShipment:(t,workOrderId)=>repository.lockWorkOrder(workOrderId,t),
+  // Sevk edilebilir toplam adet (iş emri → BigInt 1/10000): sevkiyat adımı varsa ondan önceki miktarlı adımın sağlamı (tabletten eski usul girilmiş
+  // kayıtlar düşülür), yoksa son seri adımın sağlamı. Sevke ayrılan ve sevk edilen adedi çağıran düşer.
+  async shippableTotals(t,workOrders) {
+   const states=await repository.operationStates(workOrders.map(w=>w.id),t);
+   const reports=await nonconformances.forOperations(states.map(op=>op.id),t);
+   const result=new Map();
+   for(const workOrder of workOrders) {
+    const flow=computeFlow(workOrder.quantity,states.filter(op=>op.work_order_id===workOrder.id),reports);
+    const shipping=flow.find(op=>op.type_code==='shipping'), last=[...flow].reverse().find(op=>op.quantity_step&&!op.side_step);
+    result.set(workOrder.id,shipping?shipping.available-(shipping.consumed-units(shipping.shipped_quantity)):(last?last.good:0n));
+   }
+   return result;
+  },
+  shipmentChanged,
   // Personel seçim listesi (PIN durumu ile; özet yok).
   async staffList() {
    const rows=await repository.transaction(t=>staff.listActive(t));
@@ -236,6 +279,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    return act(context,{kind:'operation',id,name:'production.operations.start',input},async(t,{workOrder,flow,person,targetId})=>{
     if(workOrder.status!=='released') throw new HttpError(409,'WORK_ORDER_NOT_RELEASED');
     const {op,index}=operationIn(flow,targetId);
+    forbidShipping(op);
     if(op.status!=='planned') throw new HttpError(409,'OPERATION_ALREADY_STARTED');
     checkCanStart(flow.operations,index);
     requireTerminal(context,op);
@@ -325,6 +369,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    const input=recordInput(body);
    return act(context,{kind:'operation',id,name:'production.operations.record',input},async(t,{workOrder,flow,person,targetId})=>{
     const {op}=operationIn(flow,targetId);
+    forbidShipping(op);
     if(op.status!=='started') throw new HttpError(409,'OPERATION_NOT_STARTED');
     if(!op.quantity_step) throw new HttpError(409,'NOT_A_QUANTITY_STEP');
     if(op.first_piece_required && op.last_first_piece!=='approved') throw new HttpError(409,'FIRST_PIECE_NOT_APPROVED');
@@ -375,6 +420,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    const input=completeInput(body);
    return act(context,{kind:'operation',id,name:'production.operations.complete',input},async(t,{workOrder,flow,person,targetId})=>{
     const {op,index}=operationIn(flow,targetId);
+    forbidShipping(op);
     if(op.status!=='started') throw new HttpError(409,'OPERATION_NOT_STARTED');
     if(flow.operations.slice(0,index).some(row=>row.status!=='completed')) throw new HttpError(409,'PREVIOUS_STEP_NOT_COMPLETED');
     requireTerminal(context,op);
@@ -397,6 +443,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
      await audit(t,context,{action:'production.work-order.completed',entityType:'production.work_orders',entityId:workOrder.id,before:{status:'released'},
       after:{status:'completed',number:workOrder.number,quantity:workOrder.quantity,completed_quantity:completed}});
     }
+    // Sevkiyat adımı bu adımı bekliyorduysa (bütün adet sevk edilmiş) şimdi biter ve iş emri tamamlanır.
+    else await shipmentChanged(t,{actorId:context.actor.id,requestId:context.requestId},workOrder.id);
     return reply(t,targetId);
    });
   },

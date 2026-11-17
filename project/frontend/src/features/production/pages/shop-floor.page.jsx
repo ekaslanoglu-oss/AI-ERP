@@ -120,7 +120,8 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
  // Planlanan tezgâh (seçim listesindeyse) ve seçimin ondan farklı olup olmadığı (K-061).
  const plannedId=op.machines?.find(m=>m.code===op.planned_machine_code)?.id, deviates=machineId=>Boolean(op.requires_machine&&op.planned_machine_code&&machineId&&op.machines.find(m=>m.id===machineId)?.code!==op.planned_machine_code);
  // Bu hesap bu adımda başlat / ayar / kayıt / bitir yapabilir mi (K-063)? Kontrol adımı her iki hesaptan, diğerleri yalnız atölye terminalinden.
- const mayWork=terminal||(op.execution==='in_house'&&op.category==='inspection');
+ const shipping=op.type_code==='shipping';
+ const mayWork=!shipping&&(terminal||(op.execution==='in_house'&&op.category==='inspection'));
  const fp=op.last_setup?.first_piece_status, canRecord=mayWork&&op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved')&&(op.category!=='inspection'||quality);
  const open=name=>setForm({name,person:blankPerson,values:{}});
  const sheet=op.sheet;
@@ -145,7 +146,8 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
   {op.short_close_reason&&<p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Eksik kapatıldı: {op.short_close_reason}</p>}
   {op.first_articles_join&&<p className="text-sm text-slate-600">Kabul edilen ilk ürünler bu adımda kafileye katılır.</p>}
   {op.side_step&&<p className="text-sm text-slate-600">İlk ürün adımı: ilk ürünler kafileye dahildir; bu adımlar bitmeden seri adımlar başlamaz. Kabul edilen ilk ürünler planda seçilen adımda (seçilmediyse talaşlı adımlardan sonra) kafileye katılır.</p>}
-  {!mayWork&&op.status!=='completed'&&!form&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">Üretim adımı: başlatma, adet kaydı ve bitirme atölye tabletinden yapılır. Bu hesaptan yalnız kalite işlemleri yapılır.</p>}
+  {shipping&&op.status!=='completed'&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">Sevkiyat adımı ofisteki Sevkiyat ekranından yürür: sevk kaydı girildikçe ilerler, bütün adet sevk edilince kendiliğinden biter.</p>}
+  {!shipping&&!mayWork&&op.status!=='completed'&&!form&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">Üretim adımı: başlatma, adet kaydı ve bitirme atölye tabletinden yapılır. Bu hesaptan yalnız kalite işlemleri yapılır.</p>}
   {/* Eylem düğmeleri. */}
   {!form&&<div className="flex flex-wrap gap-3">
    {op.status==='planned'&&mayWork&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}

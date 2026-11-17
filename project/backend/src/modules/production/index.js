@@ -26,6 +26,8 @@ import { buildNonconformanceOperations,buildMeasurementOperations } from '../qua
 export const buildShopFloorService=db=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db),staff:buildStaffReader(db),
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db)});
 // Katmanları bağlayıp hazır Express router döndürür.
+// sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında).
+export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged});};
 export function buildProductionRouter({db,guard,authenticate,requirePermission}) {
  const shop=buildShopFloorService(db);
  const plan=createPlanService(createPlanRepository(db),{definitions:buildDefinitionReaders(db),processTypes:buildProcessTypeReader(db),staff:buildStaffReader(db),

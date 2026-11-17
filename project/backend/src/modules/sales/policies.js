@@ -11,6 +11,8 @@ export const SALES_PERMISSIONS=Object.freeze({
  // Sipariş (Adım 09; migration 20261109000100). Kalem iptali sales.orders.cancel, onaylı kalem bilgisi sales.orders.update ister.
  ordersRead:'sales.orders.read',ordersCreate:'sales.orders.create',ordersUpdate:'sales.orders.update',ordersConfirm:'sales.orders.confirm',
  ordersCancel:'sales.orders.cancel',ordersChangeDue:'sales.orders.change-due',
+ // Sevkiyat (Adım 12; migration 20261116000400). Kalite onayı ve denetim sonucu quality.inspections.decide ister.
+ shipmentsRead:'sales.shipments.read',shipmentsManage:'sales.shipments.manage',
 // İzin kodları sonu.
 });
 

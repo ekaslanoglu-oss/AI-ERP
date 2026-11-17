@@ -15,6 +15,8 @@ export const can=(user,code)=>user.permissions.includes(code);
 export const canReadCustomers=user=>can(user,SALES_PERMISSIONS.customersRead);
 export const canReadQuotes=user=>can(user,SALES_PERMISSIONS.quotesRead);
 export const canReadOrders=user=>can(user,SALES_PERMISSIONS.ordersRead);
+// Sevkiyat ekranı (Adım 12).
+export const canReadShipments=user=>can(user,'sales.shipments.read')||can(user,'quality.inspections.decide');
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

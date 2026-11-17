@@ -58,6 +58,7 @@ import { defineModel as defineOperationSetup } from './production-operation-setu
 import { defineModel as defineOperationEntry } from './production-operation-entries.model.js';
 import { defineModel as defineMeasurement } from './quality-measurements.model.js';
 import { defineModel as defineNonconformance } from './quality-nonconformances.model.js';
+import { defineModel as defineShipment } from './sales-shipments.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -126,6 +127,8 @@ export function initModels(sequelize) {
     OperationEntry: defineOperationEntry(sequelize),
     Measurement: defineMeasurement(sequelize),
     Nonconformance: defineNonconformance(sequelize),
+    // sales.shipments (migration 20261116000400).
+    Shipment: defineShipment(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

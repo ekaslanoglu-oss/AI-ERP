@@ -24,7 +24,10 @@ import { buildCompanyProfileReader,buildProcessTypeReader } from '../settings/in
 // Sipariş katmanları ve production işlemleri (parça kartı, iş emri).
 import { createOrdersRepository } from './orders.repository.js';
 import { createOrdersService } from './orders.service.js';
-import { buildProductionOperations } from '../production/index.js';
+import { buildProductionOperations,buildShippingOperations } from '../production/index.js';
+// Sevkiyat (Adım 12).
+import { createShipments } from './shipments.js';
+export { formatShipmentNumber,formatCocNumber,SHIPMENT_STATUSES } from './shipments.js';
 export { formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
 export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
  // Taraf işlemleri ve ön izleme aynı DB bağlantısıyla.
@@ -35,7 +38,8 @@ export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
   customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)}});
  // Ara katmanlar auth modülünden.
  const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db)});
- return createSalesRouter(createSalesController(service,quotes,orders),{guard,authenticate,requirePermission});
+ const shipments=createShipments(db,{production:buildShippingOperations(db),companyProfile:buildCompanyProfileReader(db)});
+ return createSalesRouter(createSalesController(service,quotes,orders,shipments),{guard,authenticate,requirePermission});
 // buildSalesRouter sonu.
 }
 

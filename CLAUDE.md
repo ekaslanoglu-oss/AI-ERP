@@ -5,7 +5,7 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (16 migration, sonuncusu `20261116000300-job-title-step-roles`; canlıya alındığında Neon'da da 16):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (17 migration, sonuncusu `20261116000400-shipments`; canlıya alındığında Neon'da da 17):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17).
@@ -16,10 +16,11 @@ Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerç
 - Sipariş (Adım 09): `sales/orders.*` (yalnız kabul edilmiş tekliften, müşteri PO ile; termin sipariş üst bilgisinde, kalemde isteğe bağlı; onaylıya kalem eklenmez; onayda iş emri numarası `IE-2026-0001`, kalem iş emri `-001`), teklif kopyalama; `production` modülünde `parts` (onayda otomatik açılır) ve `work-orders` (açılış, gruplu liste, acil); `settings/process-types.*`.
 - İş emri hazırlığı (Adım 10): `production/plan.*` (yöntem, FRM-10 kapak, işlem sırası, föy, şablon, üretime açma, FRM-10 verisi); tanım listeleri `core/definitions.js` ile (`settings/definitions.js`: tezgâh grupları, makineler, işlem türleri; `users/staff.js`: görevler, personel).
 - Atölye ve kalite (Adım 11): `production/shop-floor.*` (PIN'li atölye komutları: başlat, ayar, ilk parça ölçümü/kararı, adet kaydı, kontrol onayı, bitir; kısmi aktarım; iş emri tamamlanması), `users/pin.js` (personel PIN'i), `quality/nonconformances.js` (UYG raporu) ve `quality/measurements.js`; ölçüler plan adımında (`production.work_order_characteristics`). Kalite kararı uçları ayrıca `quality.inspections.decide` ister (K-055; atölye terminali rolünde yok).
+- Sevkiyat (Adım 12): `sales/shipments.js` (hazırla → kalite onayı + `COC-001` → ana yüklenici denetimi → sevk et; kısmi sevk; numara `SVK-2026-0001`). Sevk edilebilir adet ve sevkiyat adımının ilerlemesi `production` public index'inden (`buildShippingOperations`); sevkiyat adımı tabletten işlenmez. Atölye yetkileri: görev bazlı adım yetkisi (`system.job_titles` kutuları, K-062) ve hesap kuralı (K-063).
 - Testler `createApp`'e `proxySigning: {secret: null}` verir (yerel `.env`'de `PROXY_SIGNING_SECRET` olsa da).
-- Frontend: giriş, hesap, Teklifler, Siparişler, Atölye (tablet), İş emirleri (ayrıntı + üretim takibi + FRM-10), Uygunsuzluklar, Parçalar, Tanımlar, Firma bilgileri, Müşteriler, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar, Teslim hataları sekmeleri (router yok).
+- Frontend (ana başlıklar: Satış, Üretim, Kalite, Tanımlar, Yönetim, Hesabım): giriş, hesap, Teklifler, Siparişler, Sevkiyat (COC çıktısı), Atölye (tablet), İş emirleri (ayrıntı + üretim takibi + FRM-10), Uygunsuzluklar, Parçalar, Tanımlar, Firma bilgileri, Müşteriler, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar, Teslim hataları sekmeleri (router yok).
 
-Diğer modüller, modeller (`*.model.js`), workflow'lar, `worker.js`, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–011).
+Diğer modüller, modeller (`*.model.js`), workflow'lar, `worker.js`, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–012).
 
 Canlı ortam: frontend Netlify (`admasol-erp.netlify.app`), backend Render, DB Neon. Tarayıcı yalnız Netlify'a istek atar; `/api/*` imzalı proxy ile Render'a gider, doğrudan Render erişimi 403. Canlıya alma sırası: önce Neon migration, sonra push.
 

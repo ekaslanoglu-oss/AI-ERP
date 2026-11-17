@@ -740,7 +740,7 @@
   {
     "name": "sales.shipments",
     "file": "./sales-shipments.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "sales.shipment_lines",

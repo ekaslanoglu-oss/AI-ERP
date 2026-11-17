@@ -39,6 +39,13 @@ export const listOrderProcessTypes=()=>api('/sales/orders/process-types');
 export const orderAction=(id,action,body,key)=>api('/sales/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 // Onaylı sipariş kalemi eylemleri: update (kafile/malzeme/dış proses), change-due, cancel.
 export const orderLineAction=(id,lineId,action,body,key)=>api('/sales/orders/'+encodeURIComponent(id)+'/lines/'+encodeURIComponent(lineId)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Sevkiyat (Adım 12): liste {items,has_more}, sevke hazır iş emirleri {items}, ayrıntı {item} (kalite onayından sonra certificate ile).
+export const listShipments=filters=>api('/sales/shipments'+queryString(filters));
+export const readyShipments=()=>api('/sales/shipments/ready');
+export const getShipment=id=>api('/sales/shipments/'+encodeURIComponent(id));
+export const createShipment=(body,key)=>api('/sales/shipments',{method:'POST',body,idempotencyKey:key});
+// Sevkiyat eylemleri: approve (kalite onayı), inspect (denetim), ship, cancel.
+export const shipmentAction=(id,action,body,key)=>api('/sales/shipments/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 export const updateRequirement=(id,body,key)=>api('/sales/customer-requirements/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey:key});
 
 /*

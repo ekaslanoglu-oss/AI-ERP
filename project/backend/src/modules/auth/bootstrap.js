@@ -57,6 +57,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['sales.orders.confirm','Siparişi onaylama (parça kartı ve iş emirleri açılır)'],
  ['sales.orders.cancel','Siparişi veya sipariş kalemini iptal etme'],
  ['sales.orders.change-due','Sipariş kalemi terminini değiştirme'],
+ // Sevkiyat (Adım 12; migration 20261116000400). Kalite onayı (COC) ve denetim sonucu quality.inspections.decide ister.
+ ['sales.shipments.read','Sevkiyatları ve COC belgelerini görüntüleme'],
+ ['sales.shipments.manage','Sevkiyat hazırlama, sevk etme ve iptal'],
  ['production.parts.read','Parça kartlarını görüntüleme'],
  ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
  ['production.work-orders.read','İş emirlerini görüntüleme'],

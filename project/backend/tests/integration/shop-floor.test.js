@@ -74,6 +74,13 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   {as:QUALITY_PATH.test(path)||[inspector?.id,engineer?.id].includes(body?.staff_id)?desk:terminal,...options});
  const operation=async id=>(await get('/production/shop-floor/operations/'+id,terminal)).data.item;
  const step=index=>ops[index].id;
+ // Sevkiyat (Adım 12): hazırla → kalite onayı (COC) → denetim kabulü → sevk et.
+ const shipment=async(workOrderId,quantity)=>{
+  let s=ok(await command('/sales/shipments',{work_order_id:workOrderId,quantity,notes:null}),201).item;
+  s=ok(await command(`/sales/shipments/${s.id}/actions/approve`,{version:s.version,note:null})).item;
+  s=ok(await command(`/sales/shipments/${s.id}/actions/inspect`,{version:s.version,result:'accepted',inspected_on:'2026-11-20',inspector_name:null,note:null})).item;
+  return ok(await command(`/sales/shipments/${s.id}/actions/ship`,{version:s.version,shipped_on:'2026-11-21',waybill_no:'IRS-1',carrier:null})).item;
+ };
  const planOf=async id=>(await get(`/production/work-orders/${id}/plan`)).data.item;
  const planBody=(p,changes={})=>({version:p.version,method:p.method,first_article_required:p.first_article_required,measurement_ratio:p.measurement_ratio,
   cam_revision:p.cam_revision,cam_archive:p.cam_archive,design_archive:p.design_archive,planned_start_date:p.planned_start_date,target_date:p.target_date,
@@ -339,14 +346,56 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   const qcTitle=(await get('/users/job-titles')).data.items.find(x=>x.name==='Kalite kontrol teknisyeni');
   fails(await shop(`/operations/${step(5)}/actions/start`,as(inspector),{as:terminal}),'STAFF_NOT_AUTHORIZED_FOR_STEP',422);
   ok(await command(`/users/job-titles/${qcTitle.id}/actions/update`,{version:qcTitle.version,name:qcTitle.name,department:'quality',starts_machining:false,works_machining:false,works_manual:false,works_lifecycle:true,active:true}));
-  for(const index of [5,6]) {
-   const performer=index===5?inspector:operator;
+  for(const index of [5]) {
+   const performer=inspector;
    ok(await shop(`/operations/${step(index)}/actions/start`,as(performer),{as:terminal}));
    const recorded=ok(await shop(`/operations/${step(index)}/actions/record`,as(performer,{good_quantity:'10'}),{as:terminal})).item;
    if(index===5) fails(await shop(`/entries/${recorded.entries[0].id}/actions/check`,as(inspector)),'SELF_CHECK_NOT_ALLOWED',422);
    ok(await shop(`/entries/${recorded.entries[0].id}/actions/check`,as(engineer)));
    ok(await shop(`/operations/${step(index)}/actions/complete`,as(operator)));
   }
+  // Sevkiyat adımı tabletten işlenmez; ofisteki sevk kaydıyla ilerler (K-066).
+  fails(await shop(`/operations/${step(6)}/actions/start`,as(operator)),'SHIPPING_FROM_OFFICE',409);
+  assert.equal((await get('/sales/shipments/ready')).data.items.find(x=>x.id===wo.id).available_quantity,'10');
+  fails(await get('/sales/shipments',terminal),'FORBIDDEN',403);
+  fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'11',notes:null}),'SHIPMENT_QUANTITY_EXCEEDS',409);
+  let first=ok(await command('/sales/shipments',{work_order_id:wo.id,quantity:'4',notes:'İlk parti'}),201).item;
+  assert.match(first.number,/^SVK-\d{4}-0001$/);assert.deepEqual([first.status,first.coc_number],['draft',null]);
+  // Sevke ayrılan adet düşer; iptal edilen geri döner (kısmi sevk, K-064).
+  const spare=ok(await command('/sales/shipments',{work_order_id:wo.id,quantity:'6',notes:null}),201).item;
+  fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'1',notes:null}),'SHIPMENT_QUANTITY_EXCEEDS',409);
+  fails(await command(`/sales/shipments/${spare.id}/actions/cancel`,{version:spare.version}),'REASON_REQUIRED',400);
+  ok(await command(`/sales/shipments/${spare.id}/actions/cancel`,{version:spare.version,reason:'Yanlış adet'}));
+  // Kalite onayı izin ister ve COC numarası verir (K-034); denetim kabulü olmadan sevk yok (K-035).
+  fails(await command(`/sales/shipments/${first.id}/actions/approve`,{version:first.version,note:null},{as:terminal}),'FORBIDDEN',403);
+  fails(await command(`/sales/shipments/${first.id}/actions/ship`,{version:first.version,shipped_on:'2026-11-21',waybill_no:null,carrier:null}),'SHIPMENT_STATUS_INVALID',409);
+  // K-068: kalite hesabı (yalnız kalite izni) sevkiyatları görür ve onaylar; sevkiyat hazırlayamaz.
+  assert.equal((await get('/sales/shipments',desk)).res.status,200);
+  fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'1',notes:null},{as:desk}),'FORBIDDEN',403);
+  first=ok(await command(`/sales/shipments/${first.id}/actions/approve`,{version:first.version,note:null},{as:desk})).item;
+  assert.deepEqual([first.status,first.coc_number],['approved','COC-001']);
+  fails(await command(`/sales/shipments/${first.id}/actions/ship`,{version:first.version,shipped_on:'2026-11-21',waybill_no:null,carrier:null}),'SHIPMENT_STATUS_INVALID',409);
+  fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'rejected',inspected_on:'2026-11-20',inspector_name:null,note:null}),'REASON_REQUIRED',400);
+  fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version+1,result:'accepted',inspected_on:'2026-11-20',inspector_name:null,note:null}),'VERSION_CONFLICT',409);
+  first=ok(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'accepted',inspected_on:'2026-11-20',inspector_name:'Denetçi Örnek',note:null})).item;
+  const shipKey=randomUUID(), shipBody={version:first.version,shipped_on:'2026-11-21',waybill_no:'IRS-0001',carrier:'Örnek Kargo'};
+  first=ok(await command(`/sales/shipments/${first.id}/actions/ship`,shipBody,{key:shipKey})).item;
+  assert.equal((await command(`/sales/shipments/${first.id}/actions/ship`,shipBody,{key:shipKey})).res.headers.get('idempotency-replayed'),'true');
+  assert.deepEqual([first.status,first.shipped_on,first.waybill_no],['shipped','2026-11-21','IRS-0001']);
+  // Kısmi sevkten sonra iş emri üretimde kalır; sevkiyat adımı başlamıştır ve sevk edilen adedi gösterir.
+  const shippingStep=await operation(step(6));
+  assert.deepEqual([(await planOf(wo.id)).status,shippingStep.status,shippingStep.good],['released','started','4']);
+  // Kalan adet sevk edilince sevkiyat adımı biter, iş emri tamamlanır, kalem ve sipariş kapanır (K-066).
+  const second=await shipment(wo.id,'6');
+  assert.equal(second.coc_number,'COC-002');
+  const certificate=(await get('/sales/shipments/'+second.id)).data.item;
+  assert.deepEqual([certificate.certificate.coc_number,certificate.certificate.company.short_name!==undefined],['COC-002',true]);
+  assert.ok(!JSON.stringify(certificate).includes('unit_price'));
+  assert.equal((await get('/sales/shipments?status=shipped')).data.items.length,2);
+  const closedOrder=(await get('/sales/orders/'+plan.order.id)).data.item;
+  assert.deepEqual([closedOrder.status,closedOrder.lines[0].status],['completed','completed']);
+  const shipAudit=await rows(`SELECT after FROM core.audit_logs WHERE action='sales.shipment.shipped' ORDER BY id`);
+  assert.deepEqual(shipAudit.map(r=>[r.after.work_order_completed,r.after.order_completed]),[[false,false],[true,true]]);
   plan=await planOf(wo.id);
   assert.equal(plan.status,'completed');assert.ok(plan.completed_at);
   const list=(await get('/production/work-orders?status=completed')).data;
@@ -450,12 +499,16 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   ok(await shop(`/operations/${s[6]}/actions/complete`,as(operator)));
   // İlk ürünler taşlamada katıldı; tesviye 7 adetle çalışır (ikinci kez eklenmez). Kalan adımlar 7 adetle biter; iş emri eksik adetle tamamlanır.
   assert.equal((await operation(s[7])).available,'7');
-  for(const index of [7,8,9,10]) {
+  for(const index of [7,8,9]) {
    const quality=index===8;
    ok(await shop(`/operations/${s[index]}/actions/start`,as(quality?inspector:operator)));
    if(quality) ok(await shop(`/operations/${s[index]}/actions/record`,as(inspector,{good_quantity:'7'}))); else await recordChecked(s[index],'7');
    ok(await shop(`/operations/${s[index]}/actions/complete`,as(quality?inspector:operator)));
   }
+  // Sevkiyat adımı (s[10]) sevk kaydıyla biter: 7 adet sevk edilince iş emri eksik adetle tamamlanır.
+  const waiting=(await get('/sales/shipments/ready')).data.items;
+  assert.deepEqual(waiting.map(x=>x.available_quantity),['7']);
+  await shipment(waiting[0].id,'7');
   const listed=(await get('/production/work-orders?status=completed&q=PO-SF-2')).data.items[0].work_orders[0];
   assert.deepEqual([listed.status,listed.quantity,listed.completed_quantity],['completed','10.0000','7.0000']);
  });

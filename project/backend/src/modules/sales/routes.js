@@ -4,6 +4,8 @@ import { Router } from 'express';
 import { HttpError } from '../../core/http-error.js';
 // Uç izinleri.
 import { SALES_PERMISSIONS as P } from './policies.js';
+// Kalite onayı ve denetim izni (quality public index).
+import { QUALITY_PERMISSIONS } from '../quality/index.js';
 // /api/v1/sales altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
 export function createSalesRouter(controller,{guard,authenticate,requirePermission}) {
  // Yeni route grubu.
@@ -50,7 +52,19 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.post('/orders/:id/lines/:lineId/actions/update',requirePermission(P.ordersUpdate),controller.updateOrderLine);
  router.post('/orders/:id/lines/:lineId/actions/change-due',requirePermission(P.ordersChangeDue),controller.changeOrderLineDue);
  router.post('/orders/:id/lines/:lineId/actions/cancel',requirePermission(P.ordersCancel),controller.cancelOrderLine);
- for(const path of ['/shipments','/returns']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Sevkiyat (Adım 12): hazırla → kalite onayı (COC) → ana yüklenici denetimi → sevk et.
+ // Kalite izni tek başına sevkiyatları görür, onaylar ve denetim sonucunu girer (K-068); hazırlama, sevk ve iptal sales.shipments.manage ister.
+ const Q=QUALITY_PERMISSIONS.inspectionsDecide;
+ const readShipments=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(Q)?Q:P.shipmentsRead)(req,res,next);
+ router.get('/shipments',readShipments,controller.listShipments);
+ router.get('/shipments/ready',requirePermission(P.shipmentsManage),controller.readyShipments);
+ router.get('/shipments/:id',readShipments,controller.getShipment);
+ router.post('/shipments',requirePermission(P.shipmentsManage),controller.createShipment);
+ router.post('/shipments/:id/actions/approve',requirePermission(Q),controller.approveShipment);
+ router.post('/shipments/:id/actions/inspect',requirePermission(Q),controller.inspectShipment);
+ router.post('/shipments/:id/actions/ship',requirePermission(P.shipmentsManage),controller.shipShipment);
+ router.post('/shipments/:id/actions/cancel',requirePermission(P.shipmentsManage),controller.cancelShipment);
+ for(const path of ['/returns']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her şey 404 (müşteri silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.
