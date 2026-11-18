@@ -14,7 +14,7 @@ const ORDER_CONFLICTS=Object.freeze({orders_customer_po_unique:'DUPLICATE_CUSTOM
 // Ondalık metin karşılaştırması ("280.0000" = "280").
 const decimal=value=>value===null||value===undefined?null:(value.includes('.')?value.replace(/0+$/,'').replace(/\.$/,''):value);
 // Dış proses listelerinin eşitliği.
-const processKey=list=>JSON.stringify(list.map(item=>[String(item.process_type_id),item.stage,item.notes??null]));
+const processKey=list=>JSON.stringify(list.map(item=>[String(item.process_type_id),item.stage,item.standard??null,item.notes??null]));
 // Taslak kalemindeki karşılaştırılan alanlar.
 const LINE_FIELDS=['line_no','quantity','due_date','lot_no','material_grade','material_size'];
 const HEADER_FIELDS=['customer_po','order_date','due_date','delivery_place','freight_by','payment_terms','notes'];

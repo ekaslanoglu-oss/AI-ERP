@@ -155,11 +155,11 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   // Termin siparişin üst kısmında (2030-12-20); 1. kalemin kendi termini var, 2. kalem sipariş terminine uyar.
   const body={...draftBody(first,line=>line.quote_line_id===first.lines[0].quote_line_id
    ?{...line,due_date:'2030-12-15',lot_no:'K-01',material_grade:'AL 7075-T6',material_size:'Ø40x60',quantity:'300',
-     processes:[{process_type_id:heat.id,stage:'pre'},{process_type_id:coating.id,stage:'post',notes:'Siyah anodize'}]}
+     processes:[{process_type_id:heat.id,stage:'pre'},{process_type_id:coating.id,stage:'post',standard:'MIL-A-8625 Tip II',notes:'Siyah anodize'}]}
    :{...line,due_date:null}),due_date:'2030-12-20'};
   const updated=await command(`/sales/orders/${first.id}/actions/update`,body);assert.equal(updated.res.status,200,JSON.stringify(updated.data));
   first=await order(first.id);
-  assert.deepEqual(first.lines[0].processes.map(p=>[p.name,p.stage,p.notes]),[['Isıl işlem','pre',null],['Kaplama','post','Siyah anodize']]);
+  assert.deepEqual(first.lines[0].processes.map(p=>[p.name,p.stage,p.standard,p.notes]),[['Isıl işlem','pre',null,null],['Kaplama','post','MIL-A-8625 Tip II','Siyah anodize']]);
   assert.equal(first.lines[0].quantity,'300.0000');assert.equal(first.lines[0].quote_quantity,'280.0000');
   assert.equal(first.lines[0].unit_price,'16.5000');
  });

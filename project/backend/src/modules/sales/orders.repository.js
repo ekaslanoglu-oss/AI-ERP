@@ -32,7 +32,7 @@ const LINE_COLUMNS=`l.id::text AS id,l.line_no,l.quote_line_id::text AS quote_li
   WHERE l2.quote_line_id=l.quote_line_id AND l2.order_id<>l.order_id AND l2.status<>'cancelled' AND o2.status<>'cancelled') AS ordered_elsewhere,
  (l.lot_no IS NOT NULL AND EXISTS (SELECT 1 FROM sales.order_lines l3 JOIN sales.orders o3 ON o3.id=l3.order_id WHERE l3.id<>l.id AND l3.status<>'cancelled'
   AND o3.status<>'cancelled' AND o3.customer_id=o.customer_id AND l3.part_no=l.part_no AND lower(l3.lot_no)=lower(l.lot_no))) AS lot_no_reused,
- COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'name',t.name,'active',t.active,'stage',x.stage,'notes',x.notes) ORDER BY x.sort_order)
+ COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'name',t.name,'active',t.active,'stage',x.stage,'standard',x.standard,'notes',x.notes) ORDER BY x.sort_order)
   FROM sales.order_line_processes x JOIN external.process_types t ON t.id=x.process_type_id WHERE x.order_line_id=l.id),'[]'::json) AS processes,
  (SELECT json_build_object('id',w.id::text,'number',w.number,'status',w.status,'is_urgent',w.is_urgent) FROM production.work_orders w
   WHERE w.order_line_id=l.id ORDER BY w.id DESC LIMIT 1) AS work_order`;
@@ -73,7 +73,7 @@ export function createOrdersRepository(db) {
   // Güncelleme için kalemleri kilitleyerek okur (ham değerler ve dış prosesler).
   lockLines:(orderId,transaction)=>write(`SELECT l.id::text AS id,l.line_no,l.quote_line_id::text AS quote_line_id,l.part_no,l.description,l.drawing_revision,
    l.quantity::text AS quantity,l.unit_price::text AS unit_price,to_char(l.due_date,'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_size,l.status,
-   COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'notes',x.notes) ORDER BY x.sort_order)
+   COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'standard',x.standard,'notes',x.notes) ORDER BY x.sort_order)
     FROM sales.order_line_processes x WHERE x.order_line_id=l.id),'[]'::json) AS processes
    FROM sales.order_lines l WHERE l.order_id=CAST(:orderId AS bigint) ORDER BY l.line_no FOR UPDATE`,{orderId},transaction),
   // Teklifin kalemleri (sipariş kalemine kopyalanacak alanlar).
@@ -90,7 +90,7 @@ export function createOrdersRepository(db) {
   async lastProcesses(customerId,partNos,transaction) {
    if(!partNos.length) return new Map();
    const rows=await query(`SELECT DISTINCT ON (l.part_no) l.part_no,
-     (SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'notes',x.notes) ORDER BY x.sort_order)
+     (SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'standard',x.standard,'notes',x.notes) ORDER BY x.sort_order)
       FROM sales.order_line_processes x JOIN external.process_types t ON t.id=x.process_type_id WHERE x.order_line_id=l.id AND t.active) AS processes
     FROM sales.order_lines l JOIN sales.orders o ON o.id=l.order_id
     WHERE o.customer_id=CAST(:customerId AS bigint) AND l.part_no IN (:partNos) AND o.status IN ('confirmed','completed') AND l.status<>'cancelled'
@@ -180,8 +180,8 @@ export function createOrdersRepository(db) {
   async replaceProcesses(lineId,processes,actorId,transaction) {
    await write('DELETE FROM sales.order_line_processes WHERE order_line_id=CAST(:lineId AS bigint) RETURNING id',{lineId},transaction);
    for(const [index,item] of processes.entries())
-    await write(`INSERT INTO sales.order_line_processes(created_by,updated_by,order_line_id,sort_order,stage,process_type_id,notes)
-     VALUES(:actorId,:actorId,CAST(:lineId AS bigint),:sort,:stage,CAST(:process_type_id AS bigint),:notes) RETURNING id`,{...item,sort:index+1,lineId,actorId},transaction);
+    await write(`INSERT INTO sales.order_line_processes(created_by,updated_by,order_line_id,sort_order,stage,process_type_id,standard,notes)
+     VALUES(:actorId,:actorId,CAST(:lineId AS bigint),:sort,:stage,CAST(:process_type_id AS bigint),:standard,:notes) RETURNING id`,{...item,standard:item.standard??null,sort:index+1,lineId,actorId},transaction);
   },
   // Teklife bağlı siparişler (teklif ekranı için).
   ordersForQuote:(quoteId,transaction)=>query(`SELECT o.id::text AS id,o.customer_po,o.work_order_number,o.status FROM sales.orders o

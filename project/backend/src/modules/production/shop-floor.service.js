@@ -58,6 +58,8 @@ export function computeFlow(workOrderQuantity,operations,nonconformances) {
   return {...op,quantity_step:quantityStep,side_step:side,good,nonconforming,recovered,consumed,available,open_nonconformances:list.filter(n=>n.status!=='closed').length};
  });
 }
+// Atölyede bizde yürüyen adım: İmalat veya Hazır alım (K-069).
+const internal=execution=>execution==='in_house'||execution==='purchase';
 const nameOf=op=>[op.type_name,op.description].filter(Boolean).join(' / ');
 // Ölçüm türü kontrolü: değişkende değer, nitelikte uygun/uygun değil.
 function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
@@ -80,14 +82,14 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
  // Hesap kuralı (K-063): kontrol adımı dışındaki adımların başlat / yeni ayar / adet kaydı / bitir işlemleri yalnız atölye terminali izni olan
  // hesaptan yapılır; yalnız kalite izni olan hesap üretim adımına işlem giremez (K-055'in simetriği).
  const requireTerminal=(context,op)=>{
-  if(op.execution==='in_house'&&op.category==='inspection') return;
+  if(internal(op.execution)&&op.category==='inspection') return;
   if(!context.actor.permissions.includes(PRODUCTION_PERMISSIONS.shopFloorUse)) throw new HttpError(403,'SHOP_TERMINAL_REQUIRED');
  };
  // Görev bazlı adım yetkisi (K-062). action 'start': başlat / yeni ayar; 'work': adet kaydı / bitir.
- // Sipariş-sevk, fason ve dış proses adımı: works_lifecycle. Kontrol adımı: kalite bölümü. Talaşlı adım: başlatma starts_machining, çalışma works_machining.
+ // Sipariş-sevk, fason ve dış proses adımı: works_lifecycle. Hazır alım adımı İmalat gibi (sipariş: works_lifecycle; girdi kontrol: kalite; K-069). Kontrol adımı: kalite bölümü. Talaşlı adım: başlatma starts_machining, çalışma works_machining.
  // Elle/diğer adım (tesviye vb.): works_manual (kendi başlatır, adet girer, bitirir).
  const requireStepRole=(person,op,action)=>{
-  const allowed=op.execution!=='in_house'||op.category==='lifecycle'?person.works_lifecycle:op.category==='inspection'?null
+  const allowed=!internal(op.execution)||op.category==='lifecycle'?person.works_lifecycle:op.category==='inspection'?null
    :op.category==='machining'?(action==='work'?person.works_machining:person.starts_machining):person.works_manual;
   if(allowed===null) return requireQuality(person);
   if(allowed!==true) throw new HttpError(422,'STAFF_NOT_AUTHORIZED_FOR_STEP');

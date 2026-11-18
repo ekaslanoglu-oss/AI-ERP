@@ -60,17 +60,17 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const order=(await get('/sales/orders/'+converted.item.id)).data.item, line=order.lines[0];
   ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:po,order_date:order.order_date,due_date:'2031-03-01',delivery_place:null,freight_by:null,
    payment_terms:null,notes:null,lines:[{id:line.id,quote_line_id:line.quote_line_id,quantity:line.quantity,due_date:null,lot_no:lot,material_grade:'AL 7075',material_size:'6x100x105',
-    processes:[{process_type_id:heat.id,stage:'pre'},{process_type_id:coating.id,stage:'post'}]}]}));
+    processes:[{process_type_id:heat.id,stage:'pre',standard:'AMS 2770'},{process_type_id:coating.id,stage:'post'}]}]}));
   const saved=(await get('/sales/orders/'+order.id)).data.item;
   ok(await command(`/sales/orders/${order.id}/actions/confirm`,{version:saved.version}));
   return (await get('/sales/orders/'+order.id)).data.item;
  };
  const planOf=async(id,as=cookie)=>(await get(`/production/work-orders/${id}/plan`,as)).data.item;
- const planBody=(plan,changes={})=>({version:plan.version,method:plan.method,first_article_required:plan.first_article_required,measurement_ratio:plan.measurement_ratio,
+ const planBody=(plan,changes={})=>({version:plan.version,first_article_required:plan.first_article_required,measurement_ratio:plan.measurement_ratio,
   cam_revision:plan.cam_revision,cam_archive:plan.cam_archive,design_archive:plan.design_archive,planned_start_date:plan.planned_start_date,target_date:plan.target_date,
   project_manager_id:plan.project_manager_id,production_manager_id:plan.production_manager_id,quality_manager_id:plan.quality_manager_id,planning_engineer_id:plan.planning_engineer_id,
   operations:plan.operations.map(op=>({execution:op.execution,operation_type_id:op.operation_type_id,process_type_id:op.process_type_id,machine_group_id:op.machine_group_id,
-   machine_id:op.machine_id,description:op.description,document_no:op.document_no,planned_quantity:op.planned_quantity,notes:op.notes,sheet:op.sheet})),...changes});
+   machine_id:op.machine_id,description:op.description,document_no:op.document_no,planned_quantity:op.planned_quantity,notes:op.notes,process_standard:op.process_standard,sheet:op.sheet})),...changes});
 
  await t.test('Migration adds definitions, seeds and eight permissions',async()=>{
   const me=(await get('/auth/me')).data.user;
@@ -137,20 +137,26 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const types=new Map((await get('/settings/operation-types')).data.items.map(x=>[x.id,x.name]));
   const names=template.operations.map(op=>op.execution==='external_process'?(op.process_type_id===heat.id?'Isıl işlem':'Kaplama'):types.get(op.operation_type_id));
   assert.deepEqual(names,['Hammadde siparişi','Hammadde girdi kontrol','İlk ürün üretimi','İlk ürün kontrolü','Isıl işlem','Tesviye','Kaplama','Son kontrol (CMM)','Paketleme','Sevkiyat']);
+  // K-070: siparişte yazılan standart dış proses adımına gelir (kaplamada standart yazılmamış).
+  assert.deepEqual(template.operations.filter(op=>op.execution==='external_process').map(op=>op.process_standard),['AMS 2770',null]);
   const purchase=(await get(`/production/work-orders/${wo3.id}/plan-template?source=method&method=purchase`)).data.item;
   assert.deepEqual(purchase.operations.map(op=>types.get(op.operation_type_id)),['Parça siparişi','Girdi kontrol','Son kontrol (CMM)','Paketleme','Sevkiyat']);
+  // K-069: hazır alım şablonunun baş adımları Hazır alım yapılışıyla gelir.
+  assert.deepEqual(purchase.operations.map(op=>op.execution),['purchase','purchase','in_house','in_house','in_house']);
   assert.equal((await get(`/production/work-orders/${wo1.id}/plan-template?source=method&method=other`)).data.error,'INVALID_FILTER');
   // Şablonu ve iki frezeleme operasyonunu (föylü) kaydet.
   plan1=await planOf(wo1.id);
-  assert.deepEqual([plan1.status,plan1.method,plan1.operations.length,plan1.line.lot_no],['planned',null,0,null]);
+  // K-069: kapakta imalat yöntemi yok.
+  assert.deepEqual([plan1.status,'method' in plan1,plan1.operations.length,plan1.line.lot_no],['planned',false,0,null]);
   const operations=[...template.operations.slice(0,5),
    {execution:'in_house',operation_type_id:milling.id,process_type_id:null,machine_group_id:null,machine_id:cnc.id,description:'1.OP',document_no:'PRT-100',planned_quantity:'500',notes:null,
     sheet:{sequence_label:'1. Operasyon',vise_no:'MNG-02',cycle_minutes:'5',setup_minutes:'120',raw_material_size:'6x100x105',measurement_ratio:'20',sub_operations:['Mengene bağlama','Kaba boşaltma','Finiş']}},
    ...template.operations.slice(5)];
-  const body=planBody(plan1,{method:'in_house',first_article_required:true,measurement_ratio:'100',cam_revision:'C1',target_date:'2027-02-20',
+  const body=planBody(plan1,{first_article_required:true,measurement_ratio:'100',cam_revision:'C1',target_date:'2027-02-20',
    production_manager_id:staffA.id,quality_manager_id:staffB.id,operations});
-  // Hazır alımda talaşlı adım, kontrolde föy, makine–grup uyuşmazlığı, ondalık sayı (float) reddedilir.
-  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,method:'purchase'})).data.error,'PURCHASE_HAS_OPERATIONS');
+  // Hazır alım adımında talaşlı işlem, kontrolde föy, makine–grup uyuşmazlığı, ondalık sayı (float) reddedilir; kapakta yöntem alanı yok (K-069).
+  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===5?{...op,execution:'purchase',sheet:null}:op)})).data.error,'PURCHASE_STEP_NOT_ALLOWED');
+  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,method:'in_house'})).data.error,'UNKNOWN_FIELD');
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===1?{...op,sheet:{notes:'x'}}:op)})).data.error,'SHEET_NOT_ALLOWED');
   const torna=(await get('/settings/machine-groups')).data.items.find(x=>x.code==='TORNA');
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===5?{...op,machine_group_id:torna.id}:op)})).data.error,'MACHINE_GROUP_MISMATCH');
@@ -165,7 +171,7 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const replay=await command(`/production/work-orders/${wo1.id}/actions/update-plan`,body,{key});
   assert.equal(replay.res.headers.get('idempotency-replayed'),'true');assert.deepEqual(replay.data,saved);
   plan1=await planOf(wo1.id);
-  assert.deepEqual([plan1.method,plan1.first_article_required,plan1.measurement_ratio,plan1.operations.length],['in_house',true,'100.00',11]);
+  assert.deepEqual([plan1.first_article_required,plan1.measurement_ratio,plan1.operations.length],[true,'100.00',11]);
   assert.deepEqual(plan1.operations[5].sheet.sub_operations,['Mengene bağlama','Kaba boşaltma','Finiş']);
   assert.equal(plan1.operations[5].sheet.setup_minutes,'120');
   // Değişiklik yoksa sürüm artmaz.
@@ -173,16 +179,24 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   assert.equal(same.item.version,plan1.version);
  });
 
- await t.test('Release requires method, lot no, machine group and material declaration; concurrent releases have one winner',async()=>{
+ await t.test('Release requires lot no, machine group and material declaration (no method, K-069); concurrent releases have one winner',async()=>{
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/release`,{version:plan1.version})).data.error,'MATERIAL_READY_REQUIRED');
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/release`,{version:plan1.version,material_ready:true})).data.error,'LOT_NO_REQUIRED');
   const order=(await get('/sales/orders/'+plan1.order.id)).data.item;
   ok(await command(`/sales/orders/${order.id}/lines/${order.lines[0].id}/actions/update`,{version:order.version,lot_no:'LS008',material_grade:'AL 7075',material_size:'6x100x105',
-   processes:order.lines[0].processes.map(p=>({process_type_id:p.process_type_id,stage:p.stage,notes:p.notes}))}));
+   processes:order.lines[0].processes.map(p=>({process_type_id:p.process_type_id,stage:p.stage,standard:p.standard,notes:p.notes}))}));
   // İlk ürün üretimi ve frezeleme tezgâh grubu ister.
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/release`,{version:plan1.version,material_ready:true})).data.error,'MACHINE_GROUP_REQUIRED');
   ok(await command(`/production/work-orders/${wo1.id}/actions/update-plan`,planBody(plan1,{operations:planBody(plan1).operations.map(op=>[milling.id,faProduction.id].includes(op.operation_type_id)?{...op,machine_group_id:fiveAxis.id}:op)})));
   plan1=await planOf(wo1.id);
+  // K-070: plan siparişteki dış prosesleri adıyla gösterir; dış proses adımında uygulanacak standart üretime açmadan önce zorunlu, başka adımda yazılamaz.
+  assert.deepEqual(plan1.line.processes.map(p=>[p.name,p.stage,p.standard]),[['Isıl işlem','pre','AMS 2770'],['Kaplama','post',null]]);
+  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/release`,{version:plan1.version,material_ready:true})).data.error,'PROCESS_STANDARD_REQUIRED');
+  const withStandards=planBody(plan1).operations.map(op=>op.process_type_id===heat.id?{...op,process_standard:'AMS 2770'}:op.process_type_id===coating.id?{...op,process_standard:'MIL-A-8625 Tip II'}:op);
+  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,planBody(plan1,{operations:withStandards.map((op,i)=>i===0?{...op,process_standard:'X'}:op)}))).data.error,'INVALID_PROCESS_STANDARD');
+  ok(await command(`/production/work-orders/${wo1.id}/actions/update-plan`,planBody(plan1,{operations:withStandards})));
+  plan1=await planOf(wo1.id);
+  assert.deepEqual(plan1.operations.filter(op=>op.execution==='external_process').map(op=>op.process_standard),['AMS 2770','MIL-A-8625 Tip II']);
   const results=await Promise.all([1,2].map(()=>command(`/production/work-orders/${wo1.id}/actions/release`,{version:plan1.version,material_ready:true})));
   assert.deepEqual(results.map(r=>r.res.status).sort(),[200,409]);
   plan1=await planOf(wo1.id);
@@ -198,18 +212,27 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
 
  await t.test('Previous work order template copies the plan; purchase work order releases without machines',async()=>{
   const previous=(await get(`/production/work-orders/${wo2.id}/plan-template?source=previous`)).data.item;
-  assert.equal(previous.work_order_number,wo1.number);assert.equal(previous.method,'in_house');
+  assert.equal(previous.work_order_number,wo1.number);assert.equal('method' in previous,false);
   assert.equal(previous.operations.length,11);assert.equal(previous.operations[5].sheet.vise_no,'MNG-02');
   // Pasif makine şablonda boşalır.
   ok(await command(`/settings/machines/${cnc.id}/actions/update`,{version:cnc.version,code:'CNC-002',name:'Örnek 5 eksen',kind:'machine',machine_group_id:fiveAxis.id,active:false}));
   const again=(await get(`/production/work-orders/${wo2.id}/plan-template?source=previous`)).data.item;
   assert.equal(again.operations[5].machine_id,null);
-  // Hazır alım: yalnız sabit adımlar; tezgâhsız üretime açılır.
+  // Hazır alım adımlı iş emri: yöntem seçilmeden, tezgâhsız üretime açılır (K-069); method sütunu yazılmaz.
   const plan3=await planOf(wo3.id);
   const purchase=(await get(`/production/work-orders/${wo3.id}/plan-template?source=method&method=purchase`)).data.item;
-  ok(await command(`/production/work-orders/${wo3.id}/actions/update-plan`,planBody(plan3,{method:'purchase',operations:purchase.operations})));
-  const saved=await planOf(wo3.id);
+  ok(await command(`/production/work-orders/${wo3.id}/actions/update-plan`,planBody(plan3,{operations:purchase.operations})));
+  let saved=await planOf(wo3.id);
+  assert.deepEqual(saved.operations.slice(0,2).map(op=>op.execution),['purchase','purchase']);
+  // K-070: siparişteki dış prosesler (ısıl işlem, kaplama) işlem sırasında yoksa üretime açılmaz.
+  assert.equal((await command(`/production/work-orders/${wo3.id}/actions/release`,{version:saved.version,material_ready:true})).data.error,'ORDER_PROCESS_MISSING');
+  const external=(id,standard)=>({execution:'external_process',operation_type_id:null,process_type_id:id,machine_group_id:null,machine_id:null,description:null,document_no:null,
+   planned_quantity:null,notes:null,process_standard:standard,sheet:null});
+  const ops=planBody(saved).operations;
+  ok(await command(`/production/work-orders/${wo3.id}/actions/update-plan`,planBody(saved,{operations:[...ops.slice(0,2),external(heat.id,'AMS 2770'),...ops.slice(2,3),external(coating.id,'MIL-A-8625 Tip II'),...ops.slice(3)]})));
+  saved=await planOf(wo3.id);
   ok(await command(`/production/work-orders/${wo3.id}/actions/release`,{version:saved.version,material_ready:true}));
+  assert.deepEqual((await rows(`SELECT status,method FROM production.work_orders WHERE id=${Number(wo3.id)}`))[0],{status:'released',method:null});
  });
 
  await t.test('FRM-10 document, list summary, permissions and cancelling a released work order',async()=>{

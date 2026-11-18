@@ -1,8 +1,10 @@
 // Ortak girdi doğrulayıcıları.
 import { bad,plainBody,versionValue,requiredText,optionalText,booleanValue,onlyQuery } from '../../core/validation.js';
 // Sabit listeler.
+// Şablon türleri (yalnız "Şablonu uygula" seçimi; iş emrine kaydedilmez, K-069).
 export const METHODS=Object.freeze(['purchase','in_house','subcontract']);
-export const EXECUTIONS=Object.freeze(['in_house','subcontract','external_process']);
+// Adım yapılışı (K-069): Hazır alım, İmalat (in_house), Dış proses, Fason.
+export const EXECUTIONS=Object.freeze(['purchase','in_house','subcontract','external_process']);
 export const MAX_OPERATIONS=60, MAX_SUB_OPERATIONS=20, MAX_CHARACTERISTICS=100;
 export const CHARACTERISTIC_KINDS=Object.freeze(['variable','attribute']);
 const ID=/^[1-9][0-9]{0,17}$/;
@@ -65,13 +67,15 @@ function characteristicValue(item) {
 }
 // İşlem sırası satırı.
 function operationValue(item) {
- plainBody(item,['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes','sheet','characteristics','first_piece_waived','first_articles_join']);
+ plainBody(item,['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes','process_standard','sheet','characteristics','first_piece_waived','first_articles_join']);
  const characteristics=item.characteristics??[];
  if(!Array.isArray(characteristics) || characteristics.length>MAX_CHARACTERISTICS) throw bad('INVALID_CHARACTERISTIC');
  if(!EXECUTIONS.includes(item.execution)) throw bad('INVALID_OPERATION');
  return {execution:item.execution,operation_type_id:optionalId(item.operation_type_id,'INVALID_OPERATION'),process_type_id:optionalId(item.process_type_id,'INVALID_OPERATION'),
   machine_group_id:optionalId(item.machine_group_id,'INVALID_OPERATION'),machine_id:optionalId(item.machine_id,'INVALID_OPERATION'),
   description:optionalText(item.description,200,'INVALID_OPERATION'),document_no:optionalText(item.document_no,100,'INVALID_OPERATION'),
+  // Dış proseste uygulanacak standart (K-070); yalnız dış proses adımında (serviste denetlenir).
+  process_standard:optionalText(item.process_standard,200,'INVALID_PROCESS_STANDARD'),
   planned_quantity:optionalDecimal(item.planned_quantity,{scale:4,positive:true},'INVALID_QUANTITY'),
   notes:item.notes===undefined||item.notes===null||(typeof item.notes==='string'&&!item.notes.trim())?null:requiredText(item.notes,1000,'INVALID_OPERATION',{multiline:true}),
   sheet:sheetValue(item.sheet),characteristics:characteristics.map(characteristicValue),
@@ -81,15 +85,15 @@ function operationValue(item) {
   first_articles_join:booleanValue(item.first_articles_join??false,'INVALID_OPERATION')};
 }
 // Kapak alanları.
-export const COVER_FIELDS=Object.freeze(['method','first_article_required','measurement_ratio','cam_revision','cam_archive','design_archive','planned_start_date','target_date',
+// İmalat yöntemi kapakta yok (K-069): yöntem her adımın yapılışında seçilir.
+export const COVER_FIELDS=Object.freeze(['first_article_required','measurement_ratio','cam_revision','cam_archive','design_archive','planned_start_date','target_date',
  'project_manager_id','production_manager_id','quality_manager_id','planning_engineer_id']);
 export const STAFF_FIELDS=Object.freeze(['project_manager_id','production_manager_id','quality_manager_id','planning_engineer_id']);
-// İş emri planı: kapak + yöntem + işlem sırasının tam listesi (tam belge). Üretimdeki iş emrinde gerekçe zorunlu (serviste).
+// İş emri planı: kapak + işlem sırasının tam listesi (tam belge). Üretimdeki iş emrinde gerekçe zorunlu (serviste).
 export function planInput(body) {
  plainBody(body,['version',...COVER_FIELDS,'operations','reason']);
- if(body.method!==undefined && body.method!==null && !METHODS.includes(body.method)) throw bad('INVALID_METHOD');
  if(!Array.isArray(body.operations) || body.operations.length>MAX_OPERATIONS) throw bad('INVALID_OPERATIONS');
- const cover={method:body.method??null,first_article_required:booleanValue(body.first_article_required??false,'INVALID_FIRST_ARTICLE'),
+ const cover={first_article_required:booleanValue(body.first_article_required??false,'INVALID_FIRST_ARTICLE'),
   measurement_ratio:optionalDecimal(body.measurement_ratio,{scale:2,max:100,positive:true},'INVALID_MEASUREMENT_RATIO'),
   cam_revision:optionalText(body.cam_revision,30,'INVALID_CAM'),cam_archive:optionalText(body.cam_archive,200,'INVALID_CAM'),design_archive:optionalText(body.design_archive,200,'INVALID_CAM'),
   planned_start_date:optionalDate(body.planned_start_date,'INVALID_DATE'),target_date:optionalDate(body.target_date,'INVALID_DATE')};

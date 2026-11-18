@@ -36,6 +36,11 @@ export const modelPlan = Object.freeze({
       "name": "notes",
       "type": "text",
       "nullable": true
+    },
+    {
+      "name": "standard",
+      "type": "text",
+      "nullable": true
     }
   ],
   "relations": [
@@ -74,5 +79,7 @@ export function defineModel(sequelize) {
   sort_order:{type:DataTypes.INTEGER,allowNull:false},
   stage:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['pre','post']]}},
   notes:{type:DataTypes.TEXT,allowNull:true},
+  // K-070 (migration 20261118000300): uygulanacak standart; iş emrindeki dış proses adımına geçer.
+  standard:{type:DataTypes.TEXT,allowNull:true},
  },{sequelize,schema:'sales',tableName:'order_line_processes',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

@@ -8,8 +8,12 @@ import { commandKeys } from '../../../lib/api.js';
 import logo from '../../../assets/admasol-logo.png';
 // İzinler.
 import { PRODUCTION_PERMISSIONS as P,can } from '../permissions.js';
-const METHODS={purchase:'Hazır alım',in_house:'İmalat',subcontract:'Fason'};
-const EXECUTIONS={in_house:'İçeride',subcontract:'Fason',external_process:'Dış proses'};
+// Şablon türleri (yalnız "Şablonu uygula" seçimi; iş emrine kaydedilmez, K-069).
+const TEMPLATES={in_house:'İmalat',purchase:'Hazır alım',subcontract:'Fason'};
+// Adım yapılışı (K-069): imalat yöntemi her adımda seçilir.
+const EXECUTIONS={purchase:'Hazır alım',in_house:'İmalat',external_process:'Dış proses',subcontract:'Fason'};
+// Hazır alım adımında yalnız sipariş/sevk ve kontrol türleri.
+const PURCHASE_CATEGORIES=['lifecycle','inspection'];
 const STATUS={planned:'Planlandı',released:'Üretimde',completed:'Tamamlandı',cancelled:'İptal'};
 const STEP_STATUS={planned:'Bekliyor',started:'Devam ediyor',completed:'Bitti'};
 const DISPOSITIONS={scrap:'Hurda',rework:'Yeniden işlem',use_as_is:'Olduğu gibi kullan',return:'İade'};
@@ -26,7 +30,7 @@ const text=value=>typeof value==='string'&&value.trim()?value.trim():null;
 function Field({label,children,className=''}) {
  return <label className={'text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
-const COVER=['method','first_article_required','measurement_ratio','cam_revision','cam_archive','design_archive','planned_start_date','target_date',
+const COVER=['first_article_required','measurement_ratio','cam_revision','cam_archive','design_archive','planned_start_date','target_date',
  'project_manager_id','production_manager_id','quality_manager_id','planning_engineer_id'];
 const SHEET_TEXT=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','raw_material_size','notes'];
 // Sunucu planı → form.
@@ -39,32 +43,62 @@ const characteristicBody=ch=>({balloon_no:ch.balloon_no.trim(),description:text(
  ...(ch.kind==='variable'?{nominal:toDecimal(ch.nominal),lower_limit:toDecimal(ch.lower_limit),upper_limit:toDecimal(ch.upper_limit)}:{})});
 const operationForm=op=>({key:op.id??crypto.randomUUID(),status:op.status??'planned',execution:op.execution,operation_type_id:op.operation_type_id??'',process_type_id:op.process_type_id??'',
  machine_group_id:op.machine_group_id??'',machine_id:op.machine_id??'',description:op.description??'',document_no:op.document_no??'',planned_quantity:toInput(op.planned_quantity),
- notes:op.notes??'',sheet:sheetForm(op.sheet),characteristics:(op.characteristics??[]).map(characteristicForm),first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,open:false,measures:false});
+ notes:op.notes??'',process_standard:op.process_standard??'',sheet:sheetForm(op.sheet),characteristics:(op.characteristics??[]).map(characteristicForm),first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,open:false,measures:false});
 const toForm=plan=>({...Object.fromEntries(COVER.map(k=>[k,k==='first_article_required'?plan[k]===true:k==='measurement_ratio'?toInput(plan[k]):(plan[k]??'')])),
  operations:plan.operations.map(operationForm)});
 // Form → API gövdesi.
 const sheetBody=sheet=>sheet?{...Object.fromEntries(SHEET_TEXT.map(k=>[k,text(sheet[k])])),cycle_minutes:toDecimal(sheet.cycle_minutes),setup_minutes:toDecimal(sheet.setup_minutes),
  measurement_ratio:toDecimal(sheet.measurement_ratio),sub_operations:sheet.sub_operations.split('\n').map(x=>x.trim()).filter(Boolean)}:null;
-const toBody=(form,version,reason)=>({version,method:form.method||null,first_article_required:form.first_article_required,measurement_ratio:toDecimal(form.measurement_ratio),
+const toBody=(form,version,reason)=>({version,first_article_required:form.first_article_required,measurement_ratio:toDecimal(form.measurement_ratio),
  cam_revision:text(form.cam_revision),cam_archive:text(form.cam_archive),design_archive:text(form.design_archive),planned_start_date:form.planned_start_date||null,
  target_date:form.target_date||null,project_manager_id:form.project_manager_id||null,production_manager_id:form.production_manager_id||null,
  quality_manager_id:form.quality_manager_id||null,planning_engineer_id:form.planning_engineer_id||null,
  operations:form.operations.map(op=>({execution:op.execution,operation_type_id:op.execution==='external_process'?null:(op.operation_type_id||null),
   process_type_id:op.execution==='external_process'?(op.process_type_id||null):null,machine_group_id:op.machine_group_id||null,machine_id:op.machine_id||null,
   description:text(op.description),document_no:text(op.document_no),planned_quantity:toDecimal(op.planned_quantity),notes:text(op.notes),sheet:sheetBody(op.sheet),
+  // Uygulanacak standart yalnız dış proses adımında (K-070).
+  process_standard:op.execution==='external_process'?text(op.process_standard??''):null,
   characteristics:op.characteristics.map(characteristicBody),first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true})),
  ...(reason?{reason}:{})});
+// Siparişteki dış prosesler (K-070): işlem sırasında olmayanlar doğru yere eklenir; siparişte yazılan standart da gelir. Talaşlı öncesi → ilk talaşlı adımdan (yoksa son kontrolden)
+// hemen önce; talaşlı sonrası → son kontrolden (yoksa paketleme / sevkiyattan) hemen önce. Başlamış adımların önüne eklenmez. Sıra siparişteki gibidir.
+function withOrderProcesses(operations,plan,types) {
+ const left=new Map();
+ for(const op of operations) if(op.execution==='external_process'&&op.process_type_id) left.set(op.process_type_id,(left.get(op.process_type_id)??0)+1);
+ const list=[...operations], added=[], started=operations.filter(op=>op.status!=='planned').length;
+ const code=op=>op.execution==='external_process'?null:types.get(op.operation_type_id)?.code, category=op=>op.execution==='external_process'?null:types.get(op.operation_type_id)?.category;
+ const firstIndex=(test)=>{const index=list.findIndex((op,i)=>i>=started&&test(op));return index;};
+ for(const item of plan.line.processes??[]) {
+  if((left.get(item.process_type_id)??0)>0){left.set(item.process_type_id,left.get(item.process_type_id)-1);continue;}
+  const before=item.stage==='pre'?[op=>category(op)==='machining',op=>code(op)==='final_inspection']:[op=>code(op)==='final_inspection',op=>code(op)==='packaging',op=>code(op)==='shipping'];
+  let index=-1;for(const test of before){index=firstIndex(test);if(index>=0)break;}
+  if(index<0) index=list.length;
+  list.splice(Math.max(index,started),0,{key:crypto.randomUUID(),status:'planned',execution:'external_process',operation_type_id:'',process_type_id:item.process_type_id,machine_group_id:'',machine_id:'',
+   description:'',document_no:plan.line.part_no??'',planned_quantity:toInput(plan.quantity),notes:'',process_standard:item.standard??'',sheet:null,characteristics:[],first_piece_waived:false,first_articles_join:false,open:false,measures:false});
+  added.push(item.name);
+ }
+ return {operations:list,added};
+}
 const emptySheet=()=>({sequence_label:'',fixture_no:'',vise_no:'',cam_program_no:'',cam_program_revision:'',cycle_minutes:'',setup_minutes:'',raw_material_size:'',measurement_ratio:'',notes:'',sub_operations:''});
 // İş emri ayrıntısı: kapak, yöntem ve şablon, işlem sırası, föyler, üretime açma, FRM-10.
 export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  const [plan,setPlan]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[options,setOptions]=useState(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reason,setReason]=useState(''),[material,setMaterial]=useState(false),[printing,setPrinting]=useState(null);
- const keys=useRef(commandKeys());
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reason,setReason]=useState(''),[material,setMaterial]=useState(false),[printing,setPrinting]=useState(null),[template,setTemplate]=useState('in_house');
+ const keys=useRef(commandKeys()), optionsRef=useRef(null);
+ // Plan ve seçenekler; düzenlenebilir planda siparişteki eksik dış prosesler forma eklenir (kaydedilmemiş değişiklik olarak, K-070).
  async function load() {
-  try {const item=(await getWorkOrderPlan(id)).item, next=toForm(item);setPlan(item);setForm(next);setSaved(JSON.stringify(next));}
+  try {
+   const [item,opts]=await Promise.all([getWorkOrderPlan(id).then(d=>d.item),optionsRef.current?Promise.resolve(optionsRef.current):getPlanOptions()]);
+   optionsRef.current=opts;setOptions(opts);
+   const next=toForm(item);setPlan(item);setSaved(JSON.stringify(next));
+   const editableNow=['planned','released'].includes(item.status)&&can(user,P.workOrdersUpdate);
+   const merged=editableNow?withOrderProcesses(next.operations,item,new Map(opts.operation_types.map(t=>[t.id,t]))):{operations:next.operations,added:[]};
+   setForm({...next,operations:merged.operations});
+   if(merged.added.length) setNotice('Siparişteki dış prosesler işlem sırasına eklendi: '+merged.added.join(', ')+'. Kontrol edip kaydedin.');
+  }
   catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
  }
- useEffect(()=>{load();getPlanOptions().then(setOptions).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});},[id]);// id değişince
+ useEffect(()=>{optionsRef.current=null;load();},[id]);// id değişince
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
   try {await work();keys.current.reset();setReason('');setMaterial(false);setNotice(message);await load();}
@@ -74,29 +108,32 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  if(printing) return <WorkOrderDocument doc={printing} onClose={()=>setPrinting(null)}/>;
  if(!plan||!form||!options) return <section className="rounded-2xl border border-stone-200 bg-white p-6"><p className="text-sm text-slate-500">{error||'İş emri getiriliyor…'}</p></section>;
  const editable=['planned','released'].includes(plan.status)&&can(user,P.workOrdersUpdate), disabled=busy||!editable, dirty=JSON.stringify(form)!==saved;
- // Başlamış adımlar (her zaman baştakiler) değiştirilemez; yöntem kilitlenir (Adım 11).
+ // Başlamış adımlar (her zaman baştakiler) değiştirilemez (Adım 11).
  const startedCount=form.operations.filter(op=>op.status!=='planned').length, locked=index=>index<startedCount;
  const types=new Map(options.operation_types.map(t=>[t.id,t]));
- // İşlem türü bu yapılış şeklinde listelenir mi (K-058)? Listede olmayan (pasif) tür engellenmez.
- const allows=(type,execution)=>!type||(execution==='subcontract'?type.subcontract_allowed:type.in_house_allowed);
+ // İşlem türü bu yapılış şeklinde listelenir mi (K-058, K-069)? Listede olmayan (pasif) tür engellenmez.
+ const allows=(type,execution)=>!type||(execution==='purchase'?PURCHASE_CATEGORIES.includes(type.category):execution==='subcontract'?type.subcontract_allowed:type.in_house_allowed);
  const set=(key,value)=>setForm({...form,[key]:value});
  const setOp=(index,op)=>set('operations',form.operations.map((row,i)=>i===index?op:row));
  const move=(index,delta)=>{const list=[...form.operations];const [row]=list.splice(index,1);list.splice(index+delta,0,row);set('operations',list);};
- // Şablon: yönteme göre veya önceki iş emrinden; mevcut satırlar varsa onay istenir.
+ // Şablon: seçilen türe göre (İmalat / Hazır alım / Fason) veya önceki iş emrinden; mevcut satırlar varsa onay istenir.
  async function applyTemplate(source) {
   if(form.operations.length && !window.confirm('İşlem sırası şablonla değiştirilecek. Kaydetmeden önce kontrol edebilirsiniz. Devam edilsin mi?')) return;
   setBusy(true);setError('');setNotice('');
   try {
-   const query=source==='previous'?{source}:{source,method:form.method,first_article:String(form.first_article_required)};
+   const query=source==='previous'?{source}:{source,method:template,first_article:String(form.first_article_required)};
    const result=(await getPlanTemplate(id,query)).item;
    if(source==='previous'&&!result.work_order_number){setNotice('Bu parça revizyonunun işlem sırası olan başka iş emri yok.');return;}
-   setForm({...form,...(result.method?{method:result.method}:{}),...(source==='previous'&&result.first_article_required!==undefined?{first_article_required:result.first_article_required}:{}),
-    operations:result.operations.map(operationForm)});
-   setNotice(source==='previous'?`${result.work_order_number} iş emrinin işlem sırası getirildi. Kontrol edip kaydedin.`:'Şablon uygulandı. Talaşlı operasyonları ekleyip kaydedin.');
+   // Şablonda / önceki iş emrinde olmayan sipariş dış prosesleri de eklenir (K-070).
+   const merged=withOrderProcesses(result.operations.map(operationForm),plan,types);
+   setForm({...form,...(source==='previous'&&result.first_article_required!==undefined?{first_article_required:result.first_article_required}:{}),
+    operations:merged.operations});
+   setNotice((source==='previous'?`${result.work_order_number} iş emrinin işlem sırası getirildi.`:'Şablon uygulandı. Talaşlı operasyonları ekleyin.')
+    +(merged.added.length?' Siparişteki dış prosesler eklendi: '+merged.added.join(', ')+'.':'')+' Kontrol edip kaydedin.');
   } catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{setBusy(false);}
  }
- const addOperation=()=>set('operations',[...form.operations,{key:crypto.randomUUID(),execution:form.method==='subcontract'?'subcontract':'in_house',operation_type_id:'',process_type_id:'',
+ const addOperation=()=>set('operations',[...form.operations,{key:crypto.randomUUID(),execution:'in_house',operation_type_id:'',process_type_id:'',
   machine_group_id:'',machine_id:'',description:'',document_no:plan.line.part_no,planned_quantity:toInput(plan.quantity),notes:'',sheet:null,characteristics:[],first_piece_waived:false,first_articles_join:false,status:'planned',open:true,measures:false}]);
  const isMachining=op=>op.execution==='in_house'&&types.get(op.operation_type_id)?.category==='machining';
  const released=plan.status==='released';
@@ -115,9 +152,8 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   </div>
   {/* Kapak. */}
   <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><legend className="mb-2 text-sm font-semibold">Kapak</legend>
-   <Field label="İmalat yöntemi"><select className="field" value={form.method} disabled={disabled||startedCount>0} onChange={e=>set('method',e.target.value)}>
-    <option value="">Seçin…</option>{Object.entries(METHODS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>
-   <label className="flex items-end gap-2 pb-3 text-sm"><input type="checkbox" checked={form.first_article_required} disabled={disabled||form.method==='purchase'} onChange={e=>set('first_article_required',e.target.checked)}/>İlk ürün (FAI) adımı</label>
+   {/* İmalat yöntemi kapakta yok (K-069): her adımın Yapılış'ında seçilir (Hazır alım, İmalat, Dış proses, Fason). */}
+   <label className="flex items-end gap-2 pb-3 text-sm"><input type="checkbox" checked={form.first_article_required} disabled={disabled} onChange={e=>set('first_article_required',e.target.checked)}/>İlk ürün (FAI) adımı</label>
    <Field label="Ölçüm aralığı (%)"><input className="field" inputMode="decimal" value={form.measurement_ratio} disabled={disabled} onChange={e=>set('measurement_ratio',e.target.value)}/></Field>
    <Field label="CAM rev. no"><input className="field" value={form.cam_revision} maxLength={30} disabled={disabled} onChange={e=>set('cam_revision',e.target.value)}/></Field>
    <Field label="CAM arşiv"><input className="field" value={form.cam_archive} maxLength={200} disabled={disabled} onChange={e=>set('cam_archive',e.target.value)}/></Field>
@@ -129,7 +165,10 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   {/* İşlem sırası. */}
   <div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">İşlem sırası</h3>
    {editable&&!startedCount&&<div className="flex flex-wrap gap-2">
-    <button type="button" className={ghost} disabled={busy||!form.method} title={form.method?'':'Önce imalat yöntemini seçin'} onClick={()=>applyTemplate('method')}>Şablonu uygula</button>
+    {/* Şablon türü burada seçilir; iş emrine kaydedilmez. */}
+    <select className={small+' !w-auto'} value={template} disabled={busy} aria-label="Şablon türü" onChange={e=>setTemplate(e.target.value)}>
+     {Object.entries(TEMPLATES).map(([v,l])=><option key={v} value={v}>{l} şablonu</option>)}</select>
+    <button type="button" className={ghost} disabled={busy} onClick={()=>applyTemplate('method')}>Şablonu uygula</button>
     <button type="button" className={ghost} disabled={busy} onClick={()=>applyTemplate('previous')}>Önceki iş emrinden kopyala</button></div>}</div>
    {(()=>{
     // İlk ürünlerin kafileye katılacağı adım (K-054): ilk ürün üretiminden sonraki seri adımlar arasından seçilir.
@@ -146,21 +185,25 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
       {choices.map(({op,index})=><option key={op.key} value={index} disabled={locked(index)}>{index+1}. {name(op)}</option>)}</select>
      <span className="mt-1 block text-xs text-slate-500">İlk ürünler kafileye dahildir. İlk ürün yalnız ilk operasyondan geçtiyse, seriyle birlikte devam edeceği adımı seçin; o adıma kadar seri adımlar kalan adetle çalışır.</span></label>;
    })()}
-   {form.method==='purchase'&&<p className="mt-2 text-xs text-slate-500">Hazır alım: yalnız sipariş, girdi kontrol, son kontrol, paketleme ve sevkiyat adımları olabilir. İşlem gerekiyorsa yöntemi "Fason" seçin.</p>}
+   <p className="mt-2 text-xs text-slate-500">Yapılış: <b>Hazır alım</b> (yalnız sipariş ve kontrol adımları), <b>İmalat</b> (bizde yapılan), <b>Dış proses</b> (boya, kaplama, ısıl işlem gibi özel proses), <b>Fason</b> (dışarıda mekanik işleme).</p>
+   {(plan.line.processes??[]).length>0&&<p className="mt-1 text-xs text-slate-600">Siparişteki dış prosesler: {plan.line.processes.map(p=>p.name+(p.standard?' – '+p.standard:'')+' ('+(p.stage==='pre'?'talaşlı öncesi':'talaşlı sonrası')+')').join(', ')}.
+    İşlem sırasına kendiliğinden eklenir; üretime açmak için hepsi işlem sırasında olmalı. Değişiklik siparişte yapılır.</p>}
    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm">
     <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Yapılış</th><th className="py-2 pr-2">İşlem</th>
      <th className="py-2 pr-2">Tezgâh grubu</th><th className="py-2 pr-2">Makine / ekipman</th><th className="py-2 pr-2">Doküman no</th><th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Açıklama</th><th/></tr></thead>
     <tbody>{form.operations.map((op,index)=>{const type=types.get(op.operation_type_id), external=op.execution==='external_process';
-     const disabled=busy||!editable||locked(index), measured=op.execution==='in_house'&&['machining','inspection'].includes(type?.category);
+     const disabled=busy||!editable||locked(index), measured=(op.execution==='in_house'&&['machining','inspection'].includes(type?.category))||(op.execution==='purchase'&&type?.category==='inspection');
      return [<tr key={op.key} className={'border-b border-stone-100 align-top '+(locked(index)?'bg-stone-50':'')}>
       <td className="py-2 pr-2 pt-3">{index+1}{op.status!=='planned'&&<span className="block text-[10px] text-teal-800">{STEP_STATUS[op.status]}</span>}</td>
       <td className="py-2 pr-2"><select className={small} value={op.execution} disabled={disabled} onChange={e=>{const execution=e.target.value, keep=execution==='external_process'||allows(type,execution);
        setOp(index,{...op,execution,operation_type_id:keep?op.operation_type_id:'',sheet:execution==='in_house'&&keep?op.sheet:null});}}>
        {Object.entries(EXECUTIONS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td>
-      <td className="py-2 pr-2">{external
-       ?<select className={small} value={op.process_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,process_type_id:e.target.value})}><option value="">Dış proses…</option>
-        {options.process_types.map(t=><option key={t.id} value={t.id}>{t.name} ({t.default_stage==='pre'?'talaşlı öncesi':'talaşlı sonrası'})</option>)}{op.process_type_id&&!options.process_types.some(t=>t.id===op.process_type_id)&&<option value={op.process_type_id}>Pasif tür</option>}</select>
-       :<select className={small} value={op.operation_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,operation_type_id:e.target.value,
+      <td className="py-2 pr-2">{external&&<select className={small} value={op.process_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,process_type_id:e.target.value})}><option value="">Dış proses…</option>
+        {options.process_types.map(t=><option key={t.id} value={t.id}>{t.name} ({t.default_stage==='pre'?'talaşlı öncesi':'talaşlı sonrası'})</option>)}{op.process_type_id&&!options.process_types.some(t=>t.id===op.process_type_id)&&<option value={op.process_type_id}>Pasif tür</option>}</select>}
+       {/* Dış proseste uygulanacak standart (ör. MIL-A-8625 Tip II); üretime açmadan önce zorunlu (K-070). */}
+       {external&&<input className={small+' mt-1'} value={op.process_standard??''} maxLength={200} disabled={disabled}
+        placeholder="Uygulanacak standart (zorunlu)" aria-label="Uygulanacak standart" onChange={e=>setOp(index,{...op,process_standard:e.target.value})}/>}
+       {!external&&<select className={small} value={op.operation_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,operation_type_id:e.target.value,
          sheet:op.execution==='in_house'&&types.get(e.target.value)?.category==='machining'?op.sheet:null})}><option value="">İşlem…</option>
         {options.operation_types.filter(t=>allows(t,op.execution)||t.id===op.operation_type_id).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}{op.operation_type_id&&!type&&<option value={op.operation_type_id}>Pasif tür</option>}</select>}</td>
       <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_group_id} disabled={disabled} onChange={e=>setOp(index,{...op,machine_group_id:e.target.value})}>
@@ -192,8 +235,8 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
        </div></td></tr>,
       measured&&op.measures&&<tr key={op.key+'-m'} className="border-b border-stone-100"><td/><td colSpan={8} className="pb-3">
        <Characteristics list={op.characteristics} disabled={disabled} onChange={characteristics=>setOp(index,{...op,characteristics})}/></td></tr>];})}</tbody></table></div>
-   {!form.operations.length&&<p className="mt-2 text-sm text-slate-500">İşlem sırası boş. İmalat yöntemini seçip "Şablonu uygula" ile başlayın.</p>}
-   {editable&&form.operations.length<60&&<button type="button" className={ghost+' mt-3'} disabled={busy||!form.method} onClick={addOperation}>+ Adım ekle</button>}
+   {!form.operations.length&&<p className="mt-2 text-sm text-slate-500">İşlem sırası boş. Şablon türünü seçip "Şablonu uygula" ile başlayın ya da adım ekleyin.</p>}
+   {editable&&form.operations.length<60&&<button type="button" className={ghost+' mt-3'} disabled={busy} onClick={addOperation}>+ Adım ekle</button>}
   </div>
   {notice&&<p role="status" className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -206,10 +249,10 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   {['released','completed'].includes(plan.status)&&<Progress id={id} user={user} onSessionExpired={onSessionExpired}/>}
   {plan.status==='planned'&&can(user,P.workOrdersRelease)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={material} disabled={busy} onChange={e=>setMaterial(e.target.checked)}/>
-    {form.method==='purchase'?'Parça siparişi verildi / malzeme hazır':'Malzeme hazır'} (beyan eden olarak kaydedilirsiniz)</label>
+    {form.operations.some(op=>op.execution==='purchase')?'Parça siparişi verildi / malzeme hazır':'Malzeme hazır'} (beyan eden olarak kaydedilirsiniz)</label>
    <button type="button" className={button} disabled={busy||dirty||!material} title={dirty?'Önce kaydedin':''}
     onClick={()=>{const body={version:plan.version,material_ready:true};run(()=>releaseWorkOrder(id,body,keys.current.keyFor(body)),'İş emri üretime açıldı.');}}>Üretime aç</button>
-   <span className="text-xs text-slate-500">Yöntem, işlem sırası, tezgâh grupları ve kafile no tamam olmalı.</span>
+   <span className="text-xs text-slate-500">İşlem sırası, tezgâh grupları ve kafile no tamam olmalı.</span>
   </div>}
  </section>;
 }

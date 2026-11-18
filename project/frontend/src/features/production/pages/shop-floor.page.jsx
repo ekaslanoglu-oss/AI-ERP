@@ -23,7 +23,9 @@ function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
 // Adımda işlem yapabilecek personel (K-062): görevin adım yetkilerine göre. action 'start': başlat / yeni ayar; 'work': adet kaydı / bitir.
-const stepStaff=(op,action)=>s=>op.execution!=='in_house'||op.category==='lifecycle'?s.works_lifecycle:op.category==='inspection'?s.department==='quality'
+// Hazır alım adımı İmalat gibi yürür (K-069).
+const internal=execution=>execution==='in_house'||execution==='purchase';
+const stepStaff=(op,action)=>s=>!internal(op.execution)||op.category==='lifecycle'?s.works_lifecycle:op.category==='inspection'?s.department==='quality'
  :op.category==='machining'?(action==='work'?s.works_machining:s.starts_machining):s.works_manual;
 // Kişi + PIN alanları (her atölye komutunda). qualityOnly: yalnız kalite bölümü listelenir. allow: ek süzgeç (adım yetkisi).
 function Person({staff,value,onChange,qualityOnly=false,allow=null,label='Kim yapıyor?'}) {
@@ -121,7 +123,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
  const plannedId=op.machines?.find(m=>m.code===op.planned_machine_code)?.id, deviates=machineId=>Boolean(op.requires_machine&&op.planned_machine_code&&machineId&&op.machines.find(m=>m.id===machineId)?.code!==op.planned_machine_code);
  // Bu hesap bu adımda başlat / ayar / kayıt / bitir yapabilir mi (K-063)? Kontrol adımı her iki hesaptan, diğerleri yalnız atölye terminalinden.
  const shipping=op.type_code==='shipping';
- const mayWork=!shipping&&(terminal||(op.execution==='in_house'&&op.category==='inspection'));
+ const mayWork=!shipping&&(terminal||(internal(op.execution)&&op.category==='inspection'));
  const fp=op.last_setup?.first_piece_status, canRecord=mayWork&&op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved')&&(op.category!=='inspection'||quality);
  const open=name=>setForm({name,person:blankPerson,values:{}});
  const sheet=op.sheet;

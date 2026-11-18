@@ -10,9 +10,11 @@ import { pattern,reference } from '../../src/core/definitions.js';
 const code=work=>{try{work();return null;}catch(error){return error.code;}};
 const base={version:0,operations:[]};
 
-test('Plan input: method, decimals as strings, operation and sheet shape',()=>{
- assert.deepEqual(planInput(base).cover.method,null);
- assert.equal(code(()=>planInput({...base,method:'make'})),'INVALID_METHOD');
+test('Plan input: no method on the cover (K-069), four executions, decimals as strings, operation and sheet shape',()=>{
+ // İmalat yöntemi kapakta yok: alan gönderilirse bilinmeyen alan; yöntem adımın yapılışında.
+ assert.equal('method' in planInput(base).cover,false);
+ assert.equal(code(()=>planInput({...base,method:'in_house'})),'UNKNOWN_FIELD');
+ for(const execution of ['purchase','in_house','external_process','subcontract']) assert.equal(planInput({...base,operations:[{execution,operation_type_id:'1'}]}).operations[0].execution,execution);
  assert.equal(code(()=>planInput({...base,measurement_ratio:20})),'INVALID_MEASUREMENT_RATIO');
  assert.equal(code(()=>planInput({...base,measurement_ratio:'150'})),'INVALID_MEASUREMENT_RATIO');
  assert.equal(planInput({...base,measurement_ratio:'20'}).cover.measurement_ratio,'20');

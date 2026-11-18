@@ -43,9 +43,11 @@ export function convertInput(body) {
 }
 // Kalem dış prosesi.
 function processValue(item) {
- plainBody(item,['process_type_id','stage','notes']);
+ plainBody(item,['process_type_id','stage','standard','notes']);
  if(!PROCESS_STAGES.includes(item.stage)) throw bad('INVALID_PROCESS');
- return {process_type_id:bodyId(item.process_type_id,'INVALID_PROCESS'),stage:item.stage,notes:optionalText(item.notes,500,'INVALID_PROCESS')};
+ return {process_type_id:bodyId(item.process_type_id,'INVALID_PROCESS'),stage:item.stage,
+  // Uygulanacak standart (K-070): iş emrindeki dış proses adımına geçer.
+  standard:optionalText(item.standard,200,'INVALID_PROCESS'),notes:optionalText(item.notes,500,'INVALID_PROCESS')};
 }
 function processesValue(value) {
  if(value===undefined) return [];

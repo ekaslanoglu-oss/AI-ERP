@@ -82,7 +82,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   return ok(await command(`/sales/shipments/${s.id}/actions/ship`,{version:s.version,shipped_on:'2026-11-21',waybill_no:'IRS-1',carrier:null})).item;
  };
  const planOf=async id=>(await get(`/production/work-orders/${id}/plan`)).data.item;
- const planBody=(p,changes={})=>({version:p.version,method:p.method,first_article_required:p.first_article_required,measurement_ratio:p.measurement_ratio,
+ const planBody=(p,changes={})=>({version:p.version,first_article_required:p.first_article_required,measurement_ratio:p.measurement_ratio,
   cam_revision:p.cam_revision,cam_archive:p.cam_archive,design_archive:p.design_archive,planned_start_date:p.planned_start_date,target_date:p.target_date,
   project_manager_id:p.project_manager_id,production_manager_id:p.production_manager_id,quality_manager_id:p.quality_manager_id,planning_engineer_id:p.planning_engineer_id,
   operations:p.operations.map(op=>({execution:op.execution,operation_type_id:op.operation_type_id,process_type_id:op.process_type_id,machine_group_id:op.machine_group_id,
@@ -173,7 +173,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
    description:'1.OP',document_no:'PRT-500',planned_quantity:'10',notes:null,sheet:{sequence_label:'1. Operasyon',measurement_ratio:'50',sub_operations:[]},characteristics},
    ...template.operations.slice(2).map(op=>typeName.get(op.operation_type_id)==='Son kontrol'?{...op,characteristics:[{balloon_no:'1',kind:'attribute',description:'Genel görünüş'}]}:op)];
   plan=await planOf(wo.id);
-  const body=planBody(plan,{method:'in_house',operations});
+  const body=planBody(plan,{operations});
   // Ölçü yalnız talaşlı ve kontrol adımlarında; balon no adımda tekil.
   fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===0?{...op,characteristics:[{balloon_no:'1',kind:'attribute'}]}:op)}),'CHARACTERISTICS_NOT_ALLOWED',422);
   fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===2?{...op,characteristics:[...characteristics,{balloon_no:'1',kind:'attribute'}]}:op)}),'DUPLICATE_BALLOON',422);
@@ -306,12 +306,13 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   ok(await shop(`/operations/${id}/actions/complete`,as(operator)));
  });
 
- await t.test('Plan after start: started steps are locked, later steps editable with a reason; method locked; cancel blocked',async()=>{
+ await t.test('Plan after start: started steps are locked, later steps editable with a reason; a started step keeps its execution (K-069); cancel blocked',async()=>{
   plan=await planOf(wo.id);
   const body=planBody(plan,{reason:'Ek kontrol adımı'});
   fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:body.operations.map((op,i)=>i===2?{...op,description:'değişti'}:op)}),'OPERATION_STARTED',409);
   fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:body.operations.slice(1)}),'OPERATION_STARTED',409);
-  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,method:'subcontract'}),'METHOD_LOCKED',409);
+  // Yöntem artık adımın yapılışında (K-069): başlamış adımın yapılışı değiştirilemez.
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:body.operations.map((op,i)=>i===0?{...op,execution:'purchase'}:op)}),'OPERATION_STARTED',409);
   // Başlamamış Tesviye adımına not eklemek serbest; başlamış adımlar ve kayıtları korunur.
   ok(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:body.operations.map((op,i)=>i===3?{...op,notes:'Keskin kenar kırılacak'}:op)}));
   plan=await planOf(wo.id);ops=plan.operations;
@@ -443,10 +444,10 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   });
   let p=await planOf(wo2.id);
   // İlk ürünlerin katılacağı adım: tek ve ilk ürün üretiminden sonraki seri adım olmalı.
-  const body2=planBody(p,{method:'in_house',first_article_required:true,operations});
+  const body2=planBody(p,{first_article_required:true,operations});
   fails(await command(`/production/work-orders/${wo2.id}/actions/update-plan`,{...body2,operations:operations.map((op,i)=>i===1?{...op,first_articles_join:true}:op)}),'FIRST_ARTICLE_JOIN_INVALID',422);
   fails(await command(`/production/work-orders/${wo2.id}/actions/update-plan`,{...body2,operations:operations.map((op,i)=>i===4?{...op,first_articles_join:true}:op)}),'FIRST_ARTICLE_JOIN_INVALID',422);
-  ok(await command(`/production/work-orders/${wo2.id}/actions/update-plan`,planBody(p,{method:'in_house',first_article_required:true,operations})));
+  ok(await command(`/production/work-orders/${wo2.id}/actions/update-plan`,planBody(p,{first_article_required:true,operations})));
   p=await planOf(wo2.id);
   ok(await command(`/production/work-orders/${wo2.id}/actions/release`,{version:p.version,material_ready:true}));
   p=await planOf(wo2.id);

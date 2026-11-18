@@ -14,7 +14,7 @@ function presentLine(row) {
   effective_original_due_date:row.effective_original_due_date??null,lot_no:row.lot_no??null,lot_no_reused:row.lot_no_reused===true,
   material_grade:row.material_grade??null,material_size:row.material_size??null,status:row.status,cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
   quote_quantity:row.quote_quantity,ordered_elsewhere:row.ordered_elsewhere,
-  processes:(row.processes??[]).map(item=>({process_type_id:String(item.process_type_id),name:item.name,active:item.active===true,stage:item.stage,notes:item.notes??null})),
+  processes:(row.processes??[]).map(item=>({process_type_id:String(item.process_type_id),name:item.name,active:item.active===true,stage:item.stage,standard:item.standard??null,notes:item.notes??null})),
   work_order:row.work_order?{id:String(row.work_order.id),number:row.work_order.number,status:row.work_order.status,is_urgent:row.work_order.is_urgent===true}:null};
 }
 // Ayrıntı.

@@ -113,6 +113,7 @@ export function defineModel(sequelize) {
   completed_at:{type:DataTypes.DATE,allowNull:true},
   completed_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:true},
   // Adım 10 (migration 20261112000100-work-order-routing.js): imalat yöntemi, ilk ürün, FRM-10 kapak bilgileri, sorumlular, malzeme beyanı, üretime açma.
+  // K-069 (migration 20261118000200): yöntem artık adımın yapılışında; method yalnız eski kayıtlar için durur, yeni plan yazmaz.
   method:{type:DataTypes.TEXT,allowNull:true,validate:{isIn:[['purchase','in_house','subcontract']]}},
   first_article_required:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
   measurement_ratio:{type:DataTypes.DECIMAL(5,2),allowNull:true},

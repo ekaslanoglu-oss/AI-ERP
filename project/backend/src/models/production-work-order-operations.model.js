@@ -1,4 +1,4 @@
-/** UYGULANDI: production.work_order_operations Model.init eşdeğeri. Tabloyu yalnız migration 20261112000100-work-order-routing oluşturur. */
+/** UYGULANDI: production.work_order_operations Model.init eşdeğeri. Tabloyu yalnız migration 20261112000100-work-order-routing oluşturur; execution'a 'purchase' 20261118000200, process_standard 20261118000300 ekler. */
 // Sequelize veri tipleri.
 import { DataTypes } from 'sequelize';
 // Ortak alanlar.
@@ -49,6 +49,11 @@ export const modelPlan = Object.freeze({
     },
     {
       "name": "notes",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "process_standard",
       "type": "text",
       "nullable": true
     },
@@ -117,7 +122,9 @@ export function defineModel(sequelize) {
   machine_group_id:{...idField('machine_group_id'),allowNull:true},
   machine_id:{...idField('machine_id'),allowNull:true},
   step_no:{type:DataTypes.INTEGER,allowNull:false},
-  execution:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['in_house','subcontract','external_process']]}},
+  execution:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['purchase','in_house','subcontract','external_process']]}},
+  // K-070 (migration 20261118000300): dış proseste uygulanacak standart.
+  process_standard:{type:DataTypes.TEXT,allowNull:true},
   description:{type:DataTypes.TEXT,allowNull:true},
   document_no:{type:DataTypes.TEXT,allowNull:true},
   planned_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:true},

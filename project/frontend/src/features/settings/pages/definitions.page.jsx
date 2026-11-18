@@ -144,10 +144,10 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
    {section==='machine-groups'&&<DefinitionList key="mg" title="Tezgâh grupları" path="/settings/machine-groups" canUpdate={can('settings.machines.update')} {...props}
     blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}
    {section==='operation-types'&&<DefinitionList key="ot" title="İşlem türleri" path="/settings/operation-types" canUpdate={can('settings.operation-types.update')} {...props}
-    description="İş emri işlem sırasında seçilen türler. 'İçeride' işaretli tür, yapılış İçeride seçildiğinde; 'Fason' işaretli tür, yapılış Fason seçildiğinde listelenir (en az biri işaretli olmalı). Yeni tür aşağıdan eklenir; kullanılmamış tür silinir, kullanılmış tür pasife alınır. Talaşlı türlerde operasyon föyü doldurulur; 'tezgâh grubu zorunlu' işaretli türde üretime açmadan önce tezgâh grubu seçilmelidir. Sistem türlerinin kategorisi değişmez."
+    description="İş emri işlem sırasında seçilen türler. 'İmalat' işaretli tür, yapılış İmalat seçildiğinde; 'Fason' işaretli tür, yapılış Fason seçildiğinde listelenir (en az biri işaretli olmalı). Yapılış Hazır alım olan adımda yalnız sipariş/sevk ve kontrol türleri listelenir. Yeni tür aşağıdan eklenir; kullanılmamış tür silinir, kullanılmış tür pasife alınır. Talaşlı türlerde operasyon föyü doldurulur; 'tezgâh grubu zorunlu' işaretli türde üretime açmadan önce tezgâh grubu seçilmelidir. Sistem türlerinin kategorisi değişmez."
     blank={{name:'',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false}}
     columns={[{key:'name',label:'Ad'},{key:'category',label:'Kategori',type:'select',optional:false,options:Object.entries(CATEGORIES),locked:row=>Boolean(row?.code)},
-     {key:'requires_machine_group',label:'Tezgâh grubu zorunlu',type:'checkbox'},{key:'in_house_allowed',label:'İçeride',type:'checkbox'},{key:'subcontract_allowed',label:'Fason',type:'checkbox'}]}/>}
+     {key:'requires_machine_group',label:'Tezgâh grubu zorunlu',type:'checkbox'},{key:'in_house_allowed',label:'İmalat',type:'checkbox'},{key:'subcontract_allowed',label:'Fason',type:'checkbox'}]}/>}
    {section==='process-types'&&<ProcessTypesPage canUpdate={can('settings.process-types.update')} onSessionExpired={onSessionExpired}/>}
   </div>
  </section>;

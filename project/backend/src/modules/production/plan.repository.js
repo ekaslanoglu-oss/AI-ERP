@@ -14,8 +14,8 @@ const PLAN_COLUMNS=`w.id::text AS id,w.number,w.status,w.quantity::text AS quant
  o.work_order_number,o.customer_po,o.status AS order_status,to_char(o.due_date,'YYYY-MM-DD') AS order_due_date,
  l.line_no,l.part_no,l.description,l.drawing_revision,l.quantity::text AS line_quantity,l.lot_no,l.material_grade,l.material_size,
  to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code,pa.legal_name AS customer_name,
- COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage) ORDER BY x.sort_order) FROM sales.order_line_processes x
-  WHERE x.order_line_id=l.id),'[]'::json) AS line_processes`;
+ COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'name',xp.name,'standard',x.standard) ORDER BY x.sort_order) FROM sales.order_line_processes x
+  JOIN external.process_types xp ON xp.id=x.process_type_id WHERE x.order_line_id=l.id),'[]'::json) AS line_processes`;
 const PLAN_FROM=`production.work_orders w JOIN sales.orders o ON o.id=w.order_id JOIN sales.order_lines l ON l.id=w.order_line_id
  JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id
  LEFT JOIN system.users mu ON mu.id=w.material_ready_confirmed_by LEFT JOIN system.users ru ON ru.id=w.released_by`;
@@ -23,7 +23,7 @@ const PLAN_FROM=`production.work_orders w JOIN sales.orders o ON o.id=w.order_id
 const OPERATION_COLUMNS=`op.id::text AS id,op.step_no,op.execution,op.operation_type_id::text AS operation_type_id,ot.name AS operation_type_name,ot.code AS operation_type_code,
  ot.category AS operation_category,ot.requires_machine_group,op.process_type_id::text AS process_type_id,pt.name AS process_type_name,
  op.machine_group_id::text AS machine_group_id,mg.name AS machine_group_name,op.machine_id::text AS machine_id,m.code AS machine_code,
- op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.status,op.first_piece_required,op.first_piece_waived,op.first_articles_join,op.started_at,op.completed_at,
+ op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.process_standard,op.status,op.first_piece_required,op.first_piece_waived,op.first_articles_join,op.started_at,op.completed_at,
  sts.full_name AS started_by_name,cps.full_name AS completed_by_name,
  COALESCE((SELECT json_agg(json_build_object('id',ch.id::text,'balloon_no',ch.balloon_no,'description',ch.description,'kind',ch.kind,'nominal',ch.nominal::text,
   'lower_limit',ch.lower_limit::text,'upper_limit',ch.upper_limit::text,'unit',ch.unit,'instrument',ch.instrument) ORDER BY ch.sort_order)
@@ -68,9 +68,9 @@ export function createPlanRepository(db) {
    const map=rows=>new Map(rows.map(row=>[row.id,row]));
    return {types:map(types),processes:map(processes),groups:map(groups),machines:map(machineRows)};
   },
-  // Kapak ve yöntemi sürüm koşuluyla günceller (version her zaman artar: işlem sırası değişikliği de sürüm sayılır).
+  // Kapağı sürüm koşuluyla günceller (method yazılmaz, K-069) (version her zaman artar: işlem sırası değişikliği de sürüm sayılır).
   async updateCover(id,version,cover,actorId,transaction) {
-   const [row]=await write(`UPDATE production.work_orders SET method=:method,first_article_required=:first_article_required,
+   const [row]=await write(`UPDATE production.work_orders SET first_article_required=:first_article_required,
     measurement_ratio=CAST(:measurement_ratio AS numeric),cam_revision=:cam_revision,cam_archive=:cam_archive,design_archive=:design_archive,
     planned_start_date=CAST(:planned_start_date AS date),target_date=CAST(:target_date AS date),project_manager_id=CAST(:project_manager_id AS bigint),
     production_manager_id=CAST(:production_manager_id AS bigint),quality_manager_id=CAST(:quality_manager_id AS bigint),planning_engineer_id=CAST(:planning_engineer_id AS bigint),
@@ -87,9 +87,9 @@ export function createPlanRepository(db) {
    for(const [index,item] of operations.entries()) {
     if(index<keep) continue;
     const [row]=await write(`INSERT INTO production.work_order_operations(created_by,updated_by,work_order_id,step_no,execution,operation_type_id,process_type_id,machine_group_id,
-     machine_id,description,document_no,planned_quantity,notes,first_piece_waived,first_articles_join) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),:step,:execution,CAST(:operation_type_id AS bigint),
-     CAST(:process_type_id AS bigint),CAST(:machine_group_id AS bigint),CAST(:machine_id AS bigint),:description,:document_no,CAST(:planned_quantity AS numeric),:notes,:waived,:joins)
-     RETURNING id::text AS id`,{...item,waived:item.first_piece_waived===true,joins:item.first_articles_join===true,step:index+1,workOrderId,actorId},transaction);
+     machine_id,description,document_no,planned_quantity,notes,process_standard,first_piece_waived,first_articles_join) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),:step,:execution,CAST(:operation_type_id AS bigint),
+     CAST(:process_type_id AS bigint),CAST(:machine_group_id AS bigint),CAST(:machine_id AS bigint),:description,:document_no,CAST(:planned_quantity AS numeric),:notes,:process_standard,:waived,:joins)
+     RETURNING id::text AS id`,{...item,process_standard:item.process_standard??null,waived:item.first_piece_waived===true,joins:item.first_articles_join===true,step:index+1,workOrderId,actorId},transaction);
     for(const [order,ch] of (item.characteristics??[]).entries()) await write(`INSERT INTO production.work_order_characteristics(created_by,updated_by,operation_id,sort_order,balloon_no,
      description,kind,nominal,lower_limit,upper_limit,unit,instrument) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),:order,:balloon_no,:description,:kind,
      CAST(:nominal AS numeric),CAST(:lower_limit AS numeric),CAST(:upper_limit AS numeric),:unit,:instrument) RETURNING id`,{...ch,order:order+1,operationId:row.id,actorId},transaction);

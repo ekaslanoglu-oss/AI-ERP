@@ -8,6 +8,7 @@ import { commandKeys } from '../../../lib/api.js';
 import { PRODUCTION_PERMISSIONS as P,can } from '../permissions.js';
 // İş emri ayrıntısı (Adım 10).
 import WorkOrderPlan from './work-order-plan.jsx';
+// Eski iş emirlerindeki imalat yöntemi (K-069'dan önce kapakta seçilirdi; yeni iş emirlerinde boş).
 const METHODS={purchase:'Hazır alım',in_house:'İmalat',subcontract:'Fason'};
 // Seçenek adları.
 const STATUS={planned:'Planlandı',released:'Üretimde',completed:'Tamamlandı',cancelled:'İptal'};
@@ -71,7 +72,7 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
       {wo.urgent_note&&!cancelled&&<span className="block max-w-40 text-xs text-red-700">{wo.urgent_note}</span>}</td>
      <td className="py-2 pr-3"><span className="font-mono">{wo.part_no}</span>{wo.drawing_revision&&<span className="text-slate-500"> rev. {wo.drawing_revision}</span>}
       {wo.description&&<span className="block text-xs text-slate-500">{wo.description}</span>}
-      {wo.method&&<span className="block text-xs text-teal-800">{METHODS[wo.method]}{wo.routing_summary&&<> · {wo.routing_summary}</>}</span>}</td>
+      {(wo.method||wo.routing_summary)&&<span className="block text-xs text-teal-800">{[METHODS[wo.method],wo.routing_summary].filter(Boolean).join(' · ')}</span>}</td>
      <td className="py-2 pr-3">{quantity(wo.quantity)}</td>
      <td className="py-2 pr-3">{wo.lot_no||<span className="text-amber-700">girilmedi</span>}</td>
      <td className={'py-2 pr-3 '+dueStyle(wo.due_date,wo.status)}>{day(wo.due_date)}</td>

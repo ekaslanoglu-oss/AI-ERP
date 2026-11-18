@@ -40,24 +40,26 @@ function Processes({value,types,disabled,onChange}) {
    <select className={small+' !w-44'} value={row.process_type_id} disabled={disabled} required onChange={e=>set(index,'process_type_id',e.target.value)} aria-label="Dış proses">
     <option value="">Seçin…</option>{types.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
     {row.process_type_id&&!typeName(row.process_type_id)&&<option value={row.process_type_id}>{row.name??'Pasif tür'}</option>}</select>
+   {/* Uygulanacak standart (K-070): iş emrindeki dış proses adımına kendiliğinden geçer. */}
+   <input className={small+' !w-48'} value={row.standard??''} maxLength={200} disabled={disabled} placeholder="Standart (ör. MIL-A-8625 Tip II)" onChange={e=>set(index,'standard',e.target.value)} aria-label="Uygulanacak standart"/>
    <input className={small+' !w-52'} value={row.notes} maxLength={500} disabled={disabled} placeholder="Not (ör. siyah anodize)" onChange={e=>set(index,'notes',e.target.value)} aria-label="Not"/>
    {!disabled&&<button type="button" className={ghost} aria-label="Dış prosesi kaldır" onClick={()=>onChange(value.filter((_,i)=>i!==index))}>×</button>}
   </div>)}
-  {!disabled&&value.length<20&&<select className={small+' !w-auto'} value="" onChange={e=>{const t=types.find(x=>x.id===e.target.value);if(t)onChange([...value,{process_type_id:t.id,stage:t.default_stage,notes:''}]);}}>
+  {!disabled&&value.length<20&&<select className={small+' !w-auto'} value="" onChange={e=>{const t=types.find(x=>x.id===e.target.value);if(t)onChange([...value,{process_type_id:t.id,stage:t.default_stage,standard:'',notes:''}]);}}>
    <option value="">+ Dış proses ekle…</option>{types.map(t=><option key={t.id} value={t.id}>{t.name} ({STAGES[t.default_stage].toLocaleLowerCase('tr-TR')})</option>)}</select>}
   {disabled&&!value.length&&<p className="text-xs text-slate-500">Dış proses yok.</p>}
  </div>;
 }
 // Kalem dış proseslerinin kısa gösterimi.
-const processSummary=list=>list.length?list.map(p=>`${p.name} (${p.stage==='pre'?'önce':'sonra'})`).join(', '):'—';
+const processSummary=list=>list.length?list.map(p=>`${p.name}${p.standard?' – '+p.standard:''} (${p.stage==='pre'?'önce':'sonra'})`).join(', '):'—';
 // Ayrıntıyı taslak formuna çevirir.
 const lineForm=line=>({key:line.id,id:line.id,quote_line_id:line.quote_line_id,part_no:line.part_no,description:line.description??'',drawing_revision:line.drawing_revision??'',
  quantity:toInput(line.quantity),unit_price:line.unit_price,due_date:line.due_date??'',lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_size:line.material_size??'',
- processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,notes:p.notes??''})),quote_quantity:line.quote_quantity,
+ processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''})),quote_quantity:line.quote_quantity,
  ordered_elsewhere:line.ordered_elsewhere,lot_no_reused:line.lot_no_reused,open:false});
 const toForm=item=>({customer_po:item.customer_po,order_date:item.order_date,due_date:item.due_date??'',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',
  payment_terms:item.payment_terms??'',notes:item.notes??'',lines:item.lines.map(lineForm)});
-const processBody=list=>list.map(p=>({process_type_id:p.process_type_id,stage:p.stage,notes:text(p.notes)}));
+const processBody=list=>list.map(p=>({process_type_id:p.process_type_id,stage:p.stage,standard:text(p.standard??''),notes:text(p.notes)}));
 const toBody=(form,version)=>({version,customer_po:form.customer_po,order_date:form.order_date,due_date:form.due_date||null,delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,
  payment_terms:text(form.payment_terms),notes:text(form.notes),lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),quote_line_id:line.quote_line_id,
   quantity:toDecimal(line.quantity),due_date:line.due_date||null,lot_no:text(line.lot_no),material_grade:text(line.material_grade),material_size:text(line.material_size),
@@ -70,7 +72,7 @@ function overQuote(line,qty) {
 // Onaylı kalem için küçük formlar: bilgi düzenleme, termin değişikliği, iptal.
 function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
  const [info,setInfo]=useState({lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_size:line.material_size??'',
-  processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,notes:p.notes??''}))});
+  processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''}))});
  const [due,setDue]=useState(line.due_date??''),[reason,setReason]=useState('');
  const submit=event=>{event.preventDefault();
   if(kind==='update') onSubmit({lot_no:text(info.lot_no),material_grade:text(info.material_grade),material_size:text(info.material_size),processes:processBody(info.processes)});
