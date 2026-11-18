@@ -29,6 +29,13 @@ function partyAddress(party) {
  const address=addresses.find(item=>item.kind==='billing')??addresses[0];
  return address?`${address.address} ${address.city}${address.country_code&&address.country_code!=='TR'?' / '+address.country_code:''}`:null;
 }
+// Yeni teklifte önerilen teslimat yeri: müşterinin Sevk adresi, yoksa Fatura adresi; alan sınırını (200) aşarsa boş kalır.
+function defaultDeliveryPlace(party) {
+ const addresses=party?.addresses??[];
+ const address=addresses.find(item=>item.kind==='shipping')??addresses.find(item=>item.kind==='billing');
+ const text=address?`${address.address}, ${address.city}${address.country_code&&address.country_code!=='TR'?', '+address.country_code:''}`:null;
+ return text&&[...text].length<=200?text:null;
+}
 // Teklif servisi. parties: accounting taraf okuyucusu; companyProfile: settings firma profili okuyucusu.
 export function createQuotesService(repository,{customers,parties,companyProfile}) {
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
@@ -167,8 +174,11 @@ export function createQuotesService(repository,{customers,parties,companyProfile
     if(!customer) throw new HttpError(422,'UNKNOWN_CUSTOMER');
     if(!customer.party_active) throw new HttpError(422,'CUSTOMER_INACTIVE');
     const {profile}=await companyProfile.get(transaction);
-    const header={currency:'TRY',vat_rate:'20',validity_days:3,lead_time_value:null,lead_time_unit:null,delivery_place:null,freight_by:null,
-     payment_terms:paymentTermsText(customer.payment_term_days),customer_rfq_no:null,contact_name:null,contact_email:null,notes:profile?.default_quote_notes??null,...input.header};
+    // Müşteri kaydındaki bilgiler önerilir: ilk yetkili (ad, e-posta) ve Sevk (yoksa Fatura) adresi; taslakta değiştirilebilir.
+    const party=await parties.get(transaction,customer.party_id), contact=party?.contacts?.[0]??null;
+    const header={currency:'TRY',vat_rate:'20',validity_days:3,lead_time_value:null,lead_time_unit:null,delivery_place:defaultDeliveryPlace(party),freight_by:null,
+     payment_terms:paymentTermsText(customer.payment_term_days),customer_rfq_no:null,contact_name:contact?.name??null,contact_email:contact?.email??null,
+     notes:profile?.default_quote_notes??null,...input.header};
     const {id,number}=await insertDraft(transaction,context,{...customer,id:input.customerId},header);
     const lines=await syncLines(transaction,context,id,input.lines);
     await audit(transaction,context,{action:'sales.quote.created',entityType:'sales.quotes',entityId:id,

@@ -127,6 +127,15 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   quote=await detail(results[0].data.item.id);
   assert.equal(quote.payment_terms,'Fatura tarihinden itibaren 30 gün içerisinde');assert.equal(quote.notes,'*Fiyatlarımıza ham malzeme dahildir.');
   assert.deepEqual([quote.currency,quote.vat_rate,quote.validity_days,quote.quote_date,quote.status,quote.revision],['TRY','20.00',3,null,'draft',0]);
+  // Müşteri kaydından öneriler: ilk yetkili (ad, e-posta) ve Sevk adresi yoksa Fatura adresi teslimat yeri olarak gelir.
+  assert.deepEqual([quote.contact_name,quote.contact_email,quote.delivery_place],['Ayşe Yılmaz','ayse@example.test','Örnek Mah. 1. Cad. No:1, Ankara']);
+  // Sevk adresi varsa o tercih edilir; yetkilisi ve adresi olmayan müşteride alanlar boş kalır.
+  const shipTo=await customer('SHP','Sevk Adresli A.Ş.',{tax_id:'4444444444',addresses:[{kind:'billing',address:'Fatura Sok. 2',city:'İzmir'},{kind:'shipping',address:'Depo Yolu 7',city:'Manisa'}]});
+  const shipQuote=await detail((await command('/sales/quotes',{customer_id:shipTo.id})).data.item.id);
+  assert.equal(shipQuote.delivery_place,'Depo Yolu 7, Manisa');
+  const bare=await customer('BRE','Boş Bilgili A.Ş.',{tax_id:'5555555555',addresses:[],contacts:[]});
+  const bareQuote=await detail((await command('/sales/quotes',{customer_id:bare.id})).data.item.id);
+  assert.deepEqual([bareQuote.contact_name,bareQuote.contact_email,bareQuote.delivery_place],[null,null,null]);
   // Pasif müşteriye teklif açılmaz; bilinmeyen müşteri 422.
   assert.equal((await command('/sales/quotes',{customer_id:'999999'})).data.error,'UNKNOWN_CUSTOMER');
  });
