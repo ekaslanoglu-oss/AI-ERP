@@ -2,10 +2,9 @@
 import { useEffect, useState } from 'react';
 // Backend'e istek atan yardımcı (çerez, başlık ve hata mesajlarını yönetir).
 import { api } from './lib/api.js';
-// Firma logosu (çalışma alanı üst çubuğu; şeffaf zemin, açık renk arka plan için).
-import logo from './assets/admasol-logo.png';
-// Giriş ekranı arka planı (uzay–havacılık–talaşlı imalat görseli; logo görselin içinde).
+// Giriş ekranı arka planı (uydu, yıldızlar, uçak, CNC; logo görselin içinde) ve dik ekranda ayrıca gösterilen parlayan logo (beyaz yazılı).
 import loginBackground from './assets/login-background.jpg';
+import loginLogo from './assets/login-logo.png';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
@@ -21,6 +20,9 @@ import { WorkOrdersPage,PartsPage,ShopFloorPage,canReadWorkOrders,canReadParts,c
 import { NonconformancesPage,canReadNonconformances } from './features/quality/index.js';
 // Kendi parolasını değiştirme formu.
 import { ChangePasswordForm } from './features/auth/index.js';
+// Giriş sonrası ana sayfa (üretim özeti) ve kenar menüsü ikonları.
+import { HomePage } from './features/dashboard/index.js';
+import { Icon } from './shell/icons.jsx';
 
 // Logo işareti: turkuaz kare içinde 'A' harfi; ekran okuyucudan gizli.
 function Mark() {
@@ -30,12 +32,19 @@ function Mark() {
 }
 // Giriş ekranı; başarılı girişte onLogin'e kullanıcıyı verir.
 function Login({onLogin,initialError}) {
- // E-posta alanının değeri.
- const [email,setEmail]=useState('');
+ // "Beni hatırla": yalnız e-posta bu tarayıcıda saklanır (parola asla saklanmaz). Depolama kapalıysa sessizce atlanır.
+ const REMEMBER_KEY='admasol_login_email';
+ const stored=(()=>{try{return localStorage.getItem(REMEMBER_KEY)||'';}catch{return '';}})();
+ // E-posta alanının değeri (hatırlanan e-posta varsa o).
+ const [email,setEmail]=useState(stored);
  // Parola alanının değeri.
  const [password,setPassword]=useState('');
- // Parola görünür mü (Göster/Gizle düğmesi).
+ // Parola görünür mü (göz düğmesi).
  const [visible,setVisible]=useState(false);
+ // E-posta hatırlansın mı.
+ const [remember,setRemember]=useState(Boolean(stored));
+ // "Şifremi unuttum" bilgisi açık mı (parola sıfırlama yönetici üzerinden; ekranda sahte sıfırlama yok).
+ const [forgot,setForgot]=useState(false);
  // İstek sürüyor mu (form kilitlenir, çift gönderim engellenir).
  const [busy,setBusy]=useState(false);
  // Ekranda gösterilecek hata mesajı (ör. oturum süresi dolduğu için gelinmişse).
@@ -50,7 +59,8 @@ function Login({onLogin,initialError}) {
   try {
    // Giriş isteği gönderilir; başarılıysa sunucu oturum çerezini yazar.
    await api('/auth/login',{method:'POST',body:{email,password}});
-   // Cookie tarayıcıda kabul edildi mi? Yalnız login JSON'una güvenme.
+   // E-posta tercihe göre hatırlanır veya silinir.
+   try{if(remember)localStorage.setItem(REMEMBER_KEY,email.trim());else localStorage.removeItem(REMEMBER_KEY);}catch{/* depolama kapalı */}
    // /me ile oturum doğrulanır, parola bellekten silinir, kullanıcı üst bileşene verilir.
    const data=await api('/auth/me');setPassword('');onLogin(data.user);
   // Hata mesajı ekrana yazılır.
@@ -59,58 +69,62 @@ function Login({onLogin,initialError}) {
   finally {setBusy(false);}
  // submit sonu.
  }
- // Sayfa: tam ekran arka plan görseli; geniş ekranda form sağda yarı saydam kartta, dar ekranda ortada.
- return <main className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-950">
-  {/* Arka plan görseli (süs; logo görselin içinde) ve okunurluk için koyu geçiş. */}
-  <img src={loginBackground} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[28%_center]"/>
-  <div aria-hidden="true" className="absolute inset-0 bg-slate-950/55 lg:bg-gradient-to-r lg:from-slate-950/10 lg:via-slate-950/25 lg:to-slate-950/75"/>
-  {/* Ekran okuyucu için sayfa başlığı. */}
-  <h1 className="sr-only">ADMASOL ERP + MES</h1>
-  <div className="relative flex min-h-screen flex-col">
-   {/* Üst satır: ürün adı. */}
-   <p className="px-6 pt-6 text-xs font-semibold uppercase tracking-[.22em] text-teal-200 sm:px-10">ERP + MES · Talaşlı imalat yönetimi</p>
-   {/* Form kartı. */}
-   <section className="flex flex-1 items-center justify-center px-6 py-10 sm:px-10 lg:justify-end lg:pr-16">
-    <div className="w-full max-w-md rounded-2xl bg-white/95 p-8 shadow-2xl ring-1 ring-white/20 backdrop-blur sm:p-10">
-    {/* Küçük üst başlık. */}
-    <p className="text-sm font-medium text-teal-700">Hesabınıza erişin</p>
-    {/* Form başlığı. */}
-    <h2 className="mt-3 text-3xl font-semibold tracking-tight">Çalışma alanına giriş</h2>
-    {/* Yönlendirme metni. */}
-    <p className="mt-3 text-sm leading-6 text-slate-500">Sistem yöneticinizin oluşturduğu hesabı kullanın.</p>
-    {/* Giriş formu; gönderimde submit çalışır. */}
-    <form onSubmit={submit} className="mt-9 space-y-6">
-     {/* E-posta etiketi ve alanı (bu ve sonraki satır): tarayıcı otomatik doldurma için 'username', en çok 254 karakter, istek sürerken kilitli. */}
-     <div><label htmlFor="email" className="mb-2 block text-sm font-medium">E-posta adresi</label>
-      <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} disabled={busy}
-       value={email} onChange={e=>setEmail(e.target.value)} placeholder="ad.soyad@sirket.com" className="field"/></div>
-     {/* Parola etiketi ve alanı (bu ve sonraki iki satır): görünürlüğe göre text/password, en çok 128 karakter. */}
-     <div><label htmlFor="password" className="mb-2 block text-sm font-medium">Parola</label>
-      <div className="relative"><input id="password" name="password" type={visible?'text':'password'} autoComplete="current-password" required maxLength={128}
-       disabled={busy} value={password} onChange={e=>setPassword(e.target.value)} className="field pr-24"/>
-       {/* Parolayı göster/gizle düğmesi (bu ve sonraki satır); ekran okuyucuya durumunu bildirir. */}
-       <button type="button" aria-controls="password" aria-pressed={visible} onClick={()=>setVisible(!visible)}
-        className="absolute right-3 top-3 rounded px-2 py-1 text-xs font-medium text-slate-600 focus-visible:outline-2">{visible?'Gizle':'Göster'}</button></div>
-     {/* Parola bloğu sonu. */}
-     </div>
-     {/* Hata varsa kırmızı uyarı kutusu (ekran okuyucu hemen okur). */}
-     {error&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">{error}</div>}
-     {/* Gönder düğmesi; istek sürerken devre dışı. */}
-     <button disabled={busy} className="w-full rounded-xl bg-teal-800 px-5 py-3.5 font-semibold text-white transition hover:bg-teal-900 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700">
-      {/* Duruma göre düğme yazısı. */}
-      {busy?'Giriş kontrol ediliyor…':'Giriş yap →'}
-     {/* Düğme sonu. */}
-     </button>
-    {/* Form sonu. */}
-    </form>
-    {/* Hesap/parola yardım notu. */}
-    <p className="mt-6 text-xs leading-6 text-slate-500">Hesabınız yoksa veya parolanızı unuttuysanız sistem yöneticinize başvurun.</p>
-    {/* Güvenlik hatırlatması (30 dk boşta kalma süresi backend ile aynı). */}
-    <div className="mt-8 border-t border-stone-200 pt-5 text-xs leading-5 text-slate-500">Ortak bilgisayarda işiniz bittiğinde çıkış yapın. Oturum, 30 dakika işlem yapılmadığında sona erer.</div>
+ // Alçak ekran (yatay telefon, [@media(max-height:560px)]): kart sıkışır, simge gizlenir, logo küçülür. Sınıflar Tailwind'in görmesi için tam yazılır.
+ // Şeffaf giriş kutusu (buzlu cam kartın içinde).
+ const input='w-full rounded-lg border border-white/20 bg-white/10 py-2.5 pl-10 text-sm text-white placeholder-sky-100/60 outline-none transition focus:border-sky-300 focus:bg-white/15 focus:ring-2 focus:ring-sky-400/50 disabled:opacity-60';
+ const icon='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-200/70';
+ // Sayfa: önceki tam ekran görsel (uydu, yıldızlar, uçak, CNC; logo görselin içinde) + HTML tasarımındaki mavi buzlu cam kart.
+ // Yatay ekran (bilgisayar, TV, yatay telefon): görsel ortalanır, logo görselde görünür, kart sağda.
+ // Dik ekran (telefon, dik tablet): görsel uçak/uydu tarafına kaydırılır (görseldeki logo kesik görünmesin), logo kartın üstünde ayrıca gösterilir.
+ // Televizyon: index.css kök yazı boyutunu büyütür (her şey orantılı).
+ return <main className="relative flex min-h-dvh items-center justify-center overflow-x-hidden bg-[#020a1f] p-5 text-white antialiased lg:p-12 [@media(orientation:landscape)]:justify-end [@media(orientation:landscape)]:pr-[6vw] [@media(max-height:560px)]:py-3">
+  {/* Arka plan görseli (süs) ve okunurluk için koyu geçiş: dik ekranda tamamı, yatay ekranda yalnız kartın olduğu sağ taraf koyulaşır. */}
+  <img src={loginBackground} alt="" aria-hidden="true" className="fixed inset-0 h-full w-full object-cover object-[80%_center] [@media(orientation:landscape)]:object-center"/>
+  <div aria-hidden="true" className="fixed inset-0 bg-[#020a1f]/50 [@media(orientation:landscape)]:bg-transparent [@media(orientation:landscape)]:bg-gradient-to-r [@media(orientation:landscape)]:from-transparent [@media(orientation:landscape)]:via-[#020a1f]/10 [@media(orientation:landscape)]:to-[#020a1f]/60"/>
+  <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-8 [@media(orientation:landscape)]:max-w-[26rem] [@media(max-height:560px)]:max-w-[22rem]">
+   {/* Marka (sayfa başlığı): dik ekranda parlayan logo; yatay ekranda logo arka plandadır, başlık yalnız ekran okuyucu içindir. */}
+   <h1 className="w-full [@media(orientation:landscape)]:sr-only"><img src={loginLogo} alt="ADMASOL – Advanced Machining Solutions" draggable="false"
+    className="mx-auto h-auto w-72 max-w-full select-none drop-shadow-[0_0_14px_rgba(96,165,250,.55)] sm:w-96"/></h1>
+   {/* Mavi buzlu cam kart. */}
+   <section aria-labelledby="login-title" className={'w-full rounded-2xl border border-[rgba(147,197,253,.28)] bg-[rgba(30,64,175,.22)] p-7 shadow-[0_25px_60px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.12)] backdrop-blur-[18px] sm:p-9 [@media(max-height:560px)]:p-5'}>
+    {/* Kullanıcı simgesi. */}
+    <div aria-hidden="true" className={'mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-sky-300/40 to-blue-600/40 ring-1 ring-white/30 [@media(max-height:560px)]:hidden'}>
+     <svg className="h-10 w-10 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
     </div>
+    <h2 id="login-title" className={'mt-4 text-center text-lg font-medium [@media(max-height:560px)]:mt-0'}>Hoş Geldiniz</h2>
+    {/* Giriş formu; gönderimde submit çalışır. */}
+    <form onSubmit={submit} className={'mt-6 space-y-4 [@media(max-height:560px)]:mt-3 [@media(max-height:560px)]:space-y-3'}>
+     {/* E-posta: tarayıcı otomatik doldurma için 'username', en çok 254 karakter, istek sürerken kilitli. */}
+     <div className="relative"><label htmlFor="email" className="sr-only">E-posta adresi</label>
+      <svg aria-hidden="true" className={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+      <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} disabled={busy}
+       value={email} onChange={e=>setEmail(e.target.value)} placeholder="E-posta adresi" className={input+' pr-3'}/></div>
+     {/* Parola: görünürlüğe göre text/password, en çok 128 karakter. */}
+     <div className="relative"><label htmlFor="password" className="sr-only">Parola</label>
+      <svg aria-hidden="true" className={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <input id="password" name="password" type={visible?'text':'password'} autoComplete="current-password" required maxLength={128}
+       disabled={busy} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Parola" className={input+' pr-10'}/>
+      {/* Parolayı göster/gizle (göz); ekran okuyucuya durumunu bildirir. */}
+      <button type="button" aria-controls="password" aria-pressed={visible} aria-label={visible?'Parolayı gizle':'Parolayı göster'} onClick={()=>setVisible(!visible)}
+       className="absolute right-3 top-1/2 -translate-y-1/2 text-sky-200/70 hover:text-white focus-visible:outline-2">
+       <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>{visible&&<path d="M4 4l16 16"/>}</svg>
+      </button></div>
+     {/* Beni hatırla (yalnız e-posta) ve şifremi unuttum (yönetici bilgisi). */}
+     <div className="flex items-center justify-between text-xs text-sky-100/80">
+      <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={remember} disabled={busy} onChange={e=>setRemember(e.target.checked)}
+       className="h-3.5 w-3.5 rounded border-white/30 bg-white/10 accent-sky-400"/>Beni Hatırla</label>
+      <button type="button" aria-expanded={forgot} onClick={()=>setForgot(!forgot)} className="hover:text-white hover:underline">Şifremi Unuttum</button>
+     </div>
+     {forgot&&<p role="status" className="rounded-lg bg-white/10 px-3 py-2 text-center text-xs leading-5 text-sky-50">Parolanızı sistem yöneticiniz sıfırlar. Yöneticinize başvurun; size geçici parola verilir ve ilk girişte değiştirmeniz istenir.</p>}
+     {/* Hata varsa uyarı kutusu (ekran okuyucu hemen okur). */}
+     {error&&<div role="alert" className="rounded-lg border border-red-300/40 bg-red-950/50 px-3 py-2 text-center text-xs leading-5 text-red-100">{error}</div>}
+     {/* Gönder düğmesi; istek sürerken devre dışı. */}
+     <button disabled={busy} className="w-full rounded-lg bg-gradient-to-b from-blue-500 to-blue-700 py-2.5 text-sm font-semibold shadow-lg shadow-blue-900/50 transition hover:from-sky-400 hover:to-blue-600 hover:shadow-sky-500/30 active:scale-[.98] focus:outline-none focus:ring-2 focus:ring-sky-300/70 disabled:opacity-60">
+      {busy?'Giriş yapılıyor…':'Giriş Yap'}
+     </button>
+    </form>
+    <p className={'mt-6 text-center text-[0.6875rem] text-sky-100/60 [@media(max-height:560px)]:mt-3'}>© {new Date().getFullYear()} ADMASOL – Güvenliğiniz Bizim İçin Öncelik</p>
    </section>
-   {/* Alt bilgi satırı. */}
-   <p className="px-6 pb-6 text-xs text-slate-300 sm:px-10">Yetkili personel erişimi • Ofis çalışma alanı</p>
   </div>
  {/* Sayfa sonu. */}
  </main>;
@@ -124,12 +138,15 @@ function Workspace({user,onLogout,onRefresh}) {
  const [error,setError]=useState('');
  // Sunucudan getirilen izin kataloğu (henüz getirilmediyse null).
  const [catalog,setCatalog]=useState(null);
- // Seçilen sekme: hesap, kullanıcılar, roller, denetim kayıtları veya hassas okuma kayıtları.
- const [selectedView,setView]=useState('account');
+ // Seçilen ekran; girişte Ana Sayfa açılır.
+ const [selectedView,setView]=useState('home');
+ // Telefonda kenar menüsü (çekmece) açık mı.
+ const [drawer,setDrawer]=useState(false);
  // Teklif ekranından açılan sipariş (sekmeler arası geçiş; router yok).
  const [orderFocus,setOrderFocus]=useState(null);
- // Ana başlıklar ve altlarındaki ekranlar; yalnız kullanıcının görebildikleri kalır (yalnız arayüz; asıl denetim sunucuda).
+ // Kenar menüsü: ana başlıklar ve altlarındaki ekranlar; yalnız kullanıcının görebildikleri kalır (yalnız arayüz; asıl denetim sunucuda).
  const groups=[
+  ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
   ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
@@ -140,13 +157,24 @@ function Workspace({user,onLogout,onRefresh}) {
   ['account','Hesabım',[['account','Hesap & erişim',true]]],
  ].map(([key,label,items])=>[key,label,items.filter(([,,visible])=>visible)]).filter(([,,items])=>items.length);
  const tabs=groups.flatMap(([,,items])=>items);
- // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen sekme yerine hesap sekmesi açılır.
- const view=tabs.some(([key])=>key===selectedView)?selectedView:'account';
- // Açık ekranın ana başlığı; her başlıkta en son açılan ekran hatırlanır.
+ // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen ekran yerine Ana Sayfa açılır.
+ const view=tabs.some(([key])=>key===selectedView)?selectedView:'home';
+ // Açık ekranın ana başlığı ve adı (üst çubuk).
  const group=groups.find(([,,items])=>items.some(([key])=>key===view));
- const [lastViews,setLastViews]=useState({});
- const open=key=>{const owner=groups.find(([,,items])=>items.some(([item])=>item===key));setView(key);setOrderFocus(null);if(owner)setLastViews(last=>({...last,[owner[0]]:key}));};
- const openGroup=([key,,items])=>open(items.some(([item])=>item===lastViews[key])?lastViews[key]:items[0][0]);
+ const currentLabel=tabs.find(([key])=>key===view)?.[1]??'Ana Sayfa';
+ // Kenar menüsünde açık (genişletilmiş) başlıklar; açık ekranın başlığı her zaman açıktır.
+ const [expanded,setExpanded]=useState(()=>new Set());
+ const isOpen=key=>expanded.size?expanded.has(key):group?.[0]===key;
+ // Akordeon: bir başlık açılınca diğerleri kapanır (açık ekranın başlığı yine görünür).
+ const toggle=key=>setExpanded(set=>set.has(key)?new Set():new Set([key]));
+ // Ekran açar; telefonda çekmece kapanır.
+ const open=key=>{setView(key);setOrderFocus(null);setDrawer(false);setExpanded(new Set());};
+ // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
+ const SECTIONS=[['GENEL',['home','sales','production','quality']],['YÖNETİM',['definitions','admin','account']]];
+ const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',definitions:'settings',admin:'users',account:'user'};
+ // Kullanıcı baş harfleri (üst çubuk rozeti).
+ const initials=(user.full_name||user.email||'?').trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toLocaleUpperCase('tr-TR')).join('');
+ const dark=view==='home';
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
  const expired=()=>onLogout('Oturumunuz sona erdi. Yeniden giriş yapın.');
  // Katalog düğmesi yalnız bu izni olan kullanıcıya gösterilir (asıl denetim sunucuda).
@@ -175,34 +203,60 @@ function Workspace({user,onLogout,onRefresh}) {
   finally{setBusy(false);}
  // permissions sonu.
  }
- // Sayfa kapsayıcısı.
- return <div className="min-h-screen bg-stone-50 text-slate-900">
-  {/* Üst çubuk ve ortalanmış iç kapsayıcı. */}
-  <header className="border-b border-stone-200 bg-white px-6 py-4 sm:px-10"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-   {/* Logo ve ürün adı. */}
-   <div className="flex items-center gap-4"><img src={logo} alt="ADMASOL" className="h-11 w-auto"/><span className="border-l border-stone-200 pl-4 text-xs text-slate-500">ERP + MES<span className="block">Çalışma alanı</span></span></div>
-   {/* Çıkış düğmesi. */}
-   <button onClick={logout} disabled={busy} className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium hover:bg-stone-100 disabled:opacity-50">Güvenli çıkış</button>
-  {/* Üst çubuk sonu. */}
-  </div></header>
+ // Kenar menüsü öğesi (ikonlu satır).
+ const navItem=(active)=>'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition '+(active?'border border-[#2a4fa8] bg-[#12245a] font-semibold text-white':'border border-transparent text-[#a9b7da] hover:bg-white/5 hover:text-white');
+ // Sayfa kapsayıcısı: solda koyu kenar menüsü (telefonda çekmece), üstte koyu çubuk, içerik. Bütün ekranlar koyu temada (.theme-dark, index.css).
+ return <div className="theme-dark min-h-dvh bg-[#050b1c] text-slate-900"
+  style={{background:'radial-gradient(1200px 600px at 85% -10%,#12306e 0%,rgba(18,48,110,0) 60%),#050b1c',backgroundAttachment:'fixed'}}>
+  {/* Telefonda çekmece açıkken arka plan (dokununca kapanır). */}
+  {drawer&&<div aria-hidden="true" onClick={()=>setDrawer(false)} className="fixed inset-0 z-30 bg-black/50 lg:hidden"/>}
+  {/* Kenar menüsü. */}
+  <aside className={'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#16244a] bg-[#070f24] text-white transition-transform lg:translate-x-0 '+(drawer?'translate-x-0':'-translate-x-full')}>
+   {/* Marka. */}
+   <div className="flex items-center gap-3 px-5 pb-6 pt-6">
+    <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#5b8cff" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="17" cy="6" r="2.5"/><path d="M15.8 8.3 7 30M18.2 8.3 27 30M10 22h14"/></svg>
+    <div className="min-w-0"><p className="text-lg font-bold tracking-wide">ADMASOL</p><p className="text-[11px] leading-4 text-[#a9b7da]">Advanced Machining Solutions</p></div>
+    <button type="button" aria-label="Menüyü kapat" onClick={()=>setDrawer(false)} className="ml-auto rounded-lg p-1.5 text-[#a9b7da] hover:bg-white/10 lg:hidden"><Icon name="close"/></button>
+   </div>
+   {/* Bölümler (GENEL / YÖNETİM); tek ekranlı başlık doğrudan açılır, çok ekranlı başlık genişler. */}
+   <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 pb-6 [scrollbar-color:#1f2f58_transparent] [scrollbar-width:thin]">{SECTIONS.map(([title,keys])=>{
+    const items=keys.map(key=>groups.find(g=>g[0]===key)).filter(Boolean);
+    if(!items.length) return null;
+    return <div key={title} className="mb-5">
+     <p className="px-3 pb-2 text-[11px] font-semibold tracking-[.14em] text-[#7f8fb8]">{title}</p>
+     <ul className="space-y-1">{items.map(([key,label,screens])=>screens.length===1
+      ?<li key={key}><button type="button" aria-current={view===screens[0][0]?'page':undefined} onClick={()=>open(screens[0][0])} className={navItem(view===screens[0][0])}>
+        <Icon name={GROUP_ICONS[key]}/><span>{key==='account'?'Hesabım':screens[0][1]}</span></button></li>
+      :<li key={key}>
+        <button type="button" aria-expanded={isOpen(key)} onClick={()=>toggle(key)} className={navItem(false)+(group?.[0]===key?' !text-white':'')}>
+         <Icon name={GROUP_ICONS[key]}/><span className="flex-1">{label}</span><Icon name="chevron" size={14} className={'transition-transform '+(isOpen(key)?'rotate-90':'')}/></button>
+        {isOpen(key)&&<ul className="mt-1 space-y-0.5 border-l border-[#1b2b55] pl-3 ml-5">{screens.map(([screen,screenLabel])=><li key={screen}>
+         <button type="button" aria-current={view===screen?'page':undefined} onClick={()=>open(screen)}
+          className={'w-full rounded-lg px-3 py-2 text-left text-[13px] transition '+(view===screen?'bg-[#12245a] font-semibold text-white':'text-[#a9b7da] hover:bg-white/5 hover:text-white')}>{screenLabel}</button></li>)}</ul>}
+       </li>)}</ul>
+    </div>;})}</nav>
+  </aside>
+  {/* Sağ taraf: üst çubuk + içerik. */}
+  <div className="lg:pl-64">
+   <header className="sticky top-0 z-20 border-b border-[#16244a] bg-[#081026]/95 text-white backdrop-blur">
+    <div className="flex min-h-16 items-center gap-3 px-4 sm:px-7">
+     <button type="button" aria-label="Menüyü aç" onClick={()=>setDrawer(true)} className="rounded-lg p-2 text-[#c7d8ff] hover:bg-white/10 lg:hidden"><Icon name="menu" size={20}/></button>
+     <div className="min-w-0 flex-1"><p className="text-[11px] uppercase tracking-wider text-[#7f8fb8]">{group&&group[0]!=='home'&&group[1]!==currentLabel?group[1]:'ADMASOL · ERP + MES'}</p>
+      <p className="truncate text-base font-semibold">{currentLabel}</p></div>
+     {/* Kullanıcı ve güvenli çıkış. */}
+     <button type="button" onClick={()=>open('account')} className="flex items-center gap-3 rounded-xl border border-[#1f2f58] bg-white/5 py-1.5 pl-1.5 pr-3 hover:bg-white/10" title="Hesabım">
+      <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[#2f6bff] text-xs font-bold">{initials}</span>
+      <span className="hidden text-left sm:block"><span className="block text-sm font-semibold leading-4">{user.full_name}</span><span className="block text-[11px] text-[#a9b7da]">{user.roles[0]??user.email}</span></span>
+     </button>
+     <button type="button" onClick={logout} disabled={busy} title="Güvenli çıkış" className="flex items-center gap-2 rounded-xl border border-[#1f2f58] px-3 py-2 text-sm text-[#c7d8ff] hover:bg-white/10 disabled:opacity-50">
+      <Icon name="logout"/><span className="hidden md:inline">Çıkış</span></button>
+    </div>
+   </header>
   {/* Ana içerik. */}
-  <main className="mx-auto max-w-6xl px-6 py-8 sm:px-10">
-   {/* Ana başlıklar (birden çok varsa). */}
-   {groups.length>1&&<nav aria-label="Ana başlıklar" className="flex flex-wrap gap-2">{groups.map(item=>
-    // Fareyle üstüne gelince (veya klavyeyle odaklanınca) alt ekranlar açılır; dokunmatik ekranda başlığa dokunmak yeterlidir.
-    <div key={item[0]} className="group relative">
-     <button type="button" aria-current={group?.[0]===item[0]?'true':undefined} aria-haspopup={item[2].length>1?'menu':undefined} onClick={()=>openGroup(item)}
-      className={'rounded-full px-4 py-2 text-sm font-medium '+(group?.[0]===item[0]?'bg-slate-950 text-white':'border border-stone-300 text-slate-700 hover:bg-white')}>{item[1]}</button>
-     {item[2].length>1&&<div role="menu" aria-label={item[1]} className="absolute left-0 top-full z-20 hidden min-w-48 pt-1 group-hover:block group-focus-within:block">
-      <div className="rounded-xl border border-stone-200 bg-white py-1 shadow-lg">{item[2].map(([key,label])=>
-       <button key={key} type="button" role="menuitem" onClick={event=>{open(key);event.currentTarget.blur();}}
-        className={'block w-full px-4 py-2 text-left text-sm '+(view===key?'font-semibold text-teal-800':'text-slate-700 hover:bg-stone-50')}>{label}</button>)}</div></div>}
-    </div>)}</nav>}
-   {/* Seçili başlığın ekranları (birden çok varsa). */}
-   {group&&group[2].length>1&&<nav aria-label={group[1]+' ekranları'} className="mt-4 flex flex-wrap gap-6 border-b border-stone-200">{group[2].map(([key,label])=>
-    <button key={key} type="button" aria-current={view===key?'page':undefined} onClick={()=>open(key)}
-     className={'-mb-px border-b-2 px-1 pb-3 text-sm font-medium '+(view===key?'border-teal-700 text-teal-800':'border-transparent text-slate-500 hover:text-slate-800')}>{label}</button>)}</nav>}
-   <div className="mb-8"/>
+  <main className={'mx-auto px-4 py-6 sm:px-7 sm:py-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
+   {/* Ana Sayfa: giriş sonrası varsayılan ekran; kartlar ilgili ekranlara yönlendirir. */}
+   {view==='home'&&<HomePage user={user} onSessionExpired={expired} onNavigate={key=>{if(tabs.some(([k])=>k===key))open(key);}}/>}
+   {view==='home'&&error&&<p role="alert" className="mt-4 rounded-xl bg-red-950/60 p-4 text-sm text-red-100">{error}</p>}
    {/* Denetim kayıtları sekmesi. */}
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
    {/* Hassas okuma kayıtları sekmesi. */}
@@ -286,6 +340,7 @@ function Workspace({user,onLogout,onRefresh}) {
    </>}
   {/* Ana içerik sonu. */}
   </main>
+  </div>
  {/* Sayfa sonu. */}
  </div>;
 // Workspace sonu.
