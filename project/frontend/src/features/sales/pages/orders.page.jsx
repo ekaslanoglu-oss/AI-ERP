@@ -74,11 +74,16 @@ function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
  const [info,setInfo]=useState({lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_size:line.material_size??'',
   processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''}))});
  const [due,setDue]=useState(line.due_date??''),[reason,setReason]=useState('');
- const submit=event=>{event.preventDefault();
+ // Gerekçe isteyen eylemlerde gerekçe boşsa gönderilmez (düğme de kapalı).
+ const needsReason=kind!=='update', ready=!needsReason||reason.trim().length>0;
+ const submit=event=>{event?.preventDefault();event?.stopPropagation();if(busy||!ready)return;
   if(kind==='update') onSubmit({lot_no:text(info.lot_no),material_grade:text(info.material_grade),material_size:text(info.material_size),processes:processBody(info.processes)});
   else if(kind==='change-due') onSubmit({due_date:due||null,reason});
   else onSubmit({reason});};
- return <form onSubmit={submit} className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+ // Bu bölüm sipariş formunun (tablo satırı) içinde durur; iç içe <form> geçersizdir ve ana formu da gönderip kaydı bozuyordu.
+ // Bu yüzden <form> değil: "Kaydet" düğmesi ve kutularda Enter tuşu yalnız bu bölümü gönderir, ana forma ulaşmaz.
+ return <div role="group" aria-label="Kalem işlemi" onKeyDown={event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT')submit(event);}}
+  className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
   {kind==='update'&&<><div className="grid gap-3 sm:grid-cols-3">
    <Field label="Kafile no"><input className={small} value={info.lot_no} maxLength={60} disabled={busy} onChange={e=>setInfo({...info,lot_no:e.target.value})}/></Field>
    <Field label="Malzeme cinsi"><input className={small} value={info.material_grade} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_grade:e.target.value})}/></Field>
@@ -89,8 +94,8 @@ function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
    {due&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDue('')} title={'Sipariş terminine uy ('+day(orderDue)+')'}>Temizle</button>}</div></Field>
    <Field label="Gerekçe (zorunlu)" className="sm:col-span-2"><input className={small} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field></div>}
   {kind==='cancel'&&<Field label="İptal gerekçesi (zorunlu; iş emri de iptal olur)" className="block"><input className={small} value={reason} maxLength={1000} required disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>}
-  <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
- </form>;
+  <div className="flex gap-2"><button type="button" className={button} disabled={busy||!ready} onClick={submit}>Kaydet</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
+ </div>;
 }
 // Sipariş ekranı: taslakta tam düzenleme ve onay; onaylıda kalem bazlı eylemler.
 function OrderEditor({id,user,onBack,onSessionExpired}) {
@@ -134,7 +139,8 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
   {item.cancellation&&<p className="rounded-lg bg-stone-50 p-3 text-sm">İptal: {new Date(item.cancellation.at).toLocaleString('tr-TR')} · {item.cancellation.by.name} · {item.cancellation.reason}</p>}
   {draft&&<p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900">Taslak: sipariş terminini ve kalemlerin kafile no, malzeme ve dış proses bilgilerini girin, kaydedin ve onaylayın. Farklı termini olan kalemin tarihini ayrıca yazın; boş kalem sipariş terminine uyar. Onayda parça kartları açılır,
    siparişe iş emri numarası verilir (IE-{new Date().getFullYear()}-…) ve her kalem kendi iş emrini alır. Onaydan sonra adet ve fiyat değişmez.</p>}
-  <form onSubmit={e=>{e.preventDefault();act('update',toBody(form,item.version),'Sipariş kaydedildi.');}} className="space-y-6">
+  {/* Ana form yalnız taslak siparişi kaydeder; onaylı siparişte kalem işlemleri kendi bölümünden gönderilir. */}
+  <form onSubmit={e=>{e.preventDefault();if(!editable||busy||!dirty)return;act('update',toBody(form,item.version),'Sipariş kaydedildi.');}} className="space-y-6">
    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <Field label="Müşteri sipariş no (PO)"><input className="field" value={form.customer_po} maxLength={100} required disabled={disabled} onChange={e=>set('customer_po',e.target.value)}/></Field>
     <Field label="Sipariş tarihi"><input type="date" className="field" value={form.order_date} required disabled={disabled} onChange={e=>set('order_date',e.target.value)}/></Field>
