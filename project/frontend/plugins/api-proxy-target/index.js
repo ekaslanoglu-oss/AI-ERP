@@ -6,7 +6,7 @@
 const API_PATH='/api/*';
 
 // Değişkeni doğrular: yalnız https kökü (yol, sorgu, kullanıcı bilgisi yok); sondaki / kabul edilir.
-export function parseTarget(value) {
+function parseTarget(value) {
  // Boş değer: değişiklik yok.
  if(typeof value!=='string' || !value.trim()) return null;
  // Geçersiz URL hata verir.
@@ -19,6 +19,7 @@ export function parseTarget(value) {
 // parseTarget sonu.
 }
 
+// Netlify yalnız olay adlarının (onPreBuild vb.) dışa aktarılmasına izin verir; yardımcılar dışa aktarılmaz.
 // Derleme öncesi: netlify.toml'dan okunan yönlendirme kuralı güncellenir (signed, status, force korunur).
 export const onPreBuild=({netlifyConfig,utils})=>{
  // Değişken okunur ve doğrulanır.
