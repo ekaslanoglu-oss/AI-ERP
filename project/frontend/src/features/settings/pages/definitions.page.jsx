@@ -89,14 +89,19 @@ function StaffPin({row,reload,onSessionExpired}) {
   {message&&<span className="mt-1 block text-slate-600">{message}</span>}
  </div>;
 }
-// Tanımlar sekmesi: personel, görevler, makine ve ekipman, tezgâh grupları, işlem türleri, dış proses türleri (her biri kendi izniyle).
-export default function DefinitionsPage({user,onSessionExpired}) {
+// Tanım listeleri ve görünürlükleri (her biri kendi izniyle); ana menüde "Tanımlar" başlığının alt ekranlarıdır.
+export function definitionSections(user) {
  const can=code=>user.permissions.includes(code);
- const sections=[
+ return [
   ['staff','Personel',can('users.staff.read')],['job-titles','Görevler',can('users.staff.read')],['machines','Makine ve ekipman',can('settings.machines.read')],
   ['machine-groups','Tezgâh grupları',can('settings.machines.read')],['operation-types','İşlem türleri',can('settings.operation-types.read')],
   ['process-types','Dış proses türleri',can('settings.process-types.read')]].filter(([,,visible])=>visible);
- const [section,setSection]=useState(sections[0]?.[0]);
+// definitionSections sonu.
+}
+// Tek bir tanım listesi ekranı (section: definitionSections anahtarı); liste seçimi ana menüden yapılır.
+export default function DefinitionsPage({user,section,onSessionExpired}) {
+ const can=code=>user.permissions.includes(code);
+ const sections=definitionSections(user);
  // Seçim listeleri: görevler, tezgâh grupları, kullanıcılar (izin varsa).
  const [lists,setLists]=useState({job_title_id:[],machine_group_id:[],user_id:[]});
  useEffect(()=>{
@@ -111,13 +116,11 @@ export default function DefinitionsPage({user,onSessionExpired}) {
   };
   load();
  },[section]);
- if(!sections.length) return null;
+ // İzni olmayan liste gösterilmez (asıl denetim sunucuda).
+ if(!sections.some(([key])=>key===section)) return null;
  const props={onSessionExpired,options:lists};
- return <section aria-labelledby="definitions-title" className="rounded-2xl border border-stone-200 bg-white p-6">
-  <h2 id="definitions-title" className="font-semibold">Tanımlar</h2>
-  <p className="mt-2 text-sm text-slate-500">Yönetilen listeler tek yerde. Pasife alınan kayıt yeni işlerde seçilemez, eski kayıtlarda görünmeye devam eder. Yalnız hiç kullanılmamış kayıt silinebilir; her değişiklik denetim kaydına yazılır.</p>
-  <nav aria-label="Tanım listeleri" className="mt-5 flex flex-wrap gap-2">{sections.map(([key,label])=><button key={key} type="button" aria-current={section===key?'page':undefined} onClick={()=>setSection(key)}
-   className={'rounded-full px-3 py-1.5 text-sm '+(section===key?'bg-teal-800 text-white':'border border-stone-300 hover:bg-stone-50')}>{label}</button>)}</nav>
+ return <section aria-label="Tanımlar" className="rounded-2xl border border-stone-200 bg-white p-6">
+  <p className="text-sm text-slate-500">Pasife alınan kayıt yeni işlerde seçilemez, eski kayıtlarda görünmeye devam eder. Yalnız hiç kullanılmamış kayıt silinebilir; her değişiklik denetim kaydına yazılır.</p>
   <div className="mt-6">
    {section==='staff'&&<DefinitionList key="staff" title="Personel" path="/users/staff" canUpdate={can('users.staff.update')} {...props}
     description="Her çalışan: ad soyad, sicil no ve görev. Giriş hesabı isteğe bağlı (operatörün hesabı olmayabilir). Telefon, adres gibi kişisel veri tutulmaz. Atölye ekranında işlem yapacak kişiye geçici PIN verin; kişi ilk kullanımda kendi PIN'ini belirler. Kalite onayı veren kişinin görevi Kalite bölümünde olmalı."
@@ -151,7 +154,8 @@ export default function DefinitionsPage({user,onSessionExpired}) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: Frontend / settings özelliği — "Tanımlar" ekranı (Adım 10). Yönetilen listeler tek sekmede alt başlıklarla; arka planda her
+ * Katman: Frontend / settings özelliği — "Tanımlar" ekranları (Adım 10). Her liste ana menüde "Tanımlar" başlığının ayrı alt ekranıdır
+ * (definitionSections; ara "Tanımlar" sekmesi yok). Arka planda her
  * liste kendi modülünde ve kendi izniyle (users.staff.*, settings.machines.*, settings.operation-types.*, settings.process-types.*).
  * Satır içi düzenleme, ekleme, pasife alma ve kullanılmamış kaydı silme (K-056). Asıl doğrulama ve yetki backend'dedir.
  */
