@@ -75,6 +75,7 @@ const messages={
  INVALID_COUNTRY:'Ülke kodu iki harf olmalı (ör. TR, DE).',
  INVALID_PARTY_KIND:'Cari türünü seçin.',
  INVALID_ADDRESS:'Adres bilgilerini kontrol edin (tür, adres, şehir; en çok 20 adres).',
+ INVALID_DELIVERY_ADDRESS:'Teslimat adresi en çok 1000 karakter olabilir.',
  INVALID_CONTACT:'Yetkili bilgilerini kontrol edin (ad, geçerli e-posta/telefon; en çok 20 yetkili).',
  UNKNOWN_ADDRESS:'Adres listesi güncel değil. Sayfayı yenileyin.',
  UNKNOWN_CONTACT:'Yetkili listesi güncel değil. Sayfayı yenileyin.',

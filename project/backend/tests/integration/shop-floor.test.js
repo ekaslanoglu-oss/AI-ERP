@@ -357,13 +357,20 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   }
   // Sevkiyat adımı tabletten işlenmez; ofisteki sevk kaydıyla ilerler (K-066).
   fails(await shop(`/operations/${step(6)}/actions/start`,as(operator)),'SHIPPING_FROM_OFFICE',409);
-  assert.equal((await get('/sales/shipments/ready')).data.items.find(x=>x.id===wo.id).available_quantity,'10');
+  const readyRow=(await get('/sales/shipments/ready')).data.items.find(x=>x.id===wo.id);
+  assert.equal(readyRow.available_quantity,'10');
+  // Teslimat adresi önerisi: müşterinin Sevk adresi yoksa Fatura adresi ("adres, şehir").
+  assert.equal(readyRow.default_delivery_address,'Örnek Cad. 1, Ankara');
   fails(await get('/sales/shipments',terminal),'FORBIDDEN',403);
   fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'11',notes:null}),'SHIPMENT_QUANTITY_EXCEEDS',409);
-  let first=ok(await command('/sales/shipments',{work_order_id:wo.id,quantity:'4',notes:'İlk parti'}),201).item;
+  fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'1',notes:null,delivery_address:'x'.repeat(1001)}),'INVALID_DELIVERY_ADDRESS',400);
+  let first=ok(await command('/sales/shipments',{work_order_id:wo.id,quantity:'4',notes:'İlk parti',delivery_address:'  Depo Kapısı 3\nÖrnek Cad. 1, Ankara  '}),201).item;
   assert.match(first.number,/^SVK-\d{4}-0001$/);assert.deepEqual([first.status,first.coc_number],['draft',null]);
+  // Kullanıcının yazdığı adres kırpılıp kayda kopyalanır (satır sonu korunur).
+  assert.equal(first.delivery_address,'Depo Kapısı 3\nÖrnek Cad. 1, Ankara');
   // Sevke ayrılan adet düşer; iptal edilen geri döner (kısmi sevk, K-064).
   const spare=ok(await command('/sales/shipments',{work_order_id:wo.id,quantity:'6',notes:null}),201).item;
+  assert.equal(spare.delivery_address,null);
   fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'1',notes:null}),'SHIPMENT_QUANTITY_EXCEEDS',409);
   fails(await command(`/sales/shipments/${spare.id}/actions/cancel`,{version:spare.version}),'REASON_REQUIRED',400);
   ok(await command(`/sales/shipments/${spare.id}/actions/cancel`,{version:spare.version,reason:'Yanlış adet'}));
