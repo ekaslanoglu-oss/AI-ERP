@@ -9,6 +9,11 @@
 # signed: Netlify her isteğe API_PROXY_SIGNING_SECRET ortam değişkeniyle HS256 imzalı x-nf-sign başlığı ekler.
 # Backend aynı değeri PROXY_SIGNING_SECRET olarak bilir ve imzasız isteği 403 ile reddeder (doğrudan Render erişimi kapalı).
 # Netlify'da değişkenin kapsamı (scope) Runtime içermeli. İmzalama _redirects dosyasıyla yapılamaz; kural burada durur.
+# Hedef adres: sitenin API_PROXY_TARGET ortam değişkeni (ör. https://ornek.onrender.com) varsa derlemede onunla değiştirilir
+# (plugins/api-proxy-target). Yoksa aşağıdaki adres kullanılır. Her geliştirici kendi Netlify sitesinde kendi Render'ını verir.
+[[plugins]]
+  package = "./plugins/api-proxy-target"
+
 [[redirects]]
   from = "/api/*"
   to = "https://ai-erp-cl93.onrender.com/api/:splat"
