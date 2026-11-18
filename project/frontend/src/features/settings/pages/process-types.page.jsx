@@ -44,8 +44,10 @@ export default function ProcessTypesPage({canUpdate,onSessionExpired}) {
     <td className="py-2 pr-3"><select className="field !py-2" value={e.default_stage} disabled={busy||!canUpdate} onChange={x=>setEdits({...edits,[item.id]:{...e,default_stage:x.target.value}})} aria-label="Aşama">
      {Object.entries(STAGES).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td>
     <td className="py-2 pr-3">{item.active?'Etkin':'Pasif'}</td>
-    <td className="py-2">{canUpdate&&<div className="flex flex-nowrap gap-2"><button type="button" className={ghost} disabled={busy||!changed(item)||!e.name.trim()} onClick={()=>save(item)}>Kaydet</button>
-     <button type="button" className={ghost+' whitespace-nowrap'} disabled={busy} onClick={()=>toggle(item)}>{item.active?'Pasife al':'Etkinleştir'}</button>
+    {/* Düğmeler pasif satırın gri yazısını miras almaz; pasif kayıtta "Etkinleştir" belirgin gösterilir. */}
+    <td className="py-2 text-slate-900">{canUpdate&&<div className="flex flex-nowrap gap-2"><button type="button" className={ghost} disabled={busy||!changed(item)||!e.name.trim()} onClick={()=>save(item)}>Kaydet</button>
+     <button type="button" className={item.active?ghost+' whitespace-nowrap':'whitespace-nowrap rounded-lg border border-teal-700 bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50'}
+      disabled={busy} onClick={()=>toggle(item)}>{item.active?'Pasife al':'Etkinleştir'}</button>
      <button type="button" className={ghost+' !border-red-300 text-red-700'} disabled={busy} onClick={()=>remove(item)}>Sil</button></div>}</td></tr>;})}</tbody>
   </table>}
   {canUpdate&&<form onSubmit={add} className="mt-6 flex flex-wrap items-end gap-3">

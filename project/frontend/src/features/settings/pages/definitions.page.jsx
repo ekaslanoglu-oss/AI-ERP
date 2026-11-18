@@ -58,8 +58,10 @@ function DefinitionList({title,description,path,columns,blank,canUpdate,onSessio
     {columns.map(c=><td key={c.key} className="py-2 pr-2">{input(c,e[c.key],value=>setEdits({...edits,[row.id]:{...e,[c.key]:value}}),{row,disabled:busy||!canUpdate})}</td>)}
     <td className="py-2 pr-2">{row.active?'Etkin':'Pasif'}</td>
     {extra&&<td className="py-2 pr-2">{extra.render(row,load)}</td>}
-    <td className="py-2">{canUpdate&&<div className="flex flex-nowrap gap-2"><button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>
-     <button type="button" className={ghost+' whitespace-nowrap'} disabled={busy} onClick={()=>toggle(row)}>{row.active?'Pasife al':'Etkinleştir'}</button>
+    {/* Düğmeler pasif satırın gri yazısını miras almaz; pasif kayıtta "Etkinleştir" belirgin gösterilir. */}
+    <td className="py-2 text-slate-900">{canUpdate&&<div className="flex flex-nowrap gap-2"><button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>
+     <button type="button" className={row.active?ghost+' whitespace-nowrap':'whitespace-nowrap rounded-lg border border-teal-700 bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50'}
+      disabled={busy} onClick={()=>toggle(row)}>{row.active?'Pasife al':'Etkinleştir'}</button>
      <button type="button" className={ghost+' !border-red-300 text-red-700'} disabled={busy} onClick={()=>remove(row)}>Sil</button></div>}</td>
    </tr>;})}</tbody></table></div>}
   {canUpdate&&<form onSubmit={e=>{e.preventDefault();const b=body(draft);run(()=>service.create(b,keys.current.keyFor({add:b})),'Eklendi.').then(done=>{if(done)setDraft(blank);});}}
