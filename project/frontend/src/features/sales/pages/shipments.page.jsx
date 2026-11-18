@@ -60,12 +60,17 @@ export default function ShipmentsPage({user,onSessionExpired}) {
       <td className="py-2 pr-3">{w.customer_code}<span className="block text-xs text-slate-500">PO {w.customer_po}</span></td>
       <td className="py-2 pr-3">{day(w.due_date)}</td>
       <td className="py-2 pr-3">{qty(w.available_quantity)} / {qty(w.quantity)}</td>
-      <td className="py-2">{draft?.id===w.id?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();const body={work_order_id:w.id,quantity:decimal(draft.quantity),notes:draft.notes.trim()||null};
+      <td className="py-2">{draft?.id===w.id?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
+        const body={work_order_id:w.id,quantity:decimal(draft.quantity),notes:draft.notes.trim()||null,delivery_address:draft.delivery_address.trim()||null};
         run(()=>createShipment(body,keys.current.keyFor({create:body})),'Sevkiyat hazırlandı; kalite onayı bekliyor.').then(done=>{if(done)setDraft(null);});}}>
         <Field label="Adet"><input className="field !w-24 !py-2" inputMode="decimal" required value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></Field>
         <Field label="Not"><input className="field !w-48 !py-2" maxLength={1000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></Field>
+        {/* Müşterinin Sevk (yoksa Fatura) adresi otomatik gelir; değiştirilebilir. */}
+        <Field label="Teslimat adresi" className="w-full"><textarea className="field !py-2" rows={2} maxLength={1000} value={draft.delivery_address}
+         placeholder={w.default_delivery_address?'':'Müşteride Sevk veya Fatura adresi yok; elle yazın.'} onChange={e=>setDraft({...draft,delivery_address:e.target.value})}/></Field>
         <button className={button} disabled={busy}>Hazırla</button><button type="button" className={ghost} onClick={()=>setDraft(null)}>Vazgeç</button></form>
-       :<button type="button" className={ghost} disabled={busy} onClick={()=>setDraft({id:w.id,quantity:String(Number(w.available_quantity)).replace('.',','),notes:''})}>Sevkiyat hazırla</button>}</td></tr>)}</tbody></table></div>}</div>}
+       :<button type="button" className={ghost} disabled={busy} onClick={()=>setDraft({id:w.id,quantity:String(Number(w.available_quantity)).replace('.',','),notes:'',
+         delivery_address:w.default_delivery_address??''})}>Sevkiyat hazırla</button>}</td></tr>)}</tbody></table></div>}</div>}
    {/* Sevkiyat listesi. */}
    <form onSubmit={e=>{e.preventDefault();load(filters);}} className="mt-8 grid gap-4 sm:grid-cols-4">
     <Field label="Ara (sevk no, COC no, iş emri, parça, PO, müşteri kodu)" className="sm:col-span-2"><input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></Field>
@@ -110,7 +115,7 @@ function Detail({item,busy,manage,quality,keys,run,onBack,onPrint}) {
    {row('Denetimi kaydeden',s.inspection&&s.inspection.recorded_by)}{row('Sevk tarihi',s.shipped_on&&day(s.shipped_on))}{row('İrsaliye no',s.waybill_no)}{row('Taşıyıcı / teslim alan',s.carrier)}
    {row('Sevk eden',s.shipped_by)}
   </dl>
-  {[['Not',s.notes],['Kalite notu',s.quality_note],['Denetim notu',s.inspection?.note],['İptal gerekçesi',s.cancel_reason]].filter(([,v])=>v).map(([l,v])=><p key={l} className="rounded-lg bg-stone-50 p-3 text-sm"><span className="font-medium">{l}:</span> {v}</p>)}
+  {[['Teslimat adresi',s.delivery_address],['Not',s.notes],['Kalite notu',s.quality_note],['Denetim notu',s.inspection?.note],['İptal gerekçesi',s.cancel_reason]].filter(([,v])=>v).map(([l,v])=><p key={l} className="rounded-lg bg-stone-50 p-3 text-sm"><span className="font-medium">{l}:</span> {v}</p>)}
   {/* Eylem düğmeleri. */}
   {!form&&<div className="flex flex-wrap gap-3">
    {s.status==='draft'&&(quality?<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'approve',note:''})}>Kalite onayı ver (COC)</button>
@@ -163,7 +168,7 @@ function Certificate({item,onClose}) {
     <td className="w-1/4 border border-stone-600 p-2 text-center font-mono text-sm font-bold">{c.coc_number}</td></tr></tbody></table>
    <table className="mt-4 w-full border-collapse"><tbody>
     {row('Üretici',[c.company.legal_name??c.company.short_name,c.company.address].filter(Boolean).join(' — '))}
-    {row('Müşteri',s.customer.name)}{row('Müşteri sipariş no (PO)',s.order.customer_po)}{row('Parça no',s.line.part_no)}{row('Parça adı',s.line.part_name)}
+    {row('Müşteri',s.customer.name)}{row('Teslimat adresi',s.delivery_address)}{row('Müşteri sipariş no (PO)',s.order.customer_po)}{row('Parça no',s.line.part_no)}{row('Parça adı',s.line.part_name)}
     {row('Resim revizyonu',s.line.drawing_revision)}{row('Malzeme',s.line.material_grade)}{row('Kafile no',s.line.lot_no)}{row('İş emri no',s.work_order.number)}
     {row('Sevk no',s.number)}{row('Sevk adedi',qty(s.quantity))}{row('Belge tarihi',time(c.issued_at))}
    </tbody></table>

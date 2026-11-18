@@ -1,5 +1,5 @@
 {
-  "migration": "20261116000400-shipments.js",
+  "migration": "20261118000100-shipment-delivery-address.js",
   "tables": [
     "system.users",
     "system.roles",

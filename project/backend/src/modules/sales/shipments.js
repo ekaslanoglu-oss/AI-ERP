@@ -26,7 +26,7 @@ export const formatCocNumber=value=>`COC-${String(value).padStart(3,'0')}`;
 const units=value=>{const [whole,fraction='']=String(value??'0').split('.');return BigInt((whole||'0')+(fraction+'0000').slice(0,4));};
 const unitsText=value=>{const digits=value.toString().padStart(5,'0');return (digits.slice(0,-4)+'.'+digits.slice(-4)).replace(/\.?0+$/,'')||'0';};
 const iso=value=>value instanceof Date?value.toISOString():value??null;
-const COLUMNS=`s.id::text AS id,s.number,s.status,s.quantity::text AS quantity,s.notes,s.version,s.created_at,cu.full_name AS created_by_name,
+const COLUMNS=`s.id::text AS id,s.number,s.status,s.quantity::text AS quantity,s.notes,s.delivery_address,s.version,s.created_at,cu.full_name AS created_by_name,
  s.coc_number,s.quality_approved_at,qu.full_name AS quality_approved_by_name,s.quality_note,
  s.inspection_result,to_char(s.inspected_on,'YYYY-MM-DD') AS inspected_on,s.inspector_name,s.inspection_note,s.inspection_recorded_at,iu.full_name AS inspection_recorded_by_name,
  to_char(s.shipped_on,'YYYY-MM-DD') AS shipped_on,s.waybill_no,s.carrier,s.shipped_at,su.full_name AS shipped_by_name,s.cancelled_at,s.cancel_reason,
@@ -38,7 +38,7 @@ const FROM=`sales.shipments s JOIN production.work_orders w ON w.id=s.work_order
  LEFT JOIN system.users cu ON cu.id=s.created_by LEFT JOIN system.users qu ON qu.id=s.quality_approved_by
  LEFT JOIN system.users iu ON iu.id=s.inspection_recorded_by LEFT JOIN system.users su ON su.id=s.shipped_by`;
 // Yanıt biçimi (fiyat yok).
-const present=row=>({id:row.id,number:row.number,status:row.status,quantity:row.quantity,notes:row.notes??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
+const present=row=>({id:row.id,number:row.number,status:row.status,quantity:row.quantity,notes:row.notes??null,delivery_address:row.delivery_address??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
  coc_number:row.coc_number??null,quality_approved_at:iso(row.quality_approved_at),quality_approved_by:row.quality_approved_by_name??null,quality_note:row.quality_note??null,
  inspection:row.inspection_result?{result:row.inspection_result,inspected_on:row.inspected_on,inspector_name:row.inspector_name??null,note:row.inspection_note??null,
   recorded_at:iso(row.inspection_recorded_at),recorded_by:row.inspection_recorded_by_name??null}:null,
@@ -55,10 +55,16 @@ function listQuery(query={}) {
  if(query.status!==undefined && !['open','shipped','closed','all'].includes(query.status)) throw bad('INVALID_FILTER');
  return {q:searchText(query.q),status:query.status??'open',...paging(query)};
 }
+// Teslimat adresi: isteğe bağlı, çok satırlı, en çok 1000 karakter; boş → null.
+const deliveryAddress=value=>value===undefined||value===null||(typeof value==='string'&&!value.trim())?null:requiredText(value,1000,'INVALID_DELIVERY_ADDRESS',{multiline:true});
 function createInput(body) {
- plainBody(body,['work_order_id','quantity','notes']);
- return {workOrderId:bodyId(body.work_order_id,'INVALID_WORK_ORDER'),quantity:decimalValue(body.quantity,{scale:4,positive:true},'INVALID_QUANTITY'),notes:note(body.notes,'INVALID_NOTES')};
+ plainBody(body,['work_order_id','quantity','notes','delivery_address']);
+ return {workOrderId:bodyId(body.work_order_id,'INVALID_WORK_ORDER'),quantity:decimalValue(body.quantity,{scale:4,positive:true},'INVALID_QUANTITY'),notes:note(body.notes,'INVALID_NOTES'),
+  deliveryAddress:deliveryAddress(body.delivery_address)};
 }
+// Müşterinin önerilen teslimat adresi: Sevk adresi, yoksa Fatura adresi (ilk eklenen); "adres, şehir" (Türkiye dışıysa ülke kodu da).
+const DEFAULT_DELIVERY=`(SELECT a.address||', '||a.city||CASE WHEN a.country_code<>'TR' THEN ', '||a.country_code ELSE '' END
+ FROM accounting.party_addresses a WHERE a.party_id=c.party_id AND a.kind IN ('shipping','billing') ORDER BY (a.kind='shipping') DESC,a.id LIMIT 1)`;
 function approveInput(body) {
  plainBody(body,['version','note']);
  return {version:versionValue(body.version),note:note(body.note,'INVALID_NOTES')};
@@ -124,11 +130,11 @@ export function createShipments(db,{production,companyProfile}) {
   async ready() {
    return transaction(async t=>{
     const rows=await query(`SELECT w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,
-     to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,o.customer_po,c.code AS customer_code
+     to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,o.customer_po,c.code AS customer_code,${DEFAULT_DELIVERY} AS default_delivery_address
      FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
      WHERE w.status IN ('released','completed') AND l.status='open' ORDER BY COALESCE(l.due_date,o.due_date),w.id LIMIT 300`,{},t);
     const left=await remaining(t,rows);
-    return {items:rows.filter(row=>(left.get(row.id)??0n)>0n).map(row=>({...row,available_quantity:unitsText(left.get(row.id))}))};
+    return {items:rows.filter(row=>(left.get(row.id)??0n)>0n).map(row=>({...row,default_delivery_address:row.default_delivery_address??null,available_quantity:unitsText(left.get(row.id))}))};
    });
   },
   // Ayrıntı ve COC çıktısı verisi (kalite onayından sonra).
@@ -154,10 +160,10 @@ export function createShipments(db,{production,companyProfile}) {
     const [{year,order_line_id:lineId}]=await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year,order_line_id::text AS order_line_id
      FROM production.work_orders WHERE id=CAST(:id AS bigint)`,{id:workOrder.id},t);
     const number=formatShipmentNumber(year,await nextNumber(t,{kind:'sales.shipment',year,actorId:context.actor.id}));
-    const [row]=await write(`INSERT INTO sales.shipments(created_by,updated_by,number,work_order_id,order_line_id,quantity,notes)
-     VALUES(:actorId,:actorId,:number,CAST(:workOrderId AS bigint),CAST(:lineId AS bigint),CAST(:quantity AS numeric),:notes) RETURNING id::text AS id`,
-     {actorId:context.actor.id,number,workOrderId:workOrder.id,lineId,quantity:input.quantity,notes:input.notes},t);
-    await audit(t,context,{action:'sales.shipment.created',entityId:row.id,after:{number,work_order:workOrder.number,quantity:input.quantity}});
+    const [row]=await write(`INSERT INTO sales.shipments(created_by,updated_by,number,work_order_id,order_line_id,quantity,notes,delivery_address)
+     VALUES(:actorId,:actorId,:number,CAST(:workOrderId AS bigint),CAST(:lineId AS bigint),CAST(:quantity AS numeric),:notes,:deliveryAddress) RETURNING id::text AS id`,
+     {actorId:context.actor.id,number,workOrderId:workOrder.id,lineId,quantity:input.quantity,notes:input.notes,deliveryAddress:input.deliveryAddress},t);
+    await audit(t,context,{action:'sales.shipment.created',entityId:row.id,after:{number,work_order:workOrder.number,quantity:input.quantity,delivery_address:input.deliveryAddress}});
     return reply(t,row.id,201);
    });
   },
@@ -237,4 +243,6 @@ export function createShipments(db,{production,companyProfile}) {
  * sevkiyat adımını ilerletir; bütün adet sevk edilince iş emri tamamlanır, sipariş kalemi ve açık kalemi kalmayan sipariş kapanır.
  * Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir. Fiyat alanı yoktur. İrsaliye/fatura V2'dedir (K-036); irsaliye no
  * yalnız bilgi olarak yazılır. Denetçi adı ana yüklenici temsilcisinin adıdır (serbest metin, isteğe bağlı).
+ * Teslimat adresi: hazır listesi müşterinin Sevk (yoksa Fatura) adresini önerir; hazırlarken değiştirilebilir, sevkiyat kaydına kopyalanır
+ * (müşteri adresi sonradan değişse de sevk belgesi değişmez). Ayrıntıda ve COC çıktısında gösterilir.
  */
