@@ -121,10 +121,10 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
    <Field label="Ölçüm aralığı (%)"><input className="field" inputMode="decimal" value={form.measurement_ratio} disabled={disabled} onChange={e=>set('measurement_ratio',e.target.value)}/></Field>
    <Field label="CAM rev. no"><input className="field" value={form.cam_revision} maxLength={30} disabled={disabled} onChange={e=>set('cam_revision',e.target.value)}/></Field>
    <Field label="CAM arşiv"><input className="field" value={form.cam_archive} maxLength={200} disabled={disabled} onChange={e=>set('cam_archive',e.target.value)}/></Field>
-   <Field label="Tasarım arşiv"><input className="field" value={form.design_archive} maxLength={200} disabled={disabled} onChange={e=>set('design_archive',e.target.value)}/></Field>
    <Field label="İş emri başlatma tarihi"><input type="date" className="field" value={form.planned_start_date} disabled={disabled} onChange={e=>set('planned_start_date',e.target.value)}/></Field>
    <Field label="İş emri hedef tarihi"><input type="date" className="field" value={form.target_date} disabled={disabled} onChange={e=>set('target_date',e.target.value)}/></Field>
-   {staffSelect('project_manager_id','Proje yöneticisi')}{staffSelect('production_manager_id','Üretim müdürü')}{staffSelect('quality_manager_id','Kalite müdürü')}{staffSelect('planning_engineer_id','Üretim planlama mühendisi')}
+   {/* Tasarım arşiv ve proje yöneticisi ekrandan ve FRM-10'dan kaldırıldı; DB alanları duruyor, eski değerler kayıtta korunur. */}
+   {staffSelect('production_manager_id','Üretim müdürü')}{staffSelect('quality_manager_id','Kalite müdürü')}{staffSelect('planning_engineer_id','Üretim planlama mühendisi')}
   </fieldset>
   {/* İşlem sırası. */}
   <div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">İşlem sırası</h3>
@@ -294,12 +294,12 @@ function WorkOrderDocument({doc,onClose}) {
     <div className="space-y-2"><Box label="Parça tanımı" value={c.part_name}/><Box label="Parça numarası" value={c.part_no}/><Box label="Kafile no" value={c.lot_no}/>
      <Box label="Kafile miktarı" value={quantity(c.lot_quantity)}/><Box label="Ölçüm aralığı" value={c.measurement_ratio?Number(c.measurement_ratio)+'%':''}/></div>
     <div className="flex flex-1 items-center justify-center border border-stone-500 text-[10px] text-stone-400">Parça görseli (dosya deposu kararından sonra)</div>
-    <div className="space-y-2"><Box label="Müşteri" value={c.customer}/><Box label="Proje yöneticisi" value={c.project_manager}/><Box label="Üretim müdürü" value={c.production_manager}/>
+    <div className="space-y-2"><Box label="Müşteri" value={c.customer}/><Box label="Üretim müdürü" value={c.production_manager}/>
      <Box label="Kalite müdürü" value={c.quality_manager}/><Box label="Üretim planlama mühendisi" value={c.planning_engineer}/></div>
    </div>
-   <table className="mt-3 w-full border-collapse text-center text-[10px]"><thead><tr>{['Teknik resim rev. no','CAM rev. no','CAM arşiv','Tasarım arşiv','İş emri başlatma tarihi','İş emri hedef tarihi','İş emri tamamlanma tarihi']
+   <table className="mt-3 w-full border-collapse text-center text-[10px]"><thead><tr>{['Teknik resim rev. no','CAM rev. no','CAM arşiv','İş emri başlatma tarihi','İş emri hedef tarihi','İş emri tamamlanma tarihi']
     .map(h=><th key={h} className={head}>{h}</th>)}</tr></thead>
-    <tbody><tr>{[c.drawing_revision,c.cam_revision,c.cam_archive,c.design_archive,day(c.planned_start_date),day(c.target_date),day(c.completed_at)].map((v,i)=><td key={i} className={cell}>{v}</td>)}</tr></tbody></table>
+    <tbody><tr>{[c.drawing_revision,c.cam_revision,c.cam_archive,day(c.planned_start_date),day(c.target_date),day(c.completed_at)].map((v,i)=><td key={i} className={cell}>{v}</td>)}</tr></tbody></table>
    {c.material&&<p className="mt-2 text-[9px]">Malzeme: {c.material}</p>}
   </article>
   {/* İşlem sırası. */}
@@ -374,7 +374,8 @@ function MeasurementForm({doc,form,item,page}) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: Frontend / production özelliği — iş emri ayrıntısı (Adım 10, FRM-10).
- * Kapak (yöntem, ilk ürün, ölçüm aralığı, CAM/tasarım arşivi, tarihler, dört sorumlu — personel listesinden), işlem sırası (yapılış şekli,
+ * Kapak (yöntem, ilk ürün, ölçüm aralığı, CAM arşivi, tarihler, üç sorumlu — personel listesinden; tasarım arşivi ve proje yöneticisi
+ * ekrandan ve çıktıdan kaldırıldı, gönderimde mevcut değer aynen korunur), işlem sırası (yapılış şekli,
  * işlem türü veya dış proses türü, tezgâh grubu, makine, doküman no, adet, açıklama; talaşlı adımda föy), "Şablonu uygula", "Önceki iş
  * emrinden kopyala", Üretime aç (malzeme hazır beyanı) ve FRM-10 çıktısı (kapak, işlem sırası, operasyon föyleri, boş kumpas formları;
  * Adım 11: talaşlı ve kontrol adımlarına ölçüler (balon no, nominal, limitler); başlamış adımlar kilitli; üretim takibi (adım durumu, adetler,
