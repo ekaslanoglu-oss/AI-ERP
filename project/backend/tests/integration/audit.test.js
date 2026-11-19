@@ -44,11 +44,14 @@ test('Audit trail: SQL immutability, atomicity and HTTP read API',async t=>{
   admin=await bootstrapAdmin(db,models,{email,fullName:'Denetim yönetici',password});
   // Kurulum kayıtları.
   const logs=await rows('SELECT action,actor_kind,actor_id,request_id,before,after FROM core.audit_logs ORDER BY id');
-  // Beklenen eylemler: kullanıcı, rol, her izin için izin + bağ kaydı, rol ataması.
+  // Beklenen eylemler: kullanıcı, yönetici rolü, her izin için izin + bağ kaydı, atölye terminali rolü + tek izin bağı, rol ataması.
   const count=ADMIN_PERMISSIONS.length;
   assert.deepEqual(logs.map(x=>x.action).sort(),['auth.user.created',...Array(count).fill('system.permission.created'),
-   // Bağlar ve atama.
-   ...Array(count).fill('system.role-permission.granted'),'system.role.created','system.user-role.assigned'].sort());
+   // Bağlar (yönetici izinleri + terminal rolünün atölye izni), iki rol ve atama.
+   ...Array(count+1).fill('system.role-permission.granted'),'system.role.created','system.role.created','system.user-role.assigned'].sort());
+  // Terminal rolü kayıtları: rol oluşturuldu; atölye izni hem yönetici rolüne hem terminal rolüne verildi.
+  assert.ok(logs.some(x=>x.action==='system.role.created'&&x.after.code==='shop_floor_terminal'));
+  assert.equal(logs.filter(x=>x.action==='system.role-permission.granted'&&x.after.permission_code==='production.shop-floor.use').length,2);
   // Hepsi sistem aktörü, aynı 'cli:' istek kimliği.
   assert.ok(logs.every(x=>x.actor_kind==='system'&&x.actor_id===null&&x.request_id.startsWith('cli:')));assert.equal(new Set(logs.map(x=>x.request_id)).size,1);
   // Gerçek parola özeti hiçbir kayıtta geçmemeli.

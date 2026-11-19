@@ -8,8 +8,8 @@ import { outboxRegistry } from '../../core/outbox/index.js';
 import { recordId,deliveryListQuery,retryInput } from './schemas.js';
 // Yanıt alan filtreleri.
 import { presentDelivery,presentDeliveryPage } from './presenter.js';
-// Kayıt yoksa 404.
-const found=row=>{if(!row) throw new HttpError(404,'NOT_FOUND');return row;};
+// Kayıt yoksa 404 (ortak yardımcı).
+import { found } from '../../core/command.js';
 // Platform ayar ve işletim görünümü iş kuralları (şimdilik olay teslimleri).
 export function createSettingsService(repository,{registry=outboxRegistry}={}) {
  // Sırayı korumayan aboneler (blocked_by hesabı için).

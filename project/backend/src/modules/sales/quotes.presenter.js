@@ -1,5 +1,5 @@
-// Tarih/zaman ISO metni.
-const iso=value=>value instanceof Date?value.toISOString():value??null;
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // Ekranda gösterilen durum: gönderilmiş ve süresi geçmişse "expired".
 const displayStatus=row=>row.status==='sent' && row.expired?'expired':row.status;
 // Liste satırı (maliyet içermez).

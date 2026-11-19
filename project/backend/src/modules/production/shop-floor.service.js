@@ -15,16 +15,9 @@ import { startInput,newSetupInput,firstPieceMeasureInput,firstPieceDecisionInput
 export const NON_QUANTITY_CODES=Object.freeze(['raw_material_order','part_order','subcontract_order']);
 // İlk ürün (FAI) adımları yan adımdır; ilk ürünler kafileye dahildir (K-052). Bitmeden seri adımlar başlamaz.
 export const FIRST_ARTICLE_CODES=Object.freeze(['first_article_production','first_article_inspection']);
-// NUMERIC(18,4) metin ↔ 1/10000 birim (BigInt): kayan nokta hatası olmadan toplama ve karşılaştırma.
-export function units(value) {
- const text=String(value??'0'), negative=text.startsWith('-'), [whole,fraction='']=text.replace('-','').split('.');
- return BigInt((whole||'0')+(fraction+'0000').slice(0,4))*(negative?-1n:1n);
-}
-export function unitsText(value) {
- const negative=value<0n, digits=(negative?-value:value).toString().padStart(5,'0');
- const result=(digits.slice(0,-4)+'.'+digits.slice(-4)).replace(/\.?0+$/,'');
- return (negative?'-':'')+(result||'0');
-}
+// NUMERIC(18,4) metin ↔ 1/10000 birim (BigInt): kayan nokta hatası olmadan toplama ve karşılaştırma (core/format.js; sevkiyat da kullanır).
+import { units,unitsText } from '../../core/format.js';
+export { units,unitsText };
 const sum=list=>list.reduce((total,value)=>total+value,0n);
 // Kısmi aktarım hesabı (K-045): her miktarlı adımın kullanılabilir adedi önceki miktarlı adımın sağlam adedidir (ilk miktarlı adımda iş emri adedi).
 // sağlam = kayıtların sağlamı + uygunsuzluktan kurtarılan; tüketilen = kayıtların sağlam + hatalısı + reddedilen ilk parçalar.
@@ -137,7 +130,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   return result;
  }
  const head=wo=>({id:wo.id,number:wo.number,status:wo.status,quantity:wo.quantity,measurement_ratio:wo.measurement_ratio??null,is_urgent:wo.is_urgent===true,
-  urgent_note:wo.urgent_note??null,first_article_required:wo.first_article_required===true,method:wo.method,part_no:wo.part_no,part_name:wo.part_name,
+  urgent_note:wo.urgent_note??null,first_article_required:wo.first_article_required===true,part_no:wo.part_no,part_name:wo.part_name,
   completed_quantity:wo.completed_quantity??null,drawing_revision:wo.drawing_revision??null,lot_no:wo.lot_no??null,material:[wo.material_grade,wo.material_size].filter(Boolean).join(' · ')||null,
   due_date:wo.due_date,customer_code:wo.customer_code});
  // Tek adım ayrıntısı (atölye ekranı).
@@ -179,7 +172,9 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   if(op.machine_group_id && machine.machine_group_id && machine.machine_group_id!==op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_MISMATCH');
   return machine;
  }
- const reply=async(t,operationId)=>({status:200,body:await operationDetail(t,operationId)});
+ // Komut yanıtı kısadır: yalnız adım ve iş emri kimliği. Yanıt idempotency kaydına yazılır (en çok 64 KB); adımın bütün ayrıntısı
+ // (ölçümler, kayıtlar) bu sınırı aşabildiği için ekran güncel hâli GET /shop-floor/operations/:id ile yeniden okur (teklifteki kural).
+ const reply=(workOrder,operationId)=>({status:200,body:{item:{operation_id:String(operationId),work_order_id:String(workOrder.id)}}});
  // Sevkiyat adımı tabletten işlenmez; ofisteki sevk kaydıyla ilerler (Adım 12, K-066).
  const forbidShipping=op=>{if(op.type_code==='shipping') throw new HttpError(409,'SHIPPING_FROM_OFFICE');};
  // Sevk kaydı veya önceki adımın bitişi sonrası: sevkiyat adımını başlatır; önceki adımlar bitmiş ve bütün adet sevk edilmişse bitirir, son adımsa iş emrini tamamlar.
@@ -299,7 +294,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
      firstPieceStatus:firstPiece?'pending':'not_required',actorId:context.actor.id},t);
     await audit(t,context,{action:'production.operation.started',entityType:'production.work_order_operations',entityId:targetId,before:{status:'planned'},reason:machineReason,
      after:operationAudit(person,{status:'started',work_order:workOrder.number,step_no:op.step_no,machine:machine?.code??null,...(deviates?{planned_machine:op.planned_machine_code}:{}),first_piece_required:firstPiece,first_piece_waived:op.first_piece_waived===true,setup_no:setup?.setup_no??null})});
-    return reply(t,targetId);
+    return reply(workOrder,targetId);
    });
   },
   // Yeni ayar: tezgâh, program veya bağlama değişikliği; talaşlı adımda ilk parça yeniden istenir.
@@ -318,7 +313,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     await audit(t,context,{action:'production.operation.setup-started',entityType:'production.operation_setups',entityId:setup.id,reason:input.reason,
      after:operationAudit(person,{work_order:workOrder.number,step_no:op.step_no,setup_no:setup.setup_no,machine:machine?.code??null,
       ...(machine&&op.machine_id&&machine.id!==op.machine_id?{planned_machine:op.planned_machine_code}:{}),first_piece_required:op.first_piece_required===true})});
-    return reply(t,targetId);
+    return reply(workOrder,targetId);
    });
   },
   // İlk parça ölçümü (parça 1): ölçen kişi PIN'iyle; sonuç limitlerle DB'de hesaplanır, tolerans dışı değer saklanır.
@@ -337,7 +332,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
      staffId:person.id,characteristicId:m.characteristicId})),meta(context));
     await audit(t,context,{action:'quality.first-piece.measured',entityType:'production.operation_setups',entityId:setup.id,
      after:operationAudit(person,{work_order:workOrder.number,step_no:op.step_no,setup_no:setup.setup_no,measurements:saved.length,failed:saved.filter(m=>m.result==='fail').length})});
-    return reply(t,op.id);
+    return reply(workOrder,op.id);
    });
   },
   // İlk parça kararı (kalite): onayda bütün ölçüler ölçülmüş ve hepsi uygun olmalı; red uygunsuzluk raporu açar (1 adet), ayar durur.
@@ -363,7 +358,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     await audit(t,context,{action:input.decision==='approved'?'quality.first-piece.approved':'quality.first-piece.rejected',entityType:'production.operation_setups',entityId:setup.id,
      before:{first_piece_status:'pending'},after:operationAudit(person,{first_piece_status:input.decision,work_order:workOrder.number,step_no:op.step_no,setup_no:setup.setup_no,
       nonconformance:report?.number??null})});
-    return reply(t,op.id);
+    return reply(workOrder,op.id);
    });
   },
   // Adet kaydı: kısmi aktarım sınırı, ilk parça onayı, örnek ölçümleri; tolerans dışı parça hatalı sayılmalı; hatalı adet uygunsuzluk açar.
@@ -399,7 +394,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     await audit(t,context,{action:'production.operation.recorded',entityType:'production.operation_entries',entityId:entry.id,
      after:operationAudit(person,{work_order:workOrder.number,step_no:op.step_no,entry_no:entry.entry_no,good_quantity:input.good,nonconforming_quantity:input.nonconforming,
       measurements:saved.length,failed_pieces:failedPieces,nonconformance:report?.number??null,check_status:inspection?'approved':'pending'})});
-    return reply(t,targetId);
+    return reply(workOrder,targetId);
    });
   },
   // Kontrol eden onayı (K-046): kalite bölümü, gerçekleştirenden farklı kişi.
@@ -413,7 +408,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     await repository.approveEntry(targetId,{staffId:person.id,actorId:context.actor.id},t);
     await audit(t,context,{action:'production.operation-entry.checked',entityType:'production.operation_entries',entityId:targetId,before:{check_status:'pending'},
      after:operationAudit(person,{check_status:'approved',work_order:workOrder.number,step_no:op.step_no,entry_no:entry.entry_no})});
-    return reply(t,op.id);
+    return reply(workOrder,op.id);
    });
   },
   // Adımı bitir: önceki adımlar bitmiş; miktarlı adımda kayıt var, hepsi onaylı, açık uygunsuzluk ve bekleyen ilk parça yok. Kalan adet varsa
@@ -447,25 +442,25 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     }
     // Sevkiyat adımı bu adımı bekliyorduysa (bütün adet sevk edilmiş) şimdi biter ve iş emri tamamlanır.
     else await shipmentChanged(t,{actorId:context.actor.id,requestId:context.requestId},workOrder.id);
-    return reply(t,targetId);
+    return reply(workOrder,targetId);
    });
   },
   // Uygunsuzluk kararı (K-049): kalite personeli; olduğu gibi kullanmada müşteri sapma no zorunlu.
   async disposition(context,id,body) {
    const input=dispositionInput(body);
-   return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.disposition',input},async(t,{person,targetId})=>{
+   return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.disposition',input},async(t,{workOrder,person,targetId})=>{
     requireQuality(person);
     const report=await nonconformances.decide(t,targetId,{disposition:input.disposition,note:input.note,deviationNo:input.deviationNo,staffId:person.id},meta(context));
-    return reply(t,report.operation_id);
+    return reply(workOrder,report.operation_id);
    });
   },
   // Yeniden işlem sonrası kalite kontrolü: kabul edilen adet sağlama döner.
   async closeRework(context,id,body) {
    const input=closeReworkInput(body);
-   return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.close-rework',input},async(t,{person,targetId})=>{
+   return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.close-rework',input},async(t,{workOrder,person,targetId})=>{
     requireQuality(person);
     const report=await nonconformances.closeRework(t,targetId,{accepted:input.accepted,note:input.note,staffId:person.id},meta(context));
-    return reply(t,report.operation_id);
+    return reply(workOrder,report.operation_id);
    });
   },
   // Ofis: yanlış adet kaydını gerekçeyle iptal (silinmez). Uygunsuzluk açılmış veya sonraki adımın kullandığı adet iptal edilemez.
@@ -487,7 +482,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     await audit(t,context,{action:'production.operation-entry.cancelled',entityType:'production.operation_entries',entityId:targetId,reason:input.reason,
      before:{check_status:entry.check_status},after:{check_status:'cancelled',work_order:workOrder.number,step_no:op.step_no,entry_no:entry.entry_no,
       good_quantity:entry.good_quantity,nonconforming_quantity:entry.nonconforming_quantity}});
-    return {status:200,body:await operationDetail(t,op.id)};
+    return reply(workOrder,op.id);
    });
   },
   // Kendi PIN'ini belirleme (geçici PIN sonrası).
@@ -504,4 +499,6 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
  * (kısmi aktarım sınırı, örnek ölçümler, hatalı adet → UYG) → kontrol eden onayı (kalite, farklı kişi) → Bitir (önceki adımlar bitmiş,
  * kayıtlar onaylı, açık UYG yok) → son adımda iş emri tamamlanır. Her komut iş emri satırını kilitler; Idempotency-Key ile tek kez
  * işlenir; PIN istek özetine girmez. Uygunsuzluk ve ölçüm kayıtları quality modülünün işlemleriyle aynı transaction'da yazılır.
+ * Komut yanıtı yalnız {operation_id, work_order_id} içerir (idempotency kaydı 64 KB ile sınırlı; çok ölçümlü adımın ayrıntısı bunu aşar);
+ * ekran adımın güncel hâlini GET ile okur.
  */

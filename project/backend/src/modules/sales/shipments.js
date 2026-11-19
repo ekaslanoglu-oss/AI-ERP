@@ -1,3 +1,5 @@
+// Ortak biçim ve kesin ondalık yardımcıları (core/format.js; NUMERIC(18,4) metin ↔ 1/10000 birim BigInt, atölyeyle aynı).
+import { iso,units,unitsText } from '../../core/format.js';
 // Ham SQL sonuç tipi.
 import { QueryTypes } from 'sequelize';
 // İstemciye gösterilebilir hata.
@@ -22,10 +24,6 @@ const HOLDING=`('draft','approved','accepted','shipped')`;
 // SVK-YYYY-NNNN ve COC-NNN (K-034).
 export const formatShipmentNumber=(year,value)=>`SVK-${year}-${String(value).padStart(4,'0')}`;
 export const formatCocNumber=value=>`COC-${String(value).padStart(3,'0')}`;
-// NUMERIC(18,4) metin ↔ 1/10000 birim (BigInt).
-const units=value=>{const [whole,fraction='']=String(value??'0').split('.');return BigInt((whole||'0')+(fraction+'0000').slice(0,4));};
-const unitsText=value=>{const digits=value.toString().padStart(5,'0');return (digits.slice(0,-4)+'.'+digits.slice(-4)).replace(/\.?0+$/,'')||'0';};
-const iso=value=>value instanceof Date?value.toISOString():value??null;
 const COLUMNS=`s.id::text AS id,s.number,s.status,s.quantity::text AS quantity,s.notes,s.delivery_address,s.version,s.created_at,cu.full_name AS created_by_name,
  s.coc_number,s.quality_approved_at,qu.full_name AS quality_approved_by_name,s.quality_note,
  s.inspection_result,to_char(s.inspected_on,'YYYY-MM-DD') AS inspected_on,s.inspector_name,s.inspection_note,s.inspection_recorded_at,iu.full_name AS inspection_recorded_by_name,
@@ -204,11 +202,13 @@ export function createShipments(db,{production,companyProfile}) {
      version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
      {id:targetId,shippedOn:input.shippedOn,waybillNo:input.waybillNo,carrier:input.carrier,actorId:context.actor.id},t);
     const progress=await production.shipmentChanged(t,{actorId:context.actor.id,requestId:context.requestId},row.work_order_id);
-    // Kalem: iş emri tamamlandı ve bekleyen sevkiyat kalmadıysa kapanır; açık kalemi kalmayan sipariş tamamlanır.
+    // Kalem: iş emri tamamlandı, bekleyen sevkiyat kalmadı ve sevk edilebilir adedin tamamı sevk edildiyse kapanır; açık kalemi kalmayan sipariş tamamlanır.
+    // Son koşul, planında sevkiyat adımı olmayan (veya önceden tamamlanmış) iş emrinde kısmi sevkin kalemi erken kapatmasını önler.
     let lineCompleted=false, orderCompleted=false;
     if(progress.completed) {
      const [open]=await query(`SELECT count(*)::int AS n FROM sales.shipments WHERE work_order_id=CAST(:id AS bigint) AND status IN ('draft','approved','accepted')`,{id:row.work_order_id},t);
-     if(!open.n) {
+     const left=open.n?null:(await remaining(t,[{id:row.work_order_id,quantity:row.work_order_quantity}])).get(row.work_order_id)??0n;
+     if(!open.n && left<=0n) {
       lineCompleted=(await write(`UPDATE sales.order_lines SET status='completed',version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND status='open' RETURNING id`,
        {id:row.order_line_id,actorId:context.actor.id},t)).length>0;
       if(lineCompleted) orderCompleted=(await write(`UPDATE sales.orders SET status='completed',version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND status='confirmed'

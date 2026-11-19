@@ -1,7 +1,8 @@
 // Kullanıcıyı API yanıtına uygun alanlarla biçimlendiren fonksiyon.
 import { presentUser } from './presenter.js';
-// Async route fonksiyonlarındaki hataları Express hata işleyicisine iletir.
-export const asyncHandler=work=>(req,res,next)=>Promise.resolve(work(req,res,next)).catch(next);
+// Async route hatalarını Express hata işleyicisine iletir (core/http.js; eski içe aktarımlar için dışa da açılır).
+import { asyncHandler } from '../../core/http.js';
+export { asyncHandler };
 // Oturum çerezi ayarları.
 export function cookieOptions(production,crossSite=false) {
  // JavaScript okuyamaz; üretimde yalnız HTTPS; farklı sitedeyse SameSite=None, değilse Lax; tüm yollar.

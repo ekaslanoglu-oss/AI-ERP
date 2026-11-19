@@ -1,3 +1,5 @@
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı.
@@ -10,8 +12,6 @@ import { appendAudit } from '../../core/audit/append.js';
 import { processTypeCreateInput,processTypeUpdateInput } from './process-types.schemas.js';
 // Tekillik ihlali → kod.
 const CONFLICTS=Object.freeze({process_types_name_unique:'DUPLICATE_NAME'});
-// Yanıt biçimi.
-const iso=value=>value instanceof Date?value.toISOString():value??null;
 export const presentProcessType=row=>({id:String(row.id),name:row.name,default_stage:row.default_stage,active:row.active===true,version:row.version,
  created_at:iso(row.created_at),updated_at:iso(row.updated_at)});
 // Dış proses türü servisi.

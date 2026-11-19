@@ -9,7 +9,7 @@ const messages={
  // Biçimsiz istek (giriş, parola değiştirme vb.).
  INVALID_INPUT:'Girilen bilgileri kontrol edin.',
  // Hız sınırı aşıldı.
- TOO_MANY_ATTEMPTS:'Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.',
+ TOO_MANY_ATTEMPTS:'Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin.',
  // Çerez yok.
  SESSION_REQUIRED:'Oturum bulunamadı. Yeniden giriş yapın. Çerezler engelleniyorsa sistem yöneticinize bildirin.',
  // Oturum süresi doldu / iptal edildi.
@@ -53,6 +53,9 @@ const messages={
  PROTECTED_PERMISSIONS:'Kullanıcı ve rol yönetimi izinleri sistem yöneticisi rolünden kaldırılamaz.',
  SELF_DEACTIVATION:'Kendi hesabınızı pasife alamazsınız.',
  SELF_PASSWORD_RESET:'Kendi parolanızı "Hesap & erişim" bölümünden değiştirin.',
+ SELF_ROLE_CHANGE:'Kendi rollerinizi değiştiremezsiniz; başka bir yönetici değiştirmeli.',
+ PERMISSION_NOT_HELD:'Sahip olmadığınız bir izni veya bu izni içeren bir rolü veremezsiniz.',
+ TARGET_MORE_PRIVILEGED:'Bu hesap veya rol sizden fazla yetkiye sahip; yalnız en az onun kadar yetkili bir yönetici değiştirebilir.',
  USER_ALREADY_INACTIVE:'Kullanıcı zaten pasif.',
  USER_ALREADY_ACTIVE:'Kullanıcı zaten etkin.',
  // Alan bazlı biçim hataları.
@@ -208,14 +211,14 @@ const messages={
  ORDER_NOT_CONFIRMED:'Siparişi onaylı olmayan iş emri üretime açılamaz.',
  DELIVERY_NOT_DEAD:'Bu teslim artık başarısız durumda değil; yeniden başlatılamaz. Güncel durum yüklendi.',
  // Atölye, ilk parça, ölçüm ve uygunsuzluk (Adım 11).
- INVALID_PIN:'PIN 4–6 rakam olmalı.',
- INVALID_NEW_PIN:'Yeni PIN 4–6 rakam olmalı.',
- WEAK_PIN:'Bu PIN çok kolay tahmin edilir (1111, 1234 gibi). Başka bir PIN seçin.',
+ INVALID_PIN:'PIN 6 rakam olmalı.',
+ INVALID_NEW_PIN:'Yeni PIN 6 rakam olmalı.',
+ WEAK_PIN:'Bu PIN çok kolay tahmin edilir (111111, 123456 gibi). Başka bir PIN seçin.',
  PIN_UNCHANGED:'Yeni PIN eskisinden farklı olmalı.',
  PIN_INVALID:'PIN hatalı.',
- PIN_LOCKED:'Çok fazla hatalı PIN girildi; bu kişinin PIN\'i 15 dakika kilitli. Yönetici kilidi açabilir.',
+ PIN_LOCKED:'Çok fazla hatalı PIN girildi; bu kişinin PIN\'i kilitlendi (15 dakika; tekrarlanırsa 30–60 dakika). Yönetici kilidi açabilir.',
  PIN_NOT_SET:'Bu kişiye henüz PIN verilmedi. Yönetici Tanımlar → Personel ekranından PIN verir.',
- PIN_CHANGE_REQUIRED:'Geçici PIN ile işlem yapılamaz. Önce kendi PIN\'inizi belirleyin.',
+ PIN_CHANGE_REQUIRED:'Geçici veya eski (6 haneden kısa) PIN ile işlem yapılamaz. Önce kendi 6 haneli PIN\'inizi belirleyin.',
  STAFF_NOT_AVAILABLE:'Personel bulunamadı veya pasif.',
  INVALID_STAFF:'Personeli seçin.',
  QUALITY_STAFF_REQUIRED:'Bu işlemi yalnız kalite bölümündeki personel yapabilir.',

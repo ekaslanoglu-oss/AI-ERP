@@ -51,6 +51,34 @@ export function ensureRoleMayChangeActive(roleCode,nextActive) {
  if(roleCode===ADMIN_ROLE && nextActive===false) throw new HttpError(422,'PROTECTED_ROLE');
 // ensureRoleMayChangeActive sonu.
 }
+// Yetki devrinde kök: etkin system_admin rolündeki kişi (oturumdaki etkin roller). Yönetici, kendi rolünden çıkardığı bir izni
+// (artık kimsede olmasa da) geri verebilmeli; aksi hâlde izin kalıcı olarak kaybolurdu. Uç izinleri (requirePermission) için rol adı
+// kısa yolu yine yoktur; bu istisna yalnız aşağıdaki iki yetki devri kuralı içindir.
+const isRoot=actor=>Array.isArray(actor?.roles) && actor.roles.includes(ADMIN_ROLE);
+// Yetki devri (K-072): kimse sahip olmadığı izni veremez. Verilen izinler (atanan rollerin izinleri veya role eklenen izinler)
+// işlemi yapanın etkin izinleri içinde olmalı; yoksa 403 PERMISSION_NOT_HELD. Böylece kullanıcı/rol yönetimi izni tek başına
+// tam yönetici yetkisine dönüşemez (ör. kendine veya yeni hesaba system_admin verme, kendi rolüne izin ekleme).
+export function ensureGrantable(actor,grantedCodes) {
+ // Etkin sistem yöneticisi her izni verebilir.
+ if(isRoot(actor)) return;
+ // İşlemi yapanın izinleri.
+ const held=new Set(actor?.permissions??[]);
+ // Eksik izin varsa reddedilir.
+ if(grantedCodes.some(code=>!held.has(code))) throw new HttpError(403,'PERMISSION_NOT_HELD');
+// ensureGrantable sonu.
+}
+// Kendinden fazla yetkili hesap veya rol yönetilemez (K-072): hedefin bütün izinleri (pasif rolleri dahil) işlemi yapanda olmalı;
+// yoksa 403 TARGET_MORE_PRIVILEGED. Yönetici hesabının parolasını sıfırlama, onu pasife alma/etkinleştirme, rollerini değiştirme
+// veya yönetici rolünü düzenleme yalnız en az onun kadar yetkili biri (veya etkin sistem yöneticisi) tarafından yapılabilir.
+export function ensureMayManage(actor,targetCodes) {
+ // Etkin sistem yöneticisi her hesabı ve rolü yönetebilir (son yönetici ve koruma kuralları ayrıca geçerlidir).
+ if(isRoot(actor)) return;
+ // İşlemi yapanın izinleri.
+ const held=new Set(actor?.permissions??[]);
+ // Hedefte işlemi yapanda olmayan izin varsa reddedilir.
+ if(targetCodes.some(code=>!held.has(code))) throw new HttpError(403,'TARGET_MORE_PRIVILEGED');
+// ensureMayManage sonu.
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
@@ -63,5 +91,8 @@ export function ensureRoleMayChangeActive(roleCode,nextActive) {
  *  - Son etkin sistem yöneticisi pasife alınamaz ve system_admin rolü ondan kaldırılamaz (LAST_ADMIN).
  *  - system_admin rolü pasife alınamaz (PROTECTED_ROLE); kullanıcı/rol yönetimi izinleri bu rolden kaldırılamaz
  *    (PROTECTED_PERMISSIONS). Böylece sistem yönetilemez hâle getirilemez.
+ *  - Yetki yükseltme yok (K-072): sahip olunmayan izin/rol verilemez (PERMISSION_NOT_HELD); kendinden fazla yetkili hesap
+ *    veya rol yönetilemez (TARGET_MORE_PRIVILEGED); kişi kendi rollerini değiştiremez (SELF_ROLE_CHANGE). Etkin system_admin
+ *    ilk iki kuraldan muaftır (kök yetki: kendi rolünden çıkardığı izni geri verebilir).
  * "Sistem yöneticisi" = etkin kullanıcı + etkin system_admin rolü. Rol matrisi (Q13) açık olduğundan başka hazır rol yoktur.
  */

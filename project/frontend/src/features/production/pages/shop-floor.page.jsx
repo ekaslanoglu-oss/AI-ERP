@@ -118,7 +118,8 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
  const load=()=>shopOperation(id).then(d=>setOp(d.item)).catch(fail);
  useEffect(()=>{load();},[id]);// adım değişince
  if(!op) return <p className="text-base text-slate-500">Adım getiriliyor…</p>;
- const act=async(path,body,message)=>{const data=await run(path,body,message);if(data){setOp(data.item);setForm(null);}};
+ // Komut yanıtı kısadır (yalnız kimlikler; idempotency kaydı 64 KB ile sınırlı); başarıda adımın güncel hâli yeniden okunur.
+ const act=async(path,body,message)=>{const data=await run(path,body,message);if(data){setForm(null);await load();}};
  // Planlanan tezgâh (seçim listesindeyse) ve seçimin ondan farklı olup olmadığı (K-061).
  const plannedId=op.machines?.find(m=>m.code===op.planned_machine_code)?.id, deviates=machineId=>Boolean(op.requires_machine&&op.planned_machine_code&&machineId&&op.machines.find(m=>m.id===machineId)?.code!==op.planned_machine_code);
  // Bu hesap bu adımda başlat / ayar / kayıt / bitir yapabilir mi (K-063)? Kontrol adımı her iki hesaptan, diğerleri yalnız atölye terminalinden.
@@ -340,11 +341,11 @@ function PinChange({staff,run,onDone}) {
  const [person,setPerson]=useState(blankPerson),[next,setNext]=useState(''),[again,setAgain]=useState(''),[mismatch,setMismatch]=useState(false);
  return <form className="max-w-xl space-y-4" onSubmit={async e=>{e.preventDefault();if(next!==again){setMismatch(true);return;}setMismatch(false);
   if(await run('/pin',{...person,new_pin:next},'PIN değiştirildi. Artık yeni PIN\'inizle işlem yapabilirsiniz.')) onDone();}}>
-  <p className="text-base text-slate-600">Yöneticinin verdiği geçici PIN ile önce burada kendi PIN'inizi belirleyin. PIN 4–6 rakam; 1111, 1234 gibi kolay PIN kabul edilmez.</p>
+  <p className="text-base text-slate-600">Yöneticinin verdiği geçici PIN ile önce burada kendi PIN'inizi belirleyin. Eski 4–5 haneli PIN'i olanlar da burada yenisini belirler. Yeni PIN tam 6 rakam; 111111, 123456 gibi kolay PIN kabul edilmez.</p>
   <Person staff={staff} value={person} onChange={setPerson} label="Adınız"/>
   <div className="grid gap-3 sm:grid-cols-2">
-   <Field label="Yeni PIN"><input className={input} type="password" inputMode="numeric" autoComplete="off" maxLength={6} required value={next} onChange={e=>setNext(e.target.value.replace(/\D/g,''))}/></Field>
-   <Field label="Yeni PIN (tekrar)"><input className={input} type="password" inputMode="numeric" autoComplete="off" maxLength={6} required value={again} onChange={e=>setAgain(e.target.value.replace(/\D/g,''))}/></Field>
+   <Field label="Yeni PIN"><input className={input} type="password" inputMode="numeric" autoComplete="off" minLength={6} maxLength={6} required value={next} onChange={e=>setNext(e.target.value.replace(/\D/g,''))}/></Field>
+   <Field label="Yeni PIN (tekrar)"><input className={input} type="password" inputMode="numeric" autoComplete="off" minLength={6} maxLength={6} required value={again} onChange={e=>setAgain(e.target.value.replace(/\D/g,''))}/></Field>
   </div>
   {mismatch&&<p role="alert" className="text-base text-red-700">Yeni PIN'ler aynı değil.</p>}
   <button className={big}>PIN'i değiştir</button>

@@ -117,6 +117,6 @@ export const uniqueViolation=error=>(error?.original?.code==='23505'||error?.par
  * --------------------------
  * Katman: Çekirdek (core) / ortak girdi doğrulayıcıları. Modül schemas.js dosyaları bunları kullanır; servis katmanına
  * yalnız doğrulanmış veri girer. Kurallar users modülündeki ilk uygulamayla aynıdır (kitlesel atama reddi, sürüm, kimlik
- * biçimi 404, süzgeç allowlist'i, limit ≤ 100, LIKE kaçışı). users modülü henüz kendi kopyasını kullanır.
+ * biçimi 404, süzgeç allowlist'i, limit ≤ 100, LIKE kaçışı). users modülü de bunları kullanır.
  * uniqueViolation: PostgreSQL 23505 hatasının kısıt adını döndürür; servisler bunu alan bazlı 409 koduna çevirir.
  */

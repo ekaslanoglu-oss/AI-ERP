@@ -27,6 +27,33 @@ import { randomUUID } from 'node:crypto';
 import { env } from './config/environment.js';
 // DB bağlantısı, modeller ve sağlık kontrolleri.
 import { sequelize, models, checkDatabase, checkReadiness } from './config/database-sequelize.js';
+// 500 hatası için loga yazılabilecek güvenli teşhis alanları: hata sınıfı adı, SQLSTATE ve kısıt adı (biçimleri denetlenir; değer içermez).
+export function errorDiagnostics(err) {
+  // Sınıf adı yalnız harflerden oluşuyorsa (ör. SequelizeDatabaseError, TypeError, RangeError).
+  const name = typeof err?.name === 'string' && /^[A-Za-z]{1,60}$/.test(err.name) ? err.name : 'Error';
+  // PostgreSQL hata kodu ve kısıt adı (Sequelize hatasında original/parent içinde).
+  const state = err?.original?.code ?? err?.parent?.code, constraint = err?.original?.constraint ?? err?.parent?.constraint;
+  // Yalnız beklenen biçimdeki değerler eklenir.
+  return { error: name, ...(typeof state === 'string' && /^[0-9A-Z]{5}$/.test(state) ? { sql_state: state } : {}),
+    ...(typeof constraint === 'string' && /^[a-z0-9_]{1,63}$/.test(constraint) ? { constraint } : {}) };
+// errorDiagnostics sonu.
+}
+// Sağlık kontrolünün sonucunu kısa süre saklar; aynı anda gelen çağrılar tek kontrolü bekler. Hata önbelleğe alınmaz.
+export function cachedCheck(check, ttlMs = 5000) {
+  // Son sonuç, alındığı zaman ve süren kontrol.
+  let value = null, at = 0, pending = null;
+  // Önbellekli kontrol fonksiyonu.
+  return () => {
+    // Süresi dolmamış sonuç varsa DB'ye gidilmez.
+    if (value && Date.now() - at < ttlMs) return Promise.resolve(value);
+    // Süren kontrol yoksa başlatılır; sonuç saklanır, bitince süren kontrol temizlenir.
+    pending ??= Promise.resolve().then(check).then(result => { value = result; at = Date.now(); return result; }).finally(() => { pending = null; });
+    // Süren kontrol döner.
+    return pending;
+  // Önbellekli kontrol sonu.
+  };
+// cachedCheck sonu.
+}
 // Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
 export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter, qualityRouter,
   // Proxy imza ayarı; testler kendi anahtarını verebilir. Anahtar yoksa imza istenmez (yerel/test).
@@ -43,18 +70,18 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   app.use((req, res, next) => { req.requestId = randomUUID(); res.set('X-Request-ID', req.requestId); next(); });
   // Yalnız izinli frontend kökenleri; çerez gönderimine izin; yalnız üç istek başlığına izin; tekrar yanıtı başlığı okunabilir.
   app.use(cors({ origin: env.clientOrigins, credentials:true, allowedHeaders:['Content-Type','X-ERP-Request','Idempotency-Key'], exposedHeaders:['Idempotency-Replayed'] }));
-  // JSON gövde ayrıştırıcı; 1 MB üstü reddedilir.
-  app.use(express.json({ limit: '1mb' }));
   // Canlılık yanıtı: süreç ayakta mı (DB'ye bakmaz); önbelleğe alınmaz.
   const live = (_req, res) => { res.set('Cache-Control', 'no-store'); res.json({ status: 'ok', service: 'erp-mes-backend' }); };
   // Eski canlılık adresi.
   app.get('/api/health', live);
   // Sürümlü canlılık adresi.
   app.get('/api/v1/health/live', live);
+  // DB'ye giden sağlık kontrolleri imzasız açıktır (Render kontrolleri); sık çağrılsa da DB'ye en çok 5 sn'de bir gidilir.
+  const databaseHealth = cachedCheck(databaseCheck), readinessHealth = cachedCheck(readinessCheck);
   // DB bağlantı kontrolü: bağlıysa 200, değilse 503.
   app.get('/api/health/db', async (_req, res, next) => {
     // Kontrol yapılır ve sonuç döner.
-    try { const db = await databaseCheck(); res.set('Cache-Control', 'no-store'); res.status(db.connected ? 200 : 503).json({ database: db }); }
+    try { const db = await databaseHealth(); res.set('Cache-Control', 'no-store'); res.status(db.connected ? 200 : 503).json({ database: db }); }
     // Beklenmeyen hata genel hata işleyicisine gider.
     catch (error) { next(error); }
   // /api/health/db sonu.
@@ -64,7 +91,7 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
     // Hata genel işleyiciye gider.
     try {
       // DB ve migration durumu okunur; ikisi de tamamsa hazır.
-      const db = await readinessCheck(); const ready = db.connected && db.migrationsReady;
+      const db = await readinessHealth(); const ready = db.connected && db.migrationsReady;
       // Yanıt önbelleğe alınmaz.
       res.set('Cache-Control', 'no-store');
       // Hazırsa 200 'ok', değilse 503 'not_ready'.
@@ -75,6 +102,8 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   });
   // Sağlık uçlarından sonraki bütün /api istekleri imzalı Netlify proxy'sinden gelmeli (production); req.clientIp burada belirlenir.
   app.use('/api', proxySignatureGuard(proxySigning));
+  // JSON gövde ayrıştırıcı imza denetiminden SONRA: imzasız istek gövdesi okunmadan reddedilir. 1 MB üstü reddedilir.
+  app.use(express.json({ limit: '1mb' }));
   // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek auth router kurulur, yoksa null.
   const auth = authRouter || (sequelize && env.authSecret ? buildAuthRouter({
     // DB bağlantısı, modeller, gizli anahtar, izinli kökenler,
@@ -87,50 +116,17 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   if(auth) app.use('/api/v1/auth',auth);
   // Değilse auth adresleri 503 'yapılandırılmadı' döner (sahte başarı yok).
   else app.use('/api/v1/auth',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
-  // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek audit router (auth ara katmanlarıyla) kurulur.
-  const audit = auditRouter || (sequelize && env.authSecret ? buildAuditRouter({
-    // DB bağlantısı ve auth route'larıyla aynı CSRF kuralı.
-    db:sequelize,guard:requestGuard(env.clientOrigins),requirePermission,
-    // Oturum doğrulaması auth modülünün kuralıyla yapılır.
-    authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}),
-  // buildAuditRouter çağrısı sonu.
-  }) : null);
-  // Audit hazırsa /api/v1/audit altına bağlanır; değilse auth gibi 503 döner (sahte başarı yok).
-  if(audit) app.use('/api/v1/audit',audit);
-  // Yapılandırılmamış durum.
-  else app.use('/api/v1/audit',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
-  // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek users router (auth ara katmanlarıyla) kurulur.
-  const users = usersRouter || (sequelize && env.authSecret ? buildUsersRouter({
-    // DB bağlantısı, geçici parola parmak izi anahtarı ve auth route'larıyla aynı CSRF kuralı.
-    db:sequelize,secret:env.authSecret,guard:requestGuard(env.clientOrigins),requirePermission,
-    // Oturum doğrulaması auth modülünün kuralıyla yapılır.
-    authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}),
-  // buildUsersRouter çağrısı sonu.
-  }) : null);
-  // Users hazırsa /api/v1/users altına bağlanır; değilse 503 (sahte başarı yok).
-  if(users) app.use('/api/v1/users',users);
-  // Yapılandırılmamış durum.
-  else app.use('/api/v1/users',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
-  // Test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek settings router (auth ara katmanlarıyla) kurulur.
-  const settingsApi = settingsRouter || (sequelize && env.authSecret ? buildSettingsRouter({
-    // DB bağlantısı ve auth route'larıyla aynı CSRF kuralı.
-    db:sequelize,guard:requestGuard(env.clientOrigins),requirePermission,
-    // Oturum doğrulaması auth modülünün kuralıyla yapılır.
-    authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}),
-  // buildSettingsRouter çağrısı sonu.
-  }) : null);
-  // Settings hazırsa /api/v1/settings altına bağlanır; değilse 503 (sahte başarı yok).
-  if(settingsApi) app.use('/api/v1/settings',settingsApi);
-  // Yapılandırılmamış durum.
-  else app.use('/api/v1/settings',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
-  // Cari ve satış route'ları: test router'ı verilmişse o; değilse DB ve gizli anahtar varsa gerçek router; yoksa 503.
-  for(const [path,given,build] of [['/api/v1/accounting',accountingRouter,buildAccountingRouter],['/api/v1/sales',salesRouter,buildSalesRouter],
+  // Modül router'larının ortak bağımlılıkları (DB ve gizli anahtar varsa bir kez kurulur): auth route'larıyla aynı CSRF kuralı,
+  // auth modülünün oturum doğrulaması, izin denetimi ve gizli anahtar (geçici parola parmak izi, atölye PIN deneme sınırı).
+  const deps = sequelize && env.authSecret ? { db:sequelize, guard:requestGuard(env.clientOrigins), requirePermission, secret:env.authSecret,
+    authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}) } : null;
+  // Modül route'ları: test router'ı verilmişse o; değilse yapılandırma varsa gerçek router; yoksa 503 (sahte başarı yok).
+  for(const [path,given,build] of [['/api/v1/audit',auditRouter,buildAuditRouter],['/api/v1/users',usersRouter,buildUsersRouter],
+    ['/api/v1/settings',settingsRouter,buildSettingsRouter],['/api/v1/accounting',accountingRouter,buildAccountingRouter],['/api/v1/sales',salesRouter,buildSalesRouter],
     ['/api/v1/production',productionRouter,buildProductionRouter],['/api/v1/quality',qualityRouter,buildQualityRouter]]) {
     // Router (auth ara katmanlarıyla).
-    const router = given || (sequelize && env.authSecret ? build({db:sequelize,guard:requestGuard(env.clientOrigins),requirePermission,
-      // Oturum doğrulaması auth modülünün kuralıyla.
-      authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'})}) : null);
-    // Bağlanır veya 503 (sahte başarı yok).
+    const router = given || (deps ? build(deps) : null);
+    // Bağlanır veya 503.
     app.use(path, router || ((_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'})));
   // Döngü sonu.
   }
@@ -156,8 +152,10 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
     const status = badJson ? 400 : tooLarge ? 413 : 500;
     // Durumla eşleşen hata kodu.
     const code = badJson ? 'INVALID_JSON' : tooLarge ? 'PAYLOAD_TOO_LARGE' : 'INTERNAL_SERVER_ERROR';
-    // Error nesnesi SQL, URL veya parola taşıyabilir. Ham hata/istek gövdesi loglanmaz.
-    console.error(JSON.stringify({ level: 'error', code, requestId: req.requestId }));
+    // Error nesnesi SQL, URL veya parola taşıyabilir: mesaj, SQL, parametre ve istek gövdesi loglanmaz. Teşhis için yalnız güvenli
+    // alanlar yazılır: hata sınıfı, PostgreSQL hata kodu (SQLSTATE), kısıt adı, yöntem ve yol (sorgu metni hariç).
+    console.error(JSON.stringify({ level: 'error', code, requestId: req.requestId, ...errorDiagnostics(err), method: req.method,
+      path: String(req.originalUrl ?? '').split('?')[0].slice(0, 200) }));
     // İstemciye yalnız hata kodu ve istek kimliği gider.
     res.status(status).json({ error: code, requestId: req.requestId });
   // Hata işleyici sonu.
@@ -173,15 +171,16 @@ export const app = createApp();
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: HTTP uygulama kabuğu (Express) — tüm isteklerin geçtiği ortak boru hattı.
- * Sıra: güvenlik başlıkları → istek kimliği → CORS → JSON ayrıştırma → sağlık uçları → Netlify imza denetimi → modül
- * router'ları → 501/404 → hata işleyici. Sağlık uçları imzasız çalışır (Render kontrolleri için).
+ * Sıra: güvenlik başlıkları → istek kimliği → CORS → sağlık uçları → Netlify imza denetimi → JSON ayrıştırma → modül
+ * router'ları → 501/404 → hata işleyici. Sağlık uçları imzasız çalışır (Render kontrolleri için); imzasız istek gövdesi okunmaz.
  * Sağlık uçları: /api/health ve /api/v1/health/live süreç canlılığı; /api/health/db bağlantı; /api/v1/health/ready DB ve
- * migration hazırlığı (yük dengeleyici trafiği buna göre verir).
- * Modüller buraya yalnız public index.js üzerinden bağlanır (şu an auth, audit, users, settings/failed-deliveries,
- * accounting/parties, sales/customers, customer-requirements, quotes, orders ve production/parts, work-orders). Uygulanmamış tüm /api adresleri 501
- * döner: "sahte başarı dönme, PLANLANDI iş fail-closed" kuralı. Kullanıcı/rol tabloları genel CRUD olarak açılmaz; users
- * modülü yalnız izinli, idempotent ve audit'li komutlar sunar.
+ * migration hazırlığı (yük dengeleyici trafiği buna göre verir). DB'ye giden iki uç sonucu 5 sn önbellekte tutar.
+ * Modüller buraya yalnız public index.js üzerinden bağlanır: auth, audit, users, settings, accounting, sales, production,
+ * quality. Modül router'ları tek ortak bağımlılık setiyle (CSRF, oturum doğrulama, izin, gizli anahtar) kurulur. Uygulanmamış
+ * tüm /api adresleri 501 döner: "sahte başarı dönme, PLANLANDI iş fail-closed" kuralı. Kullanıcı/rol tabloları genel CRUD
+ * olarak açılmaz; users modülü yalnız izinli, idempotent ve audit'li komutlar sunar.
  * CORS: Idempotency-Key istek başlığına izin verilir (yerel geliştirmede farklı köken); canlıda Netlify proxy'si aynı kökendir.
- * Hata işleyici ham hatayı (SQL, adres, parola içerebilir) asla istemciye veya loga yazmaz; yalnız kod ve istek kimliği döner.
+ * Hata işleyici ham hatayı (SQL, adres, parola içerebilir) asla istemciye veya loga yazmaz; istemciye yalnız kod ve istek
+ * kimliği döner, loga ayrıca hata sınıfı, SQLSTATE, kısıt adı, yöntem ve yol yazılır (teşhis için; değer içermez).
  * createApp bağımlılık enjeksiyonu alır; testler DB kontrolünü ve auth router'ı sahteleriyle değiştirebilir.
  */

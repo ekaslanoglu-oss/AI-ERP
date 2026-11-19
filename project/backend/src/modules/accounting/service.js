@@ -8,8 +8,16 @@ import { recordId } from '../../core/validation.js';
 import { partyCreateInput,partyUpdateInput,partyListQuery,checkTaxRule } from './schemas.js';
 // Yanıt alan filtreleri.
 import { presentParty,presentPartyPage } from './presenter.js';
+// Hassas okuma izi (core.access_logs; salt-ekleme).
+import { appendAccess } from '../../core/audit/append.js';
 // Tekillik kısıtı → hata kodu.
 export const PARTY_CONFLICTS=Object.freeze({parties_country_tax_id_unique:'TAX_ID_TAKEN'});
+// Şahıs (individual) tarafın kimlik numarası okunuyorsa hassas okuma kaydı yazar (KVKK izi; okuyan, kayıt, amaç ve zaman).
+// Şirket vergi numarası kişisel veri değildir, yazılmaz. Sales müşteri ayrıntısı da bunu kullanır.
+export async function logSensitiveRead(transaction,context,party,{resourceType,resourceId,purpose}) {
+ if(party.kind!=='individual' || !party.tax_id) return;
+ await appendAccess(transaction,{resourceType,resourceId:String(resourceId),purpose,userId:context.actor.id});
+}
 // Taraf alanları (audit ve karşılaştırma).
 const PARTY_FIELDS=['kind','legal_name','country_code','tax_id','tax_office','active'];
 // Çağıranın transaction'ında çalışan taraf işlemleri (accounting uçları ve müşteri oluşturma ortak kullanır).
@@ -101,9 +109,15 @@ export function createAccountingService(repository) {
   // listParties sonu.
   },
   // GET /parties/:id.
-  async getParty(id) {
+  async getParty(context,id) {
    // Kimlik ve kayıt.
-   const value=recordId(id); return {item:presentParty(found(await repository.transaction(t=>repository.getParty(value,t))),{detail:true})};
+   const value=recordId(id);
+   return {item:presentParty(found(await repository.transaction(async t=>{
+    const party=await repository.getParty(value,t);
+    // Şahıs carinin kimlik numarası (TCKN) yalnız ayrıntıda görünür; bu okuma "Hassas okumalar"a (core.access_logs) yazılır.
+    if(party) await logSensitiveRead(t,context,party,{resourceType:'accounting.parties',resourceId:party.id,purpose:'Cari ayrıntısı: şahıs kimlik numarası'});
+    return party;
+   })),{detail:true})};
   // getParty sonu.
   },
   // POST /parties.

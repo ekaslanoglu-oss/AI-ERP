@@ -1,3 +1,5 @@
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı (Idempotency-Key + tek transaction + tekillik ihlali eşlemesi).
@@ -13,7 +15,6 @@ const CONFLICTS=Object.freeze({company_bank_accounts_currency_unique:'DUPLICATE_
 // Yanıt biçimi (profil yoksa item null).
 export function presentCompanyProfile({profile,bankAccounts}) {
  if(!profile) return null;
- const iso=value=>value instanceof Date?value.toISOString():value??null;
  return {...Object.fromEntries(PROFILE_FIELDS.map(field=>[field,profile[field]??null])),version:profile.version,created_at:iso(profile.created_at),updated_at:iso(profile.updated_at),
   bank_accounts:bankAccounts.map(item=>({id:String(item.id),currency:item.currency,bank_name:item.bank_name,branch:item.branch??null,iban:item.iban}))};
 }

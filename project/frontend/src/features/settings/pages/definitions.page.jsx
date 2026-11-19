@@ -84,7 +84,7 @@ function StaffPin({row,reload,onSessionExpired}) {
  return <div className="min-w-48 text-xs">
   <span className={row.pin_locked?'font-semibold text-red-700':!row.has_pin?'text-amber-700':''}>{state}</span>
   {row.active&&(pin===null?<button type="button" className="ml-2 text-teal-800 underline" disabled={busy} onClick={()=>setPin('')}>{row.has_pin?'Yeni geçici PIN':'PIN ver'}</button>
-   :<span className="mt-1 flex gap-1"><input className={small+' !w-24'} type="password" inputMode="numeric" maxLength={6} autoComplete="off" placeholder="4–6 rakam" value={pin}
+   :<span className="mt-1 flex gap-1"><input className={small+' !w-24'} type="password" inputMode="numeric" minLength={6} maxLength={6} autoComplete="off" placeholder="6 rakam" value={pin}
      onChange={e=>setPin(e.target.value.replace(/\D/g,''))}/><button type="button" className={ghost+' !px-2 !py-1'} disabled={busy||pin.length<4} onClick={()=>run('set-pin',{pin},'Geçici PIN verildi; kişi ilk kullanımda kendi PIN\'ini belirler.')}>Kaydet</button>
      <button type="button" className={ghost+' !px-2 !py-1'} onClick={()=>setPin(null)}>Vazgeç</button></span>)}
   {row.pin_locked&&<button type="button" className="ml-2 text-teal-800 underline" disabled={busy} onClick={()=>run('unlock-pin',{},'Kilit açıldı.')}>Kilidi aç</button>}

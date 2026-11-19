@@ -7,7 +7,9 @@ import { computeFlow,units,unitsText } from '../../src/modules/production/shop-f
 // Atölye girdi şemaları.
 import { recordInput,firstPieceDecisionInput,firstPieceMeasureInput,dispositionInput,startInput,newSetupInput,completeInput } from '../../src/modules/production/shop-floor.schemas.js';
 // PIN yardımcıları.
-import { validPin,weakPin,hashPin,verifyPin } from '../../src/modules/users/pin.js';
+import { validPin,enteredPin,weakPin,hashPin,verifyPin,lockMinutes } from '../../src/modules/users/pin.js';
+// Ortak scrypt (eski kısa PIN özeti üretmek için).
+import { hashSecret } from '../../src/core/security/kdf.js';
 // Plan şeması (ölçüler).
 import { planInput } from '../../src/modules/production/plan.schemas.js';
 // Uygunsuzluk numarası.
@@ -52,13 +54,20 @@ test('First articles belong to the lot: series machining gets the rest, accepted
  assert.equal(unitsText(computeFlow('3',[op('1','first_article_production','0',{planned_quantity:'5'})],[])[0].available),'3');
 });
 
-test('PIN: 4–6 digits, weak patterns rejected, scrypt hash verifies only the same PIN',async()=>{
- assert.equal(validPin('4826'),true);assert.equal(validPin('482'),false);assert.equal(validPin('4826193'),false);assert.equal(validPin(4826),false);assert.equal(validPin('48a6'),false);
- for(const pin of ['1111','1234','98765','000000']) assert.equal(weakPin(pin),true,pin);
- assert.equal(weakPin('4826'),false);
- const hash=await hashPin('4826');
- assert.match(hash,/^scrypt\$32768\$8\$3\$[a-f0-9]{32}\$[a-f0-9]{128}$/);assert.ok(!hash.includes('4826'));
- assert.equal(await verifyPin('4826',hash),true);assert.equal(await verifyPin('4827',hash),false);assert.equal(await verifyPin('4826',null),false);
+test('PIN: new PINs are exactly 6 digits (old 4–5 digit PINs still verify), weak patterns rejected, lock time doubles up to 60 min',async()=>{
+ // K-071: yeni PIN tam 6 rakam; girişte eski 4–5 haneli PIN de kabul edilir (doğruysa değiştirilmesi istenir).
+ assert.equal(validPin('482619'),true);assert.equal(validPin('4826'),false);assert.equal(validPin('4826193'),false);assert.equal(validPin(482619),false);assert.equal(validPin('48a619'),false);
+ assert.equal(enteredPin('4826'),true);assert.equal(enteredPin('482'),false);assert.equal(enteredPin('4826193'),false);
+ for(const pin of ['111111','123456','987654','000000','1111']) assert.equal(weakPin(pin),true,pin);
+ assert.equal(weakPin('482619'),false);
+ await assert.rejects(hashPin('4826'));
+ const hash=await hashPin('482619');
+ assert.match(hash,/^scrypt\$32768\$8\$3\$[a-f0-9]{32}\$[a-f0-9]{128}$/);assert.ok(!hash.includes('482619'));
+ assert.equal(await verifyPin('482619',hash),true);assert.equal(await verifyPin('482610',hash),false);assert.equal(await verifyPin('482619',null),false);
+ // Eski (4 haneli) PIN özeti de doğrulanır.
+ assert.equal(await verifyPin('4826',await hashSecret('4826')),true);
+ // Ardışık kilitlerde süre katlanır: 15, 30, 60, 60 dakika.
+ assert.deepEqual([0,1,2,5].map(lockMinutes),[15,30,60,60]);
 });
 
 test('Shop floor inputs: person + PIN, whole-number quantities, nonconformance description, measurement shape',()=>{

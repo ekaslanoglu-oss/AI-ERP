@@ -47,5 +47,5 @@ export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: sales modülü / public arayüz. Durum: customers ve customer-requirements UYGULANDI (Adım 07); quotes (Adım 08, K-031);
- * orders (Adım 09: tekliften sipariş, onayda parça kartı ve iş emri production işlemleriyle). shipments, returns PLANLANDI (501). Cari tarafı accounting modülünün public index'i üzerinden yazılır.
+ * orders (Adım 09: tekliften sipariş, onayda parça kartı ve iş emri production işlemleriyle). shipments (Adım 12: sevkiyat, COC, denetim) UYGULANDI; returns PLANLANDI (501). Cari tarafı accounting modülünün public index'i üzerinden yazılır.
  */

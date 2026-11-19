@@ -14,6 +14,8 @@ export { requirePermission } from './policies.js';
 export { validPassword, hashPassword } from './password.js';
 // E-posta normalleştirme kuralı (users modülü kullanıcı oluştururken aynı kuralı kullanır).
 export { emailValue } from './schemas.js';
+// Deneme sınırı (system.login_attempts): users modülünün atölye PIN'i terminal oturumu/IP başına sınır için kullanır.
+export { createAttemptGuard } from './attempts.js';
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → router.
 export function buildAuthRouter({db,models,secret,origins,production=false,crossSite=false}) {
  // Repository DB'yi, servis repository'yi, router servisi kullanır.

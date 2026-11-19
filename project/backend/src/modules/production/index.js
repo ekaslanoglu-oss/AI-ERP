@@ -23,13 +23,14 @@ import { buildStaffReader,buildStaffPins } from '../users/index.js';
 import { createShopFloorRepository } from './shop-floor.repository.js';
 import { createShopFloorService } from './shop-floor.service.js';
 import { buildNonconformanceOperations,buildMeasurementOperations } from '../quality/index.js';
-export const buildShopFloorService=db=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db),staff:buildStaffReader(db),
+// secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
+export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db)});
-// Katmanları bağlayıp hazır Express router döndürür.
-// sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında).
+// sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged});};
-export function buildProductionRouter({db,guard,authenticate,requirePermission}) {
- const shop=buildShopFloorService(db);
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildProductionRouter({db,guard,authenticate,requirePermission,secret}) {
+ const shop=buildShopFloorService(db,{secret});
  const plan=createPlanService(createPlanRepository(db),{definitions:buildDefinitionReaders(db),processTypes:buildProcessTypeReader(db),staff:buildStaffReader(db),
   companyProfile:buildCompanyProfileReader(db),progress:shop});
  return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop),{guard,authenticate,requirePermission});

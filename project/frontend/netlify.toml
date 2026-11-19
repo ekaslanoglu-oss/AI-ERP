@@ -20,3 +20,17 @@
   status = 200
   force = true
   signed = "API_PROXY_SIGNING_SECRET"
+
+# Güvenlik başlıkları (bütün sayfalar). HSTS'yi Netlify zaten gönderir.
+# CSP: betik, bağlantı (API dahil: /api/v1 aynı köken), görsel ve yazı tipi yalnız bu siteden; satır içi betik ve eval yok; site başka
+# bir sayfanın çerçevesine alınamaz (tıklama tuzağı); <base> ve form hedefi değiştirilemez. Satır içi stile izin verilir (React style
+# özelliği ve olası araç stilleri); betik kuralı katıdır. Not: Netlify'ın canlı sayfaya eklediği araç çubuğu (HUD) çerçeve açamayabilir.
+# VITE_API_BASE_URL başka bir kökene verilirse connect-src bunu engeller: canlıda göreli /api/v1 kullanılmalıdır.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"

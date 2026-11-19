@@ -2,8 +2,9 @@
 import { createHmac } from 'node:crypto';
 // İstemciye gösterilebilir ortak hata sınıfı.
 import { HttpError } from '../../core/http-error.js';
-// Tekrar istek koruması.
-import { executeIdempotent, idempotencyKey, requestHash } from '../../core/idempotency/execute.js';
+// Tekrar istek koruması (anahtar ön denetimi) ve ortak komut çatısı: 404, sürüm (409) ve iyimser kilit yardımcıları.
+import { idempotencyKey } from '../../core/idempotency/execute.js';
+import { runCommand, found, sameVersion, updated } from '../../core/command.js';
 // Parola özetleme auth modülüyle aynı (public index üzerinden).
 import { hashPassword } from '../auth/index.js';
 // Girdi doğrulayıcıları.
@@ -11,15 +12,11 @@ import { recordId, userListQuery, roleListQuery, permissionListQuery, createUser
  // Parola ve rol komutları.
  resetPasswordInput, createRoleInput, updateRoleInput, deleteRoleInput, assignPermissionsInput } from './schemas.js';
 // Kayıt kuralları.
-import { ADMIN_ROLE, forbidSelf, ensureAdminRemains, ensureProtectedPermissions, ensureRoleMayChangeActive, ensureRoleMayBeDeleted } from './policies.js';
+import { ADMIN_ROLE, forbidSelf, ensureAdminRemains, ensureProtectedPermissions, ensureRoleMayChangeActive, ensureRoleMayBeDeleted,
+ // Yetki yükseltme kuralları (K-072).
+ ensureGrantable, ensureMayManage } from './policies.js';
 // Yanıt alan filtreleri.
 import { presentUser, presentRole, presentPermission, presentPage } from './presenter.js';
-// Kayıt yoksa 404.
-const found=row=>{if(!row) throw new HttpError(404,'NOT_FOUND');return row;};
-// İstemcinin gördüğü sürüm güncel değilse 409 (başkası arada değiştirdi).
-const sameVersion=(row,version)=>{if(row.version!==version) throw new HttpError(409,'VERSION_CONFLICT');};
-// İyimser kilitli UPDATE satır döndürmediyse 409.
-const updated=row=>{if(!row) throw new HttpError(409,'VERSION_CONFLICT');return row;};
 // Kullanıcının etkin sistem yöneticisi rolü var mı?
 const hasActiveAdminRole=user=>user.roles.some(role=>role.code===ADMIN_ROLE && role.active);
 // Kullanıcı, rol ve izin yönetimi iş kuralları.
@@ -62,31 +59,19 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
    before:{user_id:userId,role_id:link.role_id,role_code:link.code},reason:removedFrom});
  // auditRoleLinks sonu.
  }
- // Komut çatısı: Idempotency-Key + tek transaction + yönetim kilidi. work(transaction) → {status, body}.
- async function command(context,name,parts,work) {
-  // Anahtar doğrulanır (yoksa 400).
-  const key=idempotencyKey(context.idempotencyKey);
-  // Hata eşlemesi: transaction dışında yakalanır.
-  try {
-   // Tek transaction: idempotency kaydı → kilit → iş → audit → yanıt kaydı.
-   return await repository.transaction(transaction=>executeIdempotent(transaction,{scope:`user:${context.actor.id}:${name}`,key,
-    // İstek özeti: komut adı + hedef + gövde (parola yerine parmak izi).
-    requestHash:requestHash({command:name,...parts}),actorId:context.actor.id},async inner=>{
-    // Kullanıcı/rol yönetimi komutları sıraya girer (son yönetici denetimi yarışsız).
-    await repository.lockAdministration(inner);
-    // İş.
-    return work(inner);
-   // executeIdempotent sonu.
-   }));
-  // Beklenmeyen tekillik ihlali (kilit dışı bir yoldan eşzamanlı ekleme) 409 olarak döner; ayrıntı sızmaz.
-  } catch(error) {
-   // PostgreSQL unique_violation.
-   if(error?.original?.code==='23505' || error?.parent?.code==='23505') throw new HttpError(409,'DUPLICATE_VALUE');
-   // Diğer hatalar olduğu gibi.
-   throw error;
-  // Hata eşlemesi sonu.
-  }
- // command sonu.
+ // Komut çatısı (core/command.js): Idempotency-Key + tek transaction (idempotency kaydı → yönetim kilidi → iş → audit → yanıt).
+ // İstek özeti: komut adı + hedef + gövde (parola yerine parmak izi). Beklenmeyen tekillik ihlali 409 DUPLICATE_VALUE döner.
+ // Kullanıcı/rol yönetimi komutları danışma kilidiyle sıraya girer (son yönetici ve yetki denetimleri yarışsız).
+ const command=(context,name,parts,work)=>runCommand(repository.transaction,context,{name,parts},async inner=>{
+  await repository.lockAdministration(inner);
+  return work(inner);
+ });
+ // Hedef kullanıcıyı yönetebilir mi? Kendinden fazla yetkili hesap yönetilemez (K-072). Kendi hesabı bu kuraldan muaftır
+ // (kendi rollerini değiştirme ayrıca yasaktır; pasife alma ve parola sıfırlama kendine zaten kapalıdır).
+ async function ensureManagesUser(context,targetId,transaction) {
+  if(String(context.actor.id)===String(targetId)) return;
+  ensureMayManage(context.actor,await repository.userPermissionCodes(targetId,transaction));
+ // ensureManagesUser sonu.
  }
  // Servis fonksiyonları.
  return {
@@ -122,6 +107,8 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
     if(input.employeeNo && await repository.employeeNoTaken(input.employeeNo,null,transaction)) throw new HttpError(409,'EMPLOYEE_NO_TAKEN');
     // Roller doğrulanır (yeni kullanıcıya pasif rol verilemez).
     const roles=await resolveRoles(input.roleCodes,[],transaction);
+    // Kimse sahip olmadığı izni veremez: atanan rollerin bütün izinleri işlemi yapanda olmalı (K-072).
+    ensureGrantable(context.actor,await repository.permissionsOfRoles(roles.map(role=>role.id),transaction));
     // Kullanıcı eklenir (must_change_password=true).
     const id=await repository.insertUser({email:input.email,fullName:input.fullName,employeeNo:input.employeeNo,passwordHash,actorId:context.actor.id},transaction);
     // Rol bağları kurulur.
@@ -148,6 +135,8 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
     const current=found(await repository.getUser(targetId,transaction,{lock:true}));
     // Sürüm kontrolü.
     sameVersion(current,input.version);
+    // Kendinden fazla yetkili hesap düzenlenemez (K-072).
+    await ensureManagesUser(context,targetId,transaction);
     // Değişen alanlar ve audit önce/sonra.
     const fields={},before={},after={};
     // Ad soyad değiştiyse.
@@ -166,8 +155,13 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
     const currentCodes=current.roles.map(role=>role.code).sort();
     // Karşılaştırma sıralı listelerle.
     if(input.roleCodes && currentCodes.join('\n')!==input.roleCodes.join('\n')) {
+     // Kişi kendi rollerini değiştiremez; başka bir yönetici değiştirir (K-072).
+     forbidSelf(context.actor.id,targetId,'SELF_ROLE_CHANGE');
      // Roller doğrulanır.
      roles=await resolveRoles(input.roleCodes,current.roles.map(role=>role.id),transaction);
+     // Yeni eklenen rollerin izinleri işlemi yapanda olmalı (sahip olunmayan izin verilemez).
+     const added=roles.filter(role=>!current.roles.some(item=>String(item.id)===String(role.id)));
+     ensureGrantable(context.actor,await repository.permissionsOfRoles(added.map(role=>role.id),transaction));
      // Etkin yöneticiden yönetici rolü kaldırılıyorsa başka etkin yönetici kalmalı.
      if(current.active && hasActiveAdminRole(current) && !roles.some(role=>role.code===ADMIN_ROLE && role.active))
       // Bu kullanıcı hariç yöneticiler.
@@ -208,6 +202,8 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
    return command(context,'users.users.deactivate',{id:targetId,body:input},async transaction=>{
     // Kilitli okuma ve sürüm kontrolü.
     const current=found(await repository.getUser(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    // Kendinden fazla yetkili hesap pasife alınamaz (K-072).
+    await ensureManagesUser(context,targetId,transaction);
     // Zaten pasifse durum çakışması.
     if(!current.active) throw new HttpError(409,'USER_ALREADY_INACTIVE');
     // Etkin yöneticiyse başka etkin yönetici kalmalı.
@@ -234,6 +230,8 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
    return command(context,'users.users.reactivate',{id:targetId,body:input},async transaction=>{
     // Kilitli okuma ve sürüm kontrolü.
     const current=found(await repository.getUser(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    // Kendinden fazla yetkili (ör. eski yönetici) hesap yeniden etkinleştirilemez (K-072).
+    await ensureManagesUser(context,targetId,transaction);
     // Zaten etkinse durum çakışması.
     if(current.active) throw new HttpError(409,'USER_ALREADY_ACTIVE');
     // Etkinleştirilir; izin sürümü artar (pasifken kalmış eski oturum geri gelmez).
@@ -258,6 +256,8 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
    return command(context,'users.users.reset-password',{id:targetId,body:{version:input.version,temporary_password:fingerprint(input.temporaryPassword)}},async transaction=>{
     // Kilitli okuma ve sürüm kontrolü.
     const current=found(await repository.getUser(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    // Kendinden fazla yetkili hesabın parolası sıfırlanamaz (hesabı ele geçirme yolu; K-072).
+    await ensureManagesUser(context,targetId,transaction);
     // Yeni özet ve zorunlu değişiklik.
     updated(await repository.updateUser(targetId,input.version,{passwordHash},context.actor.id,transaction));
     // Eski parolayla açılmış oturumlar kapanır.
@@ -312,6 +312,8 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
    return command(context,'users.roles.update',{id:targetId,body:input},async transaction=>{
     // Kilitli okuma ve sürüm kontrolü.
     const current=found(await repository.getRole(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    // Kendinden fazla yetki taşıyan rol düzenlenemez: pasif yetkili rolü (üyesi olarak) yeniden etkinleştirme yolu kapanır (K-072).
+    ensureMayManage(context.actor,current.permission_codes);
     // Değişen alanlar.
     const fields={},before={},after={};
     // Ad.
@@ -349,6 +351,8 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
    const targetId=recordId(id), input=deleteRoleInput(body);
    return command(context,'users.roles.delete',{id:targetId,body:input},async transaction=>{
     const current=found(await repository.getRole(targetId,transaction,{lock:true})); sameVersion(current,input.version);
+    // Kendinden fazla yetki taşıyan rol silinemez (K-072).
+    ensureMayManage(context.actor,current.permission_codes);
     ensureRoleMayBeDeleted(current.code,current.user_count??0);
     updated(await repository.deleteRole(targetId,input.version,transaction));
     await audit(transaction,context,{action:'users.role.deleted',entityType:'system.roles',entityId:targetId,
@@ -368,6 +372,9 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
     const permissions=await repository.permissionsByCodes(input.permissionCodes,transaction);
     // Bilinmeyen kod varsa 422.
     if(permissions.length!==input.permissionCodes.length) throw new HttpError(422,'UNKNOWN_PERMISSION');
+    // Kendinden fazla yetki taşıyan rol düzenlenemez; role yeni eklenen izinler işlemi yapanda olmalı (K-072).
+    ensureMayManage(context.actor,current.permission_codes);
+    ensureGrantable(context.actor,input.permissionCodes.filter(code=>!current.permission_codes.includes(code)));
     // system_admin'den yönetim izinleri kaldırılamaz.
     ensureProtectedPermissions(current.code,input.permissionCodes);
     // Liste aynıysa değişiklik yok (DB sıralaması collation'a bağlı; iki liste de JS'te sıralanıp karşılaştırılır).
@@ -420,6 +427,10 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
  * B17: rol bağı, rol etkinliği veya rol izinleri değişince etkilenen kullanıcıların permission_version'ı artar ve açık
  * oturumları bir sonraki istekte düşer; pasife alma ve parola sıfırlama oturumları doğrudan kapatır. İşlemi yapan
  * yöneticinin kendi oturumu keepSession ile açık tutulur.
+ * Yetki yükseltme yok (K-072): kullanıcı/rol yönetimi izni olan biri yalnız kendi sahip olduğu izinleri dağıtabilir; kendinden
+ * fazla yetkili hesabı (parola sıfırlama, pasife alma/etkinleştirme, düzenleme) veya rolü yönetemez; kendi rollerini değiştiremez.
+ * Etkin system_admin ilk iki kuraldan muaftır (kendi rolünden çıkardığı izni geri verebilir).
+ * Hedefin yetkisi pasif rolleri de sayar (yeniden etkinleştirilebilirler).
  * Değişiklik içermeyen güncelleme (aynı değerler) kayıt, sürüm ve audit üretmez. Outbox henüz yok; bu komutlar gecikebilen yan
  * etki (bildirim/e-posta) üretmez.
  */

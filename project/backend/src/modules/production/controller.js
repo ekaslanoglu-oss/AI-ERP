@@ -1,14 +1,5 @@
-// İstemcinin gönderdiği tekrar koruması başlığının adı.
-import { IDEMPOTENCY_HEADER } from '../../core/idempotency/execute.js';
-// Async route hatalarını Express hata işleyicisine iletir.
-const asyncHandler=work=>(req,res,next)=>Promise.resolve(work(req,res,next)).catch(next);
-// Komut bağlamı.
-const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(IDEMPOTENCY_HEADER)});
-// Komut sonucu; tekrar edilen istekte başlık.
-function send(res,result) {
- if(result.replayed) res.set('Idempotency-Replayed','true');
- res.status(result.status).json(result.body);
-}
+// Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
+import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Parça ve iş emri uçlarının controller fonksiyonları.
 export function createProductionController(service,plan,shop) {
  return {

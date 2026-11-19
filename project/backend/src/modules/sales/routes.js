@@ -76,5 +76,5 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: sales modülü / route tanımları. app.js bunu /api/v1/sales altına bağlar.
- * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. shipments/returns 501.
+ * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. returns 501 (shipments Adım 12 ile uygulandı).
  */

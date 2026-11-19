@@ -1,5 +1,5 @@
-// Tarihleri ISO metnine çevirir.
-const iso=value=>value instanceof Date?value.toISOString():value??null;
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // Teslimi API yanıtına uygun alanlarla döndürür; ayrıntıda olay payload'ı ve aktör de bulunur.
 export function presentDelivery(row) {
  // Teslim alanları.

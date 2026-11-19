@@ -1,17 +1,5 @@
-// İstemcinin gönderdiği tekrar koruması başlığının adı.
-import { IDEMPOTENCY_HEADER } from '../../core/idempotency/execute.js';
-// Async route hatalarını Express hata işleyicisine iletir.
-const asyncHandler=work=>(req,res,next)=>Promise.resolve(work(req,res,next)).catch(next);
-// Komut bağlamı.
-const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(IDEMPOTENCY_HEADER)});
-// Komut sonucu; tekrar edilen istekte başlık.
-function send(res,result) {
- // Saklanan yanıt.
- if(result.replayed) res.set('Idempotency-Replayed','true');
- // Kod ve gövde.
- res.status(result.status).json(result.body);
-// send sonu.
-}
+// Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
+import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Müşteri ve şart uçlarının controller fonksiyonları.
 export function createSalesController(service,quotes,orders,shipments=null) {
  // Route'lara bağlanacak fonksiyonlar.
@@ -19,7 +7,7 @@ export function createSalesController(service,quotes,orders,shipments=null) {
   // Müşteriler.
   listCustomers:asyncHandler(async(req,res)=>res.json(await service.listCustomers(req.query))),
   codePreview:asyncHandler(async(req,res)=>res.json(await service.codePreview(req.query))),
-  getCustomer:asyncHandler(async(req,res)=>res.json(await service.getCustomer(req.params.id))),
+  getCustomer:asyncHandler(async(req,res)=>res.json(await service.getCustomer(context(req),req.params.id))),
   createCustomer:asyncHandler(async(req,res)=>send(res,await service.createCustomer(context(req),req.body))),
   updateCustomer:asyncHandler(async(req,res)=>send(res,await service.updateCustomer(context(req),req.params.id,req.body))),
   // Şartlar.

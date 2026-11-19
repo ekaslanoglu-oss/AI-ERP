@@ -33,9 +33,13 @@ test('Netlify signature accepts valid token and rejects each tampering',()=>{
   // Yanlış anahtar, yanlış yayıncı, süresi dolmuş, başka site, bozuk site adresi.
   [sign({key:'x'.repeat(64)}),'signature'],[sign({payload:{iss:'evil'}}),'issuer'],[sign({payload:{exp:Math.floor(Date.now()/1000)-120}}),'expired'],
   // Başka Netlify sitesi ve bozuk adres.
-  [sign({payload:{site_url:'https://evil.netlify.app'}}),'site'],[sign({payload:{site_url:'not a url'}}),'site']];
+  [sign({payload:{site_url:'https://evil.netlify.app'}}),'site'],[sign({payload:{site_url:'not a url'}}),'site'],
+  // Aynı sitenin deploy preview / branch deploy kopyası canlı backend'e erişemez.
+  [sign({payload:{deploy_context:'deploy-preview'}}),'context'],[sign({payload:{deploy_context:'branch-deploy'}}),'context']];
  // Her biri beklenen nedenle reddedilmeli.
  for(const [token,reason] of cases) assert.deepEqual(verifyNetlifySignature(token,options),{ok:false,reason});
+ // Dağıtım bağlamı alanı olmayan (eski biçim) imza kabul edilir.
+ assert.deepEqual(verifyNetlifySignature(sign({payload:{deploy_context:undefined}}),options),{ok:true});
  // Yük değiştirilip imza korunursa reddedilmeli.
  const [h,,s]=sign().split('.');assert.equal(verifyNetlifySignature(h+'.'+part({iss:'netlify',site_url:site,exp:9999999999,admin:true})+'.'+s,options).reason,'signature');
 // Test sonu.
@@ -66,8 +70,9 @@ test('Guard takes client IP from Netlify header only when signed',()=>{
 });
 // Test: HTTP'de sağlık uçları imzasız açık; diğer /api uçları imzasız 403, imzalıysa route'a ulaşır.
 test('HTTP: health stays open, other API routes require signature',async t=>{
- // Anahtarlı uygulama; sahte hazırlık kontrolü.
- const server=createApp({proxySigning:options,readinessCheck:async()=>({configured:true,connected:true,migrationsReady:true})}).listen(0,'127.0.0.1');
+ // Anahtarlı uygulama; sahte hazırlık kontrolü ve oturum isteyen sahte auth router'ı (test .env'deki DB/gizli anahtara bağlı olmasın).
+ const authRouter=(_req,res)=>res.status(401).json({error:'SESSION_REQUIRED'});
+ const server=createApp({proxySigning:options,authRouter,readinessCheck:async()=>({configured:true,connected:true,migrationsReady:true})}).listen(0,'127.0.0.1');
  // Dinleme beklenir; test sonunda kapatılır.
  await once(server,'listening');t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections?.();}));
  // İstek yardımcısı.

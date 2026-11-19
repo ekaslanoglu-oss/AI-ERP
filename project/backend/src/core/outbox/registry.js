@@ -33,6 +33,8 @@ export function createSubscriberRegistry() {
   get:name=>subscribers.get(name),
   // Sırayı korumayan (ordered=false) abonelerin adları.
   unorderedNames:()=>[...subscribers.values()].filter(subscriber=>!subscriber.ordered).map(subscriber=>subscriber.name).sort(),
+  // En az bir abone kayıtlı mı? (server.js abone yokken outbox çalıştırıcısını başlatmaz.)
+  hasSubscribers:()=>subscribers.size>0,
  // Kayıt nesnesi sonu.
  });
 // createSubscriberRegistry sonu.

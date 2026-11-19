@@ -6,8 +6,8 @@ import { runCommand,found,sameVersion,updated } from '../../core/command.js';
 import { recordId,bad } from '../../core/validation.js';
 // Numara sayacı.
 import { nextNumber } from '../../core/numbering/index.js';
-// Cari tekillik eşlemesi (accounting public index).
-import { PARTY_CONFLICTS } from '../accounting/index.js';
+// Cari tekillik eşlemesi ve şahıs kimlik numarası için hassas okuma izi (accounting public index).
+import { PARTY_CONFLICTS,logSensitiveRead } from '../accounting/index.js';
 // Girdi doğrulayıcıları ve kod yardımcıları.
 import { customerListQuery,codePreviewQuery,customerCreateInput,customerUpdateInput,requirementListQuery,requirementCreateInput,requirementUpdateInput,
  // Kod.
@@ -42,10 +42,15 @@ export function createSalesService(repository,{parties,peek}) {
    return presentPage(await repository.transaction(t=>repository.listCustomers(filter,t)),row=>presentCustomer(row),filter);
   // listCustomers sonu.
   },
-  // GET /customers/:id.
-  async getCustomer(id) {
+  // GET /customers/:id. Şahıs müşterinin kimlik numarası (TCKN) okunuyorsa "Hassas okumalar"a yazılır (accounting kuralı).
+  async getCustomer(context,id) {
    // Kimlik ve ayrıntı.
-   const value=recordId(id); return {item:await repository.transaction(t=>customerDetail(t,value))};
+   const value=recordId(id);
+   return {item:await repository.transaction(async t=>{
+    const item=await customerDetail(t,value);
+    await logSensitiveRead(t,context,item.party,{resourceType:'sales.customers',resourceId:item.id,purpose:'Müşteri ayrıntısı: şahıs kimlik numarası'});
+    return item;
+   })};
   // getCustomer sonu.
   },
   // GET /customers/code-preview: ön ek (verilen veya unvandan) ve sıradaki kod. Kesin numara kayıt anında verilir.
@@ -181,8 +186,8 @@ export function createSalesService(repository,{parties,peek}) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: sales modülü / servis. Uygulanan kaynaklar: customers, customer-requirements (Adım 07). quotes (K-031: V1),
- * orders, shipments, returns PLANLANDI.
+ * Katman: sales modülü / müşteri servisi: customers, customer-requirements (Adım 07). Teklif (quotes.service.js), sipariş
+ * (orders.service.js) ve sevkiyat (shipments.js) ayrı dosyalardadır; returns PLANLANDI. Şahıs müşteri ayrıntısı hassas okuma izine yazılır.
  * Müşteri oluşturma tek transaction'dır: idempotency kaydı → taraf (accounting public işlemleri; yeni veya var olan, kilitli)
  * → ön ek başına sayaç (core/numbering) → profil → audit. Herhangi bir adım hata verirse taraf, numara ve audit geri alınır.
  * Kod: 'ASE-001'; ön ek verilmezse unvandan önerilir, öneri yoksa 400 CODE_PREFIX_REQUIRED. Bir tarafın tek müşteri profili

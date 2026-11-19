@@ -2,51 +2,27 @@
 import { QueryTypes } from 'sequelize';
 // Denetim izi yazıcısı (çağıranın transaction'ında).
 import { appendAudit } from '../../core/audit/append.js';
+// Deneme sınırı (system.login_attempts) ve giriş sınırları.
+import { createAttemptGuard,LOGIN_LIMITS } from './attempts.js';
 // Auth modülünün tüm DB erişimi; SQL yalnız bu katmanda bulunur.
 export function createAuthRepository(db, models) {
  // Parametreli sorgu yardımcısı: değerler :ad yer tutucularına güvenli şekilde konur, satırlar döner.
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
+ // Giriş ve parola değiştirme denemelerinin sayacı.
+ const attempts=createAttemptGuard(db);
  // Servisin kullandığı fonksiyonlar.
  return {
   // Verilen işi yeni bir transaction içinde çalıştırır.
   transaction:work=>db.transaction(work),
-  // Giriş denemesi hakkı ayırır: son 15 dk'da sınır aşılmışsa false, değilse denemeyi kaydedip true.
-  async reserveAttempt(subject,ip) {
-   // Deneme kaydı giriş transaction'ından bağımsız kendi transaction'ında yapılır (başarısız giriş de sayılır).
-   return db.transaction(async transaction=>{
-    // Aynı hesap/IP için farklı API instance'ları da aynı DB kilidini alır.
-    // Kilitler hep aynı sırada alınır (sort), böylece kilitlenme (deadlock) olmaz.
-    for(const key of [subject,ip].sort())
-     // Anahtarın özetine göre transaction sonuna kadar süren danışma kilidi.
-     await query('SELECT pg_advisory_xact_lock(hashtextextended(:key,0))',{key},transaction);
-    // Sayılan deneme = 'attempt' − 'success' (son 15 dk): başarısız ve henüz sonuçlanmamış denemeler sayılır,
-    // başarılı giriş kendi denemesini düşürür (vardiya başında ortak IP'den giren tabletler sınırı doldurmaz).
-    // Sonuçlanmamış deneme sayıldığı için eşzamanlı istek seli de sınıra takılır. Pencere sınırında bir başarılı
-    // girişin denemesi pencereden önce düşebilir; sayaç en çok bir eksik sayar, GREATEST eksiye inmesini önler.
-    const [row]=await query(`SELECT
-     GREATEST(count(*) FILTER(WHERE subject_hash=:subject AND outcome='attempt')
-      -count(*) FILTER(WHERE subject_hash=:subject AND outcome='success'),0)::int AS account_count,
-     GREATEST(count(*) FILTER(WHERE ip_hash=:ip AND outcome='attempt')
-      -count(*) FILTER(WHERE ip_hash=:ip AND outcome='success'),0)::int AS ip_count
-     FROM system.login_attempts
-     WHERE outcome IN ('attempt','success') AND occurred_at>now()-interval '15 minutes'
-      AND (subject_hash=:subject OR ip_hash=:ip)`,{subject,ip},transaction);
-    // Hesap başına 10, IP başına 50 başarısız/süren deneme sınırı aşıldıysa hak verilmez.
-    if(row.account_count>=10 || row.ip_count>=50) return false;
-    // Deneme kaydedilir (sayaçlar bunu sayar).
-    await query(`INSERT INTO system.login_attempts(subject_hash,ip_hash,outcome) VALUES(:subject,:ip,'attempt') RETURNING id`,{subject,ip},transaction);
-    // Deneme hakkı verildi.
-    return true;
-   // Transaction sonu.
-   });
-  // reserveAttempt sonu.
-  },
-  // Girişin sonucunu (success/failure) çağıranın transaction'ında kaydeder.
-  async recordOutcome(subject,ip,outcome,transaction) {
-   // Sonuç satırı eklenir.
-   await query('INSERT INTO system.login_attempts(subject_hash,ip_hash,outcome) VALUES(:subject,:ip,:outcome) RETURNING id',{subject,ip,outcome},transaction);
-  // recordOutcome sonu.
-  },
+  // Deneme hakkı ayırır (auth/attempts.js): sınır dolmuşsa false, değilse denemeyi kendi transaction'ında kaydedip true.
+  // limits verilmezse giriş sınırları (aynı hesap+IP 10, hesap 100, IP 50) uygulanır.
+  reserveAttempt:(subject,ip,limits=LOGIN_LIMITS)=>attempts.reserve(subject,ip,limits),
+  // Denemenin sonucunu (success/failure) çağıranın transaction'ında kaydeder.
+  recordOutcome:(subject,ip,outcome,transaction)=>attempts.record(subject,ip,outcome,transaction),
+  // Parola doğrulaması için kullanıcıyı özetiyle kilitsiz ve transaction'sız okur (yavaş scrypt sırasında bağlantı/kilit tutulmaz).
+  findCredentials:email=>models.User.scope('withCredentials').findOne({where:{email}}),
+  // Oturumdaki kullanıcının özetini kilitsiz okur (parola değiştirmede mevcut parola doğrulaması için).
+  findCredentialsById:id=>models.User.scope('withCredentials').findOne({where:{id}}),
   // Kullanıcıyı parola özetiyle birlikte bulur ve satırı kilitler (eşzamanlı girişler sıraya girer).
   findUser:(email,transaction)=>models.User.scope('withCredentials').findOne({where:{email},transaction,lock:transaction.LOCK.UPDATE}),
   // Oturumdaki kullanıcıyı parola özetiyle bulur ve satırı kilitler (eşzamanlı parola değişiklikleri sıraya girer).
@@ -136,9 +112,9 @@ export function createAuthRepository(db, models) {
  * Katman: auth modülü / repository (veri erişimi).
  * Mimari kural: "SQL repository". Auth'un tüm SQL'i ve model çağrıları yalnız buradadır; servis SQL bilmez.
  * Tüm sorgular parametrelidir (:ad yer tutucuları); SQL enjeksiyonu mümkün değildir.
- * reserveAttempt: hesap ve IP için danışma kilidi (sıralı alınır, deadlock olmaz) alıp son 15 dakikadaki başarısız ve
- * süren denemeleri sayar (attempt − success; başarılı giriş sınırı doldurmaz); sınır aşılmamışsa denemeyi kendi
- * transaction'ında kaydeder (giriş başarısız olsa da sayaç korunur).
+ * reserveAttempt/recordOutcome: deneme sınırı auth/attempts.js'tedir (hesap+IP çifti, hesap ve IP ayrı sınırlar; danışma kilidi;
+ * attempt − success sayımı). Deneme kendi transaction'ında kaydedilir (giriş başarısız olsa da sayaç korunur).
+ * findCredentials/findCredentialsById: parola doğrulaması için kilitsiz okuma; scrypt hesabı transaction dışında yapılır.
  * current: oturum doğrulamasını tek bir atomik UPDATE ... RETURNING ile yapar; iptal, süre, boşta kalma, izin sürümü,
  * kullanıcı etkinliği ve kilit durumunu aynı anda denetler ve son görülme zamanını yeniler (yarış durumu yok).
  * access: etkin rollerden gelen izinleri her istekte DB'den okur. findUser/findUserById satırı FOR UPDATE ile kilitler.

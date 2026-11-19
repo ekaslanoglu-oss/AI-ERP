@@ -1,4 +1,4 @@
-/** UYGULANDI: system.staff Model.init eşdeğeri. Tabloyu yalnız migration 20261112000100-work-order-routing oluşturur. */
+/** UYGULANDI: system.staff Model.init eşdeğeri. Tabloyu yalnız migration 20261112000100-work-order-routing oluşturur; pin_lockouts 20261119000100 ekler. */
 // Sequelize veri tipleri.
 import { DataTypes } from 'sequelize';
 // Ortak alanlar.
@@ -81,5 +81,7 @@ export function defineModel(sequelize) {
   pin_failed_attempts:{type:DataTypes.INTEGER,allowNull:false,defaultValue:0},
   pin_locked_until:{type:DataTypes.DATE,allowNull:true},
   pin_changed_at:{type:DataTypes.DATE,allowNull:true},
+  // Migration 20261119000100-staff-pin-lockouts.js (K-071): ardışık kilit sayısı; kilit süresi buna göre katlanır.
+  pin_lockouts:{type:DataTypes.INTEGER,allowNull:false,defaultValue:0,validate:{min:0,max:100}},
  },{sequelize,schema:'system',tableName:'staff',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

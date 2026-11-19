@@ -1,3 +1,5 @@
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // Ham SQL sonuç tipi.
 import { QueryTypes } from 'sequelize';
 // İstemciye gösterilebilir hata.
@@ -18,7 +20,6 @@ export const DISPOSITIONS=Object.freeze(['scrap','rework','use_as_is','return'])
 export const NC_SOURCES=Object.freeze(['first_piece','production','inspection']);
 // UYG-YYYY-NNNN.
 export const formatNonconformanceNumber=(year,value)=>`UYG-${year}-${String(value).padStart(4,'0')}`;
-const iso=value=>value instanceof Date?value.toISOString():value??null;
 // Rapor satırı: iş emri, parça, adım, kişiler (fiyat yok).
 const COLUMNS=`n.id::text AS id,n.number,n.source,n.quantity::text AS quantity,n.description,n.status,n.disposition,n.disposition_note,n.customer_deviation_no,
  n.recovered_quantity::text AS recovered_quantity,n.detected_at,n.disposition_at,n.closed_at,n.close_note,n.version,

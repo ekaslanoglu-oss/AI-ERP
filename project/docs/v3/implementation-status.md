@@ -1,3 +1,9 @@
+# 19 Kasım 2026 — Güvenlik ve hata düzeltmeleri
+Tam proje incelemesinin bulguları düzeltildi: atölye komutlarının 64 KB yanıt sınırını aşması (kısa yanıt + GET), kısmi sevkiyatın kalemi erken
+kapatması, scrypt'in DB bağlantısı tutması (doğrulama transaction dışında, eşzamanlılık sınırı), yetki yükseltme (K-072), giriş ve PIN kilitlerinin
+kötüye kullanımı (K-071; migration `20261119000100-staff-pin-lockouts`), Netlify güvenlik başlıkları, deploy preview imzası, 500 teşhis logu,
+teknik kayıt temizliği, abonesiz outbox, TCKN okumasının hassas okuma kaydı, ortak yardımcılar. Ayrıntı: [013](../implementation/013-guvenlik-duzeltmeleri.md).
+
 # 17 Kasım 2026 — Adım 12
 Sevkiyat, COC ve ana yüklenici denetimi uygulandı: `sales/shipments.js` (hazırla → kalite onayı + COC no → denetim → sevk et; kısmi sevk), `sales.shipments` tablosu
 (migration `20261116000400-shipments`), Satış → Sevkiyat ekranı ve sade COC çıktısı. Sevk kaydı plandaki sevkiyat adımını ilerletir; bütün adet sevk edilince iş emri,

@@ -4,9 +4,9 @@ import { Router } from 'express';
 import { HttpError } from '../../core/http-error.js';
 // Endpoint izin kodları.
 import { USERS_PERMISSIONS as P,STAFF_PERMISSIONS as S } from './policies.js';
-// Tanım listesi bağlayıcı ve tekrar koruması başlığı.
+// Tanım listesi bağlayıcı ve ortak HTTP yardımcıları (komut bağlamı, yanıt).
 import { mountDefinition } from '../../core/definitions.js';
-import { IDEMPOTENCY_HEADER } from '../../core/idempotency/execute.js';
+import { asyncHandler,commandContext,sendCommand } from '../../core/http.js';
 // /api/v1/users altındaki route'ları kurar; CSRF, oturum ve izin ara katmanları dışarıdan (auth modülünden) gelir.
 export function createUsersRouter(controller,{guard,authenticate,requirePermission},staff=null) {
  // Yeni route grubu.
@@ -39,14 +39,12 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
  router.get('/permissions/:id',requirePermission(P.permissionsRead),controller.getPermission);
  // Personel ve görevler (Adım 10).
  if(staff) {
-  const options={requirePermission,idempotencyHeader:IDEMPOTENCY_HEADER};
+  const options={requirePermission};
   mountDefinition(router,'/staff',staff.staff,{read:S.staffRead,update:S.staffUpdate},options);
   mountDefinition(router,'/job-titles',staff.jobTitles,{read:S.staffRead,update:S.staffUpdate},options);
   // Atölye PIN'i (Adım 11): geçici PIN verme ve kilit açma.
-  const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(IDEMPOTENCY_HEADER)});
-  const handle=work=>(req,res,next)=>Promise.resolve(work(req)).then(result=>{if(result.replayed) res.set('Idempotency-Replayed','true');res.status(result.status).json(result.body);}).catch(next);
-  router.post('/staff/:id/actions/set-pin',requirePermission(S.staffPin),handle(req=>staff.pins.set(context(req),req.params.id,req.body)));
-  router.post('/staff/:id/actions/unlock-pin',requirePermission(S.staffPin),handle(req=>staff.pins.unlock(context(req),req.params.id,req.body)));
+  router.post('/staff/:id/actions/set-pin',requirePermission(S.staffPin),asyncHandler(async(req,res)=>sendCommand(res,await staff.pins.set(commandContext(req),req.params.id,req.body))));
+  router.post('/staff/:id/actions/unlock-pin',requirePermission(S.staffPin),asyncHandler(async(req,res)=>sendCommand(res,await staff.pins.unlock(commandContext(req),req.params.id,req.body))));
  }
  // Operatör yetkinlikleri henüz uygulanmadı (MES ile gelecek): sahte başarı yok.
  router.use('/skills',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));

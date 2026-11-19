@@ -1,3 +1,5 @@
+// Ortak biçim yardımcıları (core/format.js).
+import { trimDecimal } from '../../core/format.js';
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı ve kısayollar.
@@ -16,13 +18,11 @@ export const COSTING_PERMISSION='sales.quotes.costing';
 const QUOTE_CONFLICTS=Object.freeze({quotes_number_unique:'DUPLICATE_VALUE',quote_revisions_quote_revision_unique:'VERSION_CONFLICT'});
 // Kalem karşılaştırmasında kullanılan alanlar.
 const LINE_FIELDS=['line_no','part_no','description','drawing_revision','quantity','unit_price','price_source','margin_percent'];
-// Ondalık metin karşılaştırması ("280.0000" = "280").
-const decimal=value=>value===null||value===undefined?null:(value.includes('.')?value.replace(/0+$/,'').replace(/\.$/,''):value);
 const DECIMAL_FIELDS=new Set(['quantity','unit_price','margin_percent','vat_rate']);
-const sameValue=(field,a,b)=>DECIMAL_FIELDS.has(field)?decimal(a??null)===decimal(b??null):(a??null)===(b??null);
+const sameValue=(field,a,b)=>DECIMAL_FIELDS.has(field)?trimDecimal(a??null)===trimDecimal(b??null):(a??null)===(b??null);
 // Maliyet satırı listelerinin eşitliği.
-const sameComponents=(a,b)=>JSON.stringify(a.map(item=>[item.kind,item.description??null,item.basis,decimal(item.quantity),decimal(item.unit_cost)]))
- ===JSON.stringify(b.map(item=>[item.kind,item.description??null,item.basis,decimal(item.quantity),decimal(item.unit_cost)]));
+const sameComponents=(a,b)=>JSON.stringify(a.map(item=>[item.kind,item.description??null,item.basis,trimDecimal(item.quantity),trimDecimal(item.unit_cost)]))
+ ===JSON.stringify(b.map(item=>[item.kind,item.description??null,item.basis,trimDecimal(item.quantity),trimDecimal(item.unit_cost)]));
 // Taraf adresinden tek satırlık müşteri adresi: fatura adresi, yoksa ilk adres.
 function partyAddress(party) {
  const addresses=party?.addresses??[];

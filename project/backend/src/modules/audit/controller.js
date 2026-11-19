@@ -1,7 +1,7 @@
 // Yanıt alan filtreleri.
 import { presentAuditLog,presentAccessLog } from './presenter.js';
-// Async route fonksiyonlarındaki hataları Express hata işleyicisine iletir.
-const asyncHandler=work=>(req,res,next)=>Promise.resolve(work(req,res,next)).catch(next);
+// Async route hatalarını Express hata işleyicisine iletir (core/http.js).
+import { asyncHandler } from '../../core/http.js';
 // HTTP isteklerini servis çağrılarına çeviren controller fonksiyonlarını üretir.
 export function createAuditController(service) {
  // Route'lara bağlanacak fonksiyonlar.

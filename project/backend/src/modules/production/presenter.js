@@ -1,5 +1,5 @@
-// Tarih/zaman ISO metni.
-const iso=value=>value instanceof Date?value.toISOString():value??null;
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // Parça kartı (liste ve ayrıntı).
 export function presentPart(row) {
  return {id:String(row.id),customer:{id:String(row.customer_id),code:row.customer_code,name:row.customer_name},part_no:row.part_no,name:row.name??null,

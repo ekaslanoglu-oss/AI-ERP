@@ -1,3 +1,5 @@
+// Ortak biçim yardımcıları (core/format.js).
+import { iso,trimDecimal } from '../../core/format.js';
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı.
@@ -19,16 +21,13 @@ const executionAllowed=(type,execution)=>!type||execution==='external_process'||
  :execution==='subcontract'?type.subcontract_allowed===true:type.in_house_allowed===true);
 // Atölyede bizde yürüyen adım: İmalat veya Hazır alım (sipariş/kontrol adımı kendi personelimizle yürür).
 const internal=execution=>execution==='in_house'||execution==='purchase';
-// Ondalık ve boş değer karşılaştırması için normalleştirme.
-const decimal=value=>value===null||value===undefined?null:(String(value).includes('.')?String(value).replace(/0+$/,'').replace(/\.$/,''):String(value));
 const SHEET_KEYS=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations'];
-const normalizeSheet=sheet=>sheet?Object.fromEntries(SHEET_KEYS.map(key=>[key,key==='sub_operations'?(sheet[key]??[]):['cycle_minutes','setup_minutes','measurement_ratio'].includes(key)?decimal(sheet[key]):(sheet[key]??null)])):null;
+const normalizeSheet=sheet=>sheet?Object.fromEntries(SHEET_KEYS.map(key=>[key,key==='sub_operations'?(sheet[key]??[]):['cycle_minutes','setup_minutes','measurement_ratio'].includes(key)?trimDecimal(sheet[key]):(sheet[key]??null)])):null;
 const OPERATION_KEYS=['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes','process_standard'];
 const CHARACTERISTIC_KEYS=['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument'];
-const normalizeCharacteristic=ch=>Object.fromEntries(CHARACTERISTIC_KEYS.map(key=>[key,['nominal','lower_limit','upper_limit'].includes(key)?decimal(ch[key]):(ch[key]??null)]));
-const normalizeOperation=item=>({...Object.fromEntries(OPERATION_KEYS.map(key=>[key,key==='planned_quantity'?decimal(item[key]):(item[key]??null)])),sheet:normalizeSheet(item.sheet),
+const normalizeCharacteristic=ch=>Object.fromEntries(CHARACTERISTIC_KEYS.map(key=>[key,['nominal','lower_limit','upper_limit'].includes(key)?trimDecimal(ch[key]):(ch[key]??null)]));
+const normalizeOperation=item=>({...Object.fromEntries(OPERATION_KEYS.map(key=>[key,key==='planned_quantity'?trimDecimal(item[key]):(item[key]??null)])),sheet:normalizeSheet(item.sheet),
  characteristics:(item.characteristics??[]).map(normalizeCharacteristic),first_piece_waived:item.first_piece_waived===true,first_articles_join:item.first_articles_join===true});
-const iso=value=>value instanceof Date?value.toISOString():value??null;
 // Plan yanıtı.
 function presentPlan(row,operations) {
  return {id:row.id,number:row.number,status:row.status,quantity:row.quantity,version:row.version,is_urgent:row.is_urgent===true,
@@ -151,7 +150,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const ok=(map,id)=>!id||map.get(id)?.active===true;
     const operations=rows.filter(r=>ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)&&executionAllowed(found_.types.get(r.operation_type_id),r.execution)).map(r=>({...normalizeOperation(presentOperation(r)),
      machine_group_id:ok(found_.groups,r.machine_group_id)?r.machine_group_id:null,machine_id:ok(found_.machines,r.machine_id)?r.machine_id:null,
-     planned_quantity:r.operation_type_code&&FIRST_ARTICLE.includes(r.operation_type_code)?decimal(r.planned_quantity):plan.quantity,
+     planned_quantity:r.operation_type_code&&FIRST_ARTICLE.includes(r.operation_type_code)?trimDecimal(r.planned_quantity):plan.quantity,
      // İlk parça onayını kapatma kararı kopyalanmaz; her iş emrinde yeniden verilir.
      first_piece_waived:false}));
     return {item:{source:'previous',work_order_number:previous.number,first_article_required:previous.first_article_required,operations}};
@@ -174,7 +173,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     for(const key of STAFF_FIELDS) await staff.check(t,input.cover[key],plan[key]);
     const before={},after={};
     for(const key of COVER_FIELDS) {
-     const a=key==='measurement_ratio'?decimal(plan[key]):(plan[key]??(key==='first_article_required'?false:null)), b=key==='measurement_ratio'?decimal(input.cover[key]):input.cover[key];
+     const a=key==='measurement_ratio'?trimDecimal(plan[key]):(plan[key]??(key==='first_article_required'?false:null)), b=key==='measurement_ratio'?trimDecimal(input.cover[key]):input.cover[key];
      if(a!==b){before[key]=a;after[key]=b;}
     }
     const operationsChanged=JSON.stringify(current.map(normalizeOperation))!==JSON.stringify(input.operations.map(normalizeOperation));

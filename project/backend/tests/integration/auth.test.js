@@ -3,7 +3,7 @@ import test from 'node:test';
 // Katı karşılaştırmalı doğrulama fonksiyonları.
 import assert from 'node:assert/strict';
 // Test verisine benzersiz ek üretmek için.
-import { randomUUID } from 'node:crypto';
+import { randomUUID,createHmac } from 'node:crypto';
 // Gerçek test DB bağlantısı.
 import { Sequelize } from 'sequelize';
 // Ortak bağlantı ayarları.
@@ -57,6 +57,11 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
   assert.equal(await models.User.count(),1);
   // Yalnız bir rol ataması olmalı.
   assert.equal(await models.UserRole.count(),1);
+  // Boş sisteme kurulumda atölye terminali rolü de oluşur (yalnız atölye izni; kimseye atanmaz).
+  const terminal=await models.Role.findOne({where:{code:'shop_floor_terminal'}});
+  const terminalPermissions=await db.query(`SELECT p.code FROM system.role_permissions rp JOIN system.permissions p ON p.id=rp.permission_id WHERE rp.role_id=:id`,
+   {replacements:{id:terminal.id},type:Sequelize.QueryTypes.SELECT});
+  assert.deepEqual(terminalPermissions.map(row=>row.code),['production.shop-floor.use']);
  // Alt test sonu.
  });
  // İzinli frontend kökeni.
@@ -279,6 +284,40 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
    assert.deepEqual([statuses.filter(s=>s===401).length,statuses.filter(s=>s===429).length],[10,10]);
   // Sunucu ve havuz kapatılır.
   } finally { await new Promise(resolve=>{parallel.close(resolve);parallel.closeIdleConnections();}); await wide.close(); }
+ // Alt test sonu.
+ });
+ // Alt test: hesap sınırı hesap+IP çiftine göre sayılır; başkasının e-postasını bilen biri kendi IP'sinden o kişinin girişini kapatamaz.
+ // Dağıtık tahmine karşı hesabın toplam sınırı (100) ayrıca vardır. İstemci IP'si imzalı Netlify proxy başlığından okunur.
+ await t.test('Account throttle is per account and IP; another IP still logs in; account total limit stops distributed guessing',async()=>{
+  // Temiz sayaç.
+  await resetThrottle();
+  // İmzalı proxy ile çalışan ayrı sunucu (istemci IP'si x-nf-client-connection-ip başlığından).
+  const signing='p'.repeat(64), secret='integration-secret-'.repeat(4);
+  const part=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
+  const sign=()=>{const body=part({alg:'HS256',typ:'JWT'})+'.'+part({iss:'netlify',site_url:origin,deploy_context:'production',exp:Math.floor(Date.now()/1000)+60});
+   return body+'.'+createHmac('sha256',signing).update(body).digest('base64url');};
+  const proxied=createApp({proxySigning:{secret:signing,siteOrigins:[origin]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]})}).listen(0,'127.0.0.1');
+  // Kapanış garanti.
+  try {
+   // Dinlemenin başlaması beklenir.
+   await new Promise(resolve=>proxied.once('listening',resolve));
+   // Verilen istemci IP'sinden giriş denemesi; HTTP durumu döner.
+   const from=(ip,secretValue)=>fetch('http://127.0.0.1:'+proxied.address().port+'/api/v1/auth/login',{method:'POST',
+    headers:{Origin:origin,'X-ERP-Request':'1','Content-Type':'application/json','x-nf-sign':sign(),'x-nf-client-connection-ip':ip},
+    body:JSON.stringify({email,password:secretValue})}).then(res=>res.status);
+   // Saldırganın IP'sinden 10 yanlış deneme: o IP için hesap kapanır (doğru parola da 429).
+   for(let i=0;i<10;i++) assert.equal(await from('203.0.113.10','bad'),401);
+   assert.equal(await from('203.0.113.10',password),429);
+   // Hesap sahibi başka IP'den girebilir.
+   assert.equal(await from('198.51.100.20',password),200);
+   // Dağıtık tahmin: farklı IP'lerden toplam 100 süren/başarısız deneme (doğrudan sayaç kaydı) → yeni IP'den de 429.
+   await resetThrottle();
+   const hmac=value=>createHmac('sha256',secret).update(value).digest('hex');
+   await db.query(`INSERT INTO system.login_attempts(subject_hash,ip_hash,outcome) SELECT :subject,md5(g::text)||md5((g+1)::text),'attempt' FROM generate_series(1,100) g`,
+    {replacements:{subject:hmac('email:'+email)}});
+   assert.equal(await from('192.0.2.30',password),429);
+  // Sunucu kapatılır.
+  } finally { await new Promise(resolve=>{proxied.close(resolve);proxied.closeIdleConnections();}); }
  // Alt test sonu.
  });
 // Ana test sonu.

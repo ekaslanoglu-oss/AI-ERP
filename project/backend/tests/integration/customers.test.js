@@ -208,6 +208,25 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
   assert.equal((await request('/sales/customers/'+aselsan.id,{cookie})).data.item.requirements[0].code,'COC');
  // Alt test sonu.
  });
+ // Alt test (KVKK): şahıs carinin kimlik numarası (TCKN) yalnız ayrıntıda görünür ve her ayrıntı okuması "Hassas okumalar"a yazılır.
+ await t.test('Reading an individual party national id is written to access logs; company tax ids are not',async()=>{
+  const access=async()=>(await rows(`SELECT resource_type,resource_id,purpose,user_id::text AS user_id FROM core.access_logs ORDER BY id`));
+  const before=(await access()).length;
+  // Şirket müşterisinin ayrıntısı hassas okuma sayılmaz.
+  assert.equal((await request('/sales/customers/'+aselsan.id,{cookie})).res.status,200);
+  assert.equal((await access()).length,before);
+  // Şahıs müşteri: listede TCKN yok, ayrıntıda var; müşteri ve cari ayrıntısı okumaları kayda geçer.
+  const person=await command('/sales/customers',{code_prefix:'KSI',party:{kind:'individual',legal_name:'Ayşe Örnek',tax_id:'12345678901'}});
+  assert.equal(person.res.status,201);
+  const listed=(await request('/sales/customers?q=Ayşe',{cookie})).data.items[0];
+  assert.equal(listed.party.tax_id,null);
+  assert.equal((await request('/sales/customers/'+person.data.item.id,{cookie})).data.item.party.tax_id,'12345678901');
+  assert.equal((await request('/accounting/parties/'+person.data.item.party.id,{cookie})).data.item.tax_id,'12345678901');
+  const logs=(await access()).slice(before);
+  assert.deepEqual(logs.map(log=>[log.resource_type,log.resource_id]),[['sales.customers',person.data.item.id],['accounting.parties',person.data.item.party.id]]);
+  assert.ok(logs.every(log=>log.user_id && log.purpose.includes('kimlik numarası')));
+ // Alt test sonu.
+ });
 // Ana test sonu.
 });
 

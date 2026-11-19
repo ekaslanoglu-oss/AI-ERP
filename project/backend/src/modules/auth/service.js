@@ -8,6 +8,8 @@ import { loginInput, passwordChangeInput } from './schemas.js';
 import { AuthError } from './errors.js';
 // Giriş sınırı için IP grubu (IPv6 → /64).
 import { ipBucket } from '../../core/proxy-signature.js';
+// Parola değiştirme deneme sınırları (giriş sınırları repository'de varsayılandır).
+import { PASSWORD_CHANGE_LIMITS } from './attempts.js';
 // Oturum belirtecinin DB'de saklanan SHA-256 özeti (belirtecin kendisi saklanmaz).
 export const tokenHash=token=>createHash('sha256').update(token).digest('hex');
 // Auth iş kurallarını içeren servis.
@@ -24,14 +26,18 @@ export function createAuthService(repository,secret) {
    const subject=subjectHash('email:'+email), address=subjectHash('ip:'+ipBucket(ip));
    // Deneme hakkı yoksa 429 Çok Fazla İstek.
    if(!await repository.reserveAttempt(subject,address)) throw new AuthError(429,'TOO_MANY_ATTEMPTS');
-   // Doğrulama ve oturum oluşturma tek transaction'da.
+   // Parola transaction ve satır kilidi DIŞINDA doğrulanır: yavaş scrypt hesabı sırasında DB bağlantısı tutulmaz
+   // (5 bağlantılık havuz birkaç eşzamanlı giriş denemesiyle dolup bütün API'yi bekletmesin). Kullanıcı yoksa sahte özetle aynı süre.
+   const candidate=await repository.findCredentials(email);
+   const valid=await verifyPassword(password,candidate?.password_hash);
+   // Oturum oluşturma tek kısa transaction'da.
    const result=await repository.transaction(async transaction=>{
-    // Kullanıcı satırı kilitlenerek okunur (yoksa undefined).
+    // Kullanıcı satırı kilitlenerek yeniden okunur (yoksa undefined).
     const user=await repository.findUser(email,transaction);
-    // Kullanıcı yoksa da sahte özetle aynı sürede doğrulama yapılır.
-    const valid=await verifyPassword(password,user?.password_hash);
-    // Parola yanlış, hesap pasif veya kilitliyse:
-    if(!valid || !user?.active || (user.locked_until && user.locked_until>new Date())) {
+    // Doğrulanan özet hâlâ geçerli olmalı: arada parola değiştiyse (veya hesap yeniden oluşturulduysa) eski doğrulama kullanılmaz.
+    const current=valid && user && candidate && String(user.id)===String(candidate.id) && user.password_hash===candidate.password_hash;
+    // Parola yanlış/eskimiş, hesap pasif veya kilitliyse:
+    if(!current || !user.active || (user.locked_until && user.locked_until>new Date())) {
      // Başarısız sonuç kaydedilir.
      await repository.recordOutcome(subject,address,'failure',transaction);
      // Null dönülür; hangi nedenle başarısız olduğu istemciye söylenmez.
@@ -102,20 +108,23 @@ export function createAuthService(repository,secret) {
   async changePassword(auth,body,ip,requestId) {
    // Gövde doğrulanır (biçim 400, kural 422).
    const {currentPassword,newPassword}=passwordChangeInput(body);
-   // Deneme sınırı girişle aynı tabloda, ayrı önekli hesap özetiyle tutulur (mevcut parola tahminine karşı).
+   // Deneme sınırı girişle aynı tabloda, ayrı önekli hesap özetiyle tutulur (mevcut parola tahminine karşı; hesap başına 10).
    const subject=subjectHash('password:'+auth.id), address=subjectHash('ip:'+ipBucket(ip));
    // Hak yoksa 429.
-   if(!await repository.reserveAttempt(subject,address)) throw new AuthError(429,'TOO_MANY_ATTEMPTS');
-   // Yeni özet transaction dışında hesaplanır (yavaş işlem satır kilidini uzun tutmasın).
-   const passwordHash=await hashPassword(newPassword);
-   // Doğrulama, güncelleme, oturum kapatma ve audit tek transaction'da.
+   if(!await repository.reserveAttempt(subject,address,PASSWORD_CHANGE_LIMITS)) throw new AuthError(429,'TOO_MANY_ATTEMPTS');
+   // Mevcut parola ve yeni özet transaction DIŞINDA hesaplanır (yavaş scrypt sırasında bağlantı ve satır kilidi tutulmaz).
+   // Mevcut parola yanlışsa yeni özet hiç hesaplanmaz.
+   const candidate=await repository.findCredentialsById(auth.id);
+   const valid=await verifyPassword(currentPassword,candidate?.password_hash);
+   const passwordHash=valid?await hashPassword(newPassword):null;
+   // Güncelleme, oturum kapatma ve audit tek kısa transaction'da.
    const result=await repository.transaction(async transaction=>{
-    // Kullanıcı satırı kilitlenerek okunur.
+    // Kullanıcı satırı kilitlenerek yeniden okunur.
     const user=await repository.findUserById(auth.id,transaction);
     // Kullanıcı yok/pasifse oturum geçersiz sayılır.
     if(!user || !user.active) return {status:'session'};
-    // Mevcut parola sabit sürede doğrulanır.
-    if(!await verifyPassword(currentPassword,user.password_hash)) {
+    // Mevcut parola yanlışsa veya doğrulamadan sonra değiştiyse (eşzamanlı başka değişiklik) geçersiz sayılır.
+    if(!valid || !candidate || user.password_hash!==candidate.password_hash) {
      // Başarısız deneme kaydedilir; hata transaction dışında atılır ki kayıt kalsın.
      await repository.recordOutcome(subject,address,'failure',transaction); return {status:'invalid'};
     // Yanlış parola dalı sonu.
@@ -154,15 +163,16 @@ export function createAuthService(repository,secret) {
  * --------------------------
  * Katman: auth modülü / servis (iş kuralları).
  * Mimari kural: "iş kuralı service/workflow". Giriş, oturum doğrulama, çıkış ve izin kataloğu kuralları buradadır.
- * Giriş akışı: girdi doğrula → hız sınırı hakkı ayır → transaction içinde kullanıcıyı kilitle → parolayı sabit sürede doğrula
- * → etkin/kilitli kontrolü → eski oturumu iptal et (oturum sabitleme koruması) → yeni oturum oluştur → sonucu kaydet → izinleri oku.
+ * Giriş akışı: girdi doğrula → hız sınırı hakkı ayır → parolayı kilitsiz okunan özetle, transaction DIŞINDA sabit sürede doğrula
+ * → kısa transaction'da kullanıcıyı kilitle, özetin değişmediğini ve hesabın etkin/kilitsiz olduğunu denetle → eski oturumu iptal et
+ * (oturum sabitleme koruması) → yeni oturum oluştur → sonucu kaydet → izinleri oku. scrypt sırasında DB bağlantısı tutulmaz.
  * Başarılı giriş ve çıkış, oturum değişikliğiyle aynı transaction'da core.audit_logs'a yazılır (belirteç/özet yazılmaz).
  * Başarısız denemeler audit'e yazılmaz; e-posta düz metin kayda girmesin diye yalnız login_attempts'te özetlenir.
  * Başarısız girişin tüm nedenleri tek tip 401 INVALID_CREDENTIALS döner (hesap var mı bilgisi sızmaz). Başarısız sonuç
  * kaydı transaction içinde kalsın diye hata transaction dışında fırlatılır.
  * Belirteç kriptografik rastgele 32 bayttır; DB'ye yalnız SHA-256 özeti gider. E-posta/IP kayıtları HMAC ile anonimleşir.
- * Parola değiştirme: deneme sınırı (girişle aynı tablo, 'password:' önekli hesap özeti) → yeni özet transaction dışında →
- * kullanıcıyı kilitle → mevcut parolayı doğrula (yanlışsa 422 CURRENT_PASSWORD_INVALID) → özet + bayrak + diğer oturumları kapat
- * → audit 'auth.password.changed'. İşlemi yapan oturum açık kalır.
+ * Parola değiştirme: deneme sınırı (girişle aynı tablo, 'password:' önekli hesap özeti) → mevcut parola doğrulaması ve yeni özet
+ * transaction dışında → kullanıcıyı kilitle, özetin değişmediğini denetle (yanlış veya eskimişse 422 CURRENT_PASSWORD_INVALID) →
+ * özet + bayrak + diğer oturumları kapat → audit 'auth.password.changed'. İşlemi yapan oturum açık kalır.
  * Servis DB'yi bilmez; repository arayüzü üzerinden çalışır (test edilebilirlik).
  */

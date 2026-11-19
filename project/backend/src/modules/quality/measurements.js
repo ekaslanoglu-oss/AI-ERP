@@ -1,8 +1,9 @@
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // Ham SQL sonuç tipi.
 import { QueryTypes } from 'sequelize';
 // Etkin transaction denetimi.
 import { requireTransaction } from '../../core/transaction.js';
-const iso=value=>value instanceof Date?value.toISOString():value??null;
 // Ölçüm sonucu: değişken → alt ≤ değer ≤ üst limit (sayısal karşılaştırma DB'de); nitelik → uygun/uygun değil.
 // Ölçüm değerleri (quality.measurements): değişmez kayıt; tolerans dışı değer de saklanır (B06).
 export function createMeasurements(db) {

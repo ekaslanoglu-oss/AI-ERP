@@ -1,5 +1,5 @@
-// Tarihleri ISO metnine çevirir (sürücü Date döndürür).
-const iso=value=>value instanceof Date?value.toISOString():value??null;
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // Rol özetini izinli alanlarla döndürür.
 const roleSummary=role=>({id:String(role.id),code:role.code,name:role.name,active:role.active===true});
 // Kullanıcıyı API yanıtına uygun alanlarla döndürür (parola özeti, PIN, izin sürümü asla çıkmaz).

@@ -6,8 +6,8 @@ import { appendAudit } from '../../core/audit/append.js';
 import { requireTransaction } from '../../core/transaction.js';
 // Kullanıcı listesinde izinli sıralama → SQL ifadesi (istemciden sütun adı alınmaz).
 const USER_ORDER=Object.freeze({full_name:'u.full_name',email:'u.email',created_at:'u.created_at'});
-// LIKE özel karakterleri ('\', '%', '_') kaçışlanır; arama metni desen olarak yorumlanmaz.
-const likePattern=text=>'%'+text.replace(/[\\%_]/g,match=>'\\'+match)+'%';
+// LIKE özel karakterleri ('\', '%', '_') kaçışlanır; arama metni desen olarak yorumlanmaz (ortak yardımcı).
+import { likePattern } from '../../core/validation.js';
 // Kullanıcı satırının ortak sütunları ve rolleri (JSON dizi, koda göre sıralı).
 const USER_COLUMNS=`u.id::text AS id,u.email,u.full_name,u.employee_no,u.active,u.must_change_password,u.version,u.created_at,u.updated_at,
  COALESCE((SELECT json_agg(json_build_object('id',r.id::text,'code',r.code,'name',r.name,'active',r.active) ORDER BY r.code)
@@ -94,6 +94,22 @@ export function createUsersRepository(db) {
    // Kimlik listesi.
    return rows.map(row=>row.id);
   // activeAdminIds sonu.
+  },
+  // Rollerin (etkin veya pasif) izin kodları: yetki devri denetimi (sahip olunmayan izin verilemez).
+  async permissionsOfRoles(roleIds,transaction) {
+   // Rol yoksa izin yok.
+   if(!roleIds.length) return [];
+   // Tekrarsız kod listesi.
+   return (await query(`SELECT DISTINCT p.code FROM system.role_permissions rp JOIN system.permissions p ON p.id=rp.permission_id
+    WHERE rp.role_id IN (:roleIds) ORDER BY p.code`,{roleIds},transaction)).map(row=>row.code);
+  // permissionsOfRoles sonu.
+  },
+  // Kullanıcıya atanmış bütün rollerin (pasifler dahil; yeniden etkinleştirilebilirler) izin kodları: daha yetkili hesap denetimi.
+  async userPermissionCodes(userId,transaction) {
+   // Tekrarsız kod listesi.
+   return (await query(`SELECT DISTINCT p.code FROM system.user_roles ur JOIN system.role_permissions rp ON rp.role_id=ur.role_id
+    JOIN system.permissions p ON p.id=rp.permission_id WHERE ur.user_id=CAST(:userId AS bigint) ORDER BY p.code`,{userId},transaction)).map(row=>row.code);
+  // userPermissionCodes sonu.
   },
   // Yeni kullanıcı (geçici parolayla, zorunlu parola değişikliği açık).
   async insertUser({email,fullName,employeeNo,passwordHash,actorId},transaction) {

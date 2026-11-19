@@ -4,9 +4,8 @@ import { Router } from 'express';
 import { HttpError } from '../../core/http-error.js';
 // Endpoint izin kodları.
 import { SETTINGS_PERMISSIONS as P } from './policies.js';
-// Tanım listesi bağlayıcı ve tekrar koruması başlığı.
+// Tanım listesi bağlayıcı.
 import { mountDefinition } from '../../core/definitions.js';
-import { IDEMPOTENCY_HEADER } from '../../core/idempotency/execute.js';
 // /api/v1/settings altındaki route'ları kurar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
 export function createSettingsRouter(controller,{guard,authenticate,requirePermission},definitions=null) {
  // Yeni route grubu.
@@ -29,7 +28,7 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  router.post('/process-types/:id/actions/delete',requirePermission(P.processTypesUpdate),controller.deleteProcessType);
  // Tezgâh grupları, makine ve ekipman, işlem türleri (Adım 10).
  if(definitions) {
-  const options={requirePermission,idempotencyHeader:IDEMPOTENCY_HEADER};
+  const options={requirePermission};
   mountDefinition(router,'/machine-groups',definitions.machineGroups,{read:P.machinesRead,update:P.machinesUpdate},options);
   mountDefinition(router,'/machines',definitions.machines,{read:P.machinesRead,update:P.machinesUpdate},options);
   mountDefinition(router,'/operation-types',definitions.operationTypes,{read:P.operationTypesRead,update:P.operationTypesUpdate},options);

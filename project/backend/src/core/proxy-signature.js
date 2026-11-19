@@ -36,6 +36,9 @@ export function verifyNetlifySignature(token,{secret,siteOrigins,now=Date.now()}
  let site; try { site=new URL(payload.site_url).origin; } catch { return {ok:false,reason:'site'}; }
  // Başka bir Netlify sitesinin imzası kabul edilmez.
  if(!siteOrigins.includes(site)) return {ok:false,reason:'site'};
+ // Dağıtım bağlamı: imzada varsa yalnız canlı (production) dağıtım kabul edilir. Aynı sitenin deploy preview / branch deploy
+ // kopyaları (değiştirilmiş frontend kodu çalıştırabilir) canlı backend'e imzalı istek atamaz. Alan yoksa (eski imza biçimi) geçer.
+ if(payload.deploy_context!==undefined && payload.deploy_context!=='production') return {ok:false,reason:'context'};
  // Geçerli imza.
  return {ok:true};
 // verifyNetlifySignature sonu.
@@ -88,7 +91,8 @@ export function proxySignatureGuard({secret,siteOrigins}) {
  * Backend imzasız/yanlış imzalı /api isteğini 403 ile reddeder: Render adresine doğrudan erişim ve sahte X-Forwarded-For
  * ile giriş sınırını atlatma kapanır. Sağlık uçları bu katmandan önce tanımlıdır, Render kontrolleri etkilenmez.
  * Denetimler: yalnız HS256 ('none' yok), sabit süreli imza karşılaştırması, iss=netlify, süre (30 sn tolerans),
- * site_url izinli frontend adresi. İmzalı istekte IP, proxy sayısından bağımsız olarak x-nf-client-connection-ip'den okunur.
+ * site_url izinli frontend adresi, deploy_context varsa 'production' (deploy preview / branch deploy kopyası canlıya erişemez).
+ * İmzalı istekte IP, proxy sayısından bağımsız olarak x-nf-client-connection-ip'den okunur.
  * ipBucket: giriş sınırında IPv6 adresleri /64 ağına göre gruplanır (bir kullanıcı aynı blokta adres değiştirerek
  * sınırı aşamasın); IPv4 aynen kalır. Anahtar yoksa (yerel/test) imza istenmez; production'da anahtar zorunludur.
  */

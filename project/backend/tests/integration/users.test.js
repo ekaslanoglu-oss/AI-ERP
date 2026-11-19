@@ -217,12 +217,18 @@ test('Users module: SQL and HTTP integration',async t=>{
   // Aynı liste tekrar: değişiklik yok, sürüm artmaz, üye oturumu düşmez.
   const same=await command(`/users/roles/${viewer.id}/actions/assign-permissions`,{version:viewer.version,permission_codes:['users.users.read','users.roles.read']},adminCookie);
   assert.equal(same.data.item.version,viewer.version);assert.equal((await request('/users/roles',{cookie:userCookie})).res.status,200);
-  // Yönetici kendine rol ekler: kendi oturumu açık kalır, ikinci oturumu düşer.
+  // K-072: kişi kendi rollerini değiştiremez.
   const adminSecond=(await login('users-admin@example.test',adminPassword)).cookie;
   const self=(await request('/users/users/'+admin.id,{cookie:adminCookie})).data.item;
-  const updated=await command(`/users/users/${admin.id}/actions/update`,{version:self.version,role_codes:['system_admin','viewer']},adminCookie);
-  assert.equal(updated.res.status,200);assert.deepEqual(updated.data.item.roles.map(role=>role.code),['system_admin','viewer']);
+  assert.equal((await command(`/users/users/${admin.id}/actions/update`,{version:self.version,role_codes:['system_admin','viewer']},adminCookie)).data.error,'SELF_ROLE_CHANGE');
+  // Yönetici kendi rolünün izinlerini değiştirir (korumasız bir izin çıkarılır): kendi oturumu açık kalır, ikinci oturumu düşer.
+  const [{id:adminRoleId}]=await rows("SELECT id::text AS id FROM system.roles WHERE code='system_admin'");
+  let own=(await request('/users/roles/'+adminRoleId,{cookie:adminCookie})).data.item;
+  const reduced=await command(`/users/roles/${own.id}/actions/assign-permissions`,{version:own.version,permission_codes:own.permission_codes.filter(code=>code!=='audit.access-logs.read')},adminCookie);
+  assert.equal(reduced.res.status,200);own=reduced.data.item;
   assert.equal((await request('/auth/me',{cookie:adminCookie})).res.status,200);assert.equal((await request('/auth/me',{cookie:adminSecond})).res.status,401);
+  // Çıkarılan izin geri eklenir.
+  assert.equal((await command(`/users/roles/${own.id}/actions/assign-permissions`,{version:own.version,permission_codes:[...own.permission_codes,'audit.access-logs.read']},adminCookie)).res.status,200);
   // Rol pasife alınınca üyeler izni kaybeder ve oturumları düşer.
   const disabled=await command(`/users/roles/${viewer.id}/actions/update`,{version:viewer.version,active:false},adminCookie);
   assert.equal(disabled.res.status,200);assert.equal(disabled.data.item.active,false);viewer=disabled.data.item;
@@ -231,8 +237,8 @@ test('Users module: SQL and HTTP integration',async t=>{
   // Pasif rol yeni kullanıcıya verilemez; geri etkinleştirilir.
   assert.equal((await command('/users/users',{email:'pasif-rol@example.test',full_name:'P',temporary_password:temporary,role_codes:['viewer']},adminCookie)).data.error,'ROLE_INACTIVE');
   viewer=(await command(`/users/roles/${viewer.id}/actions/update`,{version:viewer.version,active:true},adminCookie)).data.item;assert.equal(viewer.active,true);
-  // Audit: izin ataması önce/sonra listesiyle.
-  const [log]=await rows("SELECT before,after FROM core.audit_logs WHERE action='users.role.permissions-assigned' ORDER BY id DESC LIMIT 1");
+  // Audit: görüntüleyici rolünün son izin ataması önce/sonra listesiyle (yönetici rolündeki atamalar ayrı kayıttır).
+  const [log]=await rows("SELECT before,after FROM core.audit_logs WHERE action='users.role.permissions-assigned' AND entity_id=:id ORDER BY id DESC LIMIT 1",{id:viewer.id});
   assert.deepEqual(log.before.permission_codes,['users.users.read']);assert.deepEqual(log.after.permission_codes,['users.roles.read','users.users.read']);
  // Alt test sonu.
  });
@@ -258,8 +264,8 @@ test('Users module: SQL and HTTP integration',async t=>{
   // Kendini pasife alma 422.
   const self=(await request('/users/users/'+admin.id,{cookie:adminCookie})).data.item;
   assert.equal((await command(`/users/users/${admin.id}/actions/deactivate`,{version:self.version},adminCookie)).data.error,'SELF_DEACTIVATION');
-  // Tek yöneticiden yönetici rolü kaldırılamaz.
-  assert.equal((await command(`/users/users/${admin.id}/actions/update`,{version:self.version,role_codes:['viewer']},adminCookie)).data.error,'LAST_ADMIN');
+  // Tek yönetici kendi yönetici rolünü kaldıramaz: kişi kendi rollerini değiştiremez (K-072; son yönetici kuralı LAST_ADMIN de korur).
+  assert.equal((await command(`/users/users/${admin.id}/actions/update`,{version:self.version,role_codes:['viewer']},adminCookie)).data.error,'SELF_ROLE_CHANGE');
   // İkinci yönetici oluşturulur ve parolasını değiştirir.
   const second=(await command('/users/users',{email:'ikinci-yonetici@example.test',full_name:'İkinci yönetici',temporary_password:temporary,role_codes:['system_admin']},adminCookie)).data.item;
   const secondLogin=await login(second.email,temporary);

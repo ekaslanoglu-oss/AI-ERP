@@ -11,7 +11,7 @@ export { ACCOUNTING_PERMISSIONS } from './policies.js';
 // Diğer modüllerin kullanacağı cari girdi doğrulayıcıları, yanıt filtresi ve tekillik eşlemesi.
 export { partyCreateInput,partyUpdateInput } from './schemas.js';
 export { presentParty } from './presenter.js';
-export { PARTY_CONFLICTS } from './service.js';
+export { PARTY_CONFLICTS,logSensitiveRead } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Çağıranın transaction'ında çalışan taraf işlemleri (ör. sales müşteri oluşturma): {get, create, update}.

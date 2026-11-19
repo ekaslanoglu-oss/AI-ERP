@@ -11,7 +11,7 @@ import { idempotencyKey,canonicalJson,requestHash,executeIdempotent } from '../.
 // Girdi şemaları.
 import { userListQuery,createUserInput,updateUserInput,activationInput,resetPasswordInput,createRoleInput,updateRoleInput,assignPermissionsInput,recordId } from '../../src/modules/users/schemas.js';
 // Kayıt kuralları.
-import { forbidSelf,ensureAdminRemains,ensureProtectedPermissions,ensureRoleMayChangeActive,PROTECTED_ADMIN_PERMISSIONS,USERS_PERMISSIONS } from '../../src/modules/users/policies.js';
+import { forbidSelf,ensureAdminRemains,ensureProtectedPermissions,ensureRoleMayChangeActive,ensureGrantable,ensureMayManage,PROTECTED_ADMIN_PERMISSIONS,USERS_PERMISSIONS } from '../../src/modules/users/policies.js';
 // Yanıt alan filtreleri.
 import { presentUser,presentRole } from '../../src/modules/users/presenter.js';
 // Servis (sahte repository ile).
@@ -184,6 +184,12 @@ function fakeRepository(state) {
   activeAdminIds:async()=>state.admins,
   // Roller.
   rolesByCodes:async codes=>state.roles.filter(role=>codes.includes(role.code)),
+  // Rol ve kullanıcı izinleri (K-072 yetki devri denetimi).
+  permissionsOfRoles:async ids=>[...new Set(ids.flatMap(id=>state.rolePermissions?.[id]??[]))],
+  userPermissionCodes:async id=>state.userPermissions?.[id]??[],
+  // Rol okuma ve izin kodları.
+  getRole:async id=>state.roleDetails?.[id]??null,
+  permissionsByCodes:async codes=>codes.map((code,index)=>({id:String(index+1),code})),
   // Tekillik.
   emailTaken:async()=>false,employeeNoTaken:async()=>false,
   // Yazmalar.
@@ -206,8 +212,8 @@ test('Service enforces key, version, last admin, self rules and skips no-op upda
   users:{'8':{id:'8',full_name:'Diğer',employee_no:null,active:true,must_change_password:false,version:4,roles:[adminRole]}}};
  // Servis ve bağlam.
  const repository=fakeRepository(state);const service=createUsersService(repository,{secret:'unit-test-secret-1234567890',hash:async()=>'scrypt$fake'});
- // İşlemi yapan oturum.
- const context={actor:{id:'7',session_id:'70'},requestId:'req-1',idempotencyKey:KEY};
+ // İşlemi yapan oturum (yönetici: hedefin bütün izinlerine sahip).
+ const context={actor:{id:'7',session_id:'70',permissions:Object.values(USERS_PERMISSIONS)},requestId:'req-1',idempotencyKey:KEY};
  // Anahtarsız komut DB'ye gitmeden 400.
  await assert.rejects(service.deactivateUser({...context,idempotencyKey:undefined},'8',{version:4}),error=>error.code==='IDEMPOTENCY_KEY_REQUIRED');
  // Anahtarsız oluşturma: parola özetlenmeden 400.
@@ -237,6 +243,47 @@ test('Service enforces key, version, last admin, self rules and skips no-op upda
  assert.deepEqual(repository.calls.find(([name])=>name==='updateUser')[3],{active:false,bumpPermissionVersion:true});
  // Kendine geçici parola verme 422.
  await assert.rejects(service.resetPassword({...context,actor:{id:'8',session_id:'80'}},'8',{version:4,temporary_password:'Gecici-parola-2026'}),error=>error.code==='SELF_PASSWORD_RESET');
+// Test sonu.
+});
+// Test (K-072): yetki yükseltme yok — sahip olunmayan izin/rol verilemez, daha yetkili hesap veya rol yönetilemez, kişi kendi rollerini değiştiremez.
+test('No privilege escalation: grant only held permissions, never manage a more privileged account or role, never change own roles',async()=>{
+ // Roller: yönetici (denetim izni dahil) ve planlama.
+ const adminRole={id:'1',code:'system_admin',name:'Sistem yöneticisi',active:true}, planner={id:'2',code:'planner',name:'Planlama',active:true};
+ const managerPermissions=['users.users.create','users.users.update','users.users.deactivate','users.users.reset-password','users.roles.update',
+  'users.roles.assign-permissions','sales.quotes.read'];
+ const user=(id,roles,version=1)=>({id,full_name:'Kişi '+id,employee_no:null,active:true,must_change_password:false,version,roles});
+ const state={admins:['8'],roles:[adminRole,planner],
+  // 7: kullanıcı yöneticisi (yönetici değil), 8: sistem yöneticisi, 9: planlamacı.
+  users:{'7':user('7',[planner],2),'8':user('8',[adminRole],4),'9':user('9',[planner])},
+  rolePermissions:{'1':[...managerPermissions,'audit.audit-logs.read'],'2':['sales.quotes.read']},
+  userPermissions:{'7':['sales.quotes.read'],'8':[...managerPermissions,'audit.audit-logs.read'],'9':['sales.quotes.read']},
+  roleDetails:{'1':{...adminRole,version:3,user_count:1,permission_codes:[...managerPermissions,'audit.audit-logs.read']},
+   '2':{...planner,version:1,user_count:2,permission_codes:['sales.quotes.read']}}};
+ const repository=fakeRepository(state);const service=createUsersService(repository,{secret:'unit-test-secret-1234567890',hash:async()=>'scrypt$fake'});
+ const context={actor:{id:'7',session_id:'70',permissions:managerPermissions},requestId:'req-2',idempotencyKey:KEY};
+ const denied=code=>error=>error.code===code&&error.status===(code==='SELF_ROLE_CHANGE'?422:403);
+ // Yeni hesaba veya mevcut hesaba yönetici rolü verilemez (işlemi yapanda denetim izni yok).
+ await assert.rejects(service.createUser(context,{email:'yeni@example.test',full_name:'Yeni',temporary_password:'Gecici-parola-2026',role_codes:['system_admin']}),denied('PERMISSION_NOT_HELD'));
+ await assert.rejects(service.updateUser(context,'9',{version:1,role_codes:['planner','system_admin']}),denied('PERMISSION_NOT_HELD'));
+ // Yönetici hesabı düzenlenemez, parolası sıfırlanamaz, pasife alınamaz.
+ await assert.rejects(service.updateUser(context,'8',{version:4,full_name:'Ele geçirildi'}),denied('TARGET_MORE_PRIVILEGED'));
+ await assert.rejects(service.resetPassword(context,'8',{version:4,temporary_password:'Gecici-parola-2026'}),denied('TARGET_MORE_PRIVILEGED'));
+ await assert.rejects(service.deactivateUser(context,'8',{version:4}),denied('TARGET_MORE_PRIVILEGED'));
+ // Kişi kendi rollerini değiştiremez.
+ await assert.rejects(service.updateUser(context,'7',{version:2,role_codes:[]}),denied('SELF_ROLE_CHANGE'));
+ // Role sahip olunmayan izin eklenemez; daha yetkili rol düzenlenemez.
+ await assert.rejects(service.assignPermissions(context,'2',{version:1,permission_codes:['audit.audit-logs.read','sales.quotes.read']}),denied('PERMISSION_NOT_HELD'));
+ await assert.rejects(service.updateRole(context,'1',{version:3,name:'Yönetici'}),denied('TARGET_MORE_PRIVILEGED'));
+ // Hiçbir yazma yapılmamış olmalı.
+ assert.ok(!repository.calls.some(([name])=>['updateUser','setUserRoles','revoke','audit'].includes(name)));
+ // Kendi adını değiştirmek ve kendi yetkisi içindeki hesabı düzenlemek serbest.
+ assert.equal((await service.updateUser(context,'7',{version:2,full_name:'Yeni ad'})).status,200);
+ assert.equal((await service.updateUser(context,'9',{version:1,full_name:'Planlamacı'})).status,200);
+ // Etkin sistem yöneticisi kök yetkidir: kendi rolünden çıkardığı (artık kimsede olmayan) izni geri verebilir, her hesabı yönetebilir.
+ const root={roles:['system_admin'],permissions:[]};
+ assert.doesNotThrow(()=>ensureGrantable(root,['audit.audit-logs.read']));assert.doesNotThrow(()=>ensureMayManage(root,['audit.audit-logs.read']));
+ assert.throws(()=>ensureGrantable({roles:['planner'],permissions:[]},['audit.audit-logs.read']),error=>error.code==='PERMISSION_NOT_HELD');
+ assert.throws(()=>ensureMayManage({roles:['planner'],permissions:['sales.quotes.read']},['audit.audit-logs.read']),error=>error.code==='TARGET_MORE_PRIVILEGED');
 // Test sonu.
 });
 // Test: HTTP sırası CSRF → oturum → izin/parola değişikliği; DELETE yok; skills 501; tekrar başlığı.

@@ -1,3 +1,5 @@
+// Ortak biçim yardımcıları (core/format.js).
+import { trimDecimal } from '../../core/format.js';
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı.
@@ -11,14 +13,12 @@ import { presentOrder,presentOrderSummary,presentOrderResult } from './orders.pr
 // Tekillik ihlali → kod.
 const ORDER_CONFLICTS=Object.freeze({orders_customer_po_unique:'DUPLICATE_CUSTOMER_PO',orders_work_order_number_unique:'VERSION_CONFLICT',
  work_orders_number_unique:'VERSION_CONFLICT',work_orders_open_line_unique:'VERSION_CONFLICT',parts_customer_part_no_unique:'VERSION_CONFLICT'});
-// Ondalık metin karşılaştırması ("280.0000" = "280").
-const decimal=value=>value===null||value===undefined?null:(value.includes('.')?value.replace(/0+$/,'').replace(/\.$/,''):value);
 // Dış proses listelerinin eşitliği.
 const processKey=list=>JSON.stringify(list.map(item=>[String(item.process_type_id),item.stage,item.standard??null,item.notes??null]));
 // Taslak kalemindeki karşılaştırılan alanlar.
 const LINE_FIELDS=['line_no','quantity','due_date','lot_no','material_grade','material_size'];
 const HEADER_FIELDS=['customer_po','order_date','due_date','delivery_place','freight_by','payment_terms','notes'];
-const same=(field,a,b)=>field==='quantity'?decimal(a)===decimal(b):(a??null)===(b??null);
+const same=(field,a,b)=>field==='quantity'?trimDecimal(a)===trimDecimal(b):(a??null)===(b??null);
 // Sipariş servisi. production: parça kartı ve iş emri işlemleri; processTypes: dış proses türü okuyucusu (settings).
 export function createOrdersService(repository,{production,processTypes}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});

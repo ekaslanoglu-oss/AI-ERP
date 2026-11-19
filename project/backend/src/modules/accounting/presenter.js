@@ -1,5 +1,5 @@
-// Tarihleri ISO metnine çevirir.
-const iso=value=>value instanceof Date?value.toISOString():value??null;
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // Tarafı API yanıtına uygun alanlarla döndürür. Liste: yetkililer yok, şahıs kimlik no gizli. Ayrıntı: adres ve yetkililer.
 export function presentParty(row,{detail=false}={}) {
  // Ortak alanlar; şahıs tarafın kimlik numarası (TCKN) yalnız ayrıntıda.

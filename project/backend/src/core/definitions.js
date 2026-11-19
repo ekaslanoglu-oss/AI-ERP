@@ -10,6 +10,8 @@ import { plainBody,versionValue,booleanValue,recordId,bad,requiredText,optionalT
 import { requireTransaction } from './transaction.js';
 // Audit yazıcı.
 import { appendAudit } from './audit/append.js';
+// Ortak HTTP yardımcıları (route bağlama).
+import { asyncHandler,commandContext,sendCommand } from './http.js';
 // Alan ayrıştırıcıları (tanım listelerinde ortak).
 export const text=(max,code)=>({parse:value=>requiredText(value,max,code)});
 export const optional=(max,code)=>({parse:value=>optionalText(value,max,code)});
@@ -113,14 +115,10 @@ export async function activeReference(transaction,table,id,code,{allowInactiveId
  */
 
 // Tanım listesini bir router'a bağlar: GET liste (okuma izni), POST ekle, POST :id/actions/update ve POST :id/actions/delete (yazma izni).
-export function mountDefinition(router,path,service,{read,update},{requirePermission,idempotencyHeader}) {
- const context=req=>({actor:req.auth,requestId:req.requestId,idempotencyKey:req.get(idempotencyHeader)});
- const handle=work=>(req,res,next)=>Promise.resolve(work(req)).then(result=>{
-  if(result.replayed) res.set('Idempotency-Replayed','true');
-  res.status(result.status??200).json(result.body??result);
- }).catch(next);
- router.get(path,requirePermission(read),handle(()=>service.listItems()));
- router.post(path,requirePermission(update),handle(req=>service.create(context(req),req.body)));
- router.post(path+'/:id/actions/update',requirePermission(update),handle(req=>service.update(context(req),req.params.id,req.body)));
- router.post(path+'/:id/actions/delete',requirePermission(update),handle(req=>service.remove(context(req),req.params.id,req.body)));
+// Komut bağlamı ve yanıtı ortak HTTP yardımcılarıyla (core/http.js).
+export function mountDefinition(router,path,service,{read,update},{requirePermission}) {
+ router.get(path,requirePermission(read),asyncHandler(async(_req,res)=>res.json(await service.listItems())));
+ router.post(path,requirePermission(update),asyncHandler(async(req,res)=>sendCommand(res,await service.create(commandContext(req),req.body))));
+ router.post(path+'/:id/actions/update',requirePermission(update),asyncHandler(async(req,res)=>sendCommand(res,await service.update(commandContext(req),req.params.id,req.body))));
+ router.post(path+'/:id/actions/delete',requirePermission(update),asyncHandler(async(req,res)=>sendCommand(res,await service.remove(commandContext(req),req.params.id,req.body))));
 }

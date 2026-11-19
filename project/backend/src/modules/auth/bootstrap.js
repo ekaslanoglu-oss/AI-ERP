@@ -124,6 +124,14 @@ export async function bootstrapAdmin(db,models,{email,fullName,password},{reques
     after:{role_id:role.id,permission_id:permission.id,permission_code:code}});
   // İzin döngüsü sonu.
   }
+  // Atölye terminali rolü (Adım 11): migration 20261114000100 bu rolü yalnız yönetici varken oluşturur; boş sisteme kurulumda
+  // (migration'lar yöneticiden önce çalışır) burada aynı kod, ad ve tek izinle (production.shop-floor.use) oluşturulur.
+  const [terminal,terminalCreated]=await models.Role.findOrCreate({where:{code:'shop_floor_terminal'},defaults:{name:'Atölye terminali',active:true},transaction});
+  if(terminalCreated) await audit({action:'system.role.created',entityType:'system.roles',entityId:terminal.id,after:{code:terminal.code,name:terminal.name,active:terminal.active}});
+  const shopFloor=await models.Permission.findOne({where:{code:'production.shop-floor.use'},transaction});
+  const [terminalLink,terminalLinkCreated]=await models.RolePermission.findOrCreate({where:{role_id:terminal.id,permission_id:shopFloor.id},transaction});
+  if(terminalLinkCreated) await audit({action:'system.role-permission.granted',entityType:'system.role_permissions',entityId:terminalLink.id,
+   after:{role_id:terminal.id,permission_id:shopFloor.id,permission_code:'production.shop-floor.use'}});
   // Rol kullanıcıya atanır.
   const assignment=await models.UserRole.create({user_id:user.id,role_id:role.id},{transaction});
   // Rol ataması yazılır.
@@ -139,8 +147,8 @@ export async function bootstrapAdmin(db,models,{email,fullName,password},{reques
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: auth modülü / servis — ilk kurulum iş kuralı.
- * Boş sisteme ilk yöneticiyi kurar: kullanıcı + system_admin rolü + ADMIN_PERMISSIONS izinleri + bağlar, hepsi tek
- * transaction'da (biri başarısızsa hiçbiri yazılmaz). Her adım aynı transaction'da core.audit_logs'a 'system' aktörüyle
+ * Boş sisteme ilk yöneticiyi kurar: kullanıcı + system_admin rolü + ADMIN_PERMISSIONS izinleri + bağlar + atölye terminali rolü
+ * (shop_floor_terminal; yalnız production.shop-floor.use), hepsi tek transaction'da (biri başarısızsa hiçbiri yazılmaz). Her adım aynı transaction'da core.audit_logs'a 'system' aktörüyle
  * ve 'cli:<uuid>' istek kimliğiyle yazılır; parola özeti audit'e girmez.
  * Eşzamanlılık: sabit anahtarlı pg_advisory_xact_lock ile iki kurulum aynı anda çalışamaz; kilitten sonra kullanıcı sayısı
  * kontrol edilir, böylece "iki ilk yönetici" yarış durumu oluşmaz.

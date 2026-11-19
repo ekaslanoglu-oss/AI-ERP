@@ -1,5 +1,5 @@
-// Tarih nesnesini ISO metnine çevirir; diğer değerler aynen kalır.
-const iso=value=>value instanceof Date?value.toISOString():value;
+// Ortak biçim yardımcıları (core/format.js).
+import { iso } from '../../core/format.js';
 // API yanıtında denetim kaydı için yalnız izin verilen alanlar.
 export function presentAuditLog(row) {
  // Kimlik, zaman, eylem, varlık, maskelenmiş önce/sonra, istek, neden.
