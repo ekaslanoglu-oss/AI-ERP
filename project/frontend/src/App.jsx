@@ -15,7 +15,7 @@ import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDe
 // Müşteriler ekranı ve sekme görünürlüğü.
 import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments } from './features/sales/index.js';
 // İş emirleri ve parça kartı ekranları (Adım 09).
-import { WorkOrdersPage,PartsPage,ShopFloorPage,canReadWorkOrders,canReadParts,canUseShopFloor } from './features/production/index.js';
+import { WorkOrdersPage,PartsPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canReadParts,canUseShopFloor } from './features/production/index.js';
 // Uygunsuzluk raporları (Adım 11).
 import { NonconformancesPage,canReadNonconformances } from './features/quality/index.js';
 // Kendi parolasını değiştirme formu.
@@ -148,7 +148,7 @@ function Workspace({user,onLogout,onRefresh}) {
  const groups=[
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
-  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
+  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
   ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   ['definitions','Tanımlar',[...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
@@ -174,7 +174,7 @@ function Workspace({user,onLogout,onRefresh}) {
  const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',definitions:'settings',admin:'users',account:'user'};
  // Kullanıcı baş harfleri (üst çubuk rozeti).
  const initials=(user.full_name||user.email||'?').trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toLocaleUpperCase('tr-TR')).join('');
- const dark=view==='home';
+ const dark=view==='home'||view==='tracking';
  // Görünüm teması (koyu / açık): kişisel tercih, yalnız bu tarayıcıda saklanır; varsayılan koyu.
  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('erp-theme')==='light'?'light':'dark';}catch{return 'dark';}});
  const switchTheme=()=>{const next=theme==='light'?'dark':'light';setTheme(next);try{localStorage.setItem('erp-theme',next);}catch{/* tarayıcı saklamayı engelliyorsa yalnız bu oturumda */}};
@@ -275,6 +275,8 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Sipariş, iş emri, parça ve dış proses türü sekmeleri (Adım 09). */}
    {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
    {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
+   {/* Üretim / Parça Takip Tablosu. */}
+   {view==='tracking'&&<TrackingPage onSessionExpired={expired}/>}
    {/* Sevkiyat, COC ve denetim (Adım 12). */}
    {view==='shipments'&&<ShipmentsPage user={user} onSessionExpired={expired}/>}
    {/* Atölye ve uygunsuzluklar (Adım 11). */}

@@ -26,10 +26,12 @@ button:disabled { cursor: wait; }
 /* Tema renkleri (kabuk ve Ana Sayfa bu değişkenleri kullanır). Koyu: lacivert; açık: kenar menüsündeki petrol mavisinin beyaza kaçan tonu. */
 .theme-dark { --app-bg:#101e42; --app-glow:#23428a; --surface:rgba(29,46,94,.85); --surface-2:rgba(12,22,50,.55); --line:#283d72; --line-2:#344c88;
  --text:#e6ecff; --text-2:#c7d8ff; --muted:#a0b0d8; --link:#8fb4ff; --accent:#2f6bff; --header-bg:rgba(21,36,76,.95); --header-text:#ffffff; --chip:rgba(255,255,255,.06);
+ --surface-solid:#1a2b58; --surface-2-solid:#14234a;
  /* Kenar menüsü: zeminle aynı lacivert, iki ton açık. */
  --side-from:#1f3672; --side-to:#1a2e63; --side-border:#2c4584; --side-active:#2f55b8; --side-active-border:#5277dc; --side-line:#3a58a6; --side-label:#9fb2e6; --side-text:#c9d5f3; --side-logo:#8fb4ff; }
 .theme-light { --app-bg:#e9f4f6; --app-glow:#cfe8ec; --surface:#ffffff; --surface-2:#f1f8f9; --line:#d3e5e8; --line-2:#b9d5da;
  --text:#10303a; --text-2:#26474f; --muted:#5a7780; --link:#0e6f80; --accent:#0e7c8e; --header-bg:rgba(255,255,255,.9); --header-text:#10303a; --chip:rgba(14,124,142,.07);
+ --surface-solid:#ffffff; --surface-2-solid:#eef6f7;
  /* Kenar menüsü: petrol mavisi. */
  --side-from:#0e6170; --side-to:#0a4552; --side-border:#13798a; --side-active:#14899c; --side-active-border:#36b9cb; --side-line:#1f8fa0; --side-label:#8fd3dc; --side-text:#cdeaee; --side-logo:#7fdbe6;
  color-scheme: light; }

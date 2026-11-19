@@ -15,7 +15,7 @@ export const presentPartOrder=row=>({id:String(row.id),order_id:String(row.order
 export function presentWorkOrder(row) {
  return {id:String(row.id),number:row.number,status:row.status,is_urgent:row.is_urgent===true,urgent_note:row.urgent_note??null,line_no:row.line_no,
   method:row.method??null,first_article_required:row.first_article_required===true,routing_summary:row.routing_summary??null,released_at:iso(row.released_at),completed_at:iso(row.completed_at),completed_quantity:row.completed_quantity??null,current_step:row.current_step??null,
-  part_no:row.part_no,description:row.description??null,drawing_revision:row.drawing_revision??null,quantity:row.quantity,due_date:row.due_date??null,
+  part_no:row.part_no,description:row.description??null,drawing_revision:row.drawing_revision??null,quantity:row.quantity,shipped_quantity:row.shipped_quantity??'0',due_date:row.due_date??null,
   lot_no:row.lot_no??null,material_grade:row.material_grade??null,material_standard:row.material_standard??null,material_size:row.material_size??null,processes:row.processes??[],
   cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,version:row.version,
   ...(row.work_order_number?{order:{id:String(row.order_id),work_order_number:row.work_order_number,customer_po:row.customer_po,

@@ -195,24 +195,27 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
   </Card>}
 
   <div className="flex flex-wrap items-start gap-4">
-   <Card id="home-orders" title="Aktif iş emirleri" className="min-w-0 flex-[999_1_35rem]"
+   <Card id="home-orders" title="Aktif iş emirleri" className="min-w-0 basis-full"
     right={access.workOrders&&<button type="button" onClick={()=>onNavigate('work-orders')} className="h-9 rounded-[10px] bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-white hover:bg-[var(--accent)]">Tüm iş emirleri</button>}>
     {!access.workOrders||state.workOrders?.error?<Unavailable state={state.workOrders}/>:state.workOrders?.loading?<Empty>Yükleniyor…</Empty>:!workOrders.length?<Empty>Açık iş emri yok.</Empty>:
-     <div className="overflow-x-auto"><table className="w-full min-w-[42rem] border-collapse text-[13px]">
-      <thead><tr className="text-left text-xs text-[var(--muted)]">{['İş emri','Parça','Malzeme','Adet','Adım','Termin','Durum'].map(h=><th key={h} scope="col" className="border-b border-[var(--line-2)] px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
-      <tbody>{workOrders.slice(0,8).map(wo=>{const b=badge(wo);return <tr key={wo.id} className="text-[var(--text-2)]">
+     <div className="overflow-x-auto"><table className="w-full min-w-[52rem] border-collapse text-[13px]">
+      <thead><tr className="text-left text-xs text-[var(--muted)]">{['Sıra','İş emri','Yüklenici','Parça','Rev.','Adet','Termin','Anlık durum','Sevkiyat'].map(h=><th key={h} scope="col" className="border-b border-[var(--line-2)] px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
+      <tbody>{workOrders.slice(0,8).map((wo,index)=>{const b=badge(wo), shipped=Number(wo.shipped_quantity??0);return <tr key={wo.id} className="text-[var(--text-2)]">
+       <td className="border-b border-[var(--line)] px-2 py-3 text-[var(--muted)]">{index+1}</td>
        <td className="border-b border-[var(--line)] px-2 py-3 font-semibold text-[var(--link)]">{wo.number}</td>
-       <td className="border-b border-[var(--line)] px-2 py-3"><span className="text-[var(--text)]">{wo.description||wo.part_no}</span><small className="block text-[11px] text-[var(--muted)]">{wo.part_no}{wo.drawing_revision?` · Rev ${wo.drawing_revision}`:''} · {wo.customer?.code}</small></td>
-       <td className="border-b border-[var(--line)] px-2 py-3">{wo.material_grade||'—'}</td>
+       <td className="border-b border-[var(--line)] px-2 py-3"><span className="text-[var(--text)]">{wo.customer?.name??wo.customer?.code??'—'}</span><small className="block text-[11px] text-[var(--muted)]">{wo.customer?.code}</small></td>
+       <td className="border-b border-[var(--line)] px-2 py-3"><span className="text-[var(--text)]">{wo.description||wo.part_no}</span><small className="block text-[11px] text-[var(--muted)]">{wo.part_no}</small></td>
+       <td className="border-b border-[var(--line)] px-2 py-3">{wo.drawing_revision||'—'}</td>
        <td className="border-b border-[var(--line)] px-2 py-3">{qty(wo.quantity)}</td>
-       <td className="border-b border-[var(--line)] px-2 py-3">{wo.current_step?`${wo.current_step.step_no}. ${wo.current_step.name??''}`:wo.status==='released'?'—':'Plan hazırlanıyor'}</td>
        <td className="border-b border-[var(--line)] px-2 py-3">{trDate(wo.due_date)}</td>
-       <td className="border-b border-[var(--line)] px-2 py-3"><span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold '+BADGE[b.tone]}>{b.label}</span></td>
+       <td className="border-b border-[var(--line)] px-2 py-3"><span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold '+BADGE[b.tone]}>{b.label}</span>
+        <small className="mt-1 block text-[11px] text-[var(--muted)]">{wo.current_step?`${wo.current_step.step_no}. ${wo.current_step.name??''}`:wo.status==='released'?'—':'Plan hazırlanıyor'}</small></td>
+       <td className="border-b border-[var(--line)] px-2 py-3">{shipped<=0?<span className="text-[var(--muted)]">Sevk edilmedi</span>:shipped>=Number(wo.quantity)?<span className="text-emerald-300">Sevk edildi</span>:<span className="text-orange-300">Kısmi {qty(wo.shipped_quantity)}/{qty(wo.quantity)}</span>}</td>
       </tr>;})}</tbody>
      </table>{workOrders.length>8&&<p className="mt-3 text-xs text-[var(--muted)]">İlk 8 iş emri gösteriliyor ({workOrders.length}{moreGroups?'+':''} açık).</p>}</div>}
    </Card>
 
-   <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
+   <div className="grid min-w-0 basis-full gap-4 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
     <Card id="home-alerts" title="Uyarılar">
      {!Object.keys(state).length?<Unavailable/>:anyLoading?<Empty>Yükleniyor…</Empty>:alerts.length?<div className="flex flex-col gap-3">{alerts.map(a=><div key={a.title} className={'flex flex-col gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-3 text-xs text-[var(--muted)] '+ALERT_TONE[a.level]}><strong className="text-[13px] text-[var(--text)]">{a.title}</strong>{a.text}</div>)}</div>:<Empty>Bekleyen uyarı yok.</Empty>}
     </Card>

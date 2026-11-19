@@ -1,8 +1,10 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Parça ve iş emri uçlarının controller fonksiyonları.
-export function createProductionController(service,plan,shop,machines=null) {
+export function createProductionController(service,plan,shop,machines=null,tracking=null) {
  return {
+  // Üretim / Parça Takip Tablosu (salt okuma).
+  tracking:asyncHandler(async(req,res)=>res.json(await tracking.list(req.query))),
   // Makine panosu (salt okuma).
   machineBoard:asyncHandler(async(_req,res)=>res.json(await machines.board())),
   // Atölye (Adım 11).

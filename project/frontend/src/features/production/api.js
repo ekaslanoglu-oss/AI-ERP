@@ -7,6 +7,8 @@ function queryString(values) {
 }
 // İş emirleri (sipariş iş emri numarasına göre gruplu): {items:[{order, has_urgent, nearest_due, work_orders}], total, limit, offset}.
 export const listWorkOrders=filters=>api('/production/work-orders'+queryString(filters));
+// Üretim / Parça Takip Tablosu.
+export const listTracking=filters=>api('/production/tracking'+queryString(filters));
 // Acil işareti.
 export const markWorkOrderUrgent=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/mark-urgent',{method:'POST',body,idempotencyKey:key});
 // İş emri planı (Adım 10): seçenekler, plan, şablon, FRM-10 verisi, kaydetme ve üretime açma.

@@ -4,6 +4,9 @@
   tanımı yok; hafta içi 08:00'den günde 8 saat (Türkiye saati, `SHIFT`). Adımlar arası bekleme ve önceki adım bağımlılığı hesaba katılmaz.
 - Sipariş kaleminde malzeme standardı (migration `20261119000300`); tezgâh grubu seçiliyse makine yalnız o gruptan.
 - Arayüz: koyu/açık tema (üst çubukta düğme, tarayıcıda saklanır), giriş arka planındaki slogan düzeltildi.
+- Üretim → **Takip tablosu** (`GET /production/tracking`, `production/tracking.js`): firma "Üretim / Parça Takip Tablosu"; her iş emri bir satır, hücreler
+  adımlardan, ölçümlerden ve sevkiyatlardan türetilir; Excel (CSV) indirme. Alınan/gönderilen firma, GKK no, CMM programlama ve fatura sütunları ilgili
+  modüller gelene kadar boş. Ana Sayfa "Aktif iş emirleri"ne yüklenici adı, revizyon ve sevkiyat durumu eklendi (iş emri listesinde `shipped_quantity`).
 
 # 19 Kasım 2026 — Görsel kontrolde ölçü yok (K-073)
 İşlem türlerine "Ölçü alınır" işareti eklendi (migration `20261119000200-operation-type-measurable`). Görsel kontrol adımında planda "Ölçüler"
