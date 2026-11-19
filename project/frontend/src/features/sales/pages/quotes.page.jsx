@@ -343,68 +343,102 @@ function NewQuote({onCreated,onCancel,onSessionExpired}) {
  </form>;
 }
 // Satır bilgisi (formdaki iki sütunlu bloklar).
-function Info({label,value}) {
- return <><th className="w-[22%] border border-stone-400 bg-orange-50 px-1.5 py-1 text-left text-[9px] font-bold uppercase">{label}</th><td className="border border-stone-400 px-1.5 py-1 text-center text-[10px]">{value||''}</td></>;
+// Teklif çıktısının renkleri (FRM-04, ADMASOL TEKLİF FORMU 2). Sabit hex: koyu tema çıktıyı etkilemez.
+const NAVY='bg-[#16263a] text-white', SOFT='bg-[#cfe3f5]', LABEL='text-[7px] font-bold uppercase tracking-wide text-[#3e5a78]', VALUE='text-[9px] text-[#1e2a36]';
+// Lacivert başlık bandı (TEKLİF VEREN, TEKLİF KOŞULLARI...).
+function Bar({children}) {
+ return <h3 className={`${NAVY} px-3 py-1.5 text-[8.5px] font-bold uppercase tracking-wide`}>{children}</h3>;
 }
+// Firma kutusundaki etiket / değer satırı.
+function Row({label,value,className=''}) {
+ return <div className="grid grid-cols-[34%_1fr] items-center gap-2 py-[3px]"><span className={LABEL}>{label}</span><span className={`${VALUE} whitespace-pre-line ${className}`}>{value||''}</span></div>;
+}
+// Kalem tablosundaki yuvarlak hücre.
+const pill='min-h-[13px] rounded-full border border-[#7fb2dd] px-2 py-[1px]';
 // FRM-04 düzeninde teklif çıktısı. Tarayıcının yazdır / PDF olarak kaydet'i ile alınır.
 function QuoteDocument({result,onClose}) {
  const {document:doc,draft}=result, s=doc.supplier??{}, c=doc.customer, cur=doc.currency;
  const upper=value=>value?String(value).toLocaleUpperCase('tr-TR'):'';
- const lead=doc.lead_time_value?`${doc.lead_time_value} ${upper(LEAD_UNITS[doc.lead_time_unit])} İÇERİSİNDE`:'';
- const notes=[...(doc.customer_rfq_no?[`*${doc.customer_rfq_no} nolu teklif isteğine istinaden verilmiştir.`]:[]),...(doc.notes?doc.notes.split('\n'):[])];
+ const join=(...parts)=>parts.filter(Boolean).join('  ·  ');
+ const lead=doc.lead_time_value?`${doc.lead_time_value} ${upper(LEAD_UNITS[doc.lead_time_unit])}`:'';
+ const notes=[...(doc.customer_rfq_no?[`${doc.customer_rfq_no} nolu teklif isteğine istinaden verilmiştir.`]:[]),...(doc.notes?doc.notes.split('\n').map(l=>l.trim().replace(/^[*•-]\s*/,'')).filter(Boolean):[])];
  const vatLabel=Number(doc.vat_rate).toLocaleString('tr-TR',{maximumFractionDigits:2});
+ const form=doc.form??{};
+ const formLine=join(form.code,form.published_on&&`Yayın: ${day(form.published_on)}`,form.revision&&`Rev No / Tarihi: ${form.revision} / --`);
+ const conditions=[['Termin',lead],['Teslimat yeri',upper(doc.delivery_place)],['Nakliye',upper(FREIGHT[doc.freight_by])],['Ödeme',upper(doc.payment_terms)]];
+ const head='border-b-2 border-[#2c9ad6] px-1 py-1.5 text-[7.5px]';
  return <div className="print-area fixed inset-0 z-50 overflow-auto bg-stone-200 p-6">
   <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2"><button type="button" className={button} onClick={()=>window.print()}>Yazdır / PDF</button><button type="button" className={ghost+' bg-white'} onClick={onClose}>Kapat</button></div>
-  <article className="relative mx-auto max-w-[210mm] bg-white p-[8mm] text-black shadow print:shadow-none">
+  <article className="relative mx-auto max-w-[210mm] bg-white p-[8mm] font-[Arial,sans-serif] text-[#1e2a36] shadow print:shadow-none">
    {draft&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="-rotate-30 text-[96px] font-black tracking-widest text-red-500/15">TASLAK</span></div>}
-   <table className="w-full border-collapse"><tbody><tr>
-    <td className="w-[25%] border border-stone-600 p-1.5 text-center"><img src={logo} alt={s.short_name||'Firma logosu'} className="mx-auto h-[14mm] w-auto object-contain"/></td>
-    <td className="border border-stone-600 p-2 text-center"><p className="text-base font-bold">{upper(s.short_name)}</p><p className="text-base font-bold">TEKLİF FORMU</p></td>
-    <td className="w-[22%] border border-stone-600 p-2 text-right text-[9px]">{doc.form?.code&&<p className="font-semibold">{doc.form.code}</p>}{doc.form?.published_on&&<p>Yayın Tarihi: {day(doc.form.published_on)}</p>}
-     {doc.form?.revision&&<p>Rev No/Rev Tarihi: {doc.form.revision} / --</p>}</td>
-   </tr></tbody></table>
-   <h3 className="mt-3 border border-stone-600 bg-orange-100 py-1 text-center text-[10px] font-bold">YÜKLENİCİ FİRMA BİLGİLERİ</h3>
-   <table className="w-full border-collapse"><tbody>
-    <tr><Info label="Firma adı" value={s.legal_name}/><Info label="Teklif no" value={doc.display_number}/></tr>
-    <tr><Info label="İlgili kişi" value={upper(s.contact_name)}/><Info label="Teklif tarihi" value={day(doc.quote_date)}/></tr>
-    <tr><Info label="Vergi dairesi" value={upper(s.tax_office)}/><Info label="Teklif geçerlilik süresi" value={`${doc.validity_days} GÜN`}/></tr>
-    <tr><Info label="Vergi no" value={s.tax_id}/><Info label="Mail" value={s.email}/></tr>
-    <tr><Info label="Adres" value={upper(s.address)}/><Info label="Banka bilgileri" value={s.bank?upper([s.bank.bank_name,s.bank.branch].filter(Boolean).join(' / ')):''}/></tr>
-    <tr><Info label="IBAN" value={s.bank?.iban?.replace(/(.{4})/g,'$1 ').trim()}/><Info label="Para birimi" value={cur}/></tr>
-   </tbody></table>
-   <h3 className="mt-3 border border-stone-600 bg-orange-100 py-1 text-center text-[10px] font-bold">TEKLİF VERİLEN FİRMA BİLGİLERİ</h3>
-   <table className="w-full border-collapse"><tbody>
-    <tr><Info label="Firma adı" value={upper(c.legal_name)}/><Info label="Termin tarihi" value={lead}/></tr>
-    <tr><Info label="İlgili kişi" value={upper(c.contact_name)}/><Info label="Teslimat yeri" value={upper(doc.delivery_place)}/></tr>
-    <tr><Info label="Vergi dairesi" value={upper(c.tax_office)}/><Info label="Nakliye bilgisi" value={upper(FREIGHT[doc.freight_by])}/></tr>
-    <tr><Info label="Vergi no" value={c.tax_id}/><Info label="Ödeme koşulları" value={upper(doc.payment_terms)}/></tr>
-    <tr><Info label="Adres" value={upper(c.address)}/><Info label="Mail" value={c.contact_email}/></tr>
-   </tbody></table>
-   <table className="mt-3 w-full border-collapse text-[10px]">
-    <thead><tr className="bg-orange-100">{['Kalem no','Parça no','Açıklama','Adet','Birim fiyat','Toplam'].map(h=><th key={h} className="border border-stone-600 px-1.5 py-1 text-center font-bold uppercase">{h}</th>)}</tr></thead>
-    <tbody>{doc.lines.map(line=><tr key={line.line_no}>
-     <td className="border border-stone-400 px-1.5 py-0.5 text-center font-semibold">{line.line_no}</td>
-     <td className="border border-stone-400 px-1.5 py-0.5 text-center">{line.part_no}{line.drawing_revision&&<span className="text-stone-500"> (Rev. {line.drawing_revision})</span>}</td>
-     <td className="border border-stone-400 px-1.5 py-0.5">{line.description}</td>
-     <td className="border border-stone-400 px-1.5 py-0.5 text-center">{quantity(line.quantity)}</td>
-     <td className="border border-stone-400 px-1.5 py-0.5 text-right">{money(line.unit_price,cur)}</td>
-     <td className="border border-stone-400 px-1.5 py-0.5 text-right font-semibold">{money(line.line_total,cur)}</td>
+   {formLine&&<p className="text-right text-[7px] text-[#3e5a78]">{formLine}</p>}
+   <header className="grid grid-cols-[25%_1fr_25%] items-center">
+    <img src={logo} alt={s.short_name||'Firma logosu'} className="h-[16mm] w-auto object-contain"/>
+    <div className="text-center"><p className="text-[17px] font-bold text-[#16263a]">{upper(s.short_name)}</p><p className="text-[12px] font-bold text-[#2c9ad6]">TEKLİF FORMU</p></div>
+   </header>
+   <section className="mt-3 grid grid-cols-3 gap-1">
+    {[['Teklif no',doc.display_number],['Teklif tarihi',day(doc.quote_date)],['Teklif geçerlilik süresi',doc.validity_days?`${doc.validity_days} GÜN`:'']].map(([label,value])=>
+     <div key={label} className={`${SOFT} border-t-[3px] border-[#2c9ad6] px-3 py-1.5`}><p className={LABEL}>{label}</p><p className="mt-1 text-[11px] font-bold text-[#16263a]">{value||''}</p></div>)}
+   </section>
+   <section className="mt-3 grid grid-cols-2 gap-3 break-inside-avoid">
+    <div className="flex flex-col"><Bar>Teklif veren</Bar><div className={`${SOFT} flex-1 px-3 py-1.5`}>
+     <Row label="Firma adı" value={upper(s.legal_name)}/>
+     <Row label="Adres" value={upper(s.address)}/>
+     <Row label="İlgili kişi" value={upper(s.contact_name)}/>
+     <Row label="Mail" value={s.email} className="!text-[#0f5e9c]"/>
+     <Row label="Vergi dairesi / no" value={join(upper(s.tax_office),s.tax_id)}/>
+     <Row label="Banka" value={s.bank?upper([s.bank.bank_name,s.bank.branch].filter(Boolean).join(' / ')):''}/>
+     <Row label="IBAN" value={s.bank?.iban?.replace(/(.{4})/g,'$1 ').trim()}/>
+    </div></div>
+    <div className="flex flex-col"><Bar>Teklif verilen</Bar><div className={`${SOFT} flex-1 px-3 py-1.5`}>
+     <Row label="Firma adı" value={upper(c.legal_name)}/>
+     <Row label="Adres" value={upper(c.address)}/>
+     <Row label="İlgili kişi" value={upper(c.contact_name)}/>
+     <Row label="Mail" value={c.contact_email} className="!text-[#0f5e9c]"/>
+     <Row label="Vergi dairesi / no" value={join(upper(c.tax_office),c.tax_id)}/>
+    </div></div>
+   </section>
+   <section className="mt-3 break-inside-avoid">
+    <Bar>Teklif koşulları</Bar>
+    <div className="mt-1 grid grid-cols-4 gap-1">{conditions.map(([label,value])=>
+     <div key={label} className={`${SOFT} border-l-[3px] border-[#2c9ad6] px-3 py-1.5`}><p className={LABEL}>{label}</p><p className="mt-1 text-[9.5px] font-bold text-[#16263a]">{value}</p></div>)}</div>
+   </section>
+   <table className="mt-3 w-full border-collapse text-[8.5px]">
+    <thead><tr className={NAVY}>
+     <th className={`${head} w-[6%] text-center`}>#</th>
+     <th className={`${head} w-[17%] text-center`}>PARÇA NO</th>
+     <th className={`${head} text-left`}>AÇIKLAMA</th>
+     <th className={`${head} w-[9%] text-center`}>ADET</th>
+     <th className={`${head} w-[15%] text-right`}>BİRİM FİYAT</th>
+     <th className={`${head} w-[16%] text-right`}>TOPLAM</th>
+    </tr></thead>
+    <tbody>{doc.lines.map(line=><tr key={line.line_no} className="break-inside-avoid">
+     <td className="p-[2px]"><div className={`${pill} text-center text-[#3e5a78]`}>{line.line_no}</div></td>
+     <td className="p-[2px]"><div className={`${pill} text-center`}>{line.part_no}{line.drawing_revision&&<span className="text-[#3e5a78]"> (Rev. {line.drawing_revision})</span>}</div></td>
+     <td className="p-[2px]"><div className={pill}>{line.description}</div></td>
+     <td className="p-[2px]"><div className={`${pill} text-center`}>{quantity(line.quantity)}</div></td>
+     <td className="p-[2px]"><div className={`${pill} text-right`}>{money(line.unit_price,cur)}</div></td>
+     <td className="p-[2px]"><div className={`${pill} text-right font-bold`}>{money(line.line_total,cur)}</div></td>
     </tr>)}</tbody>
-    <tfoot>
-     <tr><td colSpan={4}/><th className="border border-stone-600 px-1.5 py-1 text-right font-bold">GENEL TOPLAM:</th><td className="border border-stone-600 px-1.5 py-1 text-right text-xs font-bold">{money(doc.totals.subtotal,cur)}</td></tr>
-     <tr><td colSpan={4}/><th className="border border-stone-600 px-1.5 py-1 text-right font-bold">KDV DAHİL (%{vatLabel}):</th><td className="border border-stone-600 px-1.5 py-1 text-right text-xs font-bold">{money(doc.totals.total,cur)}</td></tr>
-    </tfoot>
    </table>
-   <table className="mt-3 w-full border-collapse"><tbody><tr>
-    <th className="w-[22%] border border-stone-600 bg-orange-50 p-2 text-[10px] font-bold">EK BİLGİ:</th>
-    <td className="border border-stone-600 p-2 text-[10px] leading-relaxed">{notes.map((line,i)=><p key={i}>{line}</p>)}</td>
-   </tr></tbody></table>
-   <table className="mt-3 w-full border-collapse text-[10px]"><tbody>
-    <tr><th colSpan={2} className="border border-stone-600 bg-orange-100 py-1">TEKLİF VEREN FİRMA</th><td className="w-[10%]"/><th colSpan={2} className="border border-stone-600 bg-orange-100 py-1">TEKLİFİ ONAYLAYAN FİRMA</th></tr>
-    <tr><th className="border border-stone-600 bg-orange-50 p-1.5">İSİM SOYİSİM:</th><td className="border border-stone-600 p-1.5 text-center">{upper(s.contact_name)}</td><td/>
-     <th className="border border-stone-600 bg-orange-50 p-1.5">İSİM SOYİSİM:</th><td className="border border-stone-600 p-1.5"/></tr>
-    <tr><th className="border border-stone-600 bg-orange-50 p-1.5">İMZA:</th><td className="h-12 border border-stone-600"/><td/><th className="border border-stone-600 bg-orange-50 p-1.5">İMZA:</th><td className="h-12 border border-stone-600"/></tr>
-   </tbody></table>
+   <section className="mt-3 grid grid-cols-2 gap-3 break-inside-avoid">
+    <div className={`${SOFT} border-l-[3px] border-[#2c9ad6] px-3 py-2`}>
+     <p className="text-[7.5px] font-bold text-[#2c9ad6]">EK BİLGİ</p>
+     <ul className="mt-1 space-y-0.5 text-[7.5px] leading-snug">{notes.map((line,i)=><li key={i} className="flex gap-1.5"><span>•</span><span>{line}</span></li>)}</ul>
+    </div>
+    <div className="self-start">
+     <div className={`${SOFT} flex items-center justify-between border-b border-[#a9c9e6] px-3 py-2 text-[#16263a]`}><span className="text-[9px] font-bold">GENEL TOPLAM</span><span className="text-[11px] font-bold">{money(doc.totals.subtotal,cur)}</span></div>
+     <div className="flex items-center justify-between bg-[#2c9ad6] px-3 py-2.5 text-white"><span className="text-[9px] font-bold">KDV DAHİL <span className="ml-2 text-[#ddeffa]">(%{vatLabel})</span></span><span className="text-[13px] font-bold">{money(doc.totals.total,cur)}</span></div>
+    </div>
+   </section>
+   <section className="mt-3 grid grid-cols-2 gap-3 break-inside-avoid">
+    {[['Teklif veren firma',upper(s.contact_name)],['Teklifi onaylayan firma','']].map(([title,name])=>
+     <div key={title}><Bar>{title}</Bar><div className={`${SOFT} px-3 py-1.5`}>
+      <div className="grid grid-cols-[34%_1fr] items-center gap-2 border-b border-[#a9c9e6] py-1"><span className={LABEL}>İsim soyisim</span><span className={VALUE}>{name}</span></div>
+      <div className="h-[16mm] py-1"><span className={LABEL}>Kaşe / imza</span></div>
+     </div></div>)}
+   </section>
+   <footer className="mt-3 border-b-[3px] border-[#2c9ad6] bg-[#16263a] px-3 py-1.5 text-center text-[7px] text-[#9fb6cc]">{join(s.short_name,s.address,s.email)}</footer>
   </article>
  </div>;
 }
