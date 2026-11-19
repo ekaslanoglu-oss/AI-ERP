@@ -175,6 +175,9 @@ function Workspace({user,onLogout,onRefresh}) {
  // Kullanıcı baş harfleri (üst çubuk rozeti).
  const initials=(user.full_name||user.email||'?').trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toLocaleUpperCase('tr-TR')).join('');
  const dark=view==='home';
+ // Görünüm teması (koyu / açık): kişisel tercih, yalnız bu tarayıcıda saklanır; varsayılan koyu.
+ const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('erp-theme')==='light'?'light':'dark';}catch{return 'dark';}});
+ const switchTheme=()=>{const next=theme==='light'?'dark':'light';setTheme(next);try{localStorage.setItem('erp-theme',next);}catch{/* tarayıcı saklamayı engelliyorsa yalnız bu oturumda */}};
  // Denetim ekranlarında oturum düşerse giriş ekranına mesajla dönülür.
  const expired=()=>onLogout('Oturumunuz sona erdi. Yeniden giriş yapın.');
  // Katalog düğmesi yalnız bu izni olan kullanıcıya gösterilir (asıl denetim sunucuda).
@@ -204,51 +207,54 @@ function Workspace({user,onLogout,onRefresh}) {
  // permissions sonu.
  }
  // Kenar menüsü öğesi (ikonlu satır).
- const navItem=(active)=>'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition '+(active?'border border-[#2a4fa8] bg-[#12245a] font-semibold text-white':'border border-transparent text-[#a9b7da] hover:bg-white/5 hover:text-white');
- // Sayfa kapsayıcısı: solda koyu kenar menüsü (telefonda çekmece), üstte koyu çubuk, içerik. Bütün ekranlar koyu temada (.theme-dark, index.css).
- return <div className="theme-dark min-h-dvh bg-[#050b1c] text-slate-900"
-  style={{background:'radial-gradient(1200px 600px at 85% -10%,#12306e 0%,rgba(18,48,110,0) 60%),#050b1c',backgroundAttachment:'fixed'}}>
+ const navItem=(active)=>'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition '+(active?'border border-[var(--side-active-border)] bg-[var(--side-active)] font-semibold text-white shadow-sm':'border border-transparent text-[var(--side-text)] hover:bg-orange-400/15 hover:text-orange-300');
+ // Sayfa kapsayıcısı: solda kenar menüsü (koyu temada lacivert, açıkta petrol mavisi) (telefonda çekmece), üstte çubuk, içerik. Tema .theme-dark / .theme-light (index.css).
+ return <div className={(theme==='light'?'theme-light':'theme-dark')+' min-h-dvh text-slate-900'}
+  style={{background:'radial-gradient(1200px 600px at 85% -10%,var(--app-glow) 0%,transparent 60%),var(--app-bg)',backgroundAttachment:'fixed'}}>
   {/* Telefonda çekmece açıkken arka plan (dokununca kapanır). */}
   {drawer&&<div aria-hidden="true" onClick={()=>setDrawer(false)} className="fixed inset-0 z-30 bg-black/50 lg:hidden"/>}
   {/* Kenar menüsü. */}
-  <aside className={'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#16244a] bg-[#070f24] text-white transition-transform lg:translate-x-0 '+(drawer?'translate-x-0':'-translate-x-full')}>
+  <aside className={'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--side-border)] bg-gradient-to-b from-[var(--side-from)] to-[var(--side-to)] text-white transition-transform lg:translate-x-0 '+(drawer?'translate-x-0':'-translate-x-full')}>
    {/* Marka. */}
    <div className="flex items-center gap-3 px-5 pb-6 pt-6">
-    <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#5b8cff" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="17" cy="6" r="2.5"/><path d="M15.8 8.3 7 30M18.2 8.3 27 30M10 22h14"/></svg>
-    <div className="min-w-0"><p className="text-lg font-bold tracking-wide">ADMASOL</p><p className="text-[11px] leading-4 text-[#a9b7da]">Advanced Machining Solutions</p></div>
-    <button type="button" aria-label="Menüyü kapat" onClick={()=>setDrawer(false)} className="ml-auto rounded-lg p-1.5 text-[#a9b7da] hover:bg-white/10 lg:hidden"><Icon name="close"/></button>
+    <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--side-logo)" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="17" cy="6" r="2.5"/><path d="M15.8 8.3 7 30M18.2 8.3 27 30M10 22h14"/></svg>
+    <div className="min-w-0"><p className="text-lg font-bold tracking-wide">ADMASOL</p><p className="text-[11px] leading-4 text-[var(--side-text)]">Advanced Machining Solutions</p></div>
+    <button type="button" aria-label="Menüyü kapat" onClick={()=>setDrawer(false)} className="ml-auto rounded-lg p-1.5 text-[var(--side-text)] hover:bg-white/10 lg:hidden"><Icon name="close"/></button>
    </div>
    {/* Bölümler (GENEL / YÖNETİM); tek ekranlı başlık doğrudan açılır, çok ekranlı başlık genişler. */}
-   <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 pb-6 [scrollbar-color:#1f2f58_transparent] [scrollbar-width:thin]">{SECTIONS.map(([title,keys])=>{
+   <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 pb-6 [scrollbar-color:var(--side-line)_transparent] [scrollbar-width:thin]">{SECTIONS.map(([title,keys])=>{
     const items=keys.map(key=>groups.find(g=>g[0]===key)).filter(Boolean);
     if(!items.length) return null;
     return <div key={title} className="mb-5">
-     <p className="px-3 pb-2 text-[11px] font-semibold tracking-[.14em] text-[#7f8fb8]">{title}</p>
+     <p className="px-3 pb-2 text-[11px] font-semibold tracking-[.14em] text-[var(--side-label)]">{title}</p>
      <ul className="space-y-1">{items.map(([key,label,screens])=>screens.length===1
       ?<li key={key}><button type="button" aria-current={view===screens[0][0]?'page':undefined} onClick={()=>open(screens[0][0])} className={navItem(view===screens[0][0])}>
         <Icon name={GROUP_ICONS[key]}/><span>{key==='account'?'Hesabım':screens[0][1]}</span></button></li>
       :<li key={key}>
-        <button type="button" aria-expanded={isOpen(key)} onClick={()=>toggle(key)} className={navItem(false)+(group?.[0]===key?' !text-white':'')}>
+        <button type="button" aria-expanded={isOpen(key)} onClick={()=>toggle(key)} className={navItem(false)+(group?.[0]===key?' !text-white hover:!text-orange-300':'')}>
          <Icon name={GROUP_ICONS[key]}/><span className="flex-1">{label}</span><Icon name="chevron" size={14} className={'transition-transform '+(isOpen(key)?'rotate-90':'')}/></button>
-        {isOpen(key)&&<ul className="mt-1 space-y-0.5 border-l border-[#1b2b55] pl-3 ml-5">{screens.map(([screen,screenLabel])=><li key={screen}>
+        {isOpen(key)&&<ul className="mt-1 space-y-0.5 border-l border-[var(--side-line)] pl-3 ml-5">{screens.map(([screen,screenLabel])=><li key={screen}>
          <button type="button" aria-current={view===screen?'page':undefined} onClick={()=>open(screen)}
-          className={'w-full rounded-lg px-3 py-2 text-left text-[13px] transition '+(view===screen?'bg-[#12245a] font-semibold text-white':'text-[#a9b7da] hover:bg-white/5 hover:text-white')}>{screenLabel}</button></li>)}</ul>}
+          className={'w-full rounded-lg px-3 py-2 text-left text-[13px] transition '+(view===screen?'bg-[var(--side-active)] font-semibold text-white':'text-[var(--side-text)] hover:bg-orange-400/15 hover:text-orange-300')}>{screenLabel}</button></li>)}</ul>}
        </li>)}</ul>
     </div>;})}</nav>
   </aside>
   {/* Sağ taraf: üst çubuk + içerik. */}
   <div className="lg:pl-64">
-   <header className="sticky top-0 z-20 border-b border-[#16244a] bg-[#081026]/95 text-white backdrop-blur">
+   <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--header-bg)] text-[var(--header-text)] backdrop-blur">
     <div className="flex min-h-16 items-center gap-3 px-4 sm:px-7">
-     <button type="button" aria-label="Menüyü aç" onClick={()=>setDrawer(true)} className="rounded-lg p-2 text-[#c7d8ff] hover:bg-white/10 lg:hidden"><Icon name="menu" size={20}/></button>
-     <div className="min-w-0 flex-1"><p className="text-[11px] uppercase tracking-wider text-[#7f8fb8]">{group&&group[0]!=='home'&&group[1]!==currentLabel?group[1]:'ADMASOL · ERP + MES'}</p>
+     <button type="button" aria-label="Menüyü aç" onClick={()=>setDrawer(true)} className="rounded-lg p-2 text-[var(--text-2)] hover:bg-[var(--chip)] lg:hidden"><Icon name="menu" size={20}/></button>
+     <div className="min-w-0 flex-1"><p className="text-[11px] uppercase tracking-wider text-[var(--muted)]">{group&&group[0]!=='home'&&group[1]!==currentLabel?group[1]:'ADMASOL · ERP + MES'}</p>
       <p className="truncate text-base font-semibold">{currentLabel}</p></div>
+     {/* Tema değiştir (koyu / açık). */}
+     <button type="button" onClick={switchTheme} aria-label={theme==='light'?'Koyu temaya geç':'Açık temaya geç'} title={theme==='light'?'Koyu tema':'Açık tema'}
+      className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--line-2)] bg-[var(--chip)] text-[var(--text-2)] hover:text-[var(--text)]"><Icon name={theme==='light'?'moon':'sun'}/></button>
      {/* Kullanıcı ve güvenli çıkış. */}
-     <button type="button" onClick={()=>open('account')} className="flex items-center gap-3 rounded-xl border border-[#1f2f58] bg-white/5 py-1.5 pl-1.5 pr-3 hover:bg-white/10" title="Hesabım">
-      <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[#2f6bff] text-xs font-bold">{initials}</span>
-      <span className="hidden text-left sm:block"><span className="block text-sm font-semibold leading-4">{user.full_name}</span><span className="block text-[11px] text-[#a9b7da]">{user.roles[0]??user.email}</span></span>
+     <button type="button" onClick={()=>open('account')} className="flex items-center gap-3 rounded-xl border border-[var(--line-2)] bg-[var(--chip)] py-1.5 pl-1.5 pr-3 hover:brightness-110" title="Hesabım">
+      <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">{initials}</span>
+      <span className="hidden text-left sm:block"><span className="block text-sm font-semibold leading-4">{user.full_name}</span><span className="block text-[11px] text-[var(--muted)]">{user.roles[0]??user.email}</span></span>
      </button>
-     <button type="button" onClick={logout} disabled={busy} title="Güvenli çıkış" className="flex items-center gap-2 rounded-xl border border-[#1f2f58] px-3 py-2 text-sm text-[#c7d8ff] hover:bg-white/10 disabled:opacity-50">
+     <button type="button" onClick={logout} disabled={busy} title="Güvenli çıkış" className="flex items-center gap-2 rounded-xl border border-[var(--line-2)] px-3 py-2 text-sm text-[var(--text-2)] hover:bg-[var(--chip)] disabled:opacity-50">
       <Icon name="logout"/><span className="hidden md:inline">Çıkış</span></button>
     </div>
    </header>

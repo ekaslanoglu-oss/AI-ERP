@@ -184,6 +184,10 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   // Ölçü yalnız talaşlı ve kontrol adımlarında; balon no adımda tekil.
   fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===0?{...op,characteristics:[{balloon_no:'1',kind:'attribute'}]}:op)}),'CHARACTERISTICS_NOT_ALLOWED',422);
   fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===2?{...op,characteristics:[...characteristics,{balloon_no:'1',kind:'attribute'}]}:op)}),'DUPLICATE_BALLOON',422);
+  // Görsel kontrol (K-073): ölçü alınmayan türde ölçü tanımlanamaz.
+  const visual=types.find(x=>x.name==='Görsel kontrol');
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{...body,operations:[...operations,{...operations.at(-1),operation_type_id:visual.id,process_type_id:null,
+   machine_group_id:null,machine_id:null,sheet:null,first_articles_join:false,characteristics:[{balloon_no:'1',kind:'attribute',description:'Genel görünüş'}]}]}),'CHARACTERISTICS_NOT_ALLOWED',422);
   ok(await command(`/production/work-orders/${wo.id}/actions/update-plan`,body));
   plan=await planOf(wo.id);
   assert.deepEqual(plan.operations[2].characteristics.map(ch=>[ch.balloon_no,ch.lower_limit,ch.upper_limit]),[['1','19.95','20.05'],['2',null,null]]);

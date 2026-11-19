@@ -54,14 +54,14 @@ function processesValue(value) {
  if(!Array.isArray(value) || value.length>MAX_PROCESSES) throw bad('INVALID_PROCESS');
  return value.map(processValue);
 }
-// Kalemin üretim bilgileri: kafile no (K-033), malzeme cinsi ve ölçüsü, dış prosesler.
+// Kalemin üretim bilgileri: kafile no (K-033), malzeme cinsi, standardı ve ölçüsü, dış prosesler.
 function productionInfo(item) {
  return {lot_no:optionalText(item.lot_no,60,'INVALID_LOT_NO'),material_grade:optionalText(item.material_grade,100,'INVALID_MATERIAL'),
-  material_size:optionalText(item.material_size,100,'INVALID_MATERIAL'),processes:processesValue(item.processes)};
+  material_standard:optionalText(item.material_standard,100,'INVALID_MATERIAL'),  material_size:optionalText(item.material_size,100,'INVALID_MATERIAL'),processes:processesValue(item.processes)};
 }
 // Taslak kalemi: teklif kalemi + adet + termin + üretim bilgileri. Fiyat ve parça bilgisi teklif kaleminden gelir (girilmez).
 function draftLineValue(item) {
- plainBody(item,['id','quote_line_id','quantity','due_date','lot_no','material_grade','material_size','processes']);
+ plainBody(item,['id','quote_line_id','quantity','due_date','lot_no','material_grade','material_standard','material_size','processes']);
  if(item.id!==undefined && (typeof item.id!=='string' || !ID.test(item.id))) throw bad('INVALID_LINE');
  return {id:item.id??null,quote_line_id:bodyId(item.quote_line_id,'INVALID_LINE'),quantity:decimalValue(item.quantity,{scale:4,positive:true},'INVALID_QUANTITY'),
   due_date:optionalDate(item.due_date,'INVALID_DUE_DATE'),...productionInfo(item)};
@@ -81,7 +81,7 @@ export function orderUpdateInput(body) {
 }
 // Onaylı siparişte kalem bilgisi güncellemesi (adet, fiyat, termin hariç).
 export function lineInfoInput(body) {
- plainBody(body,['version','lot_no','material_grade','material_size','processes']);
+ plainBody(body,['version','lot_no','material_grade','material_standard','material_size','processes']);
  return {version:versionValue(body.version),...productionInfo(body)};
 }
 // Termin değişikliği: yeni tarih + gerekçe. Sipariş termini zorunlu; kalemde null = kendi terminini kaldır (sipariş terminine uyar).

@@ -30,7 +30,7 @@ const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.o
  LEFT JOIN LATERAL (SELECT sum(sh2.quantity) AS shipped FROM sales.shipments sh2 WHERE sh2.work_order_id=op.work_order_id AND sh2.status='shipped') sv ON true`;
 // İş emri başlığı (atölye: fiyat ve müşteri adı yok; müşteri kodu var).
 const WORK_ORDER_HEAD=`w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,w.measurement_ratio::text AS measurement_ratio,w.is_urgent,w.urgent_note,
- w.first_article_required,w.completed_at,w.completed_quantity::text AS completed_quantity,w.version,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.material_size,
+ w.first_article_required,w.completed_at,w.completed_quantity::text AS completed_quantity,w.version,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.material_standard,l.material_size,
  to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code`;
 const WORK_ORDER_FROM=`production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id`;
 // Atölye veri erişimi: adım durumu, ayar, adet kaydı, kayıt iptali; iş emri kilidi tüm atölye komutlarını sıraya koyar.

@@ -1,4 +1,4 @@
-/** UYGULANDI: production.operation_types Model.init eşdeğeri. Tabloyu migration 20261112000100-work-order-routing oluşturur; yapılış işaretleri 20261116000100 (K-058). */
+/** UYGULANDI: production.operation_types Model.init eşdeğeri. Tabloyu migration 20261112000100-work-order-routing oluşturur; yapılış işaretleri 20261116000100 (K-058); ölçü işareti 20261119000200 (K-073). */
 // Sequelize veri tipleri.
 import { DataTypes } from 'sequelize';
 // Ortak alanlar.
@@ -53,6 +53,11 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
+      "name": "measurable",
+      "type": "bool",
+      "nullable": false
+    },
+    {
       "name": "active",
       "type": "bool",
       "nullable": false
@@ -81,6 +86,7 @@ export function defineModel(sequelize) {
   requires_machine_group:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
   in_house_allowed:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
   subcontract_allowed:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  measurable:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
   active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
  },{sequelize,schema:'production',tableName:'operation_types',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

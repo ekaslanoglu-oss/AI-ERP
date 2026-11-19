@@ -82,7 +82,7 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
  // Sipariş ayrıntısını taslak güncelleme gövdesine çevirir.
  const draftBody=(item,change=line=>line)=>({version:item.version,customer_po:item.customer_po,order_date:item.order_date,due_date:item.due_date,delivery_place:item.delivery_place,
   freight_by:item.freight_by,payment_terms:item.payment_terms,notes:item.notes,lines:item.lines.map(line=>change({id:line.id,quote_line_id:line.quote_line_id,quantity:line.quantity,
-   due_date:line.due_date,lot_no:line.lot_no,material_grade:line.material_grade,material_size:line.material_size,
+   due_date:line.due_date,lot_no:line.lot_no,material_grade:line.material_grade,material_standard:line.material_standard,material_size:line.material_size,
    processes:line.processes.map(p=>({process_type_id:p.process_type_id,stage:p.stage,notes:p.notes}))}))});
  let customer, quote, types, first, second;
 
@@ -154,7 +154,7 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.equal((await command(`/sales/orders/${first.id}/actions/update`,draftBody(first,line=>({...line,due_date:'2020-01-01'})))).data.error,'DUE_DATE_IN_PAST');
   // Termin siparişin üst kısmında (2030-12-20); 1. kalemin kendi termini var, 2. kalem sipariş terminine uyar.
   const body={...draftBody(first,line=>line.quote_line_id===first.lines[0].quote_line_id
-   ?{...line,due_date:'2030-12-15',lot_no:'K-01',material_grade:'AL 7075-T6',material_size:'Ø40x60',quantity:'300',
+   ?{...line,due_date:'2030-12-15',lot_no:'K-01',material_grade:'AL 7075-T6',material_standard:'AMS 4078',material_size:'Ø40x60',quantity:'300',
      processes:[{process_type_id:heat.id,stage:'pre'},{process_type_id:coating.id,stage:'post',standard:'MIL-A-8625 Tip II',notes:'Siyah anodize'}]}
    :{...line,due_date:null}),due_date:'2030-12-20'};
   const updated=await command(`/sales/orders/${first.id}/actions/update`,body);assert.equal(updated.res.status,200,JSON.stringify(updated.data));
@@ -231,8 +231,11 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   const cleared=await command(`/sales/orders/${first.id}/lines/${line.id}/actions/change-due`,{version:first.version,due_date:null,reason:'Sipariş terminine uyar'});
   assert.equal(cleared.res.status,200,JSON.stringify(cleared.data));first=await order(first.id);
   assert.deepEqual([first.lines[1].due_date,first.lines[1].effective_due_date],[null,'2031-01-05']);
-  const info=await command(`/sales/orders/${first.id}/lines/${line.id}/actions/update`,{version:first.version,lot_no:'K-77',material_grade:'Ti6Al4V',material_size:null,processes:[]});
+  const info=await command(`/sales/orders/${first.id}/lines/${line.id}/actions/update`,{version:first.version,lot_no:'K-77',material_grade:'Ti6Al4V',material_standard:'AMS 4911',material_size:null,processes:[]});
   assert.equal(info.res.status,200,JSON.stringify(info.data));
+  // Malzeme standardı onaylı kalemde de güncellenir; çok uzun değer reddedilir.
+  assert.equal((await order(first.id)).lines.find(l=>l.id===line.id).material_standard,'AMS 4911');
+  assert.equal((await command(`/sales/orders/${first.id}/lines/${line.id}/actions/update`,{version:(await order(first.id)).version,lot_no:'K-77',material_grade:'Ti6Al4V',material_standard:'x'.repeat(101),material_size:null,processes:[]})).data.error,'INVALID_MATERIAL');
   const list=(await get('/production/work-orders')).data;
   const group=list.items.find(g=>g.order.work_order_number===`IE-${year}-0001`);
   assert.deepEqual(group.work_orders.map(w=>[w.number,w.due_date,w.lot_no]),[[`IE-${year}-0001-001`,'2030-12-15','K-01'],[`IE-${year}-0001-002`,'2031-01-05','K-77']]);

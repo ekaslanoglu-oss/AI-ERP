@@ -82,6 +82,9 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   // Yapılış işaretleri (K-058): fason siparişi yalnız fason; talaşlı ve elle türler ikisi; sipariş/sevk ve kontrol yalnız içeride.
   const flags=name=>{const x=types.find(type=>type.name===name);return [x.in_house_allowed,x.subcontract_allowed];};
   assert.deepEqual([flags('Fason sipariş'),flags('Frezeleme'),flags('Tesviye'),flags('Son kontrol'),flags('Sevkiyat')],[[false,true],[true,true],[true,true],[true,false],[true,false]]);
+  // Ölçü alınır (K-073): talaşlı ve kontrol türleri evet, Görsel kontrol ve elle/sipariş türleri hayır.
+  const measurable=name=>types.find(type=>type.name===name).measurable;
+  assert.deepEqual(['Frezeleme','Son kontrol','CMM ölçüm','Görsel kontrol','Tesviye','Sevkiyat'].map(measurable),[true,true,true,false,false,false]);
   assert.equal((await get('/users/job-titles')).data.items.length,11);
  });
 
@@ -95,10 +98,10 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const types=(await get('/settings/operation-types')).data.items;
   milling=types.find(x=>x.name==='Frezeleme');faProduction=types.find(x=>x.code==='first_article_production');
   const final=types.find(x=>x.code==='final_inspection');
-  assert.equal((await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false,active:true})).data.error,'READ_ONLY_FIELD');
-  assert.equal((await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol',category:'inspection',requires_machine_group:false,in_house_allowed:false,subcontract_allowed:false,active:true})).data.error,'EXECUTION_REQUIRED');
-  ok(await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol (CMM)',category:'inspection',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false,active:true}));
-  assert.equal((await command('/settings/operation-types',{name:'frezeleme',category:'machining',requires_machine_group:true,in_house_allowed:true,subcontract_allowed:true})).data.error,'DUPLICATE_NAME');
+  assert.equal((await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false,measurable:true,active:true})).data.error,'READ_ONLY_FIELD');
+  assert.equal((await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol',category:'inspection',requires_machine_group:false,in_house_allowed:false,subcontract_allowed:false,measurable:true,active:true})).data.error,'EXECUTION_REQUIRED');
+  ok(await command(`/settings/operation-types/${final.id}/actions/update`,{version:final.version,name:'Son kontrol (CMM)',category:'inspection',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false,measurable:true,active:true}));
+  assert.equal((await command('/settings/operation-types',{name:'frezeleme',category:'machining',requires_machine_group:true,in_house_allowed:true,subcontract_allowed:true,measurable:true})).data.error,'DUPLICATE_NAME');
   const titles=(await get('/users/job-titles')).data.items;
   const productionManager=titles.find(x=>x.name==='Üretim müdürü'), qualityManager=titles.find(x=>x.name==='Kalite müdürü');
   staffA=ok(await command('/users/staff',{full_name:'Ali Örnek',employee_no:'S-001',job_title_id:productionManager.id,user_id:null}),201).item;
@@ -160,6 +163,8 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===1?{...op,sheet:{notes:'x'}}:op)})).data.error,'SHEET_NOT_ALLOWED');
   const torna=(await get('/settings/machine-groups')).data.items.find(x=>x.code==='TORNA');
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===5?{...op,machine_group_id:torna.id}:op)})).data.error,'MACHINE_GROUP_MISMATCH');
+  // Grup seçiliyse grupsuz makine/ekipman da seçilemez (ör. 3 eksen seçilince yalnız 3 eksen tezgâhları).
+  assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,operations:operations.map((op,i)=>i===5?{...op,machine_group_id:fiveAxis.id,machine_id:kmp.id}:op)})).data.error,'MACHINE_GROUP_MISMATCH');
   assert.equal((await command(`/production/work-orders/${wo1.id}/actions/update-plan`,{...body,measurement_ratio:100})).data.error,'INVALID_MEASUREMENT_RATIO');
   // K-058: yalnız içeride işaretli tür (girdi kontrol) fason yapılışla, yalnız fason işaretli tür (fason sipariş) içeride yapılışla kaydedilemez; frezeleme fason olabilir.
   const subOrder=(await get('/settings/operation-types')).data.items.find(x=>x.code==='subcontract_order');
@@ -291,7 +296,7 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   const types=(await get('/settings/operation-types')).data.items, system=types.find(x=>x.code==='final_inspection');
   const refused=await command(`/settings/operation-types/${system.id}/actions/delete`,{version:system.version});
   assert.deepEqual([refused.res.status,refused.data.error],[422,'SYSTEM_DEFINITION']);
-  const custom=ok(await command('/settings/operation-types',{name:'Geçici işlem',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false}),201).item;
+  const custom=ok(await command('/settings/operation-types',{name:'Geçici işlem',category:'manual',requires_machine_group:false,in_house_allowed:true,subcontract_allowed:false,measurable:false}),201).item;
   ok(await command(`/settings/operation-types/${custom.id}/actions/delete`,{version:custom.version}));
   // Dış proses türü: kullanılmamış silinir, sipariş kaleminde geçen silinmez.
   const processes=(await get('/settings/process-types')).data.items;

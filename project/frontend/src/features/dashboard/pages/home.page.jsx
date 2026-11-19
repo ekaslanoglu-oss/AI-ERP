@@ -11,7 +11,7 @@ const daysUntil=date=>Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today
 const trDate=date=>date?new Date(date+'T00:00:00Z').toLocaleDateString('tr-TR',{timeZone:'UTC'}):'—';
 const MONTHS=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
 // Miktar: "10.0000" → "10"; ondalıklı ise Türkçe virgül.
-const qty=value=>value==null?'—':String(value).replace(/\.?0+$/,'').replace('.',',');
+const qty=value=>{if(value==null) return '—';const text=String(value);return (text.includes('.')?text.replace(/\.?0+$/,''):text).replace('.',',');};
 
 // İş emri durumu → rozet. Termin riski durumdan önce gelir.
 function badge(wo) {
@@ -24,14 +24,73 @@ function badge(wo) {
 const BADGE={ok:'bg-emerald-400/15 text-emerald-300',wait:'bg-slate-400/15 text-slate-300',risk:'bg-orange-400/15 text-orange-300'};
 
 // Kart çerçevesi (tasarımdaki .card).
-const Card=({title,id,children,right,className=''})=><section aria-labelledby={id} className={'flex min-w-0 flex-col gap-3.5 rounded-2xl border border-[#1b2b55] bg-[rgba(14,26,58,0.78)] p-5 '+className}>
- <div className="flex flex-wrap items-center justify-between gap-3"><h2 id={id} className="text-base font-semibold text-[#e6ecff]">{title}</h2>{right}</div>
+const Card=({title,id,children,right,className=''})=><section aria-labelledby={id} className={'flex min-w-0 flex-col gap-3.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 '+className}>
+ <div className="flex flex-wrap items-center justify-between gap-3"><h2 id={id} className="text-base font-semibold text-[var(--text)]">{title}</h2>{right}</div>
  {children}
 </section>;
 // Veri olmadığında dürüst boş durum (sahte sayı gösterilmez).
-const Empty=({children})=><p className="rounded-xl border border-dashed border-[#22335f] bg-[rgba(5,11,28,0.6)] px-4 py-6 text-center text-xs leading-5 text-[#8fa0c8]">{children}</p>;
+const Empty=({children})=><p className="rounded-xl border border-dashed border-[var(--line-2)] bg-[var(--surface-2)] px-4 py-6 text-center text-xs leading-5 text-[var(--muted)]">{children}</p>;
 // Yetki yoksa veya istek düştüyse.
 const Unavailable=({state})=>state?.error?<Empty>{state.error}</Empty>:<Empty>Bu bilgi için yetkiniz yok.</Empty>;
+
+// Makine durumu ve çizelgesi (GET /production/machine-board). Dakikalar çalışma dakikasıdır (0 = çizelgenin ilk günü 08:00).
+const STATUS={running:['Çalışıyor','bg-emerald-400/15 text-emerald-300'],setup:['İlk parça bekliyor','bg-orange-400/15 text-orange-300'],idle:['Boşta','bg-slate-400/15 text-slate-300']};
+const hours=minutes=>minutes==null?'—':minutes<60?`${minutes} dk`:`${(minutes/60).toLocaleString('tr-TR',{maximumFractionDigits:1})} sa`;
+const job=j=>`${j.work_order_number} · ${j.step_no}. adım`;
+// A) Makine durumu tablosu: şu anki iş (atölyede başlamış adım), ilerleme, sıradaki iş ve sıradaki işlerin toplam süresi.
+function MachineStatus({board}) {
+ return <div className="overflow-x-auto"><table className="w-full min-w-[46rem] border-collapse text-[13px]">
+  <thead><tr className="text-left text-xs text-[var(--muted)]">{['Makine','Durum','Şu anki iş','İlerleme','Sıradaki','Toplam iş yükü'].map(h=><th key={h} scope="col" className="border-b border-[var(--line)] px-2 pb-2 font-medium">{h}</th>)}</tr></thead>
+  <tbody>{board.machines.map(m=>{const now=m.current[0], next=m.queue[0], [label,tone]=STATUS[m.status];
+   const done=now?Math.min(100,Math.round(Number(now.done)/Math.max(1,Number(now.quantity))*100)):0;
+   return <tr key={m.id} className="text-[var(--text-2)]">
+    <td className="border-b border-[var(--line)] px-2 py-3"><span className="font-semibold text-[var(--text)]">{m.code}</span><small className="block text-[11px] text-[var(--muted)]">{m.machine_group_name??'Grupsuz'}{m.name?' · '+m.name:''}</small></td>
+    <td className="border-b border-[var(--line)] px-2 py-3"><span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold '+tone}>{label}</span></td>
+    <td className="border-b border-[var(--line)] px-2 py-3">{now?<><span className="text-[var(--text)]">{job(now)}</span><small className="block text-[11px] text-[var(--muted)]">{now.part_no}{now.operation?' · '+now.operation:''}</small></>:'—'}</td>
+    <td className="border-b border-[var(--line)] px-2 py-3">{now?<div className="w-32"><div className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]"><div className="h-full rounded-full bg-[var(--accent)]" style={{width:done+'%'}}/></div>
+     <small className="mt-1 block text-[11px] text-[var(--muted)]">{qty(now.done)} / {qty(now.quantity)} adet</small></div>:'—'}</td>
+    <td className="border-b border-[var(--line)] px-2 py-3">{next?<><span className={next.is_urgent?'text-orange-300':''}>{job(next)}</span><small className="block text-[11px] text-[var(--muted)]">{next.part_no}{m.queue.length>1?` · +${m.queue.length-1} iş`:''}</small></>:'—'}</td>
+    <td className="border-b border-[var(--line)] px-2 py-3">{hours(m.load_minutes)}</td>
+   </tr>;})}</tbody>
+ </table>
+ {board.unassigned.length>0&&<p className="mt-3 text-xs text-[var(--muted)]">Makinesi seçilmemiş planlı adımlar: {board.unassigned.map(g=>`${g.machine_group_name} (${g.items.length})`).join(', ')}. İş emri planında makine seçilince çizelgeye girer.</p>}
+ </div>;
+}
+// B) Zaman çizelgesi: her makine bir satır; gün başına sabit genişlik, çubuklar çalışma dakikasına göre yerleşir.
+function MachineSchedule({board}) {
+ const {days,minutesPerDay,now,startHour}=board.calendar, DAY=128, total=days.length*minutesPerDay, width=days.length*DAY, x=m=>m/minutesPerDay*DAY;
+ const dayLabel=d=>new Date(d+'T00:00:00Z').toLocaleDateString('tr-TR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'});
+ const clock=m=>{const day=Math.min(Math.floor(m/minutesPerDay),days.length-1), rest=m-day*minutesPerDay, h=startHour+Math.floor(rest/60);
+  return `${dayLabel(days[day])} ${String(h).padStart(2,'0')}:${String(rest%60).padStart(2,'0')}`;};
+ const tip=b=>`${b.work_order_number} · ${b.step_no}. adım · ${b.part_no}\n${clock(b.start)} → ${b.end>total?'çizelge dışı':clock(b.end)}${b.estimated?'':'\nFöyde birim süre yok: süre bilinmiyor'}${b.due_date?'\nTermin '+trDate(b.due_date):''}`;
+ return <div>
+  <div className="flex overflow-x-auto rounded-xl border border-[var(--line)]">
+   <div className="sticky left-0 z-10 w-28 shrink-0 border-r border-[var(--line)] bg-[var(--surface)]">
+    <div className="h-8 border-b border-[var(--line)]"/>
+    {board.machines.map(m=><div key={m.id} className="flex h-11 flex-col justify-center border-b border-[var(--line)] px-3 last:border-b-0"><span className="text-[13px] font-semibold">{m.code}</span><span className="truncate text-[10px] text-[var(--muted)]">{m.machine_group_name??''}</span></div>)}
+   </div>
+   <div className="relative shrink-0" style={{width}}>
+    <div className="flex h-8 border-b border-[var(--line)]">{days.map(d=><div key={d} className="shrink-0 border-r border-[var(--line)] px-2 py-1.5 text-[11px] text-[var(--muted)]" style={{width:DAY}}>{dayLabel(d)}</div>)}</div>
+    {board.machines.map(m=><div key={m.id} className="relative h-11 border-b border-[var(--line)] last:border-b-0">
+     {days.map((d,i)=><div key={d} aria-hidden="true" className="absolute inset-y-0 border-r border-[var(--line)]" style={{left:(i+1)*DAY}}/>)}
+     {m.bars.filter(b=>b.start<total).map(b=><div key={b.operation_id} title={tip(b)}
+      className={'absolute bottom-2 top-2 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[10px] font-semibold leading-7 text-white '
+       +(!b.estimated?'border border-dashed border-white/70 bg-[var(--accent)]/30':b.started?'bg-[var(--accent)]':'bg-[var(--accent)]/55')+(b.is_urgent?' ring-2 ring-orange-400':'')}
+      style={{left:x(b.start),width:Math.max(6,x(Math.min(b.end,total))-x(b.start))}}>{b.work_order_number.replace(/^IE-\d{4}-/,'')}</div>)}
+    </div>)}
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 top-8 w-0.5 bg-orange-400" style={{left:x(now)}}/>
+   </div>
+  </div>
+  <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--muted)]">
+   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-[var(--accent)] align-middle"/>Çalışan iş</span>
+   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-[var(--accent)]/55 align-middle"/>Sıradaki iş</span>
+   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm ring-2 ring-orange-400 align-middle"/>Acil</span>
+   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm border border-dashed border-[var(--muted)] align-middle"/>Süre bilinmiyor (föyde birim süre yok)</span>
+   <span><span className="mr-1 inline-block h-2.5 w-0.5 bg-orange-400 align-middle"/>Şimdi</span>
+  </p>
+  <p className="mt-1 text-[11px] text-[var(--muted)]">Süre föydeki ayar süresi + adet × birim süreden tahmin edilir; adımlar arası bekleme ve önceki adımın bitmesi hesaba katılmaz. Çubuğun üzerine gelince ayrıntı görünür.</p>
+ </div>;
+}
 
 // Ana sayfa: giriş sonrası açılan üretim özeti. Yalnız gerçek API verisi; izni olmayan bölüm istek atmaz.
 export default function HomePage({user,onNavigate,onSessionExpired}) {
@@ -45,6 +104,7 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
   let active=true;
   const jobs=[
    ['workOrders',access.workOrders,()=>api('/production/work-orders?status=open&limit=100')],
+   ['machines',access.workOrders,()=>api('/production/machine-board')],
    ['quotes',access.quotes,()=>api('/sales/quotes?status=sent&limit=1')],
    ['ncr',access.ncr,()=>api('/quality/nonconformances?status=open&limit=5')],
    ['ready',access.ready,()=>api('/sales/shipments/ready')],
@@ -97,63 +157,74 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
   ['nonconformances','Kalite raporu',access.ncr]].filter(([, ,allowed])=>allowed);
  const anyLoading=Object.values(state).some(s=>s.loading);
 
- return <div className="flex flex-col gap-6 text-[#e6ecff]">
+ return <div className="flex flex-col gap-6 text-[var(--text)]">
   <header className="flex flex-wrap items-end justify-between gap-4">
    <div>
     <h1 className="font-[Space_Grotesk,Inter,'Segoe_UI',sans-serif] text-[28px] font-semibold leading-tight tracking-tight">{hello}{firstName?`, ${firstName}`:''}</h1>
-    <p className="mt-1 text-sm text-[#a9b7da]">{today} · Üretim genel görünümü</p>
+    <p className="mt-1 text-sm text-[var(--muted)]">{today} · Üretim genel görünümü</p>
    </div>
-   <button type="button" disabled={anyLoading} onClick={()=>setReload(n=>n+1)} className="h-10 rounded-xl border border-[#1f2f58] bg-white/5 px-4 text-[13px] text-[#c7d8ff] transition hover:bg-white/10 disabled:opacity-60">{anyLoading?'Yükleniyor…':'Yenile'}</button>
+   <button type="button" disabled={anyLoading} onClick={()=>setReload(n=>n+1)} className="h-10 rounded-xl border border-[var(--line-2)] bg-white/5 px-4 text-[13px] text-[var(--text-2)] transition hover:bg-white/10 disabled:opacity-60">{anyLoading?'Yükleniyor…':'Yenile'}</button>
   </header>
 
   {kpis.length>0&&<section aria-label="Temel göstergeler" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13.75rem,1fr))]">
-   {kpis.map(k=><button key={k.label} type="button" onClick={()=>onNavigate(k.go)} className="flex flex-col gap-2.5 rounded-2xl border border-[#1b2b55] bg-[rgba(14,26,58,0.78)] p-5 text-left transition hover:border-[#2a4fa8]">
-    <span className="flex items-center justify-between text-[13px] text-[#a9b7da]">{k.label}<span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[#3b7bff]/15 text-[#7aa5ff]"><Icon name={k.icon}/></span></span>
+   {kpis.map(k=><button key={k.label} type="button" onClick={()=>onNavigate(k.go)} className="flex flex-col gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 text-left transition hover:border-[var(--line-2)]">
+    <span className="flex items-center justify-between text-[13px] text-[var(--muted)]">{k.label}<span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-[var(--accent)]/15 text-[var(--link)]"><Icon name={k.icon}/></span></span>
     <span className="text-[32px] font-semibold">{k.value}</span>
-    <span className={'text-xs '+(k.tone==='down'?'text-orange-400':k.tone==='up'?'text-green-400':'text-[#8fa0c8]')}>{k.note}</span>
+    <span className={'text-xs '+(k.tone==='down'?'text-orange-400':k.tone==='up'?'text-green-400':'text-[var(--muted)]')}>{k.note}</span>
    </button>)}
   </section>}
 
   <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr))]">
-   <Card id="home-machines" title="Tezgâh durumu">
-    <Empty>Canlı tezgâh durumu ve verimlilik (OEE), tezgâh/MES bağlantısı kurulunca burada gösterilecek (açık karar Q07). Şu an tezgâhlardan veri alınmıyor.</Empty>
-   </Card>
    <Card id="home-production" title="Haftalık üretim (adet)">
     <Empty>Planlanan / üretilen adet grafiği, atölye adet kayıtlarından rapor hazırlanınca eklenecek.</Empty>
    </Card>
   </div>
 
+  {access.workOrders&&<Card id="home-machines" title="Makine durumu"
+   right={<span className="text-xs text-[var(--muted)]">Atölyede başlatılan adımlardan</span>}>
+   {state.machines?.error?<Unavailable state={state.machines}/>:state.machines?.loading||!state.machines?<Empty>Yükleniyor…</Empty>
+    :!state.machines.data.machines.length?<Empty>Tanımlı tezgâh yok. Tanımlar → Makine ve ekipman ekranından tezgâh ekleyin.</Empty>
+    :<MachineStatus board={state.machines.data}/>}
+  </Card>}
+
+  {access.workOrders&&<Card id="home-schedule" title="Makine çizelgesi"
+   right={<span className="text-xs text-[var(--muted)]">Tahmini · hafta içi 08:00 başlangıç, günde 8 saat</span>}>
+   {state.machines?.error?<Unavailable state={state.machines}/>:state.machines?.loading||!state.machines?<Empty>Yükleniyor…</Empty>
+    :!state.machines.data.machines.length?<Empty>Tanımlı tezgâh yok.</Empty>
+    :<MachineSchedule board={state.machines.data}/>}
+  </Card>}
+
   <div className="flex flex-wrap items-start gap-4">
    <Card id="home-orders" title="Aktif iş emirleri" className="min-w-0 flex-[999_1_35rem]"
-    right={access.workOrders&&<button type="button" onClick={()=>onNavigate('work-orders')} className="h-9 rounded-[10px] bg-[#2f6bff] px-3.5 text-[13px] font-semibold text-white hover:bg-[#3b7bff]">Tüm iş emirleri</button>}>
+    right={access.workOrders&&<button type="button" onClick={()=>onNavigate('work-orders')} className="h-9 rounded-[10px] bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-white hover:bg-[var(--accent)]">Tüm iş emirleri</button>}>
     {!access.workOrders||state.workOrders?.error?<Unavailable state={state.workOrders}/>:state.workOrders?.loading?<Empty>Yükleniyor…</Empty>:!workOrders.length?<Empty>Açık iş emri yok.</Empty>:
      <div className="overflow-x-auto"><table className="w-full min-w-[42rem] border-collapse text-[13px]">
-      <thead><tr className="text-left text-xs text-[#8fa0c8]">{['İş emri','Parça','Malzeme','Adet','Adım','Termin','Durum'].map(h=><th key={h} scope="col" className="border-b border-[#22335f] px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
-      <tbody>{workOrders.slice(0,8).map(wo=>{const b=badge(wo);return <tr key={wo.id} className="text-[#c7d8ff]">
-       <td className="border-b border-[#16244a] px-2 py-3 font-semibold text-[#8fb4ff]">{wo.number}</td>
-       <td className="border-b border-[#16244a] px-2 py-3"><span className="text-[#e6ecff]">{wo.description||wo.part_no}</span><small className="block text-[11px] text-[#8fa0c8]">{wo.part_no}{wo.drawing_revision?` · Rev ${wo.drawing_revision}`:''} · {wo.customer?.code}</small></td>
-       <td className="border-b border-[#16244a] px-2 py-3">{wo.material_grade||'—'}</td>
-       <td className="border-b border-[#16244a] px-2 py-3">{qty(wo.quantity)}</td>
-       <td className="border-b border-[#16244a] px-2 py-3">{wo.current_step?`${wo.current_step.step_no}. ${wo.current_step.name??''}`:wo.status==='released'?'—':'Plan hazırlanıyor'}</td>
-       <td className="border-b border-[#16244a] px-2 py-3">{trDate(wo.due_date)}</td>
-       <td className="border-b border-[#16244a] px-2 py-3"><span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold '+BADGE[b.tone]}>{b.label}</span></td>
+      <thead><tr className="text-left text-xs text-[var(--muted)]">{['İş emri','Parça','Malzeme','Adet','Adım','Termin','Durum'].map(h=><th key={h} scope="col" className="border-b border-[var(--line-2)] px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
+      <tbody>{workOrders.slice(0,8).map(wo=>{const b=badge(wo);return <tr key={wo.id} className="text-[var(--text-2)]">
+       <td className="border-b border-[var(--line)] px-2 py-3 font-semibold text-[var(--link)]">{wo.number}</td>
+       <td className="border-b border-[var(--line)] px-2 py-3"><span className="text-[var(--text)]">{wo.description||wo.part_no}</span><small className="block text-[11px] text-[var(--muted)]">{wo.part_no}{wo.drawing_revision?` · Rev ${wo.drawing_revision}`:''} · {wo.customer?.code}</small></td>
+       <td className="border-b border-[var(--line)] px-2 py-3">{wo.material_grade||'—'}</td>
+       <td className="border-b border-[var(--line)] px-2 py-3">{qty(wo.quantity)}</td>
+       <td className="border-b border-[var(--line)] px-2 py-3">{wo.current_step?`${wo.current_step.step_no}. ${wo.current_step.name??''}`:wo.status==='released'?'—':'Plan hazırlanıyor'}</td>
+       <td className="border-b border-[var(--line)] px-2 py-3">{trDate(wo.due_date)}</td>
+       <td className="border-b border-[var(--line)] px-2 py-3"><span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold '+BADGE[b.tone]}>{b.label}</span></td>
       </tr>;})}</tbody>
-     </table>{workOrders.length>8&&<p className="mt-3 text-xs text-[#8fa0c8]">İlk 8 iş emri gösteriliyor ({workOrders.length}{moreGroups?'+':''} açık).</p>}</div>}
+     </table>{workOrders.length>8&&<p className="mt-3 text-xs text-[var(--muted)]">İlk 8 iş emri gösteriliyor ({workOrders.length}{moreGroups?'+':''} açık).</p>}</div>}
    </Card>
 
    <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
     <Card id="home-alerts" title="Uyarılar">
-     {!Object.keys(state).length?<Unavailable/>:anyLoading?<Empty>Yükleniyor…</Empty>:alerts.length?<div className="flex flex-col gap-3">{alerts.map(a=><div key={a.title} className={'flex flex-col gap-1 rounded-xl border border-[#1b2b55] bg-[rgba(5,11,28,0.6)] px-3.5 py-3 text-xs text-[#a9b7da] '+ALERT_TONE[a.level]}><strong className="text-[13px] text-[#e6ecff]">{a.title}</strong>{a.text}</div>)}</div>:<Empty>Bekleyen uyarı yok.</Empty>}
+     {!Object.keys(state).length?<Unavailable/>:anyLoading?<Empty>Yükleniyor…</Empty>:alerts.length?<div className="flex flex-col gap-3">{alerts.map(a=><div key={a.title} className={'flex flex-col gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-3 text-xs text-[var(--muted)] '+ALERT_TONE[a.level]}><strong className="text-[13px] text-[var(--text)]">{a.title}</strong>{a.text}</div>)}</div>:<Empty>Bekleyen uyarı yok.</Empty>}
     </Card>
     <Card id="home-ship" title="Yaklaşan sevkiyatlar"
-     right={access.shipments&&<button type="button" onClick={()=>onNavigate('shipments')} className="text-xs text-[#8fb4ff] hover:underline">Sevkiyat</button>}>
-     {!access.ready||state.ready?.error?<Unavailable state={state.ready}/>:state.ready?.loading?<Empty>Yükleniyor…</Empty>:ready.length?<div className="flex flex-col gap-3">{ready.slice(0,4).map(w=><div key={w.id} className="flex items-center gap-3 text-xs text-[#a9b7da]">
-      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-[#22335f] bg-[#10204a]">{w.due_date?<><b className="text-base text-[#e6ecff]">{Number(w.due_date.slice(8,10))}</b><small className="text-[10px] text-[#8fa0c8]">{MONTHS[Number(w.due_date.slice(5,7))-1]}</small></>:<small>—</small>}</div>
-      <div><strong className="block text-[13px] text-[#e6ecff]">{w.part_name||w.part_no} · {qty(w.available_quantity)} adet hazır</strong>{w.number} · {w.customer_code} · PO {w.customer_po}</div>
+     right={access.shipments&&<button type="button" onClick={()=>onNavigate('shipments')} className="text-xs text-[var(--link)] hover:underline">Sevkiyat</button>}>
+     {!access.ready||state.ready?.error?<Unavailable state={state.ready}/>:state.ready?.loading?<Empty>Yükleniyor…</Empty>:ready.length?<div className="flex flex-col gap-3">{ready.slice(0,4).map(w=><div key={w.id} className="flex items-center gap-3 text-xs text-[var(--muted)]">
+      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--line-2)] bg-[var(--surface-2)]">{w.due_date?<><b className="text-base text-[var(--text)]">{Number(w.due_date.slice(8,10))}</b><small className="text-[10px] text-[var(--muted)]">{MONTHS[Number(w.due_date.slice(5,7))-1]}</small></>:<small>—</small>}</div>
+      <div><strong className="block text-[13px] text-[var(--text)]">{w.part_name||w.part_no} · {qty(w.available_quantity)} adet hazır</strong>{w.number} · {w.customer_code} · PO {w.customer_po}</div>
      </div>)}</div>:<Empty>Sevke hazır iş emri yok.</Empty>}
     </Card>
     {quick.length>0&&<Card id="home-quick" title="Hızlı işlemler">
-     <div className="grid grid-cols-2 gap-2.5">{quick.map(([key,label])=><button key={key} type="button" onClick={()=>onNavigate(key)} className="min-h-11 rounded-[10px] border border-[#22396e] bg-[#3b7bff]/10 px-3 text-[13px] text-[#c7d8ff] transition hover:bg-[#3b7bff]/20">{label}</button>)}</div>
+     <div className="grid grid-cols-2 gap-2.5">{quick.map(([key,label])=><button key={key} type="button" onClick={()=>onNavigate(key)} className="min-h-11 rounded-[10px] border border-[var(--line-2)] bg-[var(--accent)]/10 px-3 text-[13px] text-[var(--text-2)] transition hover:bg-[var(--accent)]/20">{label}</button>)}</div>
     </Card>}
    </div>
   </div>

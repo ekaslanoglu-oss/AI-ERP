@@ -110,7 +110,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  const editable=['planned','released'].includes(plan.status)&&can(user,P.workOrdersUpdate), disabled=busy||!editable, dirty=JSON.stringify(form)!==saved;
  // Başlamış adımlar (her zaman baştakiler) değiştirilemez (Adım 11).
  const startedCount=form.operations.filter(op=>op.status!=='planned').length, locked=index=>index<startedCount;
- const types=new Map(options.operation_types.map(t=>[t.id,t]));
+ const types=new Map(options.operation_types.map(t=>[t.id,t])), machines=new Map(options.machines.map(m=>[m.id,m]));
  // İşlem türü bu yapılış şeklinde listelenir mi (K-058, K-069)? Listede olmayan (pasif) tür engellenmez.
  const allows=(type,execution)=>!type||(execution==='purchase'?PURCHASE_CATEGORIES.includes(type.category):execution==='subcontract'?type.subcontract_allowed:type.in_house_allowed);
  const set=(key,value)=>setForm({...form,[key]:value});
@@ -192,7 +192,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
     <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Yapılış</th><th className="py-2 pr-2">İşlem</th>
      <th className="py-2 pr-2">Tezgâh grubu</th><th className="py-2 pr-2">Makine / ekipman</th><th className="py-2 pr-2">Doküman no</th><th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Açıklama</th><th/></tr></thead>
     <tbody>{form.operations.map((op,index)=>{const type=types.get(op.operation_type_id), external=op.execution==='external_process';
-     const disabled=busy||!editable||locked(index), measured=(op.execution==='in_house'&&['machining','inspection'].includes(type?.category))||(op.execution==='purchase'&&type?.category==='inspection');
+     const disabled=busy||!editable||locked(index), measured=type?.measurable===true&&((op.execution==='in_house'&&['machining','inspection'].includes(type?.category))||(op.execution==='purchase'&&type?.category==='inspection'));
      return [<tr key={op.key} className={'border-b border-stone-100 align-top '+(locked(index)?'bg-stone-50':'')}>
       <td className="py-2 pr-2 pt-3">{index+1}{op.status!=='planned'&&<span className="block text-[10px] text-teal-800">{STEP_STATUS[op.status]}</span>}</td>
       <td className="py-2 pr-2"><select className={small} value={op.execution} disabled={disabled} onChange={e=>{const execution=e.target.value, keep=execution==='external_process'||allows(type,execution);
@@ -204,13 +204,21 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
        {external&&<input className={small+' mt-1'} value={op.process_standard??''} maxLength={200} disabled={disabled}
         placeholder="Uygulanacak standart (zorunlu)" aria-label="Uygulanacak standart" onChange={e=>setOp(index,{...op,process_standard:e.target.value})}/>}
        {!external&&<select className={small} value={op.operation_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,operation_type_id:e.target.value,
-         sheet:op.execution==='in_house'&&types.get(e.target.value)?.category==='machining'?op.sheet:null})}><option value="">İşlem…</option>
+         sheet:op.execution==='in_house'&&types.get(e.target.value)?.category==='machining'?op.sheet:null,
+         // Ölçü alınmayan türe (ör. Görsel kontrol) geçince girilmiş ölçüler bırakılır.
+         ...(types.get(e.target.value)?.measurable?{}:{characteristics:[],measures:false})})}><option value="">İşlem…</option>
         {options.operation_types.filter(t=>allows(t,op.execution)||t.id===op.operation_type_id).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}{op.operation_type_id&&!type&&<option value={op.operation_type_id}>Pasif tür</option>}</select>}</td>
-      <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_group_id} disabled={disabled} onChange={e=>setOp(index,{...op,machine_group_id:e.target.value})}>
+      <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_group_id} disabled={disabled} onChange={e=>{const group=e.target.value, machine=machines.get(op.machine_id);
+       // Grup değişince başka gruptaki (veya grupsuz) makine seçimi kalkar.
+       setOp(index,{...op,machine_group_id:group,machine_id:group&&machine&&machine.machine_group_id!==group?'':op.machine_id});}}>
        <option value="">{type?.requires_machine_group&&op.execution==='in_house'?'Seçin (zorunlu)':'—'}</option>{options.machine_groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}</td>
-      <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_id} disabled={disabled} onChange={e=>setOp(index,{...op,machine_id:e.target.value})}>
-       <option value="">—</option>{options.machines.filter(m=>!op.machine_group_id||!m.machine_group_id||m.machine_group_id===op.machine_group_id).map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}</option>)}
-       {op.machine_id&&!options.machines.some(m=>m.id===op.machine_id)&&<option value={op.machine_id}>Pasif makine</option>}</select>}</td>
+      <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_id} disabled={disabled} onChange={e=>{const machine=machines.get(e.target.value);
+       // Grup seçilmemişse makinenin grubu kendiliğinden gelir.
+       setOp(index,{...op,machine_id:e.target.value,machine_group_id:op.machine_group_id||machine?.machine_group_id||''});}}>
+       {/* Grup seçiliyse yalnız o gruptaki makineler (ör. 3 eksen → CNC-001, CNC-002); grup yoksa hepsi (ekipman dahil). */}
+       <option value="">—</option>{options.machines.filter(m=>!op.machine_group_id||m.machine_group_id===op.machine_group_id).map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}</option>)}
+       {op.machine_id&&!machines.has(op.machine_id)&&<option value={op.machine_id}>Pasif makine</option>}
+       {op.machine_id&&machines.has(op.machine_id)&&op.machine_group_id&&machines.get(op.machine_id).machine_group_id!==op.machine_group_id&&<option value={op.machine_id}>{machines.get(op.machine_id).code} (başka grup, değiştirin)</option>}</select>}</td>
       <td className="py-2 pr-2"><input className={small+' !w-32'} value={op.document_no} maxLength={100} disabled={disabled} onChange={e=>setOp(index,{...op,document_no:e.target.value})}/></td>
       <td className="py-2 pr-2"><input className={small+' !w-20'} inputMode="decimal" value={op.planned_quantity} disabled={disabled} onChange={e=>setOp(index,{...op,planned_quantity:e.target.value})}/></td>
       <td className="py-2 pr-2"><input className={small} value={op.description} maxLength={200} disabled={disabled} placeholder={type?.code==='other'?'Zorunlu':''} onChange={e=>setOp(index,{...op,description:e.target.value})}/></td>

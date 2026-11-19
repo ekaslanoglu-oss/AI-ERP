@@ -26,7 +26,7 @@ const ORDER_FROM=`sales.orders o JOIN sales.customers c ON c.id=o.customer_id JO
 const LINE_COLUMNS=`l.id::text AS id,l.line_no,l.quote_line_id::text AS quote_line_id,l.part_no,l.description,l.drawing_revision,l.part_id::text AS part_id,
  l.part_revision_id::text AS part_revision_id,l.quantity::text AS quantity,l.unit_price::text AS unit_price,round(l.quantity*l.unit_price,2)::text AS line_total,
  to_char(l.original_due_date,'YYYY-MM-DD') AS original_due_date,to_char(l.due_date,'YYYY-MM-DD') AS due_date,
- to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS effective_due_date,to_char(COALESCE(l.original_due_date,o.original_due_date),'YYYY-MM-DD') AS effective_original_due_date,l.lot_no,l.material_grade,l.material_size,l.status,
+ to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS effective_due_date,to_char(COALESCE(l.original_due_date,o.original_due_date),'YYYY-MM-DD') AS effective_original_due_date,l.lot_no,l.material_grade,l.material_standard,l.material_size,l.status,
  l.cancelled_at,l.cancel_reason,ql.quantity::text AS quote_quantity,
  (SELECT COALESCE(sum(l2.quantity),0)::text FROM sales.order_lines l2 JOIN sales.orders o2 ON o2.id=l2.order_id
   WHERE l2.quote_line_id=l.quote_line_id AND l2.order_id<>l.order_id AND l2.status<>'cancelled' AND o2.status<>'cancelled') AS ordered_elsewhere,
@@ -72,7 +72,7 @@ export function createOrdersRepository(db) {
    WHERE l.order_id=CAST(:orderId AS bigint) ORDER BY l.line_no`,{orderId},transaction),
   // Güncelleme için kalemleri kilitleyerek okur (ham değerler ve dış prosesler).
   lockLines:(orderId,transaction)=>write(`SELECT l.id::text AS id,l.line_no,l.quote_line_id::text AS quote_line_id,l.part_no,l.description,l.drawing_revision,
-   l.quantity::text AS quantity,l.unit_price::text AS unit_price,to_char(l.due_date,'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_size,l.status,
+   l.quantity::text AS quantity,l.unit_price::text AS unit_price,to_char(l.due_date,'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_standard,l.material_size,l.status,
    COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'standard',x.standard,'notes',x.notes) ORDER BY x.sort_order)
     FROM sales.order_line_processes x WHERE x.order_line_id=l.id),'[]'::json) AS processes
    FROM sales.order_lines l WHERE l.order_id=CAST(:orderId AS bigint) ORDER BY l.line_no FOR UPDATE`,{orderId},transaction),
@@ -134,19 +134,19 @@ export function createOrdersRepository(db) {
   // Kalem ekler.
   async insertLine(orderId,line,actorId,transaction) {
    const [row]=await write(`INSERT INTO sales.order_lines(created_by,updated_by,order_id,line_no,quote_line_id,part_no,description,drawing_revision,quantity,unit_price,
-    due_date,lot_no,material_grade,material_size) VALUES(:actorId,:actorId,CAST(:orderId AS bigint),:line_no,CAST(:quote_line_id AS bigint),:part_no,:description,:drawing_revision,
-    CAST(:quantity AS numeric),CAST(:unit_price AS numeric),CAST(:due_date AS date),:lot_no,:material_grade,:material_size) RETURNING id::text AS id`,
+    due_date,lot_no,material_grade,material_standard,material_size) VALUES(:actorId,:actorId,CAST(:orderId AS bigint),:line_no,CAST(:quote_line_id AS bigint),:part_no,:description,:drawing_revision,
+    CAST(:quantity AS numeric),CAST(:unit_price AS numeric),CAST(:due_date AS date),:lot_no,:material_grade,:material_standard,:material_size) RETURNING id::text AS id`,
     {...line,orderId,actorId},transaction);
    return row.id;
   },
   // Taslak kalemini günceller.
   async updateLine(line,actorId,transaction) {
    await write(`UPDATE sales.order_lines SET line_no=:line_no,quantity=CAST(:quantity AS numeric),due_date=CAST(:due_date AS date),lot_no=:lot_no,material_grade=:material_grade,
-    material_size=:material_size,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{...line,actorId},transaction);
+    material_standard=:material_standard,material_size=:material_size,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{...line,actorId},transaction);
   },
   // Onaylı kalemin üretim bilgileri (kafile, malzeme).
   async updateLineInfo(id,info,actorId,transaction) {
-   await write(`UPDATE sales.order_lines SET lot_no=:lot_no,material_grade=:material_grade,material_size=:material_size,version=version+1,updated_at=now(),updated_by=:actorId
+   await write(`UPDATE sales.order_lines SET lot_no=:lot_no,material_grade=:material_grade,material_standard=:material_standard,material_size=:material_size,version=version+1,updated_at=now(),updated_by=:actorId
     WHERE id=CAST(:id AS bigint) RETURNING id`,{...info,id,actorId},transaction);
   },
   // Onayda: parça bağı ve ilk termin.

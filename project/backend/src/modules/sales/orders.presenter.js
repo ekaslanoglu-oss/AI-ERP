@@ -12,7 +12,7 @@ function presentLine(row) {
   drawing_revision:row.drawing_revision??null,part_id:row.part_id??null,quantity:row.quantity,unit_price:row.unit_price,line_total:row.line_total,
   original_due_date:row.original_due_date??null,due_date:row.due_date??null,effective_due_date:row.effective_due_date??null,
   effective_original_due_date:row.effective_original_due_date??null,lot_no:row.lot_no??null,lot_no_reused:row.lot_no_reused===true,
-  material_grade:row.material_grade??null,material_size:row.material_size??null,status:row.status,cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
+  material_grade:row.material_grade??null,material_standard:row.material_standard??null,material_size:row.material_size??null,status:row.status,cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
   quote_quantity:row.quote_quantity,ordered_elsewhere:row.ordered_elsewhere,
   processes:(row.processes??[]).map(item=>({process_type_id:String(item.process_type_id),name:item.name,active:item.active===true,stage:item.stage,standard:item.standard??null,notes:item.notes??null})),
   work_order:row.work_order?{id:String(row.work_order.id),number:row.work_order.number,status:row.work_order.status,is_urgent:row.work_order.is_urgent===true}:null};

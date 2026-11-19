@@ -21,7 +21,7 @@ const WORK_ORDER_COLUMNS=`w.id::text AS id,w.order_id::text AS order_id,w.order_
   LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
   WHERE op.work_order_id=w.id AND (ot.category IS NULL OR ot.category IN ('machining','manual'))) AS routing_summary,
  w.quantity::text AS quantity,w.version,w.created_at,w.cancelled_at,w.cancel_reason,l.line_no,l.part_no,l.description,l.drawing_revision,
- to_char(COALESCE(l.due_date,(SELECT o2.due_date FROM sales.orders o2 WHERE o2.id=l.order_id)),'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_size,
+ to_char(COALESCE(l.due_date,(SELECT o2.due_date FROM sales.orders o2 WHERE o2.id=l.order_id)),'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_standard,l.material_size,
  COALESCE((SELECT json_agg(json_build_object('stage',x.stage,'name',t.name,'notes',x.notes) ORDER BY x.sort_order) FROM sales.order_line_processes x
   JOIN external.process_types t ON t.id=x.process_type_id WHERE x.order_line_id=l.id),'[]'::json) AS processes`;
 // Production veri erişimi: parça kartı, revizyon, iş emri.

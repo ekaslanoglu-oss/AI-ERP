@@ -12,7 +12,7 @@ const PLAN_COLUMNS=`w.id::text AS id,w.number,w.status,w.quantity::text AS quant
  w.material_ready_confirmed_at,mu.full_name AS material_ready_confirmed_by_name,w.released_at,ru.full_name AS released_by_name,w.completed_at,
  w.part_revision_id::text AS part_revision_id,w.order_id::text AS order_id,w.order_line_id::text AS order_line_id,
  o.work_order_number,o.customer_po,o.status AS order_status,to_char(o.due_date,'YYYY-MM-DD') AS order_due_date,
- l.line_no,l.part_no,l.description,l.drawing_revision,l.quantity::text AS line_quantity,l.lot_no,l.material_grade,l.material_size,
+ l.line_no,l.part_no,l.description,l.drawing_revision,l.quantity::text AS line_quantity,l.lot_no,l.material_grade,l.material_standard,l.material_size,
  to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code,pa.legal_name AS customer_name,
  COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'name',xp.name,'standard',x.standard) ORDER BY x.sort_order) FROM sales.order_line_processes x
   JOIN external.process_types xp ON xp.id=x.process_type_id WHERE x.order_line_id=l.id),'[]'::json) AS line_processes`;
@@ -61,7 +61,7 @@ export function createPlanRepository(db) {
   async lookup(transaction,{operationTypes,processTypes,machineGroups,machines}) {
    const get=(sql,ids)=>ids.length?query(sql,{ids},transaction):Promise.resolve([]);
    const [types,processes,groups,machineRows]=await Promise.all([
-    get(`SELECT id::text AS id,code,name,category,requires_machine_group,in_house_allowed,subcontract_allowed,active FROM production.operation_types WHERE id IN (:ids)`,operationTypes),
+    get(`SELECT id::text AS id,code,name,category,requires_machine_group,in_house_allowed,subcontract_allowed,measurable,active FROM production.operation_types WHERE id IN (:ids)`,operationTypes),
     get(`SELECT id::text AS id,name,active FROM external.process_types WHERE id IN (:ids)`,processTypes),
     get(`SELECT id::text AS id,name,active FROM system.machine_groups WHERE id IN (:ids)`,machineGroups),
     get(`SELECT id::text AS id,code,kind,machine_group_id::text AS machine_group_id,active FROM system.machines WHERE id IN (:ids)`,machines)]);

@@ -36,7 +36,7 @@ function presentPlan(row,operations) {
   released_at:iso(row.released_at),released_by_name:row.released_by_name??null,completed_at:iso(row.completed_at),
   order:{id:row.order_id,work_order_number:row.work_order_number,customer_po:row.customer_po,status:row.order_status,due_date:row.order_due_date},
   line:{id:row.order_line_id,line_no:row.line_no,part_no:row.part_no,description:row.description,drawing_revision:row.drawing_revision,quantity:row.line_quantity,
-   lot_no:row.lot_no,material_grade:row.material_grade,material_size:row.material_size,due_date:row.due_date,
+   lot_no:row.lot_no,material_grade:row.material_grade,material_standard:row.material_standard??null,material_size:row.material_size,due_date:row.due_date,
    // Siparişteki dış prosesler (K-070): işlem sırasında bulunmaları zorunlu.
    processes:(row.line_processes??[]).map(item=>({process_type_id:String(item.process_type_id),stage:item.stage,name:item.name??null,standard:item.standard??null}))},
   customer:{code:row.customer_code,name:row.customer_name},operations:operations.map(presentOperation)};
@@ -69,7 +69,9 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
   // Planda zaten kayıtlı tür–yapılış çifti, işaret sonradan kaldırılsa da kalabilir (pasif tür gibi).
   const usedPairs=new Set(current.map(op=>op.operation_type_id+':'+op.execution));
   let firstArticleSeen=false, joins=0;
-  for(const op of operations) {
+  // Başlamış adımlar her zaman baştadır (updatePlan aynen kalmalarını ayrıca denetler).
+  const startedCount=current.filter(op=>op.status&&op.status!=='planned').length;
+  for(const [index,op] of operations.entries()) {
    const type=allowed(found.types,'operation_type_id',op.operation_type_id,'UNKNOWN_OPERATION_TYPE');
    // İlk ürünlerin katılacağı adım (K-054): en çok bir tane; ilk ürün üretiminden sonraki miktarlı seri adım olmalı.
    if(type?.code==='first_article_production') firstArticleSeen=true;
@@ -88,11 +90,13 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    if(op.execution==='purchase' && !PURCHASE_CATEGORIES.includes(type?.category)) throw new HttpError(422,'PURCHASE_STEP_NOT_ALLOWED');
    if(!executionAllowed(type,op.execution) && !usedPairs.has(op.operation_type_id+':'+op.execution)) throw new HttpError(422,'OPERATION_EXECUTION_NOT_ALLOWED');
    // Föy yalnız İmalat talaşlı adımda; ölçüler İmalat talaşlı ve İmalat/Hazır alım kontrol adımlarında (balon no adımda tekil).
+   // Türde 'Ölçü alınır' kapalıysa (K-073, ör. Görsel kontrol) ölçü yok; başlamış adım olduğu gibi kalır (eski kayıt).
    if(op.sheet && !(op.execution==='in_house' && type?.category==='machining')) throw new HttpError(422,'SHEET_NOT_ALLOWED');
    const characteristics=op.characteristics??[];
-   if(characteristics.length && !(internal(op.execution) && MEASURED_CATEGORIES.includes(type?.category))) throw new HttpError(422,'CHARACTERISTICS_NOT_ALLOWED');
+   if(characteristics.length && !(internal(op.execution) && MEASURED_CATEGORIES.includes(type?.category) && (type?.measurable || index<startedCount))) throw new HttpError(422,'CHARACTERISTICS_NOT_ALLOWED');
    if(new Set(characteristics.map(ch=>ch.balloon_no.toLocaleUpperCase('tr-TR'))).size!==characteristics.length) throw new HttpError(422,'DUPLICATE_BALLOON');
-   if(machine && op.machine_group_id && machine.machine_group_id && machine.machine_group_id!==op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_MISMATCH');
+   // Tezgâh grubu seçiliyse makine yalnız o gruptan (grupsuz ekipman da seçilemez); başlamış adım olduğu gibi kalır (eski kayıt).
+   if(machine && op.machine_group_id && machine.machine_group_id!==op.machine_group_id && index>=startedCount) throw new HttpError(422,'MACHINE_GROUP_MISMATCH');
    if(strict && op.execution==='in_house' && type?.requires_machine_group && !op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_REQUIRED');
    if(strict && type?.code==='other' && !op.description) throw new HttpError(422,'DESCRIPTION_REQUIRED');
   }
@@ -151,6 +155,8 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const operations=rows.filter(r=>ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)&&executionAllowed(found_.types.get(r.operation_type_id),r.execution)).map(r=>({...normalizeOperation(presentOperation(r)),
      machine_group_id:ok(found_.groups,r.machine_group_id)?r.machine_group_id:null,machine_id:ok(found_.machines,r.machine_id)?r.machine_id:null,
      planned_quantity:r.operation_type_code&&FIRST_ARTICLE.includes(r.operation_type_code)?trimDecimal(r.planned_quantity):plan.quantity,
+     // Ölçü alınmayan türün (K-073) eski ölçüleri kopyalanmaz.
+     ...(found_.types.get(r.operation_type_id)?.measurable===false?{characteristics:[]}:{}),
      // İlk parça onayını kapatma kararı kopyalanmaz; her iş emrinde yeniden verilir.
      first_piece_waived:false}));
     return {item:{source:'previous',work_order_number:previous.number,first_article_required:previous.first_article_required,operations}};
@@ -256,7 +262,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
       design_archive:plan.design_archive,planned_start_date:plan.planned_start_date,target_date:plan.target_date,completed_at:iso(plan.completed_at),
       project_manager:names.get(plan.project_manager_id)??null,production_manager:names.get(plan.production_manager_id)??null,
       quality_manager:names.get(plan.quality_manager_id)??null,planning_engineer:names.get(plan.planning_engineer_id)??null,
-      material:[plan.material_grade,plan.material_size].filter(Boolean).join(' · ')||null,status:plan.status},
+      material:[plan.material_grade,plan.material_standard,plan.material_size].filter(Boolean).join(' · ')||null,status:plan.status},
      operations:operations.map(op=>({step_no:op.step_no,name:operationName(op),execution:op.execution,machine:op.machine_code,machine_group:op.machine_group_name,
       document_no:op.document_no,planned_quantity:op.planned_quantity,notes:op.notes,...execution(op)})),
      measurement_forms:measurementForms,

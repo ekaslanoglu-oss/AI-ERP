@@ -131,7 +131,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
  }
  const head=wo=>({id:wo.id,number:wo.number,status:wo.status,quantity:wo.quantity,measurement_ratio:wo.measurement_ratio??null,is_urgent:wo.is_urgent===true,
   urgent_note:wo.urgent_note??null,first_article_required:wo.first_article_required===true,part_no:wo.part_no,part_name:wo.part_name,
-  completed_quantity:wo.completed_quantity??null,drawing_revision:wo.drawing_revision??null,lot_no:wo.lot_no??null,material:[wo.material_grade,wo.material_size].filter(Boolean).join(' · ')||null,
+  completed_quantity:wo.completed_quantity??null,drawing_revision:wo.drawing_revision??null,lot_no:wo.lot_no??null,material:[wo.material_grade,wo.material_standard,wo.material_size].filter(Boolean).join(' · ')||null,
   due_date:wo.due_date,customer_code:wo.customer_code});
  // Tek adım ayrıntısı (atölye ekranı).
  async function operationDetail(t,operationId) {
@@ -169,7 +169,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   if(!machineId){if(needed) throw new HttpError(422,'MACHINE_REQUIRED');return null;}
   const machine=await repository.machine(machineId,t);
   if(!machine || !machine.active || machine.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE');
-  if(op.machine_group_id && machine.machine_group_id && machine.machine_group_id!==op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_MISMATCH');
+  if(op.machine_group_id && machine.machine_group_id!==op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_MISMATCH');
   return machine;
  }
  // Komut yanıtı kısadır: yalnız adım ve iş emri kimliği. Yanıt idempotency kaydına yazılır (en çok 64 KB); adımın bütün ayrıntısı

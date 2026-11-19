@@ -1,3 +1,15 @@
+# 19 Kasım 2026 — Ana Sayfa makine durumu ve çizelgesi; sipariş malzeme standardı; koyu/açık tema
+- `GET /production/machine-board` (`production.work-orders.read`, `production/machine-board.js`): etkin tezgâhlar, atölyede başlamış adım (son ayarın
+  makinesi), plandaki sıradaki adımlar (acil → termin → iş emri → adım) ve tahmini çizelge. Süre föyden (ayar + adet × birim süre). **Varsayım:** vardiya/takvim
+  tanımı yok; hafta içi 08:00'den günde 8 saat (Türkiye saati, `SHIFT`). Adımlar arası bekleme ve önceki adım bağımlılığı hesaba katılmaz.
+- Sipariş kaleminde malzeme standardı (migration `20261119000300`); tezgâh grubu seçiliyse makine yalnız o gruptan.
+- Arayüz: koyu/açık tema (üst çubukta düğme, tarayıcıda saklanır), giriş arka planındaki slogan düzeltildi.
+
+# 19 Kasım 2026 — Görsel kontrolde ölçü yok (K-073)
+İşlem türlerine "Ölçü alınır" işareti eklendi (migration `20261119000200-operation-type-measurable`). Görsel kontrol adımında planda "Ölçüler"
+düğmesi çıkmaz ve ölçü kaydedilemez (`CHARACTERISTICS_NOT_ALLOWED`); önceki iş emrinden kopyada ölçüleri gelmez. Teklif çıktısı yeni FRM-04
+tasarımına (ADMASOL TEKLİF FORMU 2) geçti.
+
 # 19 Kasım 2026 — Güvenlik ve hata düzeltmeleri
 Tam proje incelemesinin bulguları düzeltildi: atölye komutlarının 64 KB yanıt sınırını aşması (kısa yanıt + GET), kısmi sevkiyatın kalemi erken
 kapatması, scrypt'in DB bağlantısı tutması (doğrulama transaction dışında, eşzamanlılık sınırı), yetki yükseltme (K-072), giriş ve PIN kilitlerinin

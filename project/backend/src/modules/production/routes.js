@@ -17,6 +17,8 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.post('/parts/:id/actions/update',requirePermission(P.partsUpdate),controller.updatePart);
  // İş emri (Adım 09): gruplu liste, ayrıntı, acil işareti.
  router.get('/work-orders',requirePermission(P.workOrdersRead),controller.listWorkOrders);
+ // Makine panosu: durum + tahmini çizelge (Ana Sayfa).
+ router.get('/machine-board',requirePermission(P.workOrdersRead),controller.machineBoard);
  // İş emri planı (Adım 10). plan-options, :id'den önce.
  router.get('/work-orders/plan-options',requirePermission(P.workOrdersRead),controller.planOptions);
  router.get('/work-orders/:id/plan',requirePermission(P.workOrdersRead),controller.getPlan);

@@ -54,7 +54,7 @@ function Processes({value,types,disabled,onChange}) {
 const processSummary=list=>list.length?list.map(p=>`${p.name}${p.standard?' – '+p.standard:''} (${p.stage==='pre'?'önce':'sonra'})`).join(', '):'—';
 // Ayrıntıyı taslak formuna çevirir.
 const lineForm=line=>({key:line.id,id:line.id,quote_line_id:line.quote_line_id,part_no:line.part_no,description:line.description??'',drawing_revision:line.drawing_revision??'',
- quantity:toInput(line.quantity),unit_price:line.unit_price,due_date:line.due_date??'',lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_size:line.material_size??'',
+ quantity:toInput(line.quantity),unit_price:line.unit_price,due_date:line.due_date??'',lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_standard:line.material_standard??'',material_size:line.material_size??'',
  processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''})),quote_quantity:line.quote_quantity,
  ordered_elsewhere:line.ordered_elsewhere,lot_no_reused:line.lot_no_reused,open:false});
 const toForm=item=>({customer_po:item.customer_po,order_date:item.order_date,due_date:item.due_date??'',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',
@@ -62,7 +62,7 @@ const toForm=item=>({customer_po:item.customer_po,order_date:item.order_date,due
 const processBody=list=>list.map(p=>({process_type_id:p.process_type_id,stage:p.stage,standard:text(p.standard??''),notes:text(p.notes)}));
 const toBody=(form,version)=>({version,customer_po:form.customer_po,order_date:form.order_date,due_date:form.due_date||null,delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,
  payment_terms:text(form.payment_terms),notes:text(form.notes),lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),quote_line_id:line.quote_line_id,
-  quantity:toDecimal(line.quantity),due_date:line.due_date||null,lot_no:text(line.lot_no),material_grade:text(line.material_grade),material_size:text(line.material_size),
+  quantity:toDecimal(line.quantity),due_date:line.due_date||null,lot_no:text(line.lot_no),material_grade:text(line.material_grade),material_standard:text(line.material_standard),material_size:text(line.material_size),
   processes:processBody(line.processes)}))});
 // Teklif adedi uyarısı: bu kalem + diğer siparişler teklif adedini aşıyor mu?
 function overQuote(line,qty) {
@@ -71,13 +71,13 @@ function overQuote(line,qty) {
 }
 // Onaylı kalem için küçük formlar: bilgi düzenleme, termin değişikliği, iptal.
 function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
- const [info,setInfo]=useState({lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_size:line.material_size??'',
+ const [info,setInfo]=useState({lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_standard:line.material_standard??'',material_size:line.material_size??'',
   processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''}))});
  const [due,setDue]=useState(line.due_date??''),[reason,setReason]=useState('');
  // Gerekçe isteyen eylemlerde gerekçe boşsa gönderilmez (düğme de kapalı).
  const needsReason=kind!=='update', ready=!needsReason||reason.trim().length>0;
  const submit=event=>{event?.preventDefault();event?.stopPropagation();if(busy||!ready)return;
-  if(kind==='update') onSubmit({lot_no:text(info.lot_no),material_grade:text(info.material_grade),material_size:text(info.material_size),processes:processBody(info.processes)});
+  if(kind==='update') onSubmit({lot_no:text(info.lot_no),material_grade:text(info.material_grade),material_standard:text(info.material_standard),material_size:text(info.material_size),processes:processBody(info.processes)});
   else if(kind==='change-due') onSubmit({due_date:due||null,reason});
   else onSubmit({reason});};
  // Bu bölüm sipariş formunun (tablo satırı) içinde durur; iç içe <form> geçersizdir ve ana formu da gönderip kaydı bozuyordu.
@@ -87,6 +87,7 @@ function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
   {kind==='update'&&<><div className="grid gap-3 sm:grid-cols-3">
    <Field label="Kafile no"><input className={small} value={info.lot_no} maxLength={60} disabled={busy} onChange={e=>setInfo({...info,lot_no:e.target.value})}/></Field>
    <Field label="Malzeme cinsi"><input className={small} value={info.material_grade} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_grade:e.target.value})}/></Field>
+   <Field label="Malzeme standardı"><input className={small} value={info.material_standard} maxLength={100} placeholder="ör. AMS 4078" disabled={busy} onChange={e=>setInfo({...info,material_standard:e.target.value})}/></Field>
    <Field label="Malzeme ölçüsü"><input className={small} value={info.material_size} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_size:e.target.value})}/></Field></div>
    <Processes value={info.processes} types={types} disabled={busy} onChange={processes=>setInfo({...info,processes})}/></>}
   {kind==='change-due'&&<div className="grid gap-3 sm:grid-cols-3"><Field label="Kalemin kendi termini (boş = sipariş termini)"><div className="flex gap-2">
@@ -125,7 +126,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  const setLine=(index,line)=>set('lines',form.lines.map((row,i)=>i===index?line:row));
  const addQuoteLine=quoteLineId=>{const q=quoteLines.find(l=>l.id===quoteLineId);if(!q)return;
   set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),quote_line_id:q.id,part_no:q.part_no,description:q.description??'',drawing_revision:q.drawing_revision??'',quantity:toInput(q.quantity),
-   unit_price:q.unit_price,due_date:'',lot_no:'',material_grade:'',material_size:'',processes:[],quote_quantity:q.quantity,
+   unit_price:q.unit_price,due_date:'',lot_no:'',material_grade:'',material_standard:'',material_size:'',processes:[],quote_quantity:q.quantity,
    // Teklifteki sipariş toplamından bu siparişin kayıtlı kalemleri düşülür (diğer siparişler; kalemin kendisi ayrıca eklenir).
    ordered_elsewhere:String(Math.max(Number(q.ordered_quantity??0)-item.lines.filter(l=>l.quote_line_id===q.id&&l.status!=='cancelled').reduce((s,l)=>s+Number(l.quantity),0),0)),
    lot_no_reused:false,open:true}]);};
@@ -173,8 +174,9 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
       <td className="py-2 pr-2">{draft?<input className={small+' !w-28'} value={line.lot_no} maxLength={60} disabled={disabled} onChange={e=>setLine(index,{...line,lot_no:e.target.value})}/>
        :<span className="block pt-1">{line.lot_no||'—'}</span>}{line.lot_no_reused&&<span className="mt-1 block max-w-36 text-xs text-amber-700">Bu kafile no aynı parçada başka siparişte de var.</span>}</td>
       <td className="py-2 pr-2">{draft?<div className="space-y-1"><input className={small+' !w-36'} value={line.material_grade} maxLength={100} placeholder="Cinsi" disabled={disabled} onChange={e=>setLine(index,{...line,material_grade:e.target.value})}/>
+       <input className={small+' !w-36'} value={line.material_standard} maxLength={100} placeholder="Standardı" disabled={disabled} onChange={e=>setLine(index,{...line,material_standard:e.target.value})}/>
        <input className={small+' !w-36'} value={line.material_size} maxLength={100} placeholder="Ölçüsü" disabled={disabled} onChange={e=>setLine(index,{...line,material_size:e.target.value})}/></div>
-       :<span className="block pt-1">{[line.material_grade,line.material_size].filter(Boolean).join(' · ')||'—'}</span>}</td>
+       :<span className="block pt-1">{[line.material_grade,line.material_standard,line.material_size].filter(Boolean).join(' · ')||'—'}</span>}</td>
       <td className="py-2 pr-2 pt-3 text-xs">{processSummary(line.processes.map(p=>({...p,name:p.name??types.find(t=>t.id===p.process_type_id)?.name})))}</td>
       <td className="whitespace-nowrap py-2">
        {draft&&<button type="button" className={ghost} onClick={()=>setLine(index,{...line,open:!line.open})} aria-expanded={line.open}>{line.open?'Kapat':'Dış proses'}</button>}

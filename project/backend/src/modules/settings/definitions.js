@@ -23,11 +23,13 @@ export const buildMachines=db=>createDefinitionService(db,{name:'settings.machin
 export const buildOperationTypes=db=>createDefinitionService(db,{name:'settings.operation-types',action:'settings.operation-type',table:'production.operation_types',
  entityType:'production.operation_types',from:'production.operation_types t',
  order:`t.active DESC,array_position(ARRAY['lifecycle','machining','manual','inspection'],t.category),lower(t.name)`,
- select:`t.id::text AS id,t.code,t.name,t.category,t.requires_machine_group,t.in_house_allowed,t.subcontract_allowed,t.active,t.version`,
+ select:`t.id::text AS id,t.code,t.name,t.category,t.requires_machine_group,t.in_house_allowed,t.subcontract_allowed,t.measurable,t.active,t.version`,
  fields:{name:text(100,'INVALID_NAME'),category:choice(['lifecycle','machining','manual','inspection'],'INVALID_CATEGORY'),
   requires_machine_group:flag('INVALID_REQUIRES_MACHINE_GROUP'),
   // Yapılış (K-058): iş emri işlem sırasında tür yalnız işaretli yapılış şekillerinde listelenir.
-  in_house_allowed:flag('INVALID_EXECUTION_FLAGS'),subcontract_allowed:flag('INVALID_EXECUTION_FLAGS')},
+  in_house_allowed:flag('INVALID_EXECUTION_FLAGS'),subcontract_allowed:flag('INVALID_EXECUTION_FLAGS'),
+  // Ölçü alınır (K-073): yalnız talaşlı ve kontrol türlerinde anlamlıdır; kapalıysa planda ölçü tanımlanmaz (ör. Görsel kontrol).
+  measurable:flag('INVALID_MEASURABLE')},
  conflicts:{operation_types_name_unique:'DUPLICATE_NAME'},
  check:async(_transaction,values,current)=>{
   // Sistem türünün kategorisi değişmez (ör. "Son kontrol" kontrol türü kalır).
@@ -45,4 +47,5 @@ export const buildOperationTypes=db=>createDefinitionService(db,{name:'settings.
  * core/definitions.js: liste, ekle, güncelle (pasife alma dahil), kullanılmamış kaydı silme (K-056), audit. Kodlar büyük harfe çevrilir ve tekildir.
  * Sistem işlem türlerinin (code dolu) kodu ve kategorisi değişmez; ad değiştirilebilir, pasife alınabilir.
  * İşlem türünün yapılış işaretleri (içeride / fason, K-058) iş emri işlem sırasındaki listeyi belirler.
+ * 'Ölçü alınır' işareti (K-073) kapalı türde iş emri planında ölçü tanımlanmaz (ör. Görsel kontrol).
  */

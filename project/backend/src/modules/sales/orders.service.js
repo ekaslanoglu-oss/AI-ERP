@@ -16,7 +16,7 @@ const ORDER_CONFLICTS=Object.freeze({orders_customer_po_unique:'DUPLICATE_CUSTOM
 // Dış proses listelerinin eşitliği.
 const processKey=list=>JSON.stringify(list.map(item=>[String(item.process_type_id),item.stage,item.standard??null,item.notes??null]));
 // Taslak kalemindeki karşılaştırılan alanlar.
-const LINE_FIELDS=['line_no','quantity','due_date','lot_no','material_grade','material_size'];
+const LINE_FIELDS=['line_no','quantity','due_date','lot_no','material_grade','material_standard','material_size'];
 const HEADER_FIELDS=['customer_po','order_date','due_date','delivery_place','freight_by','payment_terms','notes'];
 const same=(field,a,b)=>field==='quantity'?trimDecimal(a)===trimDecimal(b):(a??null)===(b??null);
 // Sipariş servisi. production: parça kartı ve iş emri işlemleri; processTypes: dış proses türü okuyucusu (settings).
@@ -59,7 +59,7 @@ export function createOrdersService(repository,{production,processTypes}) {
   for(const line of current.filter(row=>!kept.has(row.id))) {await repository.deleteLine(line.id,transaction);summary.removed.push(line.line_no);}
   for(const [index,item] of input.entries()) {
    const lineNo=index+1, before=item.id?byId.get(item.id):null;
-   const values={line_no:lineNo,quantity:item.quantity,due_date:item.due_date,lot_no:item.lot_no,material_grade:item.material_grade,material_size:item.material_size};
+   const values={line_no:lineNo,quantity:item.quantity,due_date:item.due_date,lot_no:item.lot_no,material_grade:item.material_grade,material_standard:item.material_standard,material_size:item.material_size};
    if(!before) {
     const source=quoteLines.get(item.quote_line_id);
     const id=await repository.insertLine(order.id,{...values,quote_line_id:item.quote_line_id,part_no:source.part_no,description:source.description,
@@ -129,7 +129,7 @@ export function createOrdersService(repository,{production,processTypes}) {
     for(const [index,line] of selected.entries()) {
      const part=parts.get(line.part_no);
      const lineId=await repository.insertLine(id,{line_no:index+1,quote_line_id:line.id,part_no:line.part_no,description:line.description,drawing_revision:line.drawing_revision,
-      quantity:line.quantity,unit_price:line.unit_price,due_date:null,lot_no:null,material_grade:part?.material_grade??null,material_size:part?.material_size??null},context.actor.id,transaction);
+      quantity:line.quantity,unit_price:line.unit_price,due_date:null,lot_no:null,material_grade:part?.material_grade??null,material_standard:null,material_size:part?.material_size??null},context.actor.id,transaction);
      const suggested=processes.get(line.part_no)??[];
      if(suggested.length) await repository.replaceProcesses(lineId,suggested,context.actor.id,transaction);
     }
@@ -209,7 +209,7 @@ export function createOrdersService(repository,{production,processTypes}) {
     const line=await openLine(transaction,order,targetLine);
     await checkProcesses(transaction,[{processes:input.processes,before:line}]);
     const before={},after={};
-    for(const key of ['lot_no','material_grade','material_size']) if((line[key]??null)!==input[key]){before[key]=line[key]??null;after[key]=input[key];}
+    for(const key of ['lot_no','material_grade','material_standard','material_size']) if((line[key]??null)!==input[key]){before[key]=line[key]??null;after[key]=input[key];}
     const processesChanged=processKey(input.processes)!==processKey(line.processes);
     if(!Object.keys(after).length && !processesChanged) return {status:200,body:presentOrderResult(order)};
     if(Object.keys(after).length) await repository.updateLineInfo(targetLine,input,context.actor.id,transaction);
