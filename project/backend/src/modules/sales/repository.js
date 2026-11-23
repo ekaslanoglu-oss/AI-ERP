@@ -56,6 +56,17 @@ export function createSalesRepository(db) {
    return (await query('SELECT 1 FROM sales.customers WHERE party_id=CAST(:partyId AS bigint)',{partyId},transaction)).length>0;
   // partyIsCustomer sonu.
   },
+  // Verilen kodlardan kullanılanlar (K-074: kod tekil).
+  async takenCustomerCodes(codes,transaction) {
+   if(!codes.length) return [];
+   return (await query('SELECT code FROM sales.customers WHERE code IN (:codes)',{codes},transaction)).map(row=>row.code);
+  // takenCustomerCodes sonu.
+  },
+  // Kod seçimini sıraya sokar: eşzamanlı iki kayıt aynı boş kodu seçmez (kilit transaction sonunda bırakılır).
+  async lockCustomerCodes(transaction) {
+   await write(`SELECT pg_advisory_xact_lock(hashtext('sales.customers.code'))`,{},transaction);
+  // lockCustomerCodes sonu.
+  },
   // Yeni müşteri profili; kimliği döner.
   async insertCustomer({partyId,code,paymentTermDays,actorId},transaction) {
    // Ekleme.

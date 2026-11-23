@@ -85,7 +85,7 @@ Giriş ve parola değiştirme sınırı artık yalnız başarısız ve henüz so
 
 Cari ve müşteri uygulandı (3. dilimin ilk adımı):
 - Tablolar: `accounting.parties` (ortak ticari taraf, K-021), adresler ve yetkililer; `sales.customers`, `sales.customer_requirements`; `core.number_counters`.
-- Müşteri kodu üç harf (`ASE`, K-074). Unvandan önerilir ve düzenlenebilir; aynı harflerle başlayan firmalar aynı kodu taşır (tekil değil).
+- Müşteri kodu üç harf ve tekil (`ASE`, K-074). Unvandan önerilir ve düzenlenebilir; dolu kodda unvandan başka üç harf önerilir.
 - Ülke + vergi no tekildir; TR'de VKN/TCKN biçim kuralı vardır.
 - Müşteri oluşturma tek transaction'dadır: taraf, kod, profil ve audit birlikte yazılır.
 - Güncellemede müşteri ve taraf sürümü ayrı kontrol edilir; müşteri silinmez, pasife alınır.

@@ -143,7 +143,7 @@ export function revisionValue(value) {
  if(typeof value!=='string' || !/^[0-9]{1,4}$/.test(value)) throw bad('INVALID_REVISION');
  return Number(value);
 }
-// Teklif numarası (K-074): müşteri kodu + '-' + ön ek başına en az 3 haneli sıra (ör. ABC-001, ABC-1000). Eski ABC20260001 biçimi kayıtlarda kalır.
+// Teklif numarası (K-074): müşteri kodu + '-' + müşteri başına en az 3 haneli sıra (ör. ABC-001, ABC-1000). Eski ABC20260001 biçimi kayıtlarda kalır.
 export const formatQuoteNumber=(prefix,sequence)=>prefix+'-'+String(sequence).padStart(3,'0');
 // Çıktıdaki numara: revizyon (R1…) ve kalem sayısı eki (ör. ABC-001-R1-9KLM).
 export const displayQuoteNumber=(number,revision,lineCount)=>number+(revision>0?'-R'+revision:'')+'-'+lineCount+'KLM';

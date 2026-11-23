@@ -11,7 +11,7 @@ import { buildPartyOperations } from '../accounting/index.js';
 // Uç izinleri.
 export { SALES_PERMISSIONS } from './policies.js';
 // Kod yardımcıları (ekran ve testler).
-export { customerCodePrefix,formatCustomerCode } from './schemas.js';
+export { customerCodePrefix,customerCodeCandidates,formatCustomerCode } from './schemas.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.

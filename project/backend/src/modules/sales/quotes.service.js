@@ -119,7 +119,7 @@ export function createQuotesService(repository,{customers,parties,companyProfile
    return {status:200,body:presentCommandResult(after)};
   });
  }
- // Yeni taslak: numara müşteri kodu + ön ek başına yıl boyu sıfırlanmayan sıra, ABC-001 (K-074; oluşturma ve kopyalama ortak).
+ // Yeni taslak: numara müşteri kodu + müşteri başına yıl boyu sıfırlanmayan sıra, ABC-001 (K-074; oluşturma ve kopyalama ortak).
  async function insertDraft(transaction,context,customer,header) {
   const {year}=await repository.today(transaction), prefix=customer.code.slice(0,3);
   const sequence=Number(await nextNumber(transaction,{kind:'sales.quote:'+prefix,actorId:context.actor.id}));

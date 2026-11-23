@@ -72,7 +72,7 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  // Alt test: müşteri oluşturma.
  await t.test('Customer with a new party, addresses and contacts is created in one command with code ASE',async()=>{
   // Ön izleme.
-  const preview=await request('/sales/customers/code-preview?legal_name='+encodeURIComponent('Aselsan A.Ş.'),{cookie});assert.deepEqual(preview.data,{prefix:'ASE',code:'ASE'});
+  const preview=await request('/sales/customers/code-preview?legal_name='+encodeURIComponent('Aselsan A.Ş.'),{cookie});assert.deepEqual(preview.data,{prefix:'ASE',code:'ASE',requested:'ASE',taken:false});
   // Oluşturma.
   const created=await command('/sales/customers',{payment_term_days:45,party:{legal_name:'Aselsan A.Ş.',tax_id:'1234567890',
    addresses:[{kind:'billing',address:'Macunköy',city:'Ankara'},{kind:'shipping',address:'Akyurt',city:'Ankara'}],contacts:[{name:'Ayşe Yılmaz',email:'Ayse@Example.TEST'}]}});
@@ -102,16 +102,26 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  // Alt test sonu.
  });
  // Alt test: eşzamanlı numara.
- await t.test('Ten concurrent creates with the same prefix all get code ABC (K-074: codes are shared); other prefixes are independent',async()=>{
-  // 10 eşzamanlı istek.
-  const results=await Promise.all(Array.from({length:10},(_,index)=>command('/sales/customers',{code_prefix:'ABC',party:{legal_name:'ABC Firma '+index}})));
-  assert.ok(results.every(result=>result.res.status===201),JSON.stringify(results.map(result=>result.data)));
-  // Aynı ön ekli firmalar aynı kodu taşır; her biri ayrı müşteri kaydıdır.
-  assert.ok(results.every(result=>result.data.item.code==='ABC'));assert.equal(new Set(results.map(result=>result.data.item.id)).size,10);
-  // Farklı ön ek etkilenmez; unvandan önerilen ön ek de aynı kodu verir.
+ await t.test('Customer codes are unique (K-074): same code concurrently → one winner; without a code each gets a free candidate',async()=>{
+  // Aynı kodla 10 eşzamanlı istek: biri kazanır, diğerleri 409 CUSTOMER_CODE_TAKEN; kaybedenlerin tarafı da geri alınır.
+  const same=await Promise.all(Array.from({length:10},(_,index)=>command('/sales/customers',{code_prefix:'ABC',party:{legal_name:'ABC Aynı '+index}})));
+  assert.deepEqual(same.map(result=>result.res.status).sort(),[201,...Array(9).fill(409)],JSON.stringify(same.map(result=>result.data)));
+  assert.ok(same.filter(result=>result.res.status===409).every(result=>result.data.error==='CUSTOMER_CODE_TAKEN'));
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM accounting.parties WHERE legal_name LIKE 'ABC Aynı %'`))[0].n,1);
+  // Kodsuz 10 eşzamanlı istek: her biri unvandan farklı boş kod alır (ABC dolu).
+  const auto=await Promise.all(Array.from({length:10},(_,index)=>command('/sales/customers',{party:{legal_name:'ABC Firma '+index}})));
+  assert.ok(auto.every(result=>result.res.status===201),JSON.stringify(auto.map(result=>result.data)));
+  const codes=auto.map(result=>result.data.item.code);assert.equal(new Set(codes).size,10);assert.ok(!codes.includes('ABC'));
+  // Ön izleme: dolu kod işaretlenir ve unvandan boş aday önerilir; boş kod olduğu gibi döner.
+  const taken=await request('/sales/customers/code-preview?legal_name='+encodeURIComponent('ABC Kimya A.Ş.'),{cookie});
+  assert.deepEqual([taken.data.requested,taken.data.taken],['ABC',true]);assert.match(taken.data.code,/^[A-Z]{3}$/);assert.notEqual(taken.data.code,'ABC');
+  assert.equal((await request('/sales/customers/code-preview?prefix=ABC&legal_name='+encodeURIComponent('ABC Kimya A.Ş.'),{cookie})).data.code,taken.data.code);
+  assert.deepEqual((await request('/sales/customers/code-preview?prefix=QQQ',{cookie})).data,{prefix:'QQQ',code:'QQQ',requested:'QQQ',taken:false});
+  // Önerilen kodla kayıt; farklı kod etkilenmez.
+  assert.equal((await command('/sales/customers',{party:{legal_name:'ABC Kimya A.Ş.'}})).data.item.code,taken.data.code);
   assert.equal((await command('/sales/customers',{code_prefix:'ROL',party:{legal_name:'Rol Makina'}})).data.item.code,'ROL');
-  assert.equal((await command('/sales/customers',{party:{legal_name:'ABC Kimya San. ve Tic. A.Ş.'}})).data.item.code,'ABC');
-  assert.equal((await rows(`SELECT count(*)::int AS n FROM sales.customers WHERE code='ABC'`))[0].n,11);
+  // DB de tekilliği korur.
+  await assert.rejects(db.query(`UPDATE sales.customers SET code='ABC' WHERE code='ROL'`));
  // Alt test sonu.
  });
  // Alt test: vergi no yarışı.

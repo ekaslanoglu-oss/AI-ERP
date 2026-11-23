@@ -9,11 +9,11 @@ import { PARTY_CONFLICTS,logSensitiveRead } from '../accounting/index.js';
 // Girdi doğrulayıcıları ve kod yardımcıları.
 import { customerListQuery,codePreviewQuery,customerCreateInput,customerUpdateInput,requirementListQuery,requirementCreateInput,requirementUpdateInput,
  // Kod.
- customerCodePrefix,formatCustomerCode } from './schemas.js';
+ customerCodePrefix,customerCodeCandidates } from './schemas.js';
 // Yanıt filtreleri.
 import { presentCustomer,presentRequirement,presentPage } from './presenter.js';
 // Tekillik kısıtı → hata kodu (eşzamanlı yarışta).
-const CUSTOMER_CONFLICTS=Object.freeze({...PARTY_CONFLICTS,customers_party_unique:'PARTY_ALREADY_CUSTOMER'});
+const CUSTOMER_CONFLICTS=Object.freeze({...PARTY_CONFLICTS,customers_party_unique:'PARTY_ALREADY_CUSTOMER',customers_code_unique:'CUSTOMER_CODE_TAKEN'});
 const REQUIREMENT_CONFLICTS=Object.freeze({customer_requirements_customer_code_unique:'REQUIREMENT_CODE_TAKEN'});
 // Müşteri ve müşteri şartı iş kuralları. parties: accounting taraf işlemleri.
 export function createSalesService(repository,{parties}) {
@@ -49,14 +49,17 @@ export function createSalesService(repository,{parties}) {
    })};
   // getCustomer sonu.
   },
-  // GET /customers/code-preview: ön ek (verilen veya unvandan) ve kod (K-074: kod ön ekin kendisidir).
+  // GET /customers/code-preview (K-074): istenen kod (verilen veya unvanın ilk üç harfi) doluysa taken=true ve unvandan ilk boş
+  // aday önerilir. Ön izlemedir; kesin denetim kayıt anında yapılır.
   async codePreview(query) {
-   // Ön ek.
-   const {prefix}=codePreviewQuery(query);
-   // Öneri yoksa kod da yok.
-   if(!prefix) return {prefix:null,code:null};
-   // Kod.
-   return {prefix,code:formatCustomerCode(prefix)};
+   const {prefix,legalName}=codePreviewQuery(query), candidates=customerCodeCandidates(legalName);
+   const requested=prefix??candidates[0]??null;
+   if(!requested) return {prefix:null,code:null,requested:null,taken:false};
+   return repository.transaction(async transaction=>{
+    const taken=new Set(await repository.takenCustomerCodes([requested,...candidates],transaction));
+    const code=taken.has(requested)?candidates.find(candidate=>!taken.has(candidate))??null:requested;
+    return {prefix:code,code,requested,taken:taken.has(requested)};
+   });
   // codePreview sonu.
   },
   // POST /customers: yeni veya var olan taraf + müşteri profili + kod + audit tek transaction.
@@ -79,10 +82,15 @@ export function createSalesService(repository,{parties}) {
      partyId=party.id;legalName=party.legal_name;
     // Taraf dalı sonu.
     }
-    // Ön ek: verilen veya unvandan.
-    const prefix=input.codePrefix??customerCodePrefix(legalName); if(!prefix) throw bad('CODE_PREFIX_REQUIRED');
-    // Kod ön ekin kendisidir (K-074); aynı ön ekli firmalar aynı kodu taşır.
-    const code=formatCustomerCode(prefix);
+    // Kod (K-074): tekil üç harf. Kod seçimi sıraya girer; verilen kod doluysa 409, verilmediyse unvandan ilk boş aday.
+    await repository.lockCustomerCodes(transaction);
+    let code=input.codePrefix;
+    if(code){if((await repository.takenCustomerCodes([code],transaction)).length) throw new HttpError(409,'CUSTOMER_CODE_TAKEN');}
+    else {
+     const candidates=customerCodeCandidates(legalName), taken=new Set(await repository.takenCustomerCodes(candidates,transaction));
+     code=candidates.find(candidate=>!taken.has(candidate)); if(!code) throw bad('CODE_PREFIX_REQUIRED');
+    // Kod seçimi sonu.
+    }
     // Profil.
     const id=await repository.insertCustomer({partyId,code,paymentTermDays:input.paymentTermDays,actorId:context.actor.id},transaction);
     // Audit.
@@ -186,7 +194,7 @@ export function createSalesService(repository,{parties}) {
  * (orders.service.js) ve sevkiyat (shipments.js) ayrı dosyalardadır; returns PLANLANDI. Şahıs müşteri ayrıntısı hassas okuma izine yazılır.
  * Müşteri oluşturma tek transaction'dır: idempotency kaydı → taraf (accounting public işlemleri; yeni veya var olan, kilitli)
  * → profil → audit. Herhangi bir adım hata verirse taraf ve audit geri alınır.
- * Kod (K-074): üç harfli ön ek, 'ASE' (tekil değil); ön ek verilmezse unvandan önerilir, öneri yoksa 400 CODE_PREFIX_REQUIRED. Bir tarafın tek müşteri profili
+ * Kod (K-074): tekil üç harf, 'ASE'; verilen kod doluysa 409 CUSTOMER_CODE_TAKEN; verilmezse unvandan ilk boş aday, yoksa 400 CODE_PREFIX_REQUIRED. Bir tarafın tek müşteri profili
  * olur (409 PARTY_ALREADY_CUSTOMER); pasif tarafa profil açılmaz (422 PARTY_INACTIVE).
  * Güncelleme: müşteri sürümü + taraf sürümü (party.version) ayrı kontrol edilir; taraf accounting tarafından başka uçtan
  * değiştirildiyse eski ekran onu ezemez. Pasife alma taraf üzerinden yapılır (party.active=false).

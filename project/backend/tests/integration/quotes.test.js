@@ -114,14 +114,15 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   assert.deepEqual(actions,['settings.company-profile.created','settings.company-bank-account.added','settings.company-bank-account.added']);
  });
 
- await t.test('Numbers follow customer code + per-prefix sequence (ABC-001, K-074); concurrent creates leave no gaps',async()=>{
-  abcMakina=await customer('ABC','ABC Makina A.Ş.',{tax_id:'1111111111'});abcKimya=await customer('ABC','ABC Kimya A.Ş.',{tax_id:'2222222222'});
+ await t.test('Numbers follow customer code + per-customer sequence (ABC-001, K-074); concurrent creates leave no gaps',async()=>{
+  abcMakina=await customer('ABC','ABC Makina A.Ş.',{tax_id:'1111111111'});abcKimya=await customer('ABK','ABC Kimya A.Ş.',{tax_id:'2222222222'});
   xyz=await customer('XYZ','XYZ Savunma A.Ş.',{tax_id:'3333333333'});
-  assert.deepEqual([abcMakina.code,abcKimya.code,xyz.code],['ABC','ABC','XYZ']);
+  assert.deepEqual([abcMakina.code,abcKimya.code,xyz.code],['ABC','ABK','XYZ']);
+  assert.equal((await command('/sales/customers',{code_prefix:'ABC',party:{legal_name:'ABC Başka A.Ş.'}})).data.error,'CUSTOMER_CODE_TAKEN');
   const results=await Promise.all(Array.from({length:10},(_,i)=>command('/sales/quotes',{customer_id:(i%2?abcKimya:abcMakina).id})));
   assert.ok(results.every(result=>result.res.status===201),JSON.stringify(results.map(r=>r.data)));
   const numbers=results.map(result=>result.data.item.number).sort();
-  assert.deepEqual(numbers,Array.from({length:10},(_,i)=>`ABC-${String(i+1).padStart(3,'0')}`));
+  assert.deepEqual(numbers,['ABC','ABK'].flatMap(code=>Array.from({length:5},(_,i)=>`${code}-${String(i+1).padStart(3,'0')}`)));
   const other=await command('/sales/quotes',{customer_id:xyz.id});assert.equal(other.data.item.number,'XYZ-001');
   // Varsayılanlar: müşterinin vadesinden ödeme koşulu, profilden ek bilgi, TRY, %20, 3 gün; tarih gönderime kadar boş.
   quote=await detail(results[0].data.item.id);

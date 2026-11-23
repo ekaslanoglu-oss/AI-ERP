@@ -10,22 +10,42 @@ const COMPANY_SUFFIXES=new Set(['A','S','AS','LTD','STI','SAN','TIC','VE','INC',
 const PREFIX=/^[A-Z]{3}$/;
 // Şart kodu: büyük harf/rakam ile başlar (DB CHECK ile aynı).
 const REQUIREMENT_CODE=/^[A-Z0-9][A-Z0-9_.-]{0,39}$/;
-// Unvandan 3 harfli ön ek önerir; yeterli harf yoksa null. Ör. "Aselsan A.Ş." → ASE, "Şahin Öztürk Ltd. Şti." → SAH.
-export function customerCodePrefix(legalName) {
- // Metin değilse öneri yok.
- if(typeof legalName!=='string') return null;
+// Kod adaylarında sesli harfler (ünsüz adaylar önce denenir).
+const VOWELS=new Set(['A','E','I','O','U']);
+// Unvanın harf kelimeleri: Türkçe harfler çevrilir, aksanlar atılır, sondaki şirket ekleri düşer, rakamlar atlanır.
+function nameWords(legalName) {
+ // Metin değilse kelime yok.
+ if(typeof legalName!=='string') return [];
  // Türkçe harfler çevrilir, kalan aksanlar atılır, büyük harfe çevrilir.
  const ascii=[...legalName].map(char=>TRANSLITERATION[char]??char).join('').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
  // Harf/rakam kelimeleri.
  const words=ascii.split(/[^A-Z0-9]+/).filter(Boolean);
  // Sondaki şirket türü ekleri atılır (en az bir kelime kalır).
  while(words.length>1 && COMPANY_SUFFIXES.has(words[words.length-1])) words.pop();
- // Yalnız harfler; ilk üçü.
- const letters=words.join('').replace(/[^A-Z]/g,'');
- // 3 harf yoksa öneri yok.
- return letters.length>=3?letters.slice(0,3):null;
-// customerCodePrefix sonu.
+ // Yalnız harfler.
+ return words.map(word=>word.replace(/[^A-Z]/g,'')).filter(Boolean);
+// nameWords sonu.
 }
+// Unvandan müşteri kodu adayları, öncelik sırasıyla (K-074): ilk üç harf; kelime baş harfleri (3+ kelime); ilk harf + ikinci
+// kelimenin iki harfi, ilk iki harf + ikinci kelimenin baş harfi; ilk harf + sonraki ünsüz çiftleri; ilk harf + sonraki harf çiftleri.
+// Ör. "Sağlık Ltd." → SAG, SGL, SGK, SLK, … Yeterli harf yoksa boş liste. Migration 20261123000100 aynı sırayı kopyalar.
+export function customerCodeCandidates(legalName) {
+ const words=nameWords(legalName), letters=words.join('');
+ if(letters.length<3) return [];
+ const list=[letters.slice(0,3)];
+ if(words.length>=3) list.push(words[0][0]+words[1][0]+words[2][0]);
+ if(words.length>=2){
+  if(words[1].length>=2) list.push(words[0][0]+words[1].slice(0,2));
+  if(words[0].length>=2) list.push(words[0].slice(0,2)+words[1][0]);
+ }
+ // İlk 20 harfle sınırlı (uzun unvanlarda aday sayısı makul kalır).
+ const rest=[...letters.slice(1,20)], consonants=rest.filter(char=>!VOWELS.has(char));
+ for(const pool of [consonants,rest]) for(let i=0;i<pool.length;i++) for(let j=i+1;j<pool.length;j++) list.push(letters[0]+pool[i]+pool[j]);
+ return [...new Set(list)].filter(code=>PREFIX.test(code));
+// customerCodeCandidates sonu.
+}
+// Unvandan ilk aday (boş olup olmadığına bakmaz); yeterli harf yoksa null. Ör. "Aselsan A.Ş." → ASE, "Şahin Öztürk Ltd. Şti." → SAH.
+export const customerCodePrefix=legalName=>customerCodeCandidates(legalName)[0]??null;
 // Ön ek doğrulaması (küçük harf büyütülür).
 export function prefixValue(value) {
  // Metin ve biçim.
@@ -35,7 +55,7 @@ export function prefixValue(value) {
  return text;
 // prefixValue sonu.
 }
-// Müşteri kodu: yalnız üç harfli ön ek (K-074). Aynı ön eki taşıyan firmalar aynı kodu taşır.
+// Müşteri kodu: üç harf, tekil (K-074).
 export const formatCustomerCode=prefix=>prefix;
 // Ödeme vadesi (gün): 0–365.
 function paymentTermValue(value) {
@@ -53,16 +73,14 @@ export function customerListQuery(query={}) {
  return {q:searchText(query.q),active:activeFilter(query.active),...paging(query)};
 // customerListQuery sonu.
 }
-// GET /customers/code-preview sorgusu: ön ek veya unvan.
+// GET /customers/code-preview sorgusu: istenen kod ve/veya unvan (dolu kodda öneri unvandan).
 export function codePreviewQuery(query={}) {
  // İzinli parametreler.
  onlyQuery(query,['prefix','legal_name']);
- // Ön ek verildiyse doğrulanır; değilse unvandan önerilir.
- if(query.prefix!==undefined && query.prefix.trim()) return {prefix:prefixValue(query.prefix)};
  // Unvan uzunluğu.
  if(query.legal_name!==undefined && [...query.legal_name].length>200) throw bad('INVALID_FILTER');
- // Öneri (yoksa null).
- return {prefix:customerCodePrefix(query.legal_name??'')};
+ // Ön ek verildiyse doğrulanır.
+ return {prefix:query.prefix!==undefined && query.prefix.trim()?prefixValue(query.prefix):null,legalName:query.legal_name??''};
 // codePreviewQuery sonu.
 }
 // POST /customers: yeni taraf (party) veya var olan taraf (party_id); ön ek isteğe bağlı (verilmezse unvandan).
@@ -133,7 +151,7 @@ export function requirementUpdateInput(body) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: sales modülü / girdi şeması (müşteri ve müşteri şartları).
- * Müşteri kodu (K-074, 23 Kasım 2026): yalnız 3 harfli ön ek, 'ASE'; tekil değildir. customerCodePrefix unvandan
+ * Müşteri kodu (K-074, 23 Kasım 2026): 3 harf, tekil, 'ASE'; dolu kodda customerCodeCandidates sıradaki adayı verir. Unvandan
  * öneri yapar (Türkçe harfler çevrilir, sondaki A.Ş./Ltd./Şti. vb. ekler atlanır); kullanıcı ön eki değiştirebilir.
  * Müşteri oluşturma ya yeni taraf (party; accounting kurallarıyla doğrulanır) ya var olan party_id alır, ikisi birden değil.
  * Güncellemede müşteri sürümü ve taraf sürümü (party.version) ayrı ayrı gönderilir. Kodlar değişmez; bilinmeyen alan 400.

@@ -10,7 +10,8 @@ import express from 'express';
 import { partyCreateInput,partyUpdateInput,taxIdValue,checkTaxRule } from '../../src/modules/accounting/schemas.js';
 import { presentParty } from '../../src/modules/accounting/presenter.js';
 // Müşteri şema, presenter, route ve controller.
-import { customerCodePrefix,prefixValue,formatCustomerCode,customerCreateInput,customerUpdateInput,codePreviewQuery,requirementCreateInput,requirementUpdateInput } from '../../src/modules/sales/schemas.js';
+import { createRequire } from 'node:module';
+import { customerCodePrefix,customerCodeCandidates,prefixValue,formatCustomerCode,customerCreateInput,customerUpdateInput,codePreviewQuery,requirementCreateInput,requirementUpdateInput } from '../../src/modules/sales/schemas.js';
 import { presentCustomer } from '../../src/modules/sales/presenter.js';
 import { createSalesRouter } from '../../src/modules/sales/routes.js';
 import { createSalesController } from '../../src/modules/sales/controller.js';
@@ -21,7 +22,7 @@ import { requirePermission,requestGuard,AuthError } from '../../src/modules/auth
 // Hata kodu doğrulama kısayolu.
 const code=expected=>error=>error.status===400&&error.code===expected;
 // Test: unvandan ön ek önerisi ve kod biçimi.
-test('Customer code prefix is suggested from the legal name and is the code itself (ASE)',()=>{
+test('Customer code is three letters from the legal name; candidates follow when it is taken (K-074)',()=>{
  // Örnekler: şirket ekleri atlanır, Türkçe harfler çevrilir.
  assert.equal(customerCodePrefix('Aselsan A.Ş.'),'ASE');assert.equal(customerCodePrefix('Şahin Öztürk Ltd. Şti.'),'SAH');
  assert.equal(customerCodePrefix('ABC Makina San. ve Tic. A.Ş.'),'ABC');assert.equal(customerCodePrefix('çağ işleme'),'CAG');
@@ -34,6 +35,17 @@ test('Customer code prefix is suggested from the legal name and is the code itse
  assert.equal(prefixValue('ase'),'ASE');for(const value of ['AS','ASEL','A1C','ŞAH',3]) assert.throws(()=>prefixValue(value),code('INVALID_CODE_PREFIX'));
  // Kod ön ekin kendisidir (K-074).
  assert.equal(formatCustomerCode('ASE'),'ASE');
+ // Adaylar: ilk üç harf, kelime baş harfleri, ilk harf + ünsüz çiftleri; hepsi üç harf ve tekrarsız.
+ assert.deepEqual(customerCodeCandidates('Sağlık Ltd.').slice(0,4),['SAG','SGL','SGK','SLK']);
+ assert.deepEqual(customerCodeCandidates('Sağlam A.Ş.').slice(0,3),['SAG','SGL','SGM']);
+ assert.deepEqual(customerCodeCandidates('Türk Havacılık Sanayi A.Ş.').slice(0,3),['TUR','THS','THA']);
+ for(const name of ['Sağlık Ltd.','Aselsan A.Ş.','Türk Havacılık Sanayi A.Ş.','ABC Firma 7']){const list=customerCodeCandidates(name);
+  assert.ok(list.length>5);assert.equal(new Set(list).size,list.length);assert.ok(list.every(item=>/^[A-Z]{3}$/.test(item)));assert.equal(list[0],customerCodePrefix(name));}
+ assert.deepEqual(customerCodeCandidates('AB A.Ş.'),[]);
+ // Migration aynı aday sırasını kullanır (var olan çakışan kodlar bu sırayla dağıtılır).
+ const migration=createRequire(import.meta.url)('../../migrations/20261123000100-customer-code-quote-number.js');
+ for(const name of ['Sağlık Ltd.','Aselsan A.Ş.','Şahin Öztürk Ltd. Şti.','3M Türkiye','Müller GmbH','Türk Havacılık Sanayi A.Ş.','AB A.Ş.',null])
+  assert.deepEqual(migration.customerCodeCandidates(name),customerCodeCandidates(name));
 // Test sonu.
 });
 // Test: vergi no kuralları.
@@ -82,7 +94,8 @@ test('Customer input needs exactly one of party or party_id; payment term defaul
  assert.throws(()=>customerUpdateInput({version:1,code:'XYZ-001'}),code('UNKNOWN_FIELD'));assert.throws(()=>customerUpdateInput({version:1}),code('NO_CHANGES'));
  assert.deepEqual(customerUpdateInput({version:1,party:{version:4,legal_name:'Yeni'}}).party,{version:4,legal_name:'Yeni'});
  // Ön izleme: ön ek veya unvandan öneri.
- assert.deepEqual(codePreviewQuery({legal_name:'Aselsan'}),{prefix:'ASE'});assert.deepEqual(codePreviewQuery({prefix:'abc'}),{prefix:'ABC'});assert.deepEqual(codePreviewQuery({}),{prefix:null});
+ assert.deepEqual(codePreviewQuery({legal_name:'Aselsan'}),{prefix:null,legalName:'Aselsan'});assert.deepEqual(codePreviewQuery({prefix:'abc'}),{prefix:'ABC',legalName:''});
+ assert.deepEqual(codePreviewQuery({prefix:'abc',legal_name:'X'}),{prefix:'ABC',legalName:'X'});assert.deepEqual(codePreviewQuery({}),{prefix:null,legalName:''});
  // Şart: kod büyütülür, varsayılan zorunlu; güncellemede kod yok.
  assert.deepEqual(requirementCreateInput({customer_id:'3',code:'coc',description:'Uygunluk sertifikası'}),{customerId:'3',code:'COC',description:'Uygunluk sertifikası',required:true});
  assert.throws(()=>requirementUpdateInput({version:0,code:'X'}),code('UNKNOWN_FIELD'));
