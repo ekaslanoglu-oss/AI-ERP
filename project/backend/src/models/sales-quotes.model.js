@@ -157,7 +157,7 @@ export const modelPlan = Object.freeze({
     }
   ],
   "constraints": [
-    "UNIQUE (number): müşteri ön eki + yıl + ön ek başına sıra",
+    "UNIQUE (number): müşteri kodu + '-' + ön ek başına sıra, ABC-001 (K-074); eski ABC20260001 biçimi geçerli",
     "status: draft | sent | accepted | rejected | cancelled",
     "gönderilmiş durumlarda quote_date ve valid_until dolu"
   ],

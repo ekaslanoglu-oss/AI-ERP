@@ -4,8 +4,6 @@ import { HttpError } from '../../core/http-error.js';
 import { runCommand,found,sameVersion,updated } from '../../core/command.js';
 // Kayıt kimliği doğrulaması.
 import { recordId,bad } from '../../core/validation.js';
-// Numara sayacı.
-import { nextNumber } from '../../core/numbering/index.js';
 // Cari tekillik eşlemesi ve şahıs kimlik numarası için hassas okuma izi (accounting public index).
 import { PARTY_CONFLICTS,logSensitiveRead } from '../accounting/index.js';
 // Girdi doğrulayıcıları ve kod yardımcıları.
@@ -15,12 +13,10 @@ import { customerListQuery,codePreviewQuery,customerCreateInput,customerUpdateIn
 // Yanıt filtreleri.
 import { presentCustomer,presentRequirement,presentPage } from './presenter.js';
 // Tekillik kısıtı → hata kodu (eşzamanlı yarışta).
-const CUSTOMER_CONFLICTS=Object.freeze({...PARTY_CONFLICTS,customers_party_unique:'PARTY_ALREADY_CUSTOMER',customers_code_unique:'DUPLICATE_VALUE'});
+const CUSTOMER_CONFLICTS=Object.freeze({...PARTY_CONFLICTS,customers_party_unique:'PARTY_ALREADY_CUSTOMER'});
 const REQUIREMENT_CONFLICTS=Object.freeze({customer_requirements_customer_code_unique:'REQUIREMENT_CODE_TAKEN'});
-// Müşteri kodu sayacının türü (ön ek başına).
-const counterKind=prefix=>'sales.customer:'+prefix;
-// Müşteri ve müşteri şartı iş kuralları. parties: accounting taraf işlemleri; peek: sayaç ön izlemesi.
-export function createSalesService(repository,{parties,peek}) {
+// Müşteri ve müşteri şartı iş kuralları. parties: accounting taraf işlemleri.
+export function createSalesService(repository,{parties}) {
  // Audit: aktör ve istek kimliği bağlamdan.
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
  // Müşteri ayrıntısı: profil + taraf (adres/yetkili) + şartlar.
@@ -53,14 +49,14 @@ export function createSalesService(repository,{parties,peek}) {
    })};
   // getCustomer sonu.
   },
-  // GET /customers/code-preview: ön ek (verilen veya unvandan) ve sıradaki kod. Kesin numara kayıt anında verilir.
+  // GET /customers/code-preview: ön ek (verilen veya unvandan) ve kod (K-074: kod ön ekin kendisidir).
   async codePreview(query) {
    // Ön ek.
    const {prefix}=codePreviewQuery(query);
    // Öneri yoksa kod da yok.
    if(!prefix) return {prefix:null,code:null};
-   // Sıradaki değer.
-   return {prefix,code:formatCustomerCode(prefix,await peek({kind:counterKind(prefix)}))};
+   // Kod.
+   return {prefix,code:formatCustomerCode(prefix)};
   // codePreview sonu.
   },
   // POST /customers: yeni veya var olan taraf + müşteri profili + kod + audit tek transaction.
@@ -85,8 +81,8 @@ export function createSalesService(repository,{parties,peek}) {
     }
     // Ön ek: verilen veya unvandan.
     const prefix=input.codePrefix??customerCodePrefix(legalName); if(!prefix) throw bad('CODE_PREFIX_REQUIRED');
-    // Ön ek başına sıra numarası (aynı transaction; geri alınırsa numara harcanmaz).
-    const code=formatCustomerCode(prefix,await nextNumber(transaction,{kind:counterKind(prefix),actorId:context.actor.id}));
+    // Kod ön ekin kendisidir (K-074); aynı ön ekli firmalar aynı kodu taşır.
+    const code=formatCustomerCode(prefix);
     // Profil.
     const id=await repository.insertCustomer({partyId,code,paymentTermDays:input.paymentTermDays,actorId:context.actor.id},transaction);
     // Audit.
@@ -189,8 +185,8 @@ export function createSalesService(repository,{parties,peek}) {
  * Katman: sales modülü / müşteri servisi: customers, customer-requirements (Adım 07). Teklif (quotes.service.js), sipariş
  * (orders.service.js) ve sevkiyat (shipments.js) ayrı dosyalardadır; returns PLANLANDI. Şahıs müşteri ayrıntısı hassas okuma izine yazılır.
  * Müşteri oluşturma tek transaction'dır: idempotency kaydı → taraf (accounting public işlemleri; yeni veya var olan, kilitli)
- * → ön ek başına sayaç (core/numbering) → profil → audit. Herhangi bir adım hata verirse taraf, numara ve audit geri alınır.
- * Kod: 'ASE-001'; ön ek verilmezse unvandan önerilir, öneri yoksa 400 CODE_PREFIX_REQUIRED. Bir tarafın tek müşteri profili
+ * → profil → audit. Herhangi bir adım hata verirse taraf ve audit geri alınır.
+ * Kod (K-074): üç harfli ön ek, 'ASE' (tekil değil); ön ek verilmezse unvandan önerilir, öneri yoksa 400 CODE_PREFIX_REQUIRED. Bir tarafın tek müşteri profili
  * olur (409 PARTY_ALREADY_CUSTOMER); pasif tarafa profil açılmaz (422 PARTY_INACTIVE).
  * Güncelleme: müşteri sürümü + taraf sürümü (party.version) ayrı kontrol edilir; taraf accounting tarafından başka uçtan
  * değiştirildiyse eski ekran onu ezemez. Pasife alma taraf üzerinden yapılır (party.active=false).

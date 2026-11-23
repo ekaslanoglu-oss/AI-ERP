@@ -35,8 +35,8 @@ export function prefixValue(value) {
  return text;
 // prefixValue sonu.
 }
-// Müşteri kodu: ön ek + '-' + en az 3 haneli sıfır dolgulu sıra numarası (ASE-001, ASE-1000).
-export const formatCustomerCode=(prefix,value)=>prefix+'-'+String(value).padStart(3,'0');
+// Müşteri kodu: yalnız üç harfli ön ek (K-074). Aynı ön eki taşıyan firmalar aynı kodu taşır.
+export const formatCustomerCode=prefix=>prefix;
 // Ödeme vadesi (gün): 0–365.
 function paymentTermValue(value) {
  // Tam sayı ve aralık.
@@ -133,7 +133,7 @@ export function requirementUpdateInput(body) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: sales modülü / girdi şeması (müşteri ve müşteri şartları).
- * Müşteri kodu (karar 2 Kasım 2026): 3 harfli ön ek + ön eke özel sıra numarası, 'ASE-001'. customerCodePrefix unvandan
+ * Müşteri kodu (K-074, 23 Kasım 2026): yalnız 3 harfli ön ek, 'ASE'; tekil değildir. customerCodePrefix unvandan
  * öneri yapar (Türkçe harfler çevrilir, sondaki A.Ş./Ltd./Şti. vb. ekler atlanır); kullanıcı ön eki değiştirebilir.
  * Müşteri oluşturma ya yeni taraf (party; accounting kurallarıyla doğrulanır) ya var olan party_id alır, ikisi birden değil.
  * Güncellemede müşteri sürümü ve taraf sürümü (party.version) ayrı ayrı gönderilir. Kodlar değişmez; bilinmeyen alan 400.

@@ -114,15 +114,15 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   assert.deepEqual(actions,['settings.company-profile.created','settings.company-bank-account.added','settings.company-bank-account.added']);
  });
 
- await t.test('Numbers follow customer prefix + year + per-prefix sequence; concurrent creates leave no gaps',async()=>{
+ await t.test('Numbers follow customer code + per-prefix sequence (ABC-001, K-074); concurrent creates leave no gaps',async()=>{
   abcMakina=await customer('ABC','ABC Makina A.Ş.',{tax_id:'1111111111'});abcKimya=await customer('ABC','ABC Kimya A.Ş.',{tax_id:'2222222222'});
   xyz=await customer('XYZ','XYZ Savunma A.Ş.',{tax_id:'3333333333'});
-  assert.deepEqual([abcMakina.code,abcKimya.code,xyz.code],['ABC-001','ABC-002','XYZ-001']);
+  assert.deepEqual([abcMakina.code,abcKimya.code,xyz.code],['ABC','ABC','XYZ']);
   const results=await Promise.all(Array.from({length:10},(_,i)=>command('/sales/quotes',{customer_id:(i%2?abcKimya:abcMakina).id})));
   assert.ok(results.every(result=>result.res.status===201),JSON.stringify(results.map(r=>r.data)));
   const numbers=results.map(result=>result.data.item.number).sort();
-  assert.deepEqual(numbers,Array.from({length:10},(_,i)=>`ABC${year}${String(i+1).padStart(4,'0')}`));
-  const other=await command('/sales/quotes',{customer_id:xyz.id});assert.equal(other.data.item.number,`XYZ${year}0001`);
+  assert.deepEqual(numbers,Array.from({length:10},(_,i)=>`ABC-${String(i+1).padStart(3,'0')}`));
+  const other=await command('/sales/quotes',{customer_id:xyz.id});assert.equal(other.data.item.number,'XYZ-001');
   // Varsayılanlar: müşterinin vadesinden ödeme koşulu, profilden ek bilgi, TRY, %20, 3 gün; tarih gönderime kadar boş.
   quote=await detail(results[0].data.item.id);
   assert.equal(quote.payment_terms,'Fatura tarihinden itibaren 30 gün içerisinde');assert.equal(quote.notes,'*Fiyatlarımıza ham malzeme dahildir.');
@@ -309,7 +309,7 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
  });
 
  await t.test('A failing last step rolls back the quote, its number and its idempotency record',async()=>{
-  const counter=async()=>(await rows(`SELECT last_value::int AS v FROM core.number_counters WHERE kind='sales.quote:XYZ' AND year=:year`,{year}))[0].v;
+  const counter=async()=>(await rows(`SELECT last_value::int AS v FROM core.number_counters WHERE kind='sales.quote:XYZ' AND year=0`))[0].v;
   const before=await counter();
   const repository=createQuotesRepository(db), customers=createSalesRepository(db);
   const broken=createQuotesService({...repository,audit:async()=>{throw new Error('audit bozuk');}},{parties:buildPartyOperations(db),
@@ -319,7 +319,7 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   assert.equal(await counter(),before);
   assert.equal((await rows(`SELECT count(*)::int AS n FROM core.idempotency_records WHERE key=:key`,{key}))[0].n,0);
   const next=await command('/sales/quotes',{customer_id:xyz.id});
-  assert.equal(next.data.item.number,`XYZ${year}${String(before+1).padStart(4,'0')}`);
+  assert.equal(next.data.item.number,`XYZ-${String(before+1).padStart(3,'0')}`);
  });
 });
 

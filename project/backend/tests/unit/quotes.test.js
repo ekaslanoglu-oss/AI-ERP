@@ -13,10 +13,10 @@ const header={version:3,currency:'USD',vat_rate:'20',validity_days:3,lead_time_v
  payment_terms:null,customer_rfq_no:'2026-1',contact_name:null,contact_email:null,notes:null};
 
 test('Quote numbers: prefix + year + four-digit sequence; print number adds revision and line count',()=>{
- assert.equal(formatQuoteNumber('ABC',2026,12),'ABC20260012');
- assert.equal(formatQuoteNumber('ABC',2026,12345),'ABC202612345');
- assert.equal(displayQuoteNumber('ABC20260012',0,9),'ABC20260012-9KLM');
- assert.equal(displayQuoteNumber('ABC20260012',2,9),'ABC20260012-R2-9KLM');
+ assert.equal(formatQuoteNumber('ABC',1),'ABC-001');assert.equal(formatQuoteNumber('ABC',12),'ABC-012');
+ assert.equal(formatQuoteNumber('ABC',1000),'ABC-1000');
+ assert.equal(displayQuoteNumber('ABC-012',0,9),'ABC-012-9KLM');
+ assert.equal(displayQuoteNumber('ABC-012',2,9),'ABC-012-R2-9KLM');
  assert.equal(paymentTermsText(30),'Fatura tarihinden itibaren 30 gün içerisinde');
  assert.equal(paymentTermsText(0),'Peşin');
 });

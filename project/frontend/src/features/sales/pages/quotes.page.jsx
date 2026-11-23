@@ -338,7 +338,7 @@ function NewQuote({onCreated,onCancel,onSessionExpired}) {
   <Field label="Müşteri" className="min-w-72 flex-1"><select className="field" value={customerId} required disabled={busy||!customers} onChange={e=>setCustomerId(e.target.value)}>
    <option value="">{customers?'Seçin…':'Müşteriler getiriliyor…'}</option>{customers?.map(c=><option key={c.id} value={c.id}>{c.code} — {c.party.legal_name}</option>)}</select></Field>
   <button className={button} disabled={busy||!customerId}>{busy?'Açılıyor…':'Taslak oluştur'}</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button>
-  <p className="w-full text-xs text-slate-500">Numara müşteri kodunun harfleri + yıl + sıra numarasından oluşur (ör. ABC20260001) ve oluşturulunca verilir.</p>
+  <p className="w-full text-xs text-slate-500">Numara müşteri kodu ve sıra numarasından oluşur (ör. ABC-001, ABC-002…) ve oluşturulunca verilir.</p>
   {error&&<p role="alert" className="w-full rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
  </form>;
 }

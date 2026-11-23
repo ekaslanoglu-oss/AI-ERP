@@ -21,7 +21,7 @@ import { requirePermission,requestGuard,AuthError } from '../../src/modules/auth
 // Hata kodu doğrulama kısayolu.
 const code=expected=>error=>error.status===400&&error.code===expected;
 // Test: unvandan ön ek önerisi ve kod biçimi.
-test('Customer code prefix is suggested from the legal name and formatted as ASE-001',()=>{
+test('Customer code prefix is suggested from the legal name and is the code itself (ASE)',()=>{
  // Örnekler: şirket ekleri atlanır, Türkçe harfler çevrilir.
  assert.equal(customerCodePrefix('Aselsan A.Ş.'),'ASE');assert.equal(customerCodePrefix('Şahin Öztürk Ltd. Şti.'),'SAH');
  assert.equal(customerCodePrefix('ABC Makina San. ve Tic. A.Ş.'),'ABC');assert.equal(customerCodePrefix('çağ işleme'),'CAG');
@@ -32,8 +32,8 @@ test('Customer code prefix is suggested from the legal name and formatted as ASE
  for(const name of ['AB A.Ş.','12 34','',null]) assert.equal(customerCodePrefix(name),null);
  // Ön ek doğrulaması: tam 3 harf, küçük harf büyütülür.
  assert.equal(prefixValue('ase'),'ASE');for(const value of ['AS','ASEL','A1C','ŞAH',3]) assert.throws(()=>prefixValue(value),code('INVALID_CODE_PREFIX'));
- // Biçim: en az 3 hane, 999 sonrası 4 hane.
- assert.equal(formatCustomerCode('ASE','1'),'ASE-001');assert.equal(formatCustomerCode('ASE','42'),'ASE-042');assert.equal(formatCustomerCode('ASE','1000'),'ASE-1000');
+ // Kod ön ekin kendisidir (K-074).
+ assert.equal(formatCustomerCode('ASE'),'ASE');
 // Test sonu.
 });
 // Test: vergi no kuralları.
@@ -118,7 +118,7 @@ test('Number counter refuses to run without an active transaction',async()=>{
 test('Sales routes separate read/create/update permissions; code preview needs create; returns 501, quotes/orders/shipments need permission',async t=>{
  // Servis çağrı sayacı.
  let calls=0; const ok=body=>async()=>{calls++;return body;};
- const service={listCustomers:ok({items:[]}),codePreview:ok({prefix:'ASE',code:'ASE-001'}),getCustomer:ok({item:{}}),createCustomer:async()=>{calls++;return {status:201,body:{item:{}}};},
+ const service={listCustomers:ok({items:[]}),codePreview:ok({prefix:'ASE',code:'ASE'}),getCustomer:ok({item:{}}),createCustomer:async()=>{calls++;return {status:201,body:{item:{}}};},
   updateCustomer:async()=>{calls++;return {status:200,body:{item:{}}};},listRequirements:ok({items:[]}),getRequirement:ok({item:{}}),createRequirement:ok({}),updateRequirement:ok({})};
  // Çerez → oturum.
  const sessions={reader:{must_change_password:false,permissions:['sales.customers.read']},writer:{must_change_password:false,permissions:['sales.customers.read','sales.customers.create']}};
@@ -133,7 +133,7 @@ test('Sales routes separate read/create/update permissions; code preview needs c
  assert.equal((await call('/customers')).status,401);assert.equal((await call('/customers',{cookie:'reader'})).status,200);
  assert.equal((await call('/customers/code-preview?prefix=ASE',{cookie:'reader'})).status,403);assert.equal((await call('/customers',{method:'POST',cookie:'reader',body:{}})).status,403);
  // Oluşturma izni: ön izleme (":id" ile karışmaz) ve oluşturma; güncelleme izni yok.
- const preview=await call('/customers/code-preview?prefix=ASE',{cookie:'writer'});assert.equal(preview.status,200);assert.equal((await preview.json()).code,'ASE-001');
+ const preview=await call('/customers/code-preview?prefix=ASE',{cookie:'writer'});assert.equal(preview.status,200);assert.equal((await preview.json()).code,'ASE');
  assert.equal((await call('/customers',{method:'POST',cookie:'writer',body:{}})).status,201);assert.equal((await call('/customers/4/actions/update',{method:'POST',cookie:'writer',body:{}})).status,403);
  // Şart izni yok 403; teklif izni yok 403; sipariş 501; silme 404.
  assert.equal((await call('/customer-requirements',{cookie:'writer'})).status,403);assert.equal((await call('/quotes',{cookie:'writer'})).status,403);assert.equal((await call('/orders',{cookie:'writer'})).status,403);assert.equal((await call('/returns',{cookie:'writer'})).status,501);assert.equal((await call('/shipments',{cookie:'writer'})).status,403);
@@ -147,7 +147,7 @@ test('Sales routes separate read/create/update permissions; code preview needs c
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: Test / birim testleri — cari (accounting/parties) ve müşteri (sales) (npm test; DB gerektirmez).
- * Doğrulananlar: unvandan 3 harfli ön ek önerisi (Türkçe harfler, şirket ekleri), 'ASE-001' biçimi; vergi no normalizasyonu ve
+ * Doğrulananlar: unvandan 3 harfli ön ek önerisi (Türkçe harfler, şirket ekleri), 'ASE' kodu (K-074); vergi no normalizasyonu ve
  * TR VKN/TCKN kuralı; cari girdisinde varsayılanlar, alt liste sınırları, kitlesel atama reddi; müşteri girdisinde taraf
  * seçimi, kodun istemciden alınmaması; listelerde yetkili ve şahıs kimlik no'sunun gizlenmesi; sayacın transaction istemesi;
  * HTTP izin ayrımı (okuma/oluşturma/güncelleme, ön izleme oluşturma izni ister), teklifin 501 dönmesi.

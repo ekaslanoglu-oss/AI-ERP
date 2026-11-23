@@ -67,7 +67,7 @@ Kapsam ve sınırlar: [Adım 09](../implementation/009-siparis.md).
 
 Teklif uygulandı (K-031, 4. dilimin ilk adımı):
 - Tablolar: `sales.quotes`, `quote_lines`, `quote_cost_components`, `quote_revisions` (salt-ekleme); firma profili `core.company_profile` ve `core.company_bank_accounts`; cariye vergi dairesi.
-- Numara müşteri ön eki + yıl + ön ek başına sıra (`ABC20260001`); çıktıda `-R1-9KLM`.
+- Numara müşteri kodu + ön ek başına sıra (`ABC-001`, K-074; eski kayıtlarda `ABC20260001`); çıktıda `-R1-9KLM`.
 - Revizyon aynı teklif üzerinde; gönderilen her sürüm değiştirilemez olarak saklanır. İç onay yok; kabul/ret müşteri kararıdır.
 - İsteğe bağlı fiyat oluşturma (CNC hazırlık/işleme, malzeme, dış proses, kâr oranı); maliyetler ayrı izinle görünür.
 - Frontend: "Teklifler" ve "Firma bilgileri" sekmeleri; FRM-04 düzeninde yazdırılabilir çıktı.
@@ -85,7 +85,7 @@ Giriş ve parola değiştirme sınırı artık yalnız başarısız ve henüz so
 
 Cari ve müşteri uygulandı (3. dilimin ilk adımı):
 - Tablolar: `accounting.parties` (ortak ticari taraf, K-021), adresler ve yetkililer; `sales.customers`, `sales.customer_requirements`; `core.number_counters`.
-- Müşteri kodu `ASE-001` biçiminde. Ön ek unvandan önerilir ve düzenlenebilir; sıra numarası ön ek başına ve boşluksuzdur.
+- Müşteri kodu üç harf (`ASE`, K-074). Unvandan önerilir ve düzenlenebilir; aynı harflerle başlayan firmalar aynı kodu taşır (tekil değil).
 - Ülke + vergi no tekildir; TR'de VKN/TCKN biçim kuralı vardır.
 - Müşteri oluşturma tek transaction'dadır: taraf, kod, profil ve audit birlikte yazılır.
 - Güncellemede müşteri ve taraf sürümü ayrı kontrol edilir; müşteri silinmez, pasife alınır.

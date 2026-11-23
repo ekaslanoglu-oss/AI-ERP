@@ -95,7 +95,7 @@ function CreateCustomer({onCreated,onCancel,onSessionExpired}) {
   <PartyFields party={party} onChange={setParty} disabled={busy}/>
   <div className="grid gap-4 sm:grid-cols-3">
    <Field label="Müşteri kodu ön eki (3 harf)"><input className="field uppercase" value={prefix} maxLength={3} disabled={busy} onChange={e=>{setPrefixTouched(true);setPrefix(e.target.value.toUpperCase());}}/></Field>
-   <div className="text-sm"><span className="mb-1 block font-medium">Sıradaki kod</span><p className="py-2.5 font-mono">{preview?.code||'—'}</p><p className="text-xs text-slate-500">Kesin kod kayıt anında verilir.</p></div>
+   <div className="text-sm"><span className="mb-1 block font-medium">Müşteri kodu</span><p className="py-2.5 font-mono">{preview?.code||'—'}</p><p className="text-xs text-slate-500">Teklifler bu kodla numaralanır (ör. {preview?.code||'ASE'}-001).</p></div>
    <Field label="Ödeme vadesi (gün)"><input className="field" type="number" min={0} max={365} value={term} required disabled={busy} onChange={e=>setTerm(e.target.value)}/></Field>
   </div>
   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -214,7 +214,7 @@ export default function CustomersPage({user,onSessionExpired}) {
  return <section aria-labelledby="customers-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="customers-title" className="font-semibold">Müşteriler</h2>
    {can(user,P.customersCreate)&&!creating&&<button type="button" className={button} onClick={()=>setCreating(true)}>+ Yeni müşteri</button>}</div>
-  <p className="mt-2 text-sm text-slate-500">Müşteri kodu unvandan önerilen üç harf ve sıra numarasından oluşur (ör. ASE-001) ve sonradan değişmez. Müşteriler silinmez, pasife alınır.</p>
+  <p className="mt-2 text-sm text-slate-500">Müşteri kodu unvandan önerilen üç harftir (ör. ASE) ve sonradan değişmez; aynı harflerle başlayan firmalar aynı kodu taşır. Müşteriler silinmez, pasife alınır.</p>
   {creating&&<CreateCustomer onSessionExpired={onSessionExpired} onCancel={()=>setCreating(false)} onCreated={item=>{setCreating(false);setOpen(item.id);load();}}/>}
   {/* Süzgeç. */}
   <form onSubmit={event=>{event.preventDefault();setOpen(null);load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-4">

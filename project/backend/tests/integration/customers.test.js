@@ -23,7 +23,6 @@ import { buildSalesRouter } from '../../src/modules/sales/index.js';
 // Rollback senaryosu için servis ve repository (son adımı bozulmuş).
 import { createSalesService } from '../../src/modules/sales/service.js';
 import { createSalesRepository } from '../../src/modules/sales/repository.js';
-import { peekNumber } from '../../src/core/numbering/index.js';
 // Test DB adresi ve sıfırlama.
 import { url,resetTestDatabase } from './test-db.js';
 // Ana test: cari ve müşteri gerçek PostgreSQL ve HTTP ile.
@@ -56,15 +55,13 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  // Yönetici oturumu ve komut yardımcısı.
  const cookie=(await request('/auth/login',{method:'POST',body:{email:'customers-admin@example.test',password:adminPassword}})).cookie;
  const command=(path,body,key=randomUUID())=>request(path,{method:'POST',body,cookie,key});
- // Sayaç değeri.
- const counter=async prefix=>(await rows(`SELECT last_value::int AS v FROM core.number_counters WHERE kind=:kind AND year=0`,{kind:'sales.customer:'+prefix}))[0]?.v??0;
  // Paylaşılan müşteri.
  let aselsan;
  // Alt test: migration.
  await t.test('Migration creates schemas, tables and constraints; bootstrap grants the nine permissions',async()=>{
   // Kısıtlar.
-  const names=(await rows(`SELECT conname FROM pg_constraint WHERE conname IN ('customers_party_unique','customers_code_unique','number_counters_kind_year_unique','customer_requirements_customer_code_unique','parties_tr_tax_id')`)).map(row=>row.conname);
-  assert.equal(names.length,5);
+  const names=(await rows(`SELECT conname FROM pg_constraint WHERE conname IN ('customers_party_unique','customers_code_check','number_counters_kind_year_unique','customer_requirements_customer_code_unique','parties_tr_tax_id')`)).map(row=>row.conname);
+  assert.equal(names.length,5);assert.equal((await rows(`SELECT 1 FROM pg_constraint WHERE conname='customers_code_unique'`)).length,0);
   assert.equal((await rows(`SELECT 1 FROM pg_indexes WHERE indexname='parties_country_tax_id_unique'`)).length,1);
   // İzinler.
   const me=await request('/auth/me',{cookie});
@@ -73,48 +70,48 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  // Alt test sonu.
  });
  // Alt test: müşteri oluşturma.
- await t.test('Customer with a new party, addresses and contacts is created in one command with code ASE-001',async()=>{
+ await t.test('Customer with a new party, addresses and contacts is created in one command with code ASE',async()=>{
   // Ön izleme.
-  const preview=await request('/sales/customers/code-preview?legal_name='+encodeURIComponent('Aselsan A.Ş.'),{cookie});assert.deepEqual(preview.data,{prefix:'ASE',code:'ASE-001'});
+  const preview=await request('/sales/customers/code-preview?legal_name='+encodeURIComponent('Aselsan A.Ş.'),{cookie});assert.deepEqual(preview.data,{prefix:'ASE',code:'ASE'});
   // Oluşturma.
   const created=await command('/sales/customers',{payment_term_days:45,party:{legal_name:'Aselsan A.Ş.',tax_id:'1234567890',
    addresses:[{kind:'billing',address:'Macunköy',city:'Ankara'},{kind:'shipping',address:'Akyurt',city:'Ankara'}],contacts:[{name:'Ayşe Yılmaz',email:'Ayse@Example.TEST'}]}});
   assert.equal(created.res.status,201);aselsan=created.data.item;
-  assert.equal(aselsan.code,'ASE-001');assert.equal(aselsan.payment_term_days,45);assert.equal(aselsan.party.addresses.length,2);assert.equal(aselsan.party.contacts[0].email,'ayse@example.test');
+  assert.equal(aselsan.code,'ASE');assert.equal(aselsan.payment_term_days,45);assert.equal(aselsan.party.addresses.length,2);assert.equal(aselsan.party.contacts[0].email,'ayse@example.test');
   // Audit: taraf, 2 adres, 1 yetkili, müşteri.
   const actions=(await rows(`SELECT action FROM core.audit_logs WHERE actor_id=CAST(:id AS bigint) AND action LIKE ANY(ARRAY['accounting.%','sales.%']) ORDER BY id`,{id:admin.id})).map(row=>row.action);
   assert.deepEqual(actions,['accounting.party.created','accounting.party-address.added','accounting.party-address.added','accounting.party-contact.added','sales.customer.created']);
   // Liste: yetkili yok; arama koda ve unvana göre.
   const list=await request('/sales/customers?q=asel',{cookie});assert.equal(list.data.total,1);assert.equal(list.data.items[0].party.contacts,undefined);
-  assert.equal((await request('/sales/customers?q=ASE-001',{cookie})).data.total,1);
+  assert.equal((await request('/sales/customers?q=ASE',{cookie})).data.total,1);
  // Alt test sonu.
  });
  // Alt test: rollback.
- await t.test('If the last step fails, party, number and audit are rolled back together',async()=>{
+ await t.test('If the last step fails, party and audit are rolled back together',async()=>{
   // Gerçek repository; yalnız müşteri satırı eklenirken hata.
   const repository={...createSalesRepository(db),insertCustomer:async()=>{throw new Error('son adım hatası');}};
-  const service=createSalesService(repository,{parties:buildPartyOperations(db),peek:options=>peekNumber(db,options)});
+  const service=createSalesService(repository,{parties:buildPartyOperations(db)});
   // Önceki durum.
-  const before=await counter('ROL'),[{n:audits}]=await rows('SELECT count(*)::int AS n FROM core.audit_logs');
+  const [{n:audits}]=await rows('SELECT count(*)::int AS n FROM core.audit_logs');
   // Hata.
   await assert.rejects(service.createCustomer({actor:{id:admin.id},requestId:'rollback-test',idempotencyKey:randomUUID()},{code_prefix:'ROL',party:{legal_name:'Rollback Ltd.',addresses:[{kind:'billing',address:'a',city:'b'}]}}),/son adım/);
   // Taraf, sayaç, audit ve idempotency kaydı yok.
-  assert.equal((await rows(`SELECT 1 FROM accounting.parties WHERE legal_name='Rollback Ltd.'`)).length,0);assert.equal(await counter('ROL'),before);
+  assert.equal((await rows(`SELECT 1 FROM accounting.parties WHERE legal_name='Rollback Ltd.'`)).length,0);
   assert.equal((await rows('SELECT count(*)::int AS n FROM core.audit_logs'))[0].n,audits);
   assert.equal((await rows(`SELECT 1 FROM core.idempotency_records WHERE scope LIKE '%sales.customers.create'`)).length,1);
  // Alt test sonu.
  });
  // Alt test: eşzamanlı numara.
- await t.test('Ten concurrent creates with the same prefix get ABC-001..ABC-010 without gaps; other prefixes are independent',async()=>{
+ await t.test('Ten concurrent creates with the same prefix all get code ABC (K-074: codes are shared); other prefixes are independent',async()=>{
   // 10 eşzamanlı istek.
   const results=await Promise.all(Array.from({length:10},(_,index)=>command('/sales/customers',{code_prefix:'ABC',party:{legal_name:'ABC Firma '+index}})));
   assert.ok(results.every(result=>result.res.status===201),JSON.stringify(results.map(result=>result.data)));
-  // Kodlar tekil ve boşluksuz.
-  assert.deepEqual(results.map(result=>result.data.item.code).sort(),Array.from({length:10},(_,index)=>'ABC-'+String(index+1).padStart(3,'0')));
-  assert.equal(await counter('ABC'),10);
-  // Farklı ön ek etkilenmez; geri alınan ROL numara harcamadı.
-  assert.equal((await command('/sales/customers',{code_prefix:'ROL',party:{legal_name:'Rol Makina'}})).data.item.code,'ROL-001');
-  assert.equal((await command('/sales/customers',{party:{legal_name:'ABC Kimya San. ve Tic. A.Ş.'}})).data.item.code,'ABC-011');
+  // Aynı ön ekli firmalar aynı kodu taşır; her biri ayrı müşteri kaydıdır.
+  assert.ok(results.every(result=>result.data.item.code==='ABC'));assert.equal(new Set(results.map(result=>result.data.item.id)).size,10);
+  // Farklı ön ek etkilenmez; unvandan önerilen ön ek de aynı kodu verir.
+  assert.equal((await command('/sales/customers',{code_prefix:'ROL',party:{legal_name:'Rol Makina'}})).data.item.code,'ROL');
+  assert.equal((await command('/sales/customers',{party:{legal_name:'ABC Kimya San. ve Tic. A.Ş.'}})).data.item.code,'ABC');
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM sales.customers WHERE code='ABC'`))[0].n,11);
  // Alt test sonu.
  });
  // Alt test: vergi no yarışı.
@@ -135,7 +132,7 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
   // İlk istek ve tekrar.
   const key=randomUUID(),body={code_prefix:'IDM',party:{legal_name:'Idem Ltd.'}};
   const first=await command('/sales/customers',body,key),again=await command('/sales/customers',body,key);
-  assert.equal(again.res.headers.get('idempotency-replayed'),'true');assert.equal(again.data.item.code,first.data.item.code);assert.equal(await counter('IDM'),1);
+  assert.equal(again.res.headers.get('idempotency-replayed'),'true');assert.equal(again.data.item.code,first.data.item.code);assert.equal((await rows(`SELECT count(*)::int AS n FROM sales.customers WHERE code='IDM'`))[0].n,1);
   // Farklı içerik.
   assert.equal((await command('/sales/customers',{...body,payment_term_days:10},key)).data.error,'IDEMPOTENCY_KEY_REUSED');
  // Alt test sonu.
@@ -151,7 +148,7 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
   const results=await Promise.all([30,60].map(days=>command(`/sales/customers/${aselsan.id}/actions/update`,{version:aselsan.version,payment_term_days:days})));
   assert.deepEqual(results.map(result=>result.res.status).sort(),[200,409]);aselsan=results.find(result=>result.res.status===200).data.item;
   // Kod değişmedi; unvan güncel.
-  assert.equal(aselsan.code,'ASE-001');assert.equal(aselsan.party.legal_name,party.legal_name);
+  assert.equal(aselsan.code,'ASE');assert.equal(aselsan.party.legal_name,party.legal_name);
   // Pasife alma: taraf üzerinden; liste süzgeci.
   const deactivated=await command(`/sales/customers/${aselsan.id}/actions/update`,{version:aselsan.version,party:{version:aselsan.party.version,active:false}});
   assert.equal(deactivated.res.status,200);assert.equal(deactivated.data.item.party.active,false);aselsan=deactivated.data.item;
@@ -183,7 +180,7 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  await t.test('An existing party can become a customer once; inactive or unknown parties are refused',async()=>{
   // Muhasebeden açılmış taraf.
   const party=(await command('/accounting/parties',{legal_name:'Türk Havacılık',kind:'company'})).data.item;
-  const customer=await command('/sales/customers',{party_id:party.id,code_prefix:'TUS'});assert.equal(customer.res.status,201);assert.equal(customer.data.item.code,'TUS-001');
+  const customer=await command('/sales/customers',{party_id:party.id,code_prefix:'TUS'});assert.equal(customer.res.status,201);assert.equal(customer.data.item.code,'TUS');
   // İkinci profil 409; bilinmeyen taraf 422.
   assert.equal((await command('/sales/customers',{party_id:party.id})).data.error,'PARTY_ALREADY_CUSTOMER');
   assert.equal((await command('/sales/customers',{party_id:'999999'})).data.error,'UNKNOWN_PARTY');
@@ -234,7 +231,7 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: Test / entegrasyon testi — cari ve müşteri (npm run test:integration; yalnız *_test DB).
- * Doğrulananlar: migration ve izinler; yeni taraf + adres + yetkili + müşteri tek komut (ASE-001) ve audit; son adım hata
+ * Doğrulananlar: migration ve izinler; yeni taraf + adres + yetkili + müşteri tek komut (ASE) ve audit; son adım hata
  * verirse taraf, numara, audit ve idempotency kaydının birlikte geri alınması; aynı ön ekle 10 eşzamanlı oluşturmada
  * boşluksuz kodlar; ülke + vergi no yarışında tek kazanan ve DB biçim kısıtı; idempotent tekrar; müşteri ve taraf sürümleri,
  * eşzamanlı düzenlemede tek kazanan, taraf üzerinden pasife alma; adres/yetkili tam liste eşitleme ve başka tarafın satır

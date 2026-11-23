@@ -8,8 +8,6 @@ import { createSalesController } from './controller.js';
 import { createSalesRouter } from './routes.js';
 // Cari taraf işlemleri (accounting public index).
 import { buildPartyOperations } from '../accounting/index.js';
-// Sayaç ön izlemesi.
-import { peekNumber } from '../../core/numbering/index.js';
 // Uç izinleri.
 export { SALES_PERMISSIONS } from './policies.js';
 // Kod yardımcıları (ekran ve testler).
@@ -30,9 +28,9 @@ import { createShipments } from './shipments.js';
 export { formatShipmentNumber,formatCocNumber,SHIPMENT_STATUSES } from './shipments.js';
 export { formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
 export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
- // Taraf işlemleri ve ön izleme aynı DB bağlantısıyla.
+ // Taraf işlemleri aynı DB bağlantısıyla.
  const repository=createSalesRepository(db), parties=buildPartyOperations(db);
- const service=createSalesService(repository,{parties,peek:options=>peekNumber(db,options)});
+ const service=createSalesService(repository,{parties});
  // Teklif: müşteri okuma sales repository'sinden, firma profili settings'ten (çağıranın transaction'ında).
  const quotes=createQuotesService(createQuotesRepository(db),{parties,companyProfile:buildCompanyProfileReader(db),
   customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)}});
