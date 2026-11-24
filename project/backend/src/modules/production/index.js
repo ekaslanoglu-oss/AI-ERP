@@ -32,6 +32,10 @@ export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db)});
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged});};
+// external modülü için: dış proses / fason adımları, iş emri kilidi ve adımın ilerletilmesi (K-077; çağıranın transaction'ında). PIN kullanılmaz.
+export const buildExternalStepOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForExternal:shop.lockForExternal,externalSteps:shop.externalSteps,externalChanged:shop.externalChanged});};
+// Ofisten yürüyen dış proses adımı kuralı (ekran ve testler).
+export { EXTERNAL_EXECUTIONS,isOfficeExternal } from './shop-floor.service.js';
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildProductionRouter({db,guard,authenticate,requirePermission,secret}) {
  const shop=buildShopFloorService(db,{secret});

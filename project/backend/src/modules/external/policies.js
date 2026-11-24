@@ -1,3 +1,12 @@
-/** PLANLANDI: endpoint, kayıt, eylem, alan ve farklı onaycı kontrolü. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export function authorizeRecord() { throw new PlannedFeatureError('external kayıt yetkisi uygulanmadı'); }
+// external uç izinleri (contract.json ile aynı kodlar). Uygulanan: dış proses gönderimi, dönüş ve GKK kararı (K-076, K-077).
+export const EXTERNAL_PERMISSIONS=Object.freeze({
+ dispatchesRead:'external.dispatches.read',dispatchesCreate:'external.dispatches.create',
+ receiptsReceive:'external.receipts.receive',receiptsDecide:'external.receipts.decide-quality',
+});
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: external modülü / izin kodları. GKK kararı ayrı izindir (kalite); gönderim ve dönüş kaydı ofis (planlama / satın alma) içindir.
+ * Dış proses siparişi (external.orders), e-posta takibi ve eşleşmeyen e-postalar PLANLANDI (501). Dış proses türleri settings modülündedir.
+ */

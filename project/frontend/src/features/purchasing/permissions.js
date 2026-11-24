@@ -1,2 +1,9 @@
-/** PLANLANDI: Tedarik satın alma ve mal kabul; Ekran eylemi görünürlüğü. Backend kontrolünün yerine geçmez. */
-export const status = "PLANLANDI";
+// Ekran görünürlüğü (asıl denetim backend'de).
+const can=(user,code)=>user.permissions.includes(code);
+export const canReadSuppliers=user=>can(user,'purchasing.suppliers.read');
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / purchasing özelliği — menü ve düğme görünürlüğü. Backend kontrolünün yerine geçmez.
+ */

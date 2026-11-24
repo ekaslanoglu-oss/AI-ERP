@@ -14,6 +14,11 @@ export { modulePlan } from './events.js';
 import { buildJobTitles,buildStaff,createStaffReader } from './staff.js';
 export { STAFF_PERMISSIONS } from './policies.js';
 export const buildStaffReader=db=>createStaffReader(buildStaff(db));
+// Giriş hesabına bağlı etkin personel (bölümüyle): ofis ekranından verilen kalite kararlarında (GKK) kararı veren kişi (çağıranın transaction'ında).
+export const buildStaffAccountReader=db=>Object.freeze({
+ forUser:async(transaction,userId)=>(await db.query(`SELECT t.id::text AS id,t.full_name,j.department FROM system.staff t JOIN system.job_titles j ON j.id=t.job_title_id
+  WHERE t.user_id=CAST(:userId AS bigint) AND t.active`,{replacements:{userId},transaction,type:'SELECT'}))[0]??null,
+});
 // Atölye PIN'i (Adım 11): doğrulama ve kendi PIN'ini belirleme production atölye uçlarında kullanılır.
 import { createStaffPins } from './pin.js';
 export const buildStaffPins=(db,options)=>createStaffPins(db,options);

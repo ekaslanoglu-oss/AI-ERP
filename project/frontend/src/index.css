@@ -20,6 +20,10 @@ button { cursor: pointer; }
  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 button:disabled { cursor: wait; }
+/* Giriş ekranı: tarayıcı otomatik doldurduğu alanı beyaz/sarı boyar; zemin değişimi geciktirilir, yazı beyaz kalır (kullanıcı adıyla aynı görünüm). */
+.login-input:-webkit-autofill, .login-input:-webkit-autofill:hover, .login-input:-webkit-autofill:focus, .login-input:autofill {
+ -webkit-text-fill-color: #fff; caret-color: #fff;
+ transition: background-color 600000s 0s, color 600000s 0s; }
 
 /*
  * Çalışma alanı teması (tasarım: indirilenlerdeki admasol-erp, 24 Kasım 2026). Koyu: lacivert arka plan görseli + yarı saydam "cam" kartlar;
@@ -67,6 +71,8 @@ button:disabled { cursor: wait; }
 .theme-light :is(.text-orange-300,.text-orange-400) { color: #c2410c; }
 .theme-light .text-slate-300 { color: #475569; }
 .theme-light .text-green-400 { color: #15803d; }
+.theme-light :is(.text-amber-300,.text-amber-400) { color: #b45309; }
+.theme-light .text-sky-300 { color: #0369a1; }
 .theme-dark .print-area { color-scheme: light; color: #0f172a; }
 .theme-dark option { background: #0d1a3d; color: #e6ecff; }
 

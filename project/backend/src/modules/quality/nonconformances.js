@@ -17,7 +17,8 @@ import { appendAudit } from '../../core/audit/append.js';
 // Sabit listeler.
 export const NC_STATUSES=Object.freeze(['open','rework','closed']);
 export const DISPOSITIONS=Object.freeze(['scrap','rework','use_as_is','return']);
-export const NC_SOURCES=Object.freeze(['first_piece','production','inspection']);
+// incoming: dış proses dönüşünde GKK reddi (K-077); kararı veren hesabın bağlı olduğu kalite personeli tespit eden olarak yazılır.
+export const NC_SOURCES=Object.freeze(['first_piece','production','inspection','incoming']);
 // UYG-YYYY-NNNN.
 export const formatNonconformanceNumber=(year,value)=>`UYG-${year}-${String(value).padStart(4,'0')}`;
 // Rapor satırı: iş emri, parça, adım, kişiler (fiyat yok).

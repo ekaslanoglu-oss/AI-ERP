@@ -1,17 +1,33 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
+// Dış proses gönderimi, dönüş ve GKK (K-076, K-077; B05).
+import { createDispatches } from './dispatches.js';
+// HTTP işleyicileri ve route'lar.
+import { createExternalController } from './controller.js';
+import { createExternalRouter } from './routes.js';
+// Modüller arası: adım akışı (production), tedarikçi (purchasing), UYG (quality), hesaba bağlı personel (users).
+import { buildExternalStepOperations } from '../production/index.js';
+import { buildSupplierReader } from '../purchasing/index.js';
+import { buildNonconformanceOperations } from '../quality/index.js';
+import { buildStaffAccountReader } from '../users/index.js';
+// Uç izinleri.
+export { EXTERNAL_PERMISSIONS } from './policies.js';
+// Numara biçimleri ve doğrulayıcılar (ekran ve testler).
+export { formatDispatchNumber,formatReceiptNumber,DISPATCH_STATUSES,dispatchCreateInput,receiveInput,decideInput } from './dispatches.js';
+// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildExternalRouter({db,guard,authenticate,requirePermission}) {
+ const dispatches=createDispatches(db,{production:buildExternalStepOperations(db),suppliers:buildSupplierReader(db),
+  nonconformances:buildNonconformanceOperations(db),staffAccounts:buildStaffAccountReader(db)});
+ return createExternalRouter(createExternalController(dispatches),{guard,authenticate,requirePermission});
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: external modülü / public arayüz (modülün tek giriş kapısı) — Fason sevk dönüş ve e-posta.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller external modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "external" şemasındaki tablolara sahiptir; hedef faz V1_KOSULLU.
- * Hedef kaynaklar: process-types, orders, dispatches, receipts, emails, unmatched-emails.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: external modülü / public arayüz (modülün tek giriş kapısı). Durum: dış proses gönderimi, dönüş ve GKK kararı UYGULANDI (K-076, K-077);
+ * dış proses siparişi (external.orders), e-posta takibi ve eşleşmeyen e-postalar PLANLANDI (501). Dış proses türleri settings modülündedir.
+ * Tablolar external şemasındadır. Diğer modüllere yalnız public index'leri üzerinden erişir; adımın ilerlemesi production'da, UYG quality'de yazılır
+ * (aynı transaction).
  */

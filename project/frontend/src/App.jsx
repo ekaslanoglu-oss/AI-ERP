@@ -8,6 +8,8 @@ import loginLogo from './assets/login-logo.png';
 // Çalışma alanı arka planları (tasarım: admasol-erp 24 Kasım 2026): koyu lacivert ve açık mavi sürüm.
 import workspaceDark from './assets/workspace-bg-dark.jpg';
 import workspaceLight from './assets/workspace-bg-light.jpg';
+// Firma logosu (kenar menüsü): açık temada koyu mavi yazılı; koyu temada giriş ekranındaki beyaz yazılı sürüm (loginLogo).
+import companyLogo from './assets/admasol-logo.png';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
@@ -21,6 +23,9 @@ import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canR
 import { WorkOrdersPage,PartsPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canReadParts,canUseShopFloor } from './features/production/index.js';
 // Uygunsuzluk raporları (Adım 11).
 import { NonconformancesPage,canReadNonconformances } from './features/quality/index.js';
+// Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
+import { SuppliersPage,canReadSuppliers } from './features/purchasing/index.js';
+import { ExternalPage,canReadDispatches } from './features/external/index.js';
 // Kendi parolasını değiştirme formu.
 import { ChangePasswordForm } from './features/auth/index.js';
 // Giriş sonrası ana sayfa (üretim özeti) ve kenar menüsü ikonları.
@@ -74,7 +79,8 @@ function Login({onLogin,initialError}) {
  }
  // Alçak ekran (yatay telefon, [@media(max-height:560px)]): kart sıkışır, simge gizlenir, logo küçülür. Sınıflar Tailwind'in görmesi için tam yazılır.
  // Şeffaf giriş kutusu (buzlu cam kartın içinde).
- const input='w-full rounded-lg border border-white/20 bg-white/10 py-2.5 pl-10 text-sm text-white placeholder-sky-100/60 outline-none transition focus:border-sky-300 focus:bg-white/15 focus:ring-2 focus:ring-sky-400/50 disabled:opacity-60';
+ // login-input: tarayıcının otomatik doldurduğu alan (kayıtlı parola / e-posta) da aynı saydam görünümde kalır (index.css).
+ const input='login-input w-full rounded-lg border border-white/20 bg-white/10 py-2.5 pl-10 text-sm text-white placeholder-sky-100/60 outline-none transition focus:border-sky-300 focus:bg-white/15 focus:ring-2 focus:ring-sky-400/50 disabled:opacity-60';
  const icon='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-200/70';
  // Sayfa: önceki tam ekran görsel (uydu, yıldızlar, uçak, CNC; logo görselin içinde) + HTML tasarımındaki mavi buzlu cam kart.
  // Yatay ekran (bilgisayar, TV, yatay telefon): görsel ortalanır, logo görselde görünür, kart sağda.
@@ -188,8 +194,9 @@ function Workspace({user,onLogout,onRefresh}) {
  const groups=[
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
-  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
+  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
   ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
+  ['purchasing','Satın alma',[['suppliers','Tedarikçiler',canReadSuppliers(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   ['definitions','Tanımlar',[...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
   ['admin','Yönetim',[['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
@@ -210,11 +217,11 @@ function Workspace({user,onLogout,onRefresh}) {
  // Ekran açar; telefonda çekmece kapanır.
  const open=key=>{setView(key);setOrderFocus(null);setDrawer(false);setExpanded(new Set());};
  // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
- const SECTIONS=[['GENEL',['home','sales','production','quality']],['YÖNETİM',['definitions','admin','account']]];
- const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',definitions:'settings',admin:'users',account:'user'};
+ const SECTIONS=[['GENEL',['home','sales','production','quality','purchasing']],['YÖNETİM',['definitions','admin','account']]];
+ const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',definitions:'settings',admin:'users',account:'user'};
  // Kullanıcı baş harfleri (üst çubuk rozeti).
  const initials=(user.full_name||user.email||'?').trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toLocaleUpperCase('tr-TR')).join('');
- const dark=view==='home'||view==='tracking';
+ const dark=view==='home'||view==='tracking'||view==='external';
  // Görünüm teması (koyu / açık): kişisel tercih, yalnız bu tarayıcıda saklanır; varsayılan koyu.
  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('erp-theme')==='light'?'light':'dark';}catch{return 'dark';}});
  const switchTheme=()=>{const next=theme==='light'?'dark':'light';setTheme(next);try{localStorage.setItem('erp-theme',next);}catch{/* tarayıcı saklamayı engelliyorsa yalnız bu oturumda */}};
@@ -264,9 +271,9 @@ function Workspace({user,onLogout,onRefresh}) {
   {/* Kenar menüsü. */}
   <aside className={'app-side fixed inset-y-0 left-0 z-40 flex w-64 flex-col transition-transform lg:translate-x-0 '+(drawer?'translate-x-0':'-translate-x-full')}>
    {/* Marka. */}
-   <div className="flex items-center gap-3 px-6 pb-7 pt-6">
-    <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--side-logo)" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="17" cy="6" r="2.5"/><path d="M15.8 8.3 7 30M18.2 8.3 27 30M10 22h14"/></svg>
-    <div className="min-w-0"><p className="font-display text-xl font-bold tracking-[1px] text-[var(--side-strong)]">ADMASOL</p><p className="text-[11px] leading-4 text-[var(--side-label)]">Advanced Machining Solutions</p></div>
+   <div className="flex items-center gap-2 px-5 pb-6 pt-5">
+    <img src={theme==='light'?companyLogo:loginLogo} alt="ADMASOL – Advanced Machining Solutions" draggable="false"
+     className={'h-auto max-h-[4.75rem] w-full min-w-0 select-none object-contain object-left'+(theme==='light'?'':' drop-shadow-[0_0_10px_rgba(96,165,250,.35)]')}/>
     <button type="button" aria-label="Menüyü kapat" onClick={()=>setDrawer(false)} className="ml-auto rounded-lg p-1.5 text-[var(--side-text)] hover:bg-[var(--side-hover)] lg:hidden"><Icon name="close"/></button>
    </div>
    {/* Bölümler (GENEL / YÖNETİM); tek ekranlı başlık doğrudan açılır, çok ekranlı başlık genişler. */}
@@ -338,6 +345,9 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Atölye ve uygunsuzluklar (Adım 11). */}
    {view==='shop-floor'&&<ShopFloorPage user={user} onSessionExpired={expired}/>}
    {view==='nonconformances'&&<NonconformancesPage onSessionExpired={expired}/>}
+   {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
+   {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}
+   {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}

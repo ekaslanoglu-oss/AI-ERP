@@ -1,17 +1,31 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
+// Tedarikçi kartı (K-038, K-075).
+import { createSuppliers,createSupplierReader } from './suppliers.js';
+// HTTP işleyicileri ve route'lar.
+import { createPurchasingController } from './controller.js';
+import { createPurchasingRouter } from './routes.js';
+// Cari taraf işlemleri (accounting) ve dış proses türü okuyucusu (settings).
+import { buildPartyOperations } from '../accounting/index.js';
+import { buildProcessTypeReader } from '../settings/index.js';
+// Uç izinleri.
+export { PURCHASING_PERMISSIONS } from './policies.js';
+// Onay kuralları (ekran ve testler).
+export { APPROVAL_STATUSES,effectiveApproval,canReceiveWork,supplierCreateInput,approvalInput } from './suppliers.js';
+// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// external modülü için: gönderimde tedarikçi okuyucusu (çağıranın transaction'ında; etkinlik, onay, yapabildiği türler).
+export const buildSupplierReader=db=>createSupplierReader(db);
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildPurchasingRouter({db,guard,authenticate,requirePermission}) {
+ const suppliers=createSuppliers(db,{parties:buildPartyOperations(db),processTypes:buildProcessTypeReader(db)});
+ return createPurchasingRouter(createPurchasingController(suppliers),{guard,authenticate,requirePermission});
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: purchasing modülü / public arayüz (modülün tek giriş kapısı) — Tedarik satın alma ve mal kabul.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller purchasing modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "purchasing" şemasındaki tablolara sahiptir; hedef faz V2.
- * Hedef kaynaklar: suppliers, supplier-approvals, evaluations, requests, supplier-quotes, orders, goods-receipts.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: purchasing modülü / public arayüz (modülün tek giriş kapısı). Durum: tedarikçi kartı ve onay durumu UYGULANDI (K-038, K-075);
+ * tedarikçi değerlendirme, satın alma talebi/siparişi, tedarikçi teklifi ve mal kabul PLANLANDI (501).
+ * Diğer modüller tedarikçiye yalnız buradan erişir: external modülü gönderimde buildSupplierReader ile onay ve yapabildiği türleri denetler.
  */

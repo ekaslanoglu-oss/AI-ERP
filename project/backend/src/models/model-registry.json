@@ -770,7 +770,12 @@
   {
     "name": "purchasing.suppliers",
     "file": "./purchasing-suppliers.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "purchasing.supplier_process_types",
+    "file": "./purchasing-supplier-process-types.model.js",
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "purchasing.supplier_approvals",
@@ -836,7 +841,7 @@
   {
     "name": "external.dispatches",
     "file": "./external-dispatches.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "external.dispatch_lines",
@@ -846,7 +851,7 @@
   {
     "name": "external.receipts",
     "file": "./external-receipts.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "external.receipt_lines",

@@ -60,6 +60,15 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Sevkiyat (Adım 12; migration 20261116000400). Kalite onayı (COC) ve denetim sonucu quality.inspections.decide ister.
  ['sales.shipments.read','Sevkiyatları ve COC belgelerini görüntüleme'],
  ['sales.shipments.manage','Sevkiyat hazırlama, sevk etme ve iptal'],
+ // Tedarikçi ve dış proses (migration 20261124000100).
+ ['purchasing.suppliers.read','Tedarikçileri görüntüleme'],
+ ['purchasing.suppliers.create','Tedarikçi kartı açma'],
+ ['purchasing.suppliers.update','Tedarikçi kartını güncelleme'],
+ ['purchasing.supplier-approvals.approve','Tedarikçi onay durumunu belirleme (onaylı tedarikçi listesi)'],
+ ['external.dispatches.read','Dış proses gönderimlerini ve dönüşlerini görüntüleme'],
+ ['external.dispatches.create','Dış prosese parça gönderme ve gönderim iptali'],
+ ['external.receipts.receive','Dış prosesten dönen parçayı kaydetme'],
+ ['external.receipts.decide-quality','Dış proses dönüşünde GKK kararı (kabul / ret)'],
  ['production.parts.read','Parça kartlarını görüntüleme'],
  ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
  ['production.work-orders.read','İş emirlerini görüntüleme'],

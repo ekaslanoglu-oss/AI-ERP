@@ -1,3 +1,9 @@
+# 24 Kasım 2026 — Adım 14: Tedarikçi kartı, dış proses gönderimi ve dönüş / GKK (K-075…K-078; B05)
+`purchasing/suppliers.js` (tedarikçi kartı, onay durumu), `external/dispatches.js` (gönderim `DP-2026-0001`, dönüş = GKK kaydı `GKK-2026-0001`, GKK kararı,
+ret → UYG), dış proses / fason adımının ofisten ilerlemesi (`production` shop-floor akışı). Migration `20261124000100-suppliers-external-dispatches`.
+Ekranlar: Satın alma → Tedarikçiler; Üretim → Dış proses (dışarıdaki parçalar tablosu, gönderilecekler, GKK bekleyenler, FM-036 formu). Yeni arayüz
+(arka plan görselli cam tema). Ayrıntı: [Adım 14](../implementation/014-tedarikci-dis-proses-gkk.md).
+
 # 19 Kasım 2026 — Ana Sayfa makine durumu ve çizelgesi; sipariş malzeme standardı; koyu/açık tema
 - `GET /production/machine-board` (`production.work-orders.read`, `production/machine-board.js`): etkin tezgâhlar, atölyede başlamış adım (son ayarın
   makinesi), plandaki sıradaki adımlar (acil → termin → iş emri → adım) ve tahmini çizelge. Süre föyden (ayar + adet × birim süre). **Varsayım:** vardiya/takvim

@@ -1,5 +1,5 @@
 {
-  "migration": "20261123000100-customer-code-quote-number.js",
+  "migration": "20261124000100-suppliers-external-dispatches.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -45,6 +45,10 @@
     "production.operation_entries",
     "quality.measurements",
     "quality.nonconformances",
-    "sales.shipments"
+    "sales.shipments",
+    "purchasing.suppliers",
+    "purchasing.supplier_process_types",
+    "external.dispatches",
+    "external.receipts"
   ]
 }

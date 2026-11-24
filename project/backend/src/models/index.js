@@ -59,6 +59,11 @@ import { defineModel as defineOperationEntry } from './production-operation-entr
 import { defineModel as defineMeasurement } from './quality-measurements.model.js';
 import { defineModel as defineNonconformance } from './quality-nonconformances.model.js';
 import { defineModel as defineShipment } from './sales-shipments.model.js';
+// Tedarikçi, dış proses gönderimi ve dönüş / GKK (migration 20261124000100).
+import { defineModel as defineSupplier } from './purchasing-suppliers.model.js';
+import { defineModel as defineSupplierProcessType } from './purchasing-supplier-process-types.model.js';
+import { defineModel as defineDispatch } from './external-dispatches.model.js';
+import { defineModel as defineReceipt } from './external-receipts.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -129,6 +134,11 @@ export function initModels(sequelize) {
     Nonconformance: defineNonconformance(sequelize),
     // sales.shipments (migration 20261116000400).
     Shipment: defineShipment(sequelize),
+    // Tedarikçi ve dış proses (migration 20261124000100).
+    Supplier: defineSupplier(sequelize),
+    SupplierProcessType: defineSupplierProcessType(sequelize),
+    Dispatch: defineDispatch(sequelize),
+    Receipt: defineReceipt(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

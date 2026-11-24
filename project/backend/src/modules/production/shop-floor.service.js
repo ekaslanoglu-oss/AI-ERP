@@ -25,6 +25,10 @@ const sum=list=>list.reduce((total,value)=>total+value,0n);
 // İlk ürünlerin tükettiği adet, sonraki ilk seri adımın kullanılabilir adedinden düşülür (seri talaşlı adımlar kalan parçaları işler);
 // kabul edilen ilk ürünler planda işaretlenen seri adımda (first_articles_join, K-054) kafileye geri katılır; işaret yoksa içeride talaşlı
 // olmayan ilk seri adımda (tesviye, dış proses, kontrol…). İlk ürün bazen bütün talaşlı operasyonlardan, bazen yalnız birinden geçer.
+// Ofisten (Dış proses ekranı) yürüyen adım: yapılışı Dış proses veya Fason olan miktarlı ana adım. Tabletten önceden adet girilmiş eski adım
+// tablette kalır (geriye uyumluluk). Sevkiyat adımı gibi tabletten işlenmez (K-077).
+export const EXTERNAL_EXECUTIONS=Object.freeze(['external_process','subcontract']);
+export const isOfficeExternal=op=>EXTERNAL_EXECUTIONS.includes(op.execution)&&op.quantity_step&&!op.side_step&&!(op.entry_count>0);
 export function computeFlow(workOrderQuantity,operations,nonconformances) {
  const byOperation=new Map();
  for(const item of nonconformances) byOperation.set(item.operation_id,[...(byOperation.get(item.operation_id)??[]),item]);
@@ -33,7 +37,8 @@ export function computeFlow(workOrderQuantity,operations,nonconformances) {
  return operations.map(op=>{
   const list=byOperation.get(op.id)??[], quantityStep=!NON_QUANTITY_CODES.includes(op.type_code), side=FIRST_ARTICLE_CODES.includes(op.type_code);
   const recovered=sum(list.map(n=>units(n.recovered_quantity))), firstPiece=sum(list.filter(n=>n.source==='first_piece').map(n=>units(n.quantity)));
-  const good=units(op.good_entries)+recovered, nonconforming=units(op.nc_entries)+firstPiece, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece;
+  // Dış proses / fason adımında gönderilip GKK kararı bekleyen (yolda veya karantinada) adet de tüketilmiş sayılır (K-077): yeniden gönderilemez, sonraki adıma geçmez.
+  const good=units(op.good_entries)+recovered, nonconforming=units(op.nc_entries)+firstPiece, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece+units(op.external_open??'0');
   const lot=previousGood??units(workOrderQuantity), planned=op.planned_quantity===null||op.planned_quantity===undefined?lot:units(op.planned_quantity);
   let available=null;
   if(op.type_code==='first_article_production') {
@@ -176,7 +181,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
  // (ölçümler, kayıtlar) bu sınırı aşabildiği için ekran güncel hâli GET /shop-floor/operations/:id ile yeniden okur (teklifteki kural).
  const reply=(workOrder,operationId)=>({status:200,body:{item:{operation_id:String(operationId),work_order_id:String(workOrder.id)}}});
  // Sevkiyat adımı tabletten işlenmez; ofisteki sevk kaydıyla ilerler (Adım 12, K-066).
- const forbidShipping=op=>{if(op.type_code==='shipping') throw new HttpError(409,'SHIPPING_FROM_OFFICE');};
+ // Dış proses / fason adımı da ofisteki Dış proses ekranından yürür (K-077).
+ const forbidShipping=op=>{if(op.type_code==='shipping') throw new HttpError(409,'SHIPPING_FROM_OFFICE');if(isOfficeExternal(op)) throw new HttpError(409,'EXTERNAL_FROM_OFFICE');};
  // Sevk kaydı veya önceki adımın bitişi sonrası: sevkiyat adımını başlatır; önceki adımlar bitmiş ve bütün adet sevk edilmişse bitirir, son adımsa iş emrini tamamlar.
  async function shipmentChanged(t,meta,workOrderId) {
   const workOrder=await repository.workOrderHead(workOrderId,t);
@@ -201,6 +207,41 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    after:{status:'completed',number:workOrder.number,quantity:workOrder.quantity,completed_quantity:unitsText(op.good)}},t);
   return {completed:true};
  }
+ // Dış proses / fason adımları (K-077): gönderim kaydı adımı başlatır; önceki adımlar bitmiş, gönderilen her parti dönmüş ve GKK kararı verilmiş,
+ // kullanılabilir adedin tamamı işlenmiş ve açık UYG yoksa adım biter. Bütün adımlar bittiyse iş emri tamamlanır.
+ async function externalChanged(t,meta,workOrderId) {
+  const workOrder=await repository.workOrderHead(workOrderId,t);
+  if(workOrder.status!=='released') return {completed:workOrder.status==='completed'};
+  const flow=(await state(t,workOrder)).operations;
+  for(let index=0;index<flow.length;index++) {
+   const op=flow[index];
+   if(!isOfficeExternal(op) || units(op.external_sent)<=0n) continue;
+   const entry={actorId:meta.actorId,requestId:meta.requestId,entityType:'production.work_order_operations',entityId:op.id};
+   if(op.status==='planned') {
+    await repository.startOperation(op.id,{staffId:null,firstPiece:false,actorId:meta.actorId},t);
+    await repository.audit({...entry,action:'production.operation.started',before:{status:'planned'},after:{status:'started',work_order:workOrder.number,step_no:op.step_no,source:'external'}},t);
+    flow[index]={...op,status:'started'};
+   }
+   const current=flow[index];
+   if(current.status!=='started' || flow.slice(0,index).some(row=>row.status!=='completed')) continue;
+   if(units(current.external_open)>0n || current.consumed<current.available || current.open_nonconformances) continue;
+   await repository.completeOperation(op.id,{staffId:null,reason:null,actorId:meta.actorId},t);
+   await repository.audit({...entry,action:'production.operation.completed',before:{status:'started'},after:{status:'completed',work_order:workOrder.number,step_no:op.step_no,
+    good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),source:'external'}},t);
+   flow[index]={...current,status:'completed'};
+  }
+  if(flow.some(row=>row.status!=='completed')) return {completed:false};
+  const last=[...flow].reverse().find(row=>row.quantity_step&&!row.side_step), completed=last?unitsText(last.good):null;
+  await repository.completeWorkOrder(workOrder.id,{quantity:completed,actorId:meta.actorId},t);
+  await repository.audit({actorId:meta.actorId,requestId:meta.requestId,action:'production.work-order.completed',entityType:'production.work_orders',entityId:workOrder.id,before:{status:'released'},
+   after:{status:'completed',number:workOrder.number,quantity:workOrder.quantity,completed_quantity:completed}},t);
+  return {completed:true};
+ }
+ // Ofisten yürüyen adımlar (dış proses, sevkiyat) bir değişiklikten sonra yeniden değerlendirilir.
+ async function officeStepsChanged(t,meta,workOrderId) {
+  const result=await externalChanged(t,meta,workOrderId);
+  return result.completed?result:shipmentChanged(t,meta,workOrderId);
+ }
  return {
   // --- Sevkiyat (Adım 12): sales modülü çağırır, çağıranın transaction'ında. ---
   // İş emri satırını kilitler; başlığı döner (yoksa null).
@@ -219,6 +260,17 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    return result;
   },
   shipmentChanged,
+  // --- Dış proses (K-077): external modülü çağırır, çağıranın transaction'ında. ---
+  lockForExternal:(t,workOrderId)=>repository.lockWorkOrder(workOrderId,t),
+  // İş emrinin ofisten yürüyen dış proses / fason adımları: kalan gönderilebilir adet (BigInt) ve engel (önceki miktarsız / ilk ürün adımı bitmemiş).
+  async externalSteps(t,workOrder) {
+   const flow=(await state(t,workOrder)).operations;
+   return flow.map((op,index)=>({op,index})).filter(({op})=>isOfficeExternal(op)).map(({op,index})=>({id:op.id,step_no:op.step_no,name:nameOf(op),execution:op.execution,
+    status:op.status,process_type_id:op.process_type_id??null,process_standard:op.process_standard??null,available:op.available,remaining:op.available-op.consumed,
+    sent:units(op.external_sent),open:units(op.external_open),accepted:units(op.external_accepted),rejected:units(op.external_rejected),
+    blocked:flow.slice(0,index).some(row=>(!row.quantity_step||row.side_step)&&row.status!=='completed')}));
+  },
+  externalChanged:officeStepsChanged,
   // Personel seçim listesi (PIN durumu ile; özet yok).
   async staffList() {
    const rows=await repository.transaction(t=>staff.listActive(t));
@@ -440,8 +492,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
      await audit(t,context,{action:'production.work-order.completed',entityType:'production.work_orders',entityId:workOrder.id,before:{status:'released'},
       after:{status:'completed',number:workOrder.number,quantity:workOrder.quantity,completed_quantity:completed}});
     }
-    // Sevkiyat adımı bu adımı bekliyorduysa (bütün adet sevk edilmiş) şimdi biter ve iş emri tamamlanır.
-    else await shipmentChanged(t,{actorId:context.actor.id,requestId:context.requestId},workOrder.id);
+    // Dış proses veya sevkiyat adımı bu adımı bekliyorduysa (bütün adet dönmüş / sevk edilmiş) şimdi biter; son adımsa iş emri tamamlanır.
+    else await officeStepsChanged(t,{actorId:context.actor.id,requestId:context.requestId},workOrder.id);
     return reply(workOrder,targetId);
    });
   },
@@ -451,6 +503,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.disposition',input},async(t,{workOrder,person,targetId})=>{
     requireQuality(person);
     const report=await nonconformances.decide(t,targetId,{disposition:input.disposition,note:input.note,deviationNo:input.deviationNo,staffId:person.id},meta(context));
+    // GKK reddinin UYG'si kapanınca dış proses adımı bitebilir.
+    await officeStepsChanged(t,meta(context),workOrder.id);
     return reply(workOrder,report.operation_id);
    });
   },
@@ -460,6 +514,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.close-rework',input},async(t,{workOrder,person,targetId})=>{
     requireQuality(person);
     const report=await nonconformances.closeRework(t,targetId,{accepted:input.accepted,note:input.note,staffId:person.id},meta(context));
+    await officeStepsChanged(t,meta(context),workOrder.id);
     return reply(workOrder,report.operation_id);
    });
   },

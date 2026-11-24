@@ -13,6 +13,9 @@ import { buildSalesRouter } from './modules/sales/index.js';
 import { buildProductionRouter } from './modules/production/index.js';
 // Kalite (Adım 11): uygunsuzluk raporları.
 import { buildQualityRouter } from './modules/quality/index.js';
+// Tedarikçi (purchasing) ve dış proses gönderimi / GKK (external).
+import { buildPurchasingRouter } from './modules/purchasing/index.js';
+import { buildExternalRouter } from './modules/external/index.js';
 // İstemciye gösterilebilir ortak hata sınıfı (AuthError da bundan türer).
 import { HttpError } from './core/http-error.js';
 // Netlify imzalı proxy doğrulaması ve istemci IP'si.
@@ -55,7 +58,7 @@ export function cachedCheck(check, ttlMs = 5000) {
 // cachedCheck sonu.
 }
 // Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
-export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter, qualityRouter,
+export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter, qualityRouter, purchasingRouter, externalRouter,
   // Proxy imza ayarı; testler kendi anahtarını verebilir. Anahtar yoksa imza istenmez (yerel/test).
   proxySigning = { secret: env.proxySigningSecret, siteOrigins: env.clientOrigins } } = {}) {
   // Yeni Express uygulaması.
@@ -123,7 +126,8 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   // Modül route'ları: test router'ı verilmişse o; değilse yapılandırma varsa gerçek router; yoksa 503 (sahte başarı yok).
   for(const [path,given,build] of [['/api/v1/audit',auditRouter,buildAuditRouter],['/api/v1/users',usersRouter,buildUsersRouter],
     ['/api/v1/settings',settingsRouter,buildSettingsRouter],['/api/v1/accounting',accountingRouter,buildAccountingRouter],['/api/v1/sales',salesRouter,buildSalesRouter],
-    ['/api/v1/production',productionRouter,buildProductionRouter],['/api/v1/quality',qualityRouter,buildQualityRouter]]) {
+    ['/api/v1/production',productionRouter,buildProductionRouter],['/api/v1/quality',qualityRouter,buildQualityRouter],
+    ['/api/v1/purchasing',purchasingRouter,buildPurchasingRouter],['/api/v1/external',externalRouter,buildExternalRouter]]) {
     // Router (auth ara katmanlarıyla).
     const router = given || (deps ? build(deps) : null);
     // Bağlanır veya 503.

@@ -9,12 +9,15 @@ import { likePattern } from '../../core/validation.js';
 // Audit yazıcı.
 import { appendAudit } from '../../core/audit/append.js';
 // Adım durumu: tür, tezgâh grubu, föy ölçüm oranı, kayıt toplamları ve son ayar. Sevkiyat adımının sağlam adedi sevk edilen adettir (Adım 12).
+// Dış proses / fason adımı (K-077, B05): GKK kabulü sağlam, ret hatalı sayılır; gönderilip henüz GKK kararı verilmemiş adet (external_open) ayrıca döner.
 const OPERATION_STATE=`op.id::text AS id,op.work_order_id::text AS work_order_id,op.step_no,op.status,op.execution,op.first_piece_required,op.first_piece_waived,op.first_articles_join,
  op.machine_group_id::text AS machine_group_id,mg.name AS machine_group_name,op.machine_id::text AS machine_id,pm.code AS planned_machine_code,
  op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.started_at,op.completed_at,op.short_close_reason,sts.full_name AS started_by_name,cps.full_name AS completed_by_name,
  ot.code AS type_code,ot.category,COALESCE(ot.requires_machine_group,false) AS requires_machine_group,COALESCE(ot.name,pt.name) AS type_name,
  sh.measurement_ratio::text AS sheet_ratio,
- (COALESCE(e.good,0)+CASE WHEN ot.code='shipping' THEN COALESCE(sv.shipped,0) ELSE 0 END)::text AS good_entries,COALESCE(sv.shipped,0)::text AS shipped_quantity,COALESCE(e.nc,0)::text AS nc_entries,COALESCE(e.pending,0)::int AS pending_entries,COALESCE(e.active,0)::int AS entry_count,
+ (COALESCE(e.good,0)+CASE WHEN ot.code='shipping' THEN COALESCE(sv.shipped,0) ELSE 0 END+COALESCE(xr.accepted,0))::text AS good_entries,COALESCE(sv.shipped,0)::text AS shipped_quantity,(COALESCE(e.nc,0)+COALESCE(xr.rejected,0))::text AS nc_entries,
+ op.process_type_id::text AS process_type_id,op.process_standard,COALESCE(xd.sent,0)::text AS external_sent,COALESCE(xr.accepted,0)::text AS external_accepted,
+ COALESCE(xr.rejected,0)::text AS external_rejected,(COALESCE(xd.sent,0)-COALESCE(xr.accepted,0)-COALESCE(xr.rejected,0))::text AS external_open,COALESCE(e.pending,0)::int AS pending_entries,COALESCE(e.active,0)::int AS entry_count,
  ls.id::text AS last_setup_id,ls.setup_no AS last_setup_no,ls.first_piece_status AS last_first_piece,lm.code AS last_machine_code,
  COALESCE(ps.pending,0)::int AS pending_setups`;
 const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
@@ -27,7 +30,10 @@ const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.o
  LEFT JOIN LATERAL (SELECT s.id,s.setup_no,s.first_piece_status,s.machine_id FROM production.operation_setups s WHERE s.operation_id=op.id ORDER BY s.setup_no DESC LIMIT 1) ls ON true
  LEFT JOIN system.machines lm ON lm.id=ls.machine_id
  LEFT JOIN LATERAL (SELECT count(*) AS pending FROM production.operation_setups s WHERE s.operation_id=op.id AND s.first_piece_status='pending') ps ON true
- LEFT JOIN LATERAL (SELECT sum(sh2.quantity) AS shipped FROM sales.shipments sh2 WHERE sh2.work_order_id=op.work_order_id AND sh2.status='shipped') sv ON true`;
+ LEFT JOIN LATERAL (SELECT sum(sh2.quantity) AS shipped FROM sales.shipments sh2 WHERE sh2.work_order_id=op.work_order_id AND sh2.status='shipped') sv ON true
+ LEFT JOIN LATERAL (SELECT sum(d.quantity) AS sent FROM external.dispatches d WHERE d.operation_id=op.id AND d.status<>'cancelled') xd ON true
+ LEFT JOIN LATERAL (SELECT sum(r.accepted_quantity) AS accepted,sum(r.rejected_quantity) AS rejected FROM external.receipts r JOIN external.dispatches d ON d.id=r.dispatch_id
+  WHERE d.operation_id=op.id AND r.status='decided') xr ON true`;
 // İş emri başlığı (atölye: fiyat ve müşteri adı yok; müşteri kodu var).
 const WORK_ORDER_HEAD=`w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,w.measurement_ratio::text AS measurement_ratio,w.is_urgent,w.urgent_note,
  w.first_article_required,w.completed_at,w.completed_quantity::text AS completed_quantity,w.version,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.material_standard,l.material_size,
