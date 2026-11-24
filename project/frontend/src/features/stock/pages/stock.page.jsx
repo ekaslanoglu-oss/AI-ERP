@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // Depo istekleri.
-import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listReservations,reserve,reservationAction,returnIssue,listMovements,openWorkOrders,suppliers as listSuppliers } from '../api.js';
+import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,openWorkOrders,suppliers as listSuppliers } from '../api.js';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
@@ -23,7 +23,7 @@ const Empty=({children})=><p role="status" className="mt-6 rounded-xl border bor
 // Depo ekranı (firma mimari belgesi Bölüm 07–08): stok kartları, lotlar / GKK, tahsis ve çıkış, hareket defteri.
 export default function StockPage({user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code);
- const [tab,setTab]=useState('items'),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null);
+ const [tab,setTab]=useState('items'),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null);
  const [lotStatus,setLotStatus]=useState('quarantine'),[q,setQ]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
@@ -33,6 +33,7 @@ export default function StockPage({user,onSessionExpired}) {
    if(can('stock.items.read')){setItems((await listItems({q,limit:200})).items);setMoves((await listMovements({limit:100})).items);}
    setLots((await listLots({status,q,limit:200})).items);
    setLocations((await listLocations()).items);
+   if(can('stock.instruments.read')) setInstruments((await listInstruments()).items);
    if(can('stock.reservations.read')) setReservations((await listReservations({status:'open',limit:200})).items);
   } catch(e){fail(e);}
   finally{setBusy(false);}
@@ -48,6 +49,7 @@ export default function StockPage({user,onSessionExpired}) {
  const low=(items??[]).filter(i=>i.below_min).length, quarantine=(lots??[]).filter(l=>l.status==='quarantine').length;
  const TABS=[...(can('stock.items.read')?[['items','Stok kartları',low||null]]:[]),['lots','Lotlar / GKK',lotStatus==='quarantine'?quarantine||null:null],
   ['locations','Raflar',(locations??[]).filter(l=>l.percent>=80).length||null],
+  ...(can('stock.instruments.read')?[['instruments','Ölçüm aletleri',(instruments??[]).filter(i=>['expired','due_soon','none','failed'].includes(i.calibration_state)).length||null]]:[]),
   ...(can('stock.reservations.read')?[['materials','Tahsis ve çıkış',reservations?.length||null]]:[]),...(can('stock.items.read')?[['ledger','Hareket defteri',null]]:[])];
  const active=TABS.some(([key])=>key===tab)?tab:TABS[0]?.[0];
  return <section aria-labelledby="stock-title" className="rounded-2xl border border-stone-200 bg-white p-6">
@@ -75,6 +77,7 @@ export default function StockPage({user,onSessionExpired}) {
   {active==='items'&&<ItemsTab items={items} {...props}/>}
   {active==='lots'&&<LotsTab lots={lots} items={items} locations={locations} {...props}/>}
   {active==='locations'&&<LocationsTab locations={locations} {...props}/>}
+  {active==='instruments'&&<InstrumentsTab instruments={instruments} {...props}/>}
   {active==='materials'&&<MaterialsTab reservations={reservations} {...props}/>}
   {active==='ledger'&&<Ledger moves={moves}/>}
  </section>;
@@ -207,6 +210,88 @@ function LocationsTab({locations,busy,keys,run,can}) {
    <p className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500"><span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-teal-700 align-middle"/>%80 altı</span>
     <span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-orange-400 align-middle"/>%80 ve üstü</span><span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-red-500 align-middle"/>Dolu / taşmış</span></p></>}
  </div>;
+}
+// Ölçüm aletleri (K-084): cihaz listesi, kalibrasyon durumu (7 gün kala uyarı), kalibrasyon kaydı ve geçmiş.
+const CAL={valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],due_soon:['7 gün içinde doluyor','bg-amber-400/15 text-amber-300'],expired:['Süresi geçti','bg-orange-400/15 text-orange-300'],
+ failed:['Uygun değil','bg-orange-400/15 text-orange-300'],none:['Kalibrasyon yok','bg-slate-400/15 text-slate-300'],out_of_service:['Hizmet dışı','bg-slate-400/15 text-slate-300'],scrapped:['Hurda','bg-slate-400/15 text-slate-300']};
+const EMPTY_INSTRUMENT={code:'',name:'',kind:'',serial_no:'',brand_model:'',measuring_range:'',resolution:'',location:'',interval_months:'',notes:'',status:'in_use'};
+function InstrumentsTab({instruments,busy,keys,run,can}) {
+ const [form,setForm]=useState(null), [detail,setDetail]=useState(null), [cal,setCal]=useState(null), [filter,setFilter]=useState('all');
+ const open=id=>getInstrument(id).then(d=>{setDetail(d.item);setCal(null);}).catch(()=>{});
+ const months=(from,count)=>{const d=new Date(from+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+count);return d.toISOString().slice(0,10);};
+ const body=f=>({name:f.name.trim(),kind:text(f.kind),serial_no:text(f.serial_no),brand_model:text(f.brand_model),measuring_range:text(f.measuring_range),resolution:text(f.resolution),
+  location:text(f.location),interval_months:f.interval_months===''?null:Number(f.interval_months),notes:text(f.notes)});
+ const rows=(instruments??[]).filter(i=>filter==='all'||['expired','due_soon','none','failed'].includes(i.calibration_state));
+ const set=(key,value)=>setForm({...form,[key]:value});
+ if(detail) return <div className="mt-4 space-y-4">
+  <button type="button" onClick={()=>setDetail(null)} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Ölçüm aletleri</button>
+  <h3 className="flex flex-wrap items-center gap-3 text-xl font-semibold"><span className="font-mono">{detail.code}</span>{detail.name}<Chip tone={CAL[detail.calibration_state][1]}>{CAL[detail.calibration_state][0]}</Chip></h3>
+  <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">{[['Tür',detail.kind],['Seri no',detail.serial_no],['Marka / model',detail.brand_model],['Ölçüm aralığı',detail.measuring_range],
+   ['Çözünürlük',detail.resolution],['Bulunduğu yer',detail.location],['Periyot',detail.interval_months?detail.interval_months+' ay':null],
+   ['Geçerlilik',detail.last_calibration?day(detail.last_calibration.valid_until)+(detail.days_left!==null?` (${detail.days_left<0?-detail.days_left+' gün geçti':detail.days_left+' gün kaldı'})`:''):null]]
+   .map(([l,v])=><div key={l}><dt className="text-xs text-slate-500">{l}</dt><dd className="mt-0.5">{v||'—'}</dd></div>)}</dl>
+  {can('stock.calibrations.record')&&detail.status!=='scrapped'&&(cal?<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
+    const b={version:detail.version,calibrated_on:cal.calibrated_on,valid_until:cal.valid_until,result:cal.result,certificate_no:text(cal.certificate_no),performed_by:text(cal.performed_by),notes:text(cal.notes)};
+    run(()=>instrumentAction(detail.id,'calibrate',b,keys.current.keyFor({id:detail.id,b})),'Kalibrasyon kaydedildi.').then(done=>{if(done)open(detail.id);});}}>
+    <h4 className="font-semibold">Kalibrasyon sonucu</h4>
+    <div className="grid gap-4 sm:grid-cols-3">
+     <Field label="Kalibrasyon tarihi"><input type="date" className="field" required value={cal.calibrated_on} onChange={e=>setCal({...cal,calibrated_on:e.target.value,valid_until:detail.interval_months?months(e.target.value,detail.interval_months):cal.valid_until})}/></Field>
+     <Field label="Geçerlilik sonu"><input type="date" className="field" required min={cal.calibrated_on} value={cal.valid_until} onChange={e=>setCal({...cal,valid_until:e.target.value})}/></Field>
+     <Field label="Sonuç"><select className="field" value={cal.result} onChange={e=>setCal({...cal,result:e.target.value})}><option value="pass">Uygun</option><option value="fail">Uygun değil</option></select></Field>
+     <Field label={cal.result==='pass'?'Sertifika no':'Sertifika no (varsa)'}><input className="field" required={cal.result==='pass'} maxLength={100} value={cal.certificate_no} onChange={e=>setCal({...cal,certificate_no:e.target.value})}/></Field>
+     <Field label="Kalibrasyonu yapan"><input className="field" maxLength={160} placeholder="Laboratuvar / firma" value={cal.performed_by} onChange={e=>setCal({...cal,performed_by:e.target.value})}/></Field>
+     <Field label={cal.result==='fail'?'Gerekçe (zorunlu)':'Not'}><input className="field" required={cal.result==='fail'} maxLength={1000} value={cal.notes} onChange={e=>setCal({...cal,notes:e.target.value})}/></Field></div>
+    <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setCal(null)}>Vazgeç</button></div></form>
+   :<button type="button" className={button} onClick={()=>setCal({calibrated_on:today(),valid_until:detail.interval_months?months(today(),detail.interval_months):'',result:'pass',certificate_no:'',performed_by:'',notes:''})}>Kalibrasyon sonucu gir</button>)}
+  <div><h4 className="text-sm font-semibold">Kalibrasyon geçmişi</h4>{!detail.history.length?<p className="mt-2 text-sm text-slate-500">Kayıt yok.</p>:
+   <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr>
+    <th className="py-2 pr-3">Tarih</th><th className="py-2 pr-3">Geçerlilik</th><th className="py-2 pr-3">Sonuç</th><th className="py-2 pr-3">Sertifika</th><th className="py-2 pr-3">Yapan</th><th className="py-2">Kaydeden · not</th></tr></thead>
+    <tbody>{detail.history.map(h=><tr key={h.id} className="border-b border-stone-100"><td className="py-2 pr-3">{day(h.calibrated_on)}</td><td className="py-2 pr-3">{day(h.valid_until)}</td>
+     <td className="py-2 pr-3">{h.result==='pass'?'Uygun':<span className="text-orange-400">Uygun değil</span>}</td><td className="py-2 pr-3">{h.certificate_no??'—'}</td><td className="py-2 pr-3">{h.performed_by??'—'}</td>
+     <td className="py-2">{h.created_by??'—'}{h.notes?<span className="block text-xs text-slate-500">{h.notes}</span>:null}</td></tr>)}</tbody></table></div>}</div>
+  {can('stock.instruments.manage')&&!form&&<button type="button" className={ghost} onClick={()=>setForm({...detail,kind:detail.kind??'',serial_no:detail.serial_no??'',brand_model:detail.brand_model??'',
+   measuring_range:detail.measuring_range??'',resolution:detail.resolution??'',location:detail.location??'',interval_months:detail.interval_months??'',notes:detail.notes??''})}>Kartı düzenle</button>}
+  {form&&<InstrumentForm form={form} set={set} busy={busy} onCancel={()=>setForm(null)} onSubmit={()=>{const b={...body(form),version:detail.version,status:form.status};
+   run(()=>instrumentAction(detail.id,'update',b,keys.current.keyFor({id:detail.id,b})),'Cihaz kartı güncellendi.').then(done=>{if(done){setForm(null);open(detail.id);}});}}/>}
+ </div>;
+ return <div className="mt-4">
+  <div className="flex flex-wrap items-end gap-3">
+   {can('stock.instruments.manage')&&!form&&<button type="button" className={button} onClick={()=>setForm({...EMPTY_INSTRUMENT})}>+ Yeni ölçüm aleti</button>}
+   <Field label="Göster"><select className="field" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Hepsi</option><option value="due">Kalibrasyon gereken</option></select></Field></div>
+  {form&&<InstrumentForm form={form} set={set} busy={busy} create onCancel={()=>setForm(null)} onSubmit={()=>{const b={...body(form),code:form.code.trim()};
+   run(()=>createInstrument(b,keys.current.keyFor({instrument:b})),'Ölçüm aleti eklendi. Kalibrasyon sonucunu ayrıntıdan girin.').then(done=>{if(done)setForm(null);});}}/>}
+  {!instruments?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!rows.length?<Empty>{filter==='all'?'Ölçüm aleti tanımlı değil.':'Kalibrasyon gereken cihaz yok.'}</Empty>:
+  <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[960px] text-left text-sm">
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Kod / ad</th><th className="py-2.5 pr-3">Tür · seri no</th><th className="py-2.5 pr-3">Aralık / çözünürlük</th>
+    <th className="py-2.5 pr-3">Yer</th><th className="py-2.5 pr-3">Son kalibrasyon</th><th className="py-2.5 pr-3">Geçerlilik</th><th className="py-2.5">Durum</th></tr></thead>
+   <tbody>{rows.map(i=>{const [label,tone]=CAL[i.calibration_state];return <tr key={i.id} onClick={()=>open(i.id)} className="cursor-pointer border-b border-stone-100 align-top transition hover:bg-stone-50">
+    <td className="py-3 pr-3"><span className="font-mono font-semibold">{i.code}</span><span className="block text-xs text-slate-500">{i.name}</span></td>
+    <td className="py-3 pr-3">{i.kind??'—'}<span className="block text-xs text-slate-500">{i.serial_no??''}</span></td>
+    <td className="py-3 pr-3">{i.measuring_range??'—'}<span className="block text-xs text-slate-500">{i.resolution??''}</span></td><td className="py-3 pr-3">{i.location??'—'}</td>
+    <td className="py-3 pr-3">{i.last_calibration?day(i.last_calibration.calibrated_on):'—'}<span className="block text-xs text-slate-500">{i.last_calibration?.certificate_no??''}</span></td>
+    <td className="py-3 pr-3">{i.last_calibration?day(i.last_calibration.valid_until):'—'}{i.days_left!==null&&i.status==='in_use'&&<span className={'block text-xs '+(i.days_left<0?'text-orange-400':i.days_left<=7?'text-amber-400':'text-slate-500')}>
+     {i.days_left<0?-i.days_left+' gün geçti':i.days_left+' gün kaldı'}</span>}</td>
+    <td className="py-3"><Chip tone={tone}>{label}</Chip></td></tr>;})}</tbody></table></div>}
+  <p className="mt-3 text-xs text-slate-500">Geçerlilik sonuna 7 gün kala cihaz "7 gün içinde doluyor" olarak işaretlenir. Kalibrasyon geçmişi silinmez; düzeltme yeni kayıtla yapılır.</p>
+ </div>;
+}
+function InstrumentForm({form,set,busy,create=false,onCancel,onSubmit}) {
+ return <form className="mt-4 space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();onSubmit();}}>
+  <h4 className="font-semibold">{create?'Yeni ölçüm aleti':'Cihaz kartı'}</h4>
+  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+   <Field label="Kod"><input className="field uppercase" required disabled={!create} maxLength={30} placeholder="MKR-01" value={form.code} onChange={e=>set('code',e.target.value)}/></Field>
+   <Field label="Ad" className="lg:col-span-2"><input className="field" required maxLength={120} placeholder="Dış çap mikrometresi" value={form.name} onChange={e=>set('name',e.target.value)}/></Field>
+   <Field label="Tür"><input className="field" maxLength={60} placeholder="Mikrometre, kumpas…" value={form.kind} onChange={e=>set('kind',e.target.value)}/></Field>
+   <Field label="Seri no"><input className="field" maxLength={60} value={form.serial_no} onChange={e=>set('serial_no',e.target.value)}/></Field>
+   <Field label="Marka / model"><input className="field" maxLength={120} value={form.brand_model} onChange={e=>set('brand_model',e.target.value)}/></Field>
+   <Field label="Ölçüm aralığı"><input className="field" maxLength={60} placeholder="0-25 mm" value={form.measuring_range} onChange={e=>set('measuring_range',e.target.value)}/></Field>
+   <Field label="Çözünürlük"><input className="field" maxLength={30} placeholder="0,001 mm" value={form.resolution} onChange={e=>set('resolution',e.target.value)}/></Field>
+   <Field label="Bulunduğu yer"><input className="field" maxLength={120} placeholder="Kalite odası dolap 2" value={form.location} onChange={e=>set('location',e.target.value)}/></Field>
+   <Field label="Kalibrasyon periyodu (ay)"><input className="field" inputMode="numeric" value={form.interval_months} onChange={e=>set('interval_months',e.target.value.replace(/\D/g,''))}/></Field>
+   {!create&&<Field label="Durum"><select className="field" value={form.status} onChange={e=>set('status',e.target.value)}><option value="in_use">Kullanımda</option><option value="out_of_service">Hizmet dışı</option><option value="scrapped">Hurda</option></select></Field>}
+   <Field label="Not" className="sm:col-span-2"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
+  <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
+ </form>;
 }
 // Tahsis ve çıkış: iş emrine serbest lottan tahsis, çıkış fişi, iade, tahsis iptali.
 function MaterialsTab({reservations,busy,keys,run,can}) {

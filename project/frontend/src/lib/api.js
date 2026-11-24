@@ -249,6 +249,11 @@ const messages={
  DECISION_QUANTITY_MISMATCH:'Kabul + ret, gelen adede eşit olmalı.',
  QUALITY_STAFF_ACCOUNT_REQUIRED:'GKK kararı için giriş hesabınız bir personel kaydına bağlı olmalı (Tanımlar → Personel → Giriş hesabı).',
  // Depo (K-079…K-082).
+ INSTRUMENT_CODE_TAKEN:'Bu cihaz kodu kullanılıyor.',
+ SERIAL_NO_TAKEN:'Bu seri no başka bir cihazda kayıtlı.',
+ INVALID_INSTRUMENT_CODE:'Cihaz kodu harf, rakam ve . / _ - içerebilir (en çok 30).',
+ INVALID_INTERVAL:'Kalibrasyon periyodu 1–120 ay olmalı.',
+ INSTRUMENT_SCRAPPED:'Hurdaya ayrılmış cihaza kalibrasyon girilemez.',
  LOCATION_CODE_TAKEN:'Bu raf kodu kullanılıyor.',
  INVALID_LOCATION_CODE:'Raf kodu harf, rakam ve . / _ - içerebilir (en çok 30).',
  INVALID_LOCATION:'Raf seçin (pasif raf seçilemez).',

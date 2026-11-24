@@ -22,6 +22,11 @@ export const listReservations=filters=>api('/stock/reservations'+queryString(fil
 export const reserve=(body,key)=>post('/stock/reservations',body,key);
 export const reservationAction=(id,action,body,key)=>post('/stock/reservations/'+encodeURIComponent(id)+'/actions/'+action,body,key);
 export const returnIssue=(id,body,key)=>post('/stock/issues/'+encodeURIComponent(id)+'/actions/return',body,key);
+// Ölçüm aletleri ve kalibrasyon (K-084).
+export const listInstruments=filters=>api('/stock/instruments'+queryString(filters??{}));
+export const getInstrument=id=>api('/stock/instruments/'+encodeURIComponent(id));
+export const createInstrument=(body,key)=>post('/stock/instruments',body,key);
+export const instrumentAction=(id,action,body,key)=>post('/stock/instruments/'+encodeURIComponent(id)+'/actions/'+action,body,key);
 export const listMovements=filters=>api('/stock/movements'+queryString(filters));
 // Tahsis için açık iş emirleri ve mal kabul için tedarikçiler (izin yoksa boş).
 export const openWorkOrders=()=>api('/production/work-orders?status=open&limit=100');

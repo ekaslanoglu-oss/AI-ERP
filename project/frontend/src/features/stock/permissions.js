@@ -1,6 +1,6 @@
 // Ekran görünürlüğü (asıl denetim backend'de). GKK yetkilisi (kalite) de depo ekranını açar.
 const can=(user,code)=>user.permissions.includes(code);
-export const canReadStock=user=>can(user,'stock.items.read')||can(user,'stock.lots.decide-quality')||can(user,'stock.reservations.read');
+export const canReadStock=user=>can(user,'stock.items.read')||can(user,'stock.lots.decide-quality')||can(user,'stock.reservations.read')||can(user,'stock.instruments.read');
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
