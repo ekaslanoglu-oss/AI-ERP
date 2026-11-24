@@ -26,7 +26,7 @@ export default function PurchaseRequestsPage({user,onSessionExpired}) {
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
  async function load(value=status) {
   setBusy(true);setError('');
-  try {setItems((await listPurchaseRequests({status:value,limit:200})).items);}
+  try {setItems((await listPurchaseRequests({status:value,limit:100})).items);}
   catch(e){fail(e);}
   finally{setBusy(false);}
  }

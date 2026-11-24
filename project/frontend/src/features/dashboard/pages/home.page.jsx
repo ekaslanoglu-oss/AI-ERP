@@ -115,7 +115,7 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
    ['ncr',access.ncr,()=>api('/quality/nonconformances?status=open&limit=5')],
    ['ready',access.ready,()=>api('/sales/shipments/ready')],
    // Depo ve dış proses uyarıları: kritik stok, kalibrasyon (7 gün kala / süresi geçmiş), dönüşü geciken gönderim.
-   ['lowStock',access.stock,()=>api('/stock/items?below_min=true&limit=200')],
+   ['lowStock',access.stock,()=>api('/stock/items?below_min=true&limit=100')],
    ['instruments',access.instruments,()=>api('/stock/instruments?state=due')],
    ['lateDispatches',access.dispatches,()=>api('/external/dispatches?status=open&overdue=true&limit=20')],
   ].filter(([, allowed])=>allowed);

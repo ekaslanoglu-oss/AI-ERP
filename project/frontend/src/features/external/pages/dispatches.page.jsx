@@ -41,8 +41,8 @@ export default function ExternalPage({user,onSessionExpired}) {
  async function load() {
   setBusy(true);setError('');
   try {
-   setOutside((await listDispatches({status:'open',limit:200,q})).items);
-   setPending((await listReceipts({status:'pending',limit:200})).items);
+   setOutside((await listDispatches({status:'open',limit:100,q})).items);
+   setPending((await listReceipts({status:'pending',limit:100})).items);
    if(send){setReady((await readyDispatches()).items);setSuppliers((await usableSuppliers()).items);}
    setHistory((await listDispatches({status:'all',limit:100,q})).items.filter(d=>d.status!=='open'));
   }

@@ -30,12 +30,12 @@ export default function StockPage({user,onSessionExpired}) {
  async function load(status=lotStatus) {
   setBusy(true);setError('');
   try {
-   if(can('stock.items.read')){setItems((await listItems({q,limit:200})).items);setMoves((await listMovements({limit:100})).items);}
-   setLots((await listLots({status,q,limit:200})).items);
+   if(can('stock.items.read')){setItems((await listItems({q,limit:100})).items);setMoves((await listMovements({limit:100})).items);}
+   setLots((await listLots({status,q,limit:100})).items);
    setLocations((await listLocations()).items);
    if(can('stock.instruments.read')) setInstruments((await listInstruments()).items);
-   if(can('stock.reservations.read')||can('stock.requests.create')) setRequests((await listRequests({status:'open',limit:200})).items);
-   if(can('stock.reservations.read')) setReservations((await listReservations({status:'open',limit:200})).items);
+   if(can('stock.reservations.read')||can('stock.requests.create')) setRequests((await listRequests({status:'open',limit:100})).items);
+   if(can('stock.reservations.read')) setReservations((await listReservations({status:'open',limit:100})).items);
   } catch(e){fail(e);}
   finally{setBusy(false);}
  }
@@ -307,7 +307,7 @@ const PROGRESS={waiting:['Bekliyor','bg-slate-400/15 text-slate-300'],partial:['
 function RequestsTab({requests,items,busy,keys,run,can}) {
  const [form,setForm]=useState(null), [workOrders,setWorkOrders]=useState([]), [action,setAction]=useState(null), [lots,setLots]=useState([]);
  useEffect(()=>{if(form) openWorkOrders().then(d=>setWorkOrders(d.items.flatMap(g=>g.work_orders.map(w=>({...w,customer:g.order.customer}))))).catch(()=>setWorkOrders([]));},[form?.open]);// iş emri listesi
- useEffect(()=>{if(action?.name==='reserve') listLots({status:'usable',limit:200}).then(d=>setLots(d.items.filter(l=>l.item.code===action.item_code))).catch(()=>setLots([]));},[action?.id]);// isteğin malzemesinin serbest lotları
+ useEffect(()=>{if(action?.name==='reserve') listLots({status:'usable',limit:100}).then(d=>setLots(d.items.filter(l=>l.item.code===action.item_code))).catch(()=>setLots([]));},[action?.id]);// isteğin malzemesinin serbest lotları
  const daysLeft=date=>Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today()+'T00:00:00Z'))/86400000);
  return <div className="mt-4">
   {can('stock.requests.create')&&!form&&<button type="button" className={button} onClick={()=>setForm({open:true,work_order_id:'',item_id:'',quantity:'',needed_by:'',notes:''})}>+ Yeni çıkış isteği</button>}
@@ -361,7 +361,7 @@ function MaterialsTab({reservations,busy,keys,run,can}) {
  const [form,setForm]=useState(null), [workOrders,setWorkOrders]=useState([]), [usable,setUsable]=useState([]), [action,setAction]=useState(null);
  useEffect(()=>{if(!form) return;
   openWorkOrders().then(d=>setWorkOrders(d.items.flatMap(g=>g.work_orders.map(w=>({...w,customer:g.order.customer}))))).catch(()=>setWorkOrders([]));
-  listLots({status:'usable',limit:200}).then(d=>setUsable(d.items)).catch(()=>setUsable([]));},[form?.open]);// seçim listeleri
+  listLots({status:'usable',limit:100}).then(d=>setUsable(d.items)).catch(()=>setUsable([]));},[form?.open]);// seçim listeleri
  return <div className="mt-4">
   {can('stock.reservations.reserve')&&!form&&<button type="button" className={button} onClick={()=>setForm({open:true,work_order_id:'',lot_id:'',quantity:'',notes:''})}>+ İş emrine tahsis</button>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
