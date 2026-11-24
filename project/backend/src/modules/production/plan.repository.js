@@ -30,7 +30,7 @@ const OPERATION_COLUMNS=`op.id::text AS id,op.step_no,op.execution,op.operation_
   FROM production.work_order_characteristics ch WHERE ch.operation_id=op.id),'[]'::json) AS characteristics,
  (SELECT json_build_object('sequence_label',s.sequence_label,'fixture_no',s.fixture_no,'vise_no',s.vise_no,'cam_program_no',s.cam_program_no,
   'cam_program_revision',s.cam_program_revision,'cycle_minutes',s.cycle_minutes::text,'setup_minutes',s.setup_minutes::text,'raw_material_size',s.raw_material_size,
-  'measurement_ratio',s.measurement_ratio::text,'notes',s.notes,'sub_operations',s.sub_operations) FROM production.work_order_operation_sheets s WHERE s.operation_id=op.id) AS sheet`;
+  'measurement_ratio',s.measurement_ratio::text,'notes',s.notes,'sub_operations',s.sub_operations,'tools',s.tools) FROM production.work_order_operation_sheets s WHERE s.operation_id=op.id) AS sheet`;
 const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
  LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.machine_groups mg ON mg.id=op.machine_group_id LEFT JOIN system.machines m ON m.id=op.machine_id
  LEFT JOIN system.staff sts ON sts.id=op.started_by_staff_id LEFT JOIN system.staff cps ON cps.id=op.completed_by_staff_id`;
@@ -58,6 +58,9 @@ export function createPlanRepository(db) {
   // Sistem işlem türleri (kod → kayıt).
   systemTypes:transaction=>query(`SELECT id::text AS id,code,name,active,in_house_allowed,subcontract_allowed FROM production.operation_types WHERE code IS NOT NULL`,{},transaction),
   // Kimliklere göre kayıtlar (doğrulama için; pasifler dahil).
+  // Takım listesi (K-086): stock.items'tan kesici takım / tutucu (salt okuma).
+  toolItems:(ids,transaction)=>ids.length?query(`SELECT id::text AS id,code,name,kind,dimensions,active FROM stock.items WHERE id IN (:ids)`,{ids},transaction):Promise.resolve([]),
+  toolOptions:transaction=>query(`SELECT id::text AS id,code,name,kind,dimensions FROM stock.items WHERE active AND kind IN ('cutting_tool','holder') ORDER BY kind,code`,{},transaction),
   async lookup(transaction,{operationTypes,processTypes,machineGroups,machines}) {
    const get=(sql,ids)=>ids.length?query(sql,{ids},transaction):Promise.resolve([]);
    const [types,processes,groups,machineRows]=await Promise.all([
@@ -94,9 +97,9 @@ export function createPlanRepository(db) {
      description,kind,nominal,lower_limit,upper_limit,unit,instrument) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),:order,:balloon_no,:description,:kind,
      CAST(:nominal AS numeric),CAST(:lower_limit AS numeric),CAST(:upper_limit AS numeric),:unit,:instrument) RETURNING id`,{...ch,order:order+1,operationId:row.id,actorId},transaction);
     if(item.sheet) await write(`INSERT INTO production.work_order_operation_sheets(created_by,updated_by,operation_id,sequence_label,fixture_no,vise_no,cam_program_no,
-     cam_program_revision,cycle_minutes,setup_minutes,raw_material_size,measurement_ratio,notes,sub_operations) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),
+     cam_program_revision,cycle_minutes,setup_minutes,raw_material_size,measurement_ratio,notes,sub_operations,tools) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),
      :sequence_label,:fixture_no,:vise_no,:cam_program_no,:cam_program_revision,CAST(:cycle_minutes AS numeric),CAST(:setup_minutes AS numeric),:raw_material_size,
-     CAST(:measurement_ratio AS numeric),:notes,CAST(:subs AS jsonb)) RETURNING id`,{...item.sheet,subs:JSON.stringify(item.sheet.sub_operations),operationId:row.id,actorId},transaction);
+     CAST(:measurement_ratio AS numeric),:notes,CAST(:subs AS jsonb),CAST(:tools AS jsonb)) RETURNING id`,{...item.sheet,subs:JSON.stringify(item.sheet.sub_operations),tools:JSON.stringify(item.sheet.tools??[]),operationId:row.id,actorId},transaction);
    }
   },
   // Üretime açma: malzeme beyanı ve açan.

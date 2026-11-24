@@ -21,8 +21,8 @@ const executionAllowed=(type,execution)=>!type||execution==='external_process'||
  :execution==='subcontract'?type.subcontract_allowed===true:type.in_house_allowed===true);
 // Atölyede bizde yürüyen adım: İmalat veya Hazır alım (sipariş/kontrol adımı kendi personelimizle yürür).
 const internal=execution=>execution==='in_house'||execution==='purchase';
-const SHEET_KEYS=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations'];
-const normalizeSheet=sheet=>sheet?Object.fromEntries(SHEET_KEYS.map(key=>[key,key==='sub_operations'?(sheet[key]??[]):['cycle_minutes','setup_minutes','measurement_ratio'].includes(key)?trimDecimal(sheet[key]):(sheet[key]??null)])):null;
+const SHEET_KEYS=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations','tools'];
+const normalizeSheet=sheet=>sheet?Object.fromEntries(SHEET_KEYS.map(key=>[key,['sub_operations','tools'].includes(key)?(sheet[key]??[]):['cycle_minutes','setup_minutes','measurement_ratio'].includes(key)?trimDecimal(sheet[key]):(sheet[key]??null)])):null;
 const OPERATION_KEYS=['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes','process_standard'];
 const CHARACTERISTIC_KEYS=['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument'];
 const normalizeCharacteristic=ch=>Object.fromEntries(CHARACTERISTIC_KEYS.map(key=>[key,['nominal','lower_limit','upper_limit'].includes(key)?trimDecimal(ch[key]):(ch[key]??null)]));
@@ -92,6 +92,14 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    // Föy yalnız İmalat talaşlı adımda; ölçüler İmalat talaşlı ve İmalat/Hazır alım kontrol adımlarında (balon no adımda tekil).
    // Türde 'Ölçü alınır' kapalıysa (K-073, ör. Görsel kontrol) ölçü yok; başlamış adım olduğu gibi kalır (eski kayıt).
    if(op.sheet && !(op.execution==='in_house' && type?.category==='machining')) throw new HttpError(422,'SHEET_NOT_ALLOWED');
+   // Takım listesi (K-086): yalnız kesici takım / tutucu kartı; yeni seçilen pasif kart eklenmez (planda kayıtlı olan kalır). Kod, ad, boyut föye kopyalanır.
+   if(op.sheet?.tools?.length) {
+    const known=new Set(current.flatMap(row=>(row.sheet?.tools??[]).map(tool=>String(tool.item_id))));
+    const items=new Map((await repository.toolItems(op.sheet.tools.map(tool=>String(tool.item_id)),transaction)).map(row=>[row.id,row]));
+    op.sheet.tools=op.sheet.tools.map(tool=>{const item=items.get(String(tool.item_id));
+     if(!item || !['cutting_tool','holder'].includes(item.kind) || (!item.active && !known.has(item.id))) throw new HttpError(422,'INVALID_TOOLS');
+     return {item_id:item.id,code:item.code,name:item.name,kind:item.kind,dimensions:item.dimensions??null,quantity:tool.quantity??1,notes:tool.notes??null};});
+   }
    const characteristics=op.characteristics??[];
    if(characteristics.length && !(internal(op.execution) && MEASURED_CATEGORIES.includes(type?.category) && (type?.measurable || index<startedCount))) throw new HttpError(422,'CHARACTERISTICS_NOT_ALLOWED');
    if(new Set(characteristics.map(ch=>ch.balloon_no.toLocaleUpperCase('tr-TR'))).size!==characteristics.length) throw new HttpError(422,'DUPLICATE_BALLOON');
@@ -128,11 +136,11 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
   // Plan ekranının seçenekleri: etkin işlem türleri, dış proses türleri, tezgâh grupları, makineler, personel.
   async options() {
    return repository.transaction(async t=>{
-    const [types,processes,groups,machines,people]=await Promise.all([definitions.operationTypes.list(t,{activeOnly:true}),processTypes.listActive(t),
-     definitions.machineGroups.list(t,{activeOnly:true}),definitions.machines.list(t,{activeOnly:true}),staff.listActive(t)]);
+    const [types,processes,groups,machines,people,tools]=await Promise.all([definitions.operationTypes.list(t,{activeOnly:true}),processTypes.listActive(t),
+     definitions.machineGroups.list(t,{activeOnly:true}),definitions.machines.list(t,{activeOnly:true}),staff.listActive(t),repository.toolOptions(t)]);
     return {operation_types:types.map(({version:_v,...row})=>row),process_types:processes.map(row=>({id:String(row.id),name:row.name,default_stage:row.default_stage})),
      machine_groups:groups.map(({version:_v,...row})=>row),machines:machines.map(({version:_v,...row})=>row),
-     staff:people.map(row=>({id:row.id,full_name:row.full_name,job_title_name:row.job_title_name,department:row.department}))};
+     staff:people.map(row=>({id:row.id,full_name:row.full_name,job_title_name:row.job_title_name,department:row.department})),tools};
    });
   },
   // Plan: iş emri, sipariş/kalem bilgisi, kapak ve işlem sırası.

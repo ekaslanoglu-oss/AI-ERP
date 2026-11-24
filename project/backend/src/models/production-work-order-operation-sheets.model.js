@@ -89,7 +89,7 @@ export const modelPlan = Object.freeze({
   ],
   "constraints": [
     "UNIQUE operation_id",
-    "sub_operations: metin dizisi, en çok 20"
+    "tools:{type:DataTypes.JSONB,allowNull:false,defaultValue:[]},sub_operations: metin dizisi, en çok 20"
   ],
   "source": "FRM-10; Adım 10",
   "modelPath": "backend/src/models/production-work-order-operation-sheets.model.js",

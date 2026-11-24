@@ -249,6 +249,7 @@ const messages={
  DECISION_QUANTITY_MISMATCH:'Kabul + ret, gelen adede eşit olmalı.',
  QUALITY_STAFF_ACCOUNT_REQUIRED:'GKK kararı için giriş hesabınız bir personel kaydına bağlı olmalı (Tanımlar → Personel → Giriş hesabı).',
  // Depo (K-079…K-082).
+ INVALID_TOOLS:'Takım listesini kontrol edin: yalnız etkin kesici takım / tutucu kartı, adet 1–999, en çok 30 satır.',
  INVALID_REQUEST:'Çıkış isteği geçersiz.',
  REQUEST_NOT_OPEN:'Çıkış isteği açık değil (kapanmış veya iptal).',
  REQUEST_HAS_RESERVATIONS:'Tahsis bağlanmış istek iptal edilemez; önce tahsisi iptal edin.',

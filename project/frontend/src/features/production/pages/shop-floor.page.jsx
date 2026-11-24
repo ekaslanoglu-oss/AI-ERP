@@ -144,6 +144,8 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
     ['Birim süre (dk)',num(sheet.cycle_minutes)],['Ayar süresi (dk)',num(sheet.setup_minutes)],['Ham malzeme',sheet.raw_material_size],['Ölçüm oranı',sheet.measurement_ratio?num(sheet.measurement_ratio)+'%':'']]
     .map(([l,v])=><div key={l}><dt className="text-xs text-slate-500">{l}</dt><dd>{v||'—'}</dd></div>)}</dl>
    {sheet.sub_operations?.length>0&&<ol className="mt-2 list-decimal pl-5">{sheet.sub_operations.map((s,i)=><li key={i}>{s}</li>)}</ol>}
+   {sheet.tools?.length>0&&<div className="mt-2"><p className="text-xs font-semibold text-slate-500">Takım listesi</p><ul className="mt-1 space-y-0.5">{sheet.tools.map((t,i)=><li key={i}>
+    <span className="font-mono">{t.code}</span> · {t.name}{t.dimensions?' · '+t.dimensions:''} · {t.quantity} adet{t.notes?' · '+t.notes:''}</li>)}</ul></div>}
    {sheet.notes&&<p className="mt-2 whitespace-pre-line">{sheet.notes}</p>}</details>}
   {op.notes&&<p className="rounded-xl bg-amber-50 p-3 text-sm">Not: {op.notes}</p>}
   {op.short_close_reason&&<p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Eksik kapatıldı: {op.short_close_reason}</p>}

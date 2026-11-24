@@ -77,7 +77,7 @@ export function createShopFloorRepository(db) {
   },
   // Adımın föyü ve ölçüleri.
   sheet:(operationId,transaction)=>query(`SELECT sequence_label,fixture_no,vise_no,cam_program_no,cam_program_revision,cycle_minutes::text AS cycle_minutes,
-   setup_minutes::text AS setup_minutes,raw_material_size,measurement_ratio::text AS measurement_ratio,notes,sub_operations
+   setup_minutes::text AS setup_minutes,raw_material_size,measurement_ratio::text AS measurement_ratio,notes,sub_operations,tools
    FROM production.work_order_operation_sheets WHERE operation_id=CAST(:operationId AS bigint)`,{operationId},transaction).then(one),
   characteristics:(operationIds,transaction)=>operationIds.length?query(`SELECT id::text AS id,operation_id::text AS operation_id,sort_order,balloon_no,description,kind,
    nominal::text AS nominal,lower_limit::text AS lower_limit,upper_limit::text AS upper_limit,unit,instrument FROM production.work_order_characteristics

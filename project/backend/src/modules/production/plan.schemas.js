@@ -1,5 +1,5 @@
 // Ortak girdi doğrulayıcıları.
-import { bad,plainBody,versionValue,requiredText,optionalText,booleanValue,onlyQuery } from '../../core/validation.js';
+import { bad,plainBody,versionValue,requiredText,optionalText,booleanValue,onlyQuery,bodyId } from '../../core/validation.js';
 // Sabit listeler.
 // Şablon türleri (yalnız "Şablonu uygula" seçimi; iş emrine kaydedilmez, K-069).
 export const METHODS=Object.freeze(['purchase','in_house','subcontract']);
@@ -33,7 +33,10 @@ function optionalDate(value,code) {
 // Talaşlı imalat operasyon föyü.
 function sheetValue(sheet) {
  if(sheet===undefined || sheet===null) return null;
- plainBody(sheet,['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations']);
+ plainBody(sheet,['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations','tools']);
+ // Takım listesi (K-086): stok kartından kesici takım / tutucu, adet (1–999), kısa not; en çok 30 satır.
+ const tools=sheet.tools??[];
+ if(!Array.isArray(tools) || tools.length>30) throw bad('INVALID_TOOLS');
  const subs=sheet.sub_operations??[];
  if(!Array.isArray(subs) || subs.length>MAX_SUB_OPERATIONS) throw bad('INVALID_SHEET');
  return {sequence_label:optionalText(sheet.sequence_label,50,'INVALID_SHEET'),fixture_no:optionalText(sheet.fixture_no,50,'INVALID_SHEET'),
@@ -42,7 +45,11 @@ function sheetValue(sheet) {
   cycle_minutes:optionalDecimal(sheet.cycle_minutes,{scale:2,max:99999999},'INVALID_MINUTES'),setup_minutes:optionalDecimal(sheet.setup_minutes,{scale:2,max:99999999},'INVALID_MINUTES'),
   raw_material_size:optionalText(sheet.raw_material_size,100,'INVALID_SHEET'),measurement_ratio:optionalDecimal(sheet.measurement_ratio,{scale:2,max:100,positive:true},'INVALID_MEASUREMENT_RATIO'),
   notes:sheet.notes===undefined||sheet.notes===null||(typeof sheet.notes==='string'&&!sheet.notes.trim())?null:requiredText(sheet.notes,2000,'INVALID_SHEET',{multiline:true}),
-  sub_operations:subs.map(item=>requiredText(item,100,'INVALID_SHEET'))};
+  sub_operations:subs.map(item=>requiredText(item,100,'INVALID_SHEET')),
+  tools:tools.map(tool=>{if(!tool||typeof tool!=='object'||Array.isArray(tool)) throw bad('INVALID_TOOLS');
+   const quantity=tool.quantity===undefined||tool.quantity===null||tool.quantity===''?1:tool.quantity;
+   if(!Number.isInteger(quantity)||quantity<1||quantity>999) throw bad('INVALID_TOOLS');
+   return {item_id:bodyId(tool.item_id,'INVALID_TOOLS'),quantity,notes:optionalText(tool.notes,200,'INVALID_TOOLS')};})};
 }
 // İşaretli ondalık (ölçü değeri, limit): en çok 10 tam + 4 ondalık hane; float kabul edilmez.
 export function signedDecimal(value,code) {

@@ -35,7 +35,7 @@ const COVER=['first_article_required','measurement_ratio','cam_revision','cam_ar
 const SHEET_TEXT=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','raw_material_size','notes'];
 // Sunucu planı → form.
 const sheetForm=sheet=>sheet?{...Object.fromEntries(SHEET_TEXT.map(k=>[k,sheet[k]??''])),cycle_minutes:toInput(sheet.cycle_minutes),setup_minutes:toInput(sheet.setup_minutes),
- measurement_ratio:toInput(sheet.measurement_ratio),sub_operations:(sheet.sub_operations??[]).join('\n')}:null;
+ measurement_ratio:toInput(sheet.measurement_ratio),sub_operations:(sheet.sub_operations??[]).join('\n'),tools:(sheet.tools??[]).map(t=>({item_id:t.item_id,quantity:String(t.quantity??1),notes:t.notes??'',label:t.code+' · '+t.name}))}:null;
 // Ölçü (karakteristik) satırı: sunucu ↔ form.
 const characteristicForm=ch=>({balloon_no:ch.balloon_no??'',description:ch.description??'',kind:ch.kind??'variable',nominal:toInput(ch.nominal),lower_limit:toInput(ch.lower_limit),
  upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??''});
@@ -48,7 +48,8 @@ const toForm=plan=>({...Object.fromEntries(COVER.map(k=>[k,k==='first_article_re
  operations:plan.operations.map(operationForm)});
 // Form → API gövdesi.
 const sheetBody=sheet=>sheet?{...Object.fromEntries(SHEET_TEXT.map(k=>[k,text(sheet[k])])),cycle_minutes:toDecimal(sheet.cycle_minutes),setup_minutes:toDecimal(sheet.setup_minutes),
- measurement_ratio:toDecimal(sheet.measurement_ratio),sub_operations:sheet.sub_operations.split('\n').map(x=>x.trim()).filter(Boolean)}:null;
+ measurement_ratio:toDecimal(sheet.measurement_ratio),sub_operations:sheet.sub_operations.split('\n').map(x=>x.trim()).filter(Boolean),
+ tools:(sheet.tools??[]).filter(t=>t.item_id).map(t=>({item_id:t.item_id,quantity:Number(t.quantity)||1,notes:t.notes.trim()||null}))}:null;
 const toBody=(form,version,reason)=>({version,first_article_required:form.first_article_required,measurement_ratio:toDecimal(form.measurement_ratio),
  cam_revision:text(form.cam_revision),cam_archive:text(form.cam_archive),design_archive:text(form.design_archive),planned_start_date:form.planned_start_date||null,
  target_date:form.target_date||null,project_manager_id:form.project_manager_id||null,production_manager_id:form.production_manager_id||null,
@@ -79,8 +80,23 @@ function withOrderProcesses(operations,plan,types) {
  }
  return {operations:list,added};
 }
-const emptySheet=()=>({sequence_label:'',fixture_no:'',vise_no:'',cam_program_no:'',cam_program_revision:'',cycle_minutes:'',setup_minutes:'',raw_material_size:'',measurement_ratio:'',notes:'',sub_operations:''});
+const emptySheet=()=>({sequence_label:'',fixture_no:'',vise_no:'',cam_program_no:'',cam_program_revision:'',cycle_minutes:'',setup_minutes:'',raw_material_size:'',measurement_ratio:'',notes:'',sub_operations:'',tools:[]});
 // İş emri ayrıntısı: kapak, yöntem ve şablon, işlem sırası, föyler, üretime açma, FRM-10.
+// Takım listesi (K-086): depodaki kesici takım / tutucu kartlarından seçilir; adet ve kısa not.
+function Tools({list,options,disabled,onChange}) {
+ const set=(i,patch)=>onChange(list.map((t,j)=>j===i?{...t,...patch}:t));
+ return <div className="sm:col-span-4"><p className="mb-1 text-sm font-medium">Takım listesi</p>
+  {!options.length&&!list.length?<p className="text-xs text-slate-500">Depoda kesici takım / tutucu kartı yok (Depo → Stok kartları).</p>:<>
+  {list.map((t,i)=><div key={i} className="mb-2 flex flex-wrap items-center gap-2">
+   <select className="field !w-80 !py-2" value={t.item_id} disabled={disabled} onChange={e=>set(i,{item_id:e.target.value})}><option value="">Takım / tutucu seçin…</option>
+    {!options.some(o=>o.id===t.item_id)&&t.item_id&&<option value={t.item_id}>{t.label??t.item_id}</option>}
+    {options.map(o=><option key={o.id} value={o.id}>{o.kind==='holder'?'Tutucu':'Takım'} · {o.code} · {o.name}{o.dimensions?' · '+o.dimensions:''}</option>)}</select>
+   <input className="field !w-20 !py-2" inputMode="numeric" aria-label="Adet" value={t.quantity} disabled={disabled} onChange={e=>set(i,{quantity:e.target.value.replace(/\D/g,'')})}/>
+   <input className="field !w-56 !py-2" maxLength={200} placeholder="Not (ör. T5, kaba)" value={t.notes} disabled={disabled} onChange={e=>set(i,{notes:e.target.value})}/>
+   {!disabled&&<button type="button" className="rounded-lg border border-stone-300 px-2 py-1 text-sm" aria-label="Takımı sil" onClick={()=>onChange(list.filter((_,j)=>j!==i))}>×</button>}</div>)}
+  {!disabled&&list.length<30&&<button type="button" className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm" onClick={()=>onChange([...list,{item_id:'',quantity:'1',notes:''}])}>+ Takım ekle</button>}</>}
+ </div>;
+}
 export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  const [plan,setPlan]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[options,setOptions]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reason,setReason]=useState(''),[material,setMaterial]=useState(false),[printing,setPrinting]=useState(null),[template,setTemplate]=useState('in_house');
@@ -240,6 +256,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
         <Field label="Alt operasyonlar (her satıra bir tane)" className="sm:col-span-2"><textarea className="field" rows={3} value={op.sheet.sub_operations} disabled={disabled}
          placeholder={'Mengene bağlama\nKaba boşaltma\nFiniş'} onChange={e=>setOp(index,{...op,sheet:{...op.sheet,sub_operations:e.target.value}})}/></Field>
         <Field label="Notlar" className="sm:col-span-2"><textarea className="field" rows={3} value={op.sheet.notes} maxLength={2000} disabled={disabled} onChange={e=>setOp(index,{...op,sheet:{...op.sheet,notes:e.target.value}})}/></Field>
+        <Tools list={op.sheet.tools??[]} options={options.tools??[]} disabled={disabled} onChange={tools=>setOp(index,{...op,sheet:{...op.sheet,tools}})}/>
        </div></td></tr>,
       measured&&op.measures&&<tr key={op.key+'-m'} className="border-b border-stone-100"><td/><td colSpan={8} className="pb-3">
        <Characteristics list={op.characteristics} disabled={disabled} onChange={characteristics=>setOp(index,{...op,characteristics})}/></td></tr>];})}</tbody></table></div>
@@ -377,7 +394,9 @@ function WorkOrderDocument({doc,onClose}) {
        <td className={cell}/><td className={cell}/><td className={cell}/><td className={cell}/><td className={cell}/></tr>)}</tbody></table>
      <table className="mt-2 w-full border-collapse"><tbody>{['Üretilen toplam miktar','Toplam uygunsuz miktar','Kırılan takım sayısı','Atölye sorumlusu ad/soyad','Atölye sorumlusu imza']
       .map(l=><tr key={l} className="h-[7mm]"><th className={head+' w-1/2 text-left'}>{l}</th><td className={cell}/></tr>)}</tbody></table></div>
-    <div><p className={head}>Notlar</p><div className={cell+' min-h-[80mm] whitespace-pre-line text-[10px]'}>{s.notes??''}</div></div>
+    <div><p className={head}>Notlar</p><div className={cell+' min-h-[60mm] whitespace-pre-line text-[10px]'}>{s.notes??''}</div>
+     {(s.tools??[]).length>0&&<table className="mt-2 w-full border-collapse"><thead><tr>{['Takım / tutucu','Boyut','Adet'].map(h=><th key={h} className={head}>{h}</th>)}</tr></thead>
+      <tbody>{s.tools.map((t,i)=><tr key={i}><td className={cell}>{t.code} · {t.name}{t.notes?' ('+t.notes+')':''}</td><td className={cell+' text-center'}>{t.dimensions??''}</td><td className={cell+' text-center'}>{t.quantity}</td></tr>)}</tbody></table>}</div>
     <div className="space-y-2"><p className={head}>Operasyon görüntüsü</p><div className={cell+' flex h-[55mm] items-center justify-center text-stone-400'}>Görsel (sonraki adım)</div>
      <p className={head}>Parça bağlama şekli</p><div className={cell+' flex h-[55mm] items-center justify-center text-stone-400'}>Görsel (sonraki adım)</div></div>
    </div></article>)}

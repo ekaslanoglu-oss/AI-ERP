@@ -1,5 +1,5 @@
 {
-  "migration": "20261125000200-stock-requests.js",
+  "migration": "20261125000300-operation-tools.js",
   "tables": [
     "system.users",
     "system.roles",

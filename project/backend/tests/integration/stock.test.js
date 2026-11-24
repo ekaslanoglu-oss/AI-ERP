@@ -50,7 +50,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
  const get=(path,as=cookie)=>request(path,{cookie:as});
  const ok=(result,status=200)=>{assert.equal(result.res.status,status,JSON.stringify(result.data));return result.data;};
  const fails=(result,error,status)=>{assert.equal(result.data.error,error,JSON.stringify(result.data));if(status) assert.equal(result.res.status,status);};
- let bar, lot, wo, ops, staff, reservation;
+ let bar, tool, lot, wo, ops, staff, reservation;
  const lotOf=async id=>(await get('/stock/lots/'+id)).data.item;
 
  await t.test('Migration: tables, permissions, append-only ledger',async()=>{
@@ -67,7 +67,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   assert.deepEqual([bar.code,bar.unit,bar.stock.available,bar.below_min],['HM-AL7075-30','adet','0',true]);
   fails(await command('/stock/items',{code:'HM-AL7075-30',name:'İkinci',kind:'raw_material'}),'ITEM_CODE_TAKEN',409);
   fails(await command('/stock/items',{code:'X1',name:'Tür yok'}),'INVALID_ITEM_KIND',400);
-  ok(await command('/stock/items',{code:'KT-D10',name:'Ø10 parmak freze',kind:'cutting_tool'}),201);
+  tool=ok(await command('/stock/items',{code:'KT-D10',name:'Ø10 parmak freze',kind:'cutting_tool',dimensions:'Ø10 x 72 mm'}),201).item;
   assert.equal((await get('/stock/items?kind=raw_material')).data.items.length,1);
  });
 
@@ -124,12 +124,21 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   const machine=ok(await command('/settings/machines',{code:'CNC-201',name:'5 eksen',kind:'machine',machine_group_id:fiveAxis.id}),201).item;
   const plan=(await get(`/production/work-orders/${wo.id}/plan`)).data.item;
   const base={description:null,document_no:null,planned_quantity:null,notes:null,first_piece_waived:false,first_articles_join:false,process_type_id:null};
+  // K-086: föyde takım listesi yalnız kesici takım / tutucu kartından; kod, ad ve boyut föye kopyalanır.
+  const sheetWith=tools=>({sequence_label:'1. Operasyon',sub_operations:[],tools});
   ok(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{version:plan.version,first_article_required:false,measurement_ratio:null,cam_revision:null,cam_archive:null,
    design_archive:null,planned_start_date:null,target_date:null,project_manager_id:null,production_manager_id:null,quality_manager_id:null,planning_engineer_id:null,
    operations:[{...base,execution:'in_house',operation_type_id:types.find(x=>x.name==='Frezeleme').id,machine_group_id:fiveAxis.id,machine_id:machine.id,
-     sheet:{sequence_label:'1. Operasyon',sub_operations:[]},characteristics:[]},
+     sheet:sheetWith([{item_id:tool.id,quantity:2,notes:'T5 kaba'}]),characteristics:[]},
     {...base,execution:'in_house',operation_type_id:types.find(x=>x.name==='Son kontrol').id,machine_group_id:null,machine_id:null,sheet:null,characteristics:[{balloon_no:'1',kind:'attribute',description:'Genel'}]}]}));
   const ready=(await get(`/production/work-orders/${wo.id}/plan`)).data.item;
+  assert.deepEqual(ready.operations[0].sheet.tools.map(t=>[t.code,t.dimensions,t.quantity,t.notes]),[['KT-D10','Ø10 x 72 mm',2,'T5 kaba']]);
+  fails(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{version:ready.version,first_article_required:false,measurement_ratio:null,cam_revision:null,cam_archive:null,
+   design_archive:null,planned_start_date:null,target_date:null,project_manager_id:null,production_manager_id:null,quality_manager_id:null,planning_engineer_id:null,
+   operations:ready.operations.map((op,i)=>({execution:op.execution,operation_type_id:op.operation_type_id,process_type_id:op.process_type_id,machine_group_id:op.machine_group_id,
+    machine_id:op.machine_id,description:op.description,document_no:op.document_no,planned_quantity:op.planned_quantity,notes:op.notes,first_piece_waived:op.first_piece_waived,
+    first_articles_join:op.first_articles_join,characteristics:op.characteristics.map(({id:_id,...ch})=>ch),
+    sheet:i===0?sheetWith([{item_id:bar.id,quantity:1}]):op.sheet}))}),'INVALID_TOOLS',422);
   ok(await command(`/production/work-orders/${wo.id}/actions/release`,{version:ready.version,material_ready:true}));
   ops=(await get(`/production/work-orders/${wo.id}/plan`)).data.item.operations;
   wo={...wo,machine};
