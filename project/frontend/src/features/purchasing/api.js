@@ -10,6 +10,9 @@ export const listSuppliers=filters=>api('/purchasing/suppliers'+queryString(filt
 export const supplierCodePreview=legalName=>api('/purchasing/suppliers/code-preview'+queryString({legal_name:legalName}));
 export const getSupplier=id=>api('/purchasing/suppliers/'+encodeURIComponent(id));
 export const createSupplier=(body,key)=>api('/purchasing/suppliers',{method:'POST',body,idempotencyKey:key});
+// Satın alma talepleri (K-087).
+export const listPurchaseRequests=filters=>api('/purchasing/requests'+queryString(filters));
+export const purchaseRequestAction=(id,action,body,key)=>api('/purchasing/requests/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 export const supplierAction=(id,action,body,key)=>api('/purchasing/suppliers/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 
 /*

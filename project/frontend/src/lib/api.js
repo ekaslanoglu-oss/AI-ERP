@@ -249,6 +249,13 @@ const messages={
  DECISION_QUANTITY_MISMATCH:'Kabul + ret, gelen adede eşit olmalı.',
  QUALITY_STAFF_ACCOUNT_REQUIRED:'GKK kararı için giriş hesabınız bir personel kaydına bağlı olmalı (Tanımlar → Personel → Giriş hesabı).',
  // Depo (K-079…K-082).
+ PURCHASE_REQUEST_EXISTS:'Bu çıkış isteği için satın alma talebi zaten açık.',
+ NO_SHORTAGE:'Stok yeterli; satın almaya aktarılacak eksik yok.',
+ INVALID_PURCHASE_REQUEST:'Satın alma talebi geçersiz.',
+ PURCHASE_REQUEST_STATUS_INVALID:'Satın alma talebi bu işlem için uygun durumda değil.',
+ PURCHASE_REQUEST_MISMATCH:'Mal kabul, talepteki malzemeyle aynı olmalı.',
+ PURCHASE_REQUEST_HAS_RECEIPTS:'Mal kabulü yapılmış talep iptal edilemez.',
+ INVALID_ORDER_NO:'Sipariş no en çok 50 karakter.',
  INVALID_TOOLS:'Takım listesini kontrol edin: yalnız etkin kesici takım / tutucu kartı, adet 1–999, en çok 30 satır.',
  INVALID_REQUEST:'Çıkış isteği geçersiz.',
  REQUEST_NOT_OPEN:'Çıkış isteği açık değil (kapanmış veya iptal).',

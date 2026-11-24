@@ -82,6 +82,8 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['stock.instruments.manage','Ölçüm aleti kartı açma ve güncelleme'],
  ['stock.calibrations.record','Kalibrasyon sonucu kaydetme'],
  ['stock.requests.create','Malzeme çıkış isteği açma ve iptal (planlama)'],
+ ['purchasing.requests.read','Satın alma taleplerini görüntüleme'],
+ ['purchasing.requests.approve','Satın alma talebini siparişe çevirme ve iptal'],
  ['production.parts.read','Parça kartlarını görüntüleme'],
  ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
  ['production.work-orders.read','İş emirlerini görüntüleme'],

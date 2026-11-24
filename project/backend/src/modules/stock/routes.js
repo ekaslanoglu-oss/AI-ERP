@@ -30,6 +30,8 @@ export function createStockRouter(controller,{guard,authenticate,requirePermissi
  router.get('/requests',readRequests,controller.listRequests);
  router.post('/requests',requirePermission(P.requestsCreate),controller.createRequest);
  router.post('/requests/:id/actions/cancel',requirePermission(P.requestsCreate),controller.cancelRequest);
+ // Satın almaya aktar: depo (tahsis yetkisi) veya planlama (istek yetkisi).
+ router.post('/requests/:id/actions/to-purchasing',(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.reserve)?P.reserve:P.requestsCreate)(req,res,next),controller.toPurchasing);
  router.get('/reservations',requirePermission(P.reservationsRead),controller.listReservations);
  router.get('/work-orders/:id/materials',requirePermission(P.reservationsRead),controller.workOrderMaterials);
  router.post('/reservations',requirePermission(P.reserve),controller.reserve);

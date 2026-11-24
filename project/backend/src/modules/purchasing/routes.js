@@ -17,8 +17,13 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  router.post('/suppliers',requirePermission(P.suppliersCreate),controller.createSupplier);
  router.post('/suppliers/:id/actions/update',requirePermission(P.suppliersUpdate),controller.updateSupplier);
  router.post('/suppliers/:id/actions/set-approval',requirePermission(P.approvalsApprove),controller.setSupplierApproval);
+ // Satın alma talepleri (K-087).
+ router.get('/requests',requirePermission(P.requestsRead),controller.listRequests);
+ router.get('/requests/:id',requirePermission(P.requestsRead),controller.getRequest);
+ router.post('/requests/:id/actions/order',requirePermission(P.requestsApprove),controller.orderRequest);
+ router.post('/requests/:id/actions/cancel',requirePermission(P.requestsApprove),controller.cancelRequest);
  // Planlanan kaynaklar 501 (sahte başarı yok).
- for(const path of ['/supplier-approvals','/evaluations','/requests','/supplier-quotes','/orders','/goods-receipts'])
+ for(const path of ['/supplier-approvals','/evaluations','/supplier-quotes','/orders','/goods-receipts'])
   router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her şey 404 (tedarikçi silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));

@@ -1,6 +1,7 @@
 // Ekran görünürlüğü (asıl denetim backend'de).
 const can=(user,code)=>user.permissions.includes(code);
 export const canReadSuppliers=user=>can(user,'purchasing.suppliers.read');
+export const canReadPurchaseRequests=user=>can(user,'purchasing.requests.read');
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

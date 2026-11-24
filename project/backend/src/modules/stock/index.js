@@ -9,6 +9,8 @@ import { createStockRouter } from './routes.js';
 // Modüller arası: iş emri kilidi (production), hesaba bağlı personel (users).
 import { buildWorkOrderLock } from '../production/index.js';
 import { buildStaffAccountReader } from '../users/index.js';
+// Satın alma talebi (K-087).
+import { buildPurchaseRequestOperations } from '../purchasing/index.js';
 // Uç izinleri.
 export { STOCK_PERMISSIONS } from './policies.js';
 // Numara biçimleri ve doğrulayıcılar (ekran ve testler).
@@ -19,7 +21,7 @@ export { executeCommand } from './service.js';
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildStockRouter({db,guard,authenticate,requirePermission}) {
- const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db)});
+ const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db),purchasing:buildPurchaseRequestOperations(db)});
  return createStockRouter(createStockController(stock,createInstruments(db)),{guard,authenticate,requirePermission});
 }
 

@@ -55,7 +55,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
 
  await t.test('Migration: tables, permissions, append-only ledger',async()=>{
   const me=(await get('/auth/me')).data.user;
-  for(const code of ['stock.requests.create','stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
+  for(const code of ['purchasing.requests.read','purchasing.requests.approve','stock.requests.create','stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
    'stock.movements.adjust','stock.reservations.read']) assert.ok(me.permissions.includes(code),code);
   const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='stock'`)).map(r=>r.name).sort();
   assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','requests','reservations']);
@@ -150,6 +150,20 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   assert.deepEqual([request.progress,request.overdue,request.shortage,request.to_reserve],['waiting',true,false,'6']);
   const big=ok(await command('/stock/requests',{work_order_id:wo.id,item_id:bar.id,quantity:'50',needed_by:'2031-01-01'}),201).item;
   assert.equal(big.shortage,true);
+  // K-087: stok yetmediği için eksik adet (50 − 10) için satın alma talebi kendiliğinden açıldı; ikinci kez aktarılamaz.
+  assert.deepEqual([big.purchase_request.status,big.purchase_request.quantity],['open','40']);assert.match(big.purchase_request.number,/^ST-\d{4}-0001$/);
+  fails(await command(`/stock/requests/${big.id}/actions/to-purchasing`,{}),'PURCHASE_REQUEST_EXISTS',409);
+  fails(await command(`/stock/requests/${request.id}/actions/to-purchasing`,{}),'NO_SHORTAGE',409);
+  const pr=(await get('/purchasing/requests')).data.items.find(x=>x.id===big.purchase_request.id);
+  assert.deepEqual([pr.item.code,pr.work_order.number,pr.needed_by,pr.source],[bar.code,wo.number,'2031-01-01','auto']);
+  // Satın alma: onaylı tedarikçiyle siparişe çevrilir; mal kabul talebe bağlanınca talep teslim alındı olur.
+  let supplier=ok(await command('/purchasing/suppliers',{party:{legal_name:'Metal Tedarik A.Ş.'}}),201).item;
+  fails(await command(`/purchasing/requests/${pr.id}/actions/order`,{version:pr.version,supplier_id:supplier.id,ordered_on:'2026-11-25'}),'SUPPLIER_NOT_APPROVED',422);
+  supplier=ok(await command(`/purchasing/suppliers/${supplier.id}/actions/set-approval`,{version:supplier.version,status:'approved'})).item;
+  const ordered=ok(await command(`/purchasing/requests/${pr.id}/actions/order`,{version:pr.version,supplier_id:supplier.id,order_no:'PO-55',ordered_on:'2026-11-25',expected_on:'2026-12-05'})).item;
+  assert.deepEqual([ordered.status,ordered.order.supplier.code,ordered.order.order_no],['ordered',supplier.code,'PO-55']);
+  ok(await command('/stock/lots',{item_id:bar.id,lot_no:'L-PO55',supplier_id:supplier.id,received_on:'2026-11-26',quantity:'40',purchase_request_id:pr.id}),201);
+  assert.equal((await get('/purchasing/requests/'+pr.id)).data.item.status,'received');
   ok(await command(`/stock/requests/${big.id}/actions/cancel`,{version:big.version,reason:'Yanlış adet'}));
   fails(await command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'7',request_id:request.id}),'REQUEST_QUANTITY_EXCEEDS',409);
   fails(await command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'11'}),'STOCK_NOT_AVAILABLE',409);

@@ -50,10 +50,11 @@ export function itemInput(body,{update=false}={}) {
 }
 // Mal kabul (K-080): lot / heat no, sertifika no, tedarikçi, irsaliye, adet, raf. Lot karantinada başlar.
 export function receiveInput(body) {
- plainBody(body,['item_id','lot_no','heat_no','certificate_no','supplier_id','waybill_no','received_on','quantity','location_id','notes']);
+ plainBody(body,['item_id','lot_no','heat_no','certificate_no','supplier_id','waybill_no','received_on','quantity','location_id','notes','purchase_request_id']);
  return {itemId:bodyId(body.item_id,'INVALID_ITEM'),lotNo:requiredText(body.lot_no,80,'INVALID_LOT_NO'),heatNo:optionalText(body.heat_no,80,'INVALID_HEAT_NO'),
   certificateNo:optionalText(body.certificate_no,100,'INVALID_CERTIFICATE'),supplierId:body.supplier_id===undefined||body.supplier_id===null||body.supplier_id===''?null:bodyId(body.supplier_id,'INVALID_SUPPLIER'),
   waybillNo:optionalText(body.waybill_no,50,'INVALID_WAYBILL'),receivedOn:dateValue(body.received_on,'INVALID_DATE'),quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),
+  purchaseRequestId:body.purchase_request_id===undefined||body.purchase_request_id===null||body.purchase_request_id===''?null:bodyId(body.purchase_request_id,'INVALID_PURCHASE_REQUEST'),
   locationId:body.location_id===undefined||body.location_id===null||body.location_id===''?null:bodyId(body.location_id,'INVALID_LOCATION'),notes:optionalText(body.notes,1000,'INVALID_NOTES')};
 }
 // Raf (K-083): kod, ad, kapasite (adet).
@@ -104,8 +105,8 @@ const RESERVED=`COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.re
 const LOT_COLUMNS=`t.id::text AS id,t.gkk_number,t.lot_no,t.heat_no,t.certificate_no,to_char(t.received_on,'YYYY-MM-DD') AS received_on,t.received_quantity::text AS received_quantity,
  t.location_id::text AS location_id,lc.code AS location_code,t.notes,t.status,t.decision_note,t.decided_at,du.full_name AS decided_by_name,ds.full_name AS decided_by_staff_name,t.waybill_no,t.version,t.created_at,cu.full_name AS created_by_name,
  t.item_id::text AS item_id,i.code AS item_code,i.name AS item_name,i.kind AS item_kind,i.material_grade,i.dimensions,
- t.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,${BALANCE}::text AS balance,${RESERVED}::text AS reserved`;
-const LOT_FROM=`stock.lots t JOIN stock.items i ON i.id=t.item_id LEFT JOIN stock.locations lc ON lc.id=t.location_id LEFT JOIN purchasing.suppliers s ON s.id=t.supplier_id LEFT JOIN accounting.parties sp ON sp.id=s.party_id
+ t.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,t.purchase_request_id::text AS purchase_request_id,pr.number AS purchase_request_number,${BALANCE}::text AS balance,${RESERVED}::text AS reserved`;
+const LOT_FROM=`stock.lots t JOIN stock.items i ON i.id=t.item_id LEFT JOIN purchasing.requests pr ON pr.id=t.purchase_request_id LEFT JOIN stock.locations lc ON lc.id=t.location_id LEFT JOIN purchasing.suppliers s ON s.id=t.supplier_id LEFT JOIN accounting.parties sp ON sp.id=s.party_id
  LEFT JOIN system.users du ON du.id=t.decided_by LEFT JOIN system.staff ds ON ds.id=t.decided_by_staff_id LEFT JOIN system.users cu ON cu.id=t.created_by`;
 const n=value=>trimDecimal(value);
 export const presentLot=row=>{const balance=units(row.balance), reserved=units(row.reserved), available=row.status==='released'?balance-reserved:0n;
@@ -115,6 +116,7 @@ export const presentLot=row=>{const balance=units(row.balance), reserved=units(r
   decision:row.status==='quarantine'?null:{note:row.decision_note??null,decided_at:iso(row.decided_at),decided_by:row.decided_by_staff_name??row.decided_by_name??null},
   item:{id:row.item_id,code:row.item_code,name:row.item_name,kind:row.item_kind,material_grade:row.material_grade??null,dimensions:row.dimensions??null},
   supplier:row.supplier_id?{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name}:null,
+  purchase_request:row.purchase_request_id?{id:row.purchase_request_id,number:row.purchase_request_number}:null,
   balance:unitsText(balance),reserved:unitsText(reserved),available:unitsText(available<0n?0n:available)};};
 // Kart özeti: serbest, karantinadaki, tahsisli ve kullanılabilir adet; kritik stok altında mı.
 const ITEM_COLUMNS=`i.id::text AS id,i.code,i.name,i.kind,i.material_grade,i.dimensions,i.unit,i.min_quantity::text AS min_quantity,i.notes,i.active,i.version,i.created_at,i.updated_at,
@@ -162,7 +164,7 @@ export const presentRequest=(row,today=new Date().toLocaleDateString('en-CA',{ti
   overdue:row.status==='open'&&issued<quantity&&row.needed_by<today,shortage:row.status==='open'&&open>0n&&available<open};
 };
 // Stok servisi. production: iş emri kilidi (production public index); staffAccounts: hesaba bağlı personel (users; GKK kararı).
-export function createStock(db,{production,staffAccounts}) {
+export function createStock(db,{production,staffAccounts,purchasing}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const transaction=work=>db.transaction(work);
@@ -181,6 +183,10 @@ export function createStock(db,{production,staffAccounts}) {
   VALUES(:actorId,CAST(:lotId AS bigint),CAST(:itemId AS bigint),:kind,CAST(:quantity AS numeric),CAST(:workOrderId AS bigint),CAST(:issueId AS bigint),:reason) RETURNING id::text AS id`,
   {actorId:context.actor.id,lotId,itemId,kind,quantity,workOrderId,issueId,reason},t).then(rows=>rows[0].id);
  // Kilit sırası: önce iş emri (atölye ve sevkiyatla aynı), sonra lot, sonra rezervasyon.
+ // Çıkış isteği + bağlı satın alma talebi (K-087).
+ const withPurchase=async(t,items)=>{const map=new Map((await purchasing.forStockRequests(items.map(r=>r.id),t)).map(p=>[p.stock_request_id,p]));
+  return items.map(r=>{const p=map.get(r.id);return {...r,purchase_request:p?{id:p.id,number:p.number,status:p.status,quantity:trimDecimal(p.quantity)}:null};});};
+ const requestDetail=async(t,id)=>(await withPurchase(t,[presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id},t))[0])]))[0];
  const lockWorkOrder=async(t,id)=>{const workOrder=await production.lockWorkOrder(t,id);if(!workOrder) throw new HttpError(422,'INVALID_WORK_ORDER');return workOrder;};
  return Object.freeze({
   // --- Stok kartları ---
@@ -301,11 +307,14 @@ export function createStock(db,{production,staffAccounts}) {
     if(!item.active) throw new HttpError(422,'ITEM_INACTIVE');
     if(input.supplierId && !(await query('SELECT 1 FROM purchasing.suppliers WHERE id=CAST(:id AS bigint)',{id:input.supplierId},t)).length) throw new HttpError(422,'INVALID_SUPPLIER');
     if(input.locationId && !(await query('SELECT 1 FROM stock.locations WHERE id=CAST(:id AS bigint) AND active',{id:input.locationId},t)).length) throw new HttpError(422,'INVALID_LOCATION');
+    // Satın alma talebine bağlı mal kabul (K-087): açık / sipariş verilmiş, aynı malzeme.
+    if(input.purchaseRequestId) await purchasing.checkForReceipt(t,input.purchaseRequestId,input.itemId);
     const value=await year(t), gkk=formatGkkNumber(value,await nextNumber(t,{kind:'quality.gkk',year:value,actorId:context.actor.id}));
-    const [row]=await write(`INSERT INTO stock.lots(created_by,updated_by,item_id,gkk_number,lot_no,heat_no,certificate_no,supplier_id,waybill_no,received_on,received_quantity,location_id,notes)
-     VALUES(:actorId,:actorId,CAST(:itemId AS bigint),:gkk,:lotNo,:heatNo,:certificateNo,CAST(:supplierId AS bigint),:waybillNo,CAST(:receivedOn AS date),CAST(:quantity AS numeric),CAST(:locationId AS bigint),:notes)
+    const [row]=await write(`INSERT INTO stock.lots(created_by,updated_by,item_id,gkk_number,lot_no,heat_no,certificate_no,supplier_id,waybill_no,received_on,received_quantity,location_id,notes,purchase_request_id)
+     VALUES(:actorId,:actorId,CAST(:itemId AS bigint),:gkk,:lotNo,:heatNo,:certificateNo,CAST(:supplierId AS bigint),:waybillNo,CAST(:receivedOn AS date),CAST(:quantity AS numeric),CAST(:locationId AS bigint),:notes,CAST(:purchaseRequestId AS bigint))
      RETURNING id::text AS id`,{actorId:context.actor.id,gkk,...input},t);
     await movement(t,context,{lotId:row.id,itemId:input.itemId,kind:'receipt',quantity:input.quantity});
+    if(input.purchaseRequestId) await purchasing.receiptRecorded(t,{actorId:context.actor.id,requestId:context.requestId},input.purchaseRequestId);
     await audit(t,context,{action:'stock.lot.received',entityType:'stock.lots',entityId:row.id,after:{gkk_number:gkk,item:item.code,lot_no:input.lotNo,heat_no:input.heatNo,
      certificate_no:input.certificateNo,quantity:input.quantity,received_on:input.receivedOn,status:'quarantine'}});
     return {status:201,body:{item:presentLot(await getLot(row.id,t))}};
@@ -347,6 +356,23 @@ export function createStock(db,{production,staffAccounts}) {
    });
   },
   // --- Çıkış istekleri (K-085) ---
+  // Satın almaya aktar (K-087): sonradan eksik çıkarsa eksik adet için talep; aynı istek için ikinci talep açılmaz.
+  async toPurchasing(context,id) {
+   const targetId=recordId(id);
+   return runCommand(transaction,context,{name:'stock.requests.to-purchasing',parts:{id:targetId}},async t=>{
+    const [head]=await query(`SELECT work_order_id::text AS work_order_id FROM stock.requests WHERE id=CAST(:id AS bigint)`,{id:targetId},t);
+    if(!head) throw new HttpError(404,'NOT_FOUND');
+    const workOrder=await lockWorkOrder(t,head.work_order_id);
+    await write('SELECT id FROM stock.requests WHERE id=CAST(:id AS bigint) FOR UPDATE',{id:targetId},t);
+    const request=await requestDetail(t,targetId);
+    if(request.status!=='open') throw new HttpError(409,'REQUEST_NOT_OPEN');
+    const shortage=units(request.to_reserve)-units(request.item_available);
+    if(shortage<=0n) throw new HttpError(409,'NO_SHORTAGE');
+    await purchasing.openForShortage(t,{actorId:context.actor.id,requestId:context.requestId},{itemId:request.item.id,quantity:unitsText(shortage),neededBy:request.needed_by,
+     stockRequestId:targetId,workOrderId:request.work_order.id,source:'transfer',notes:`Çıkış isteği: ${workOrder.number} · ${request.item.code}`});
+    return {status:201,body:{item:await requestDetail(t,targetId)}};
+   });
+  },
   async requests(rawQuery) {
    onlyQuery(rawQuery,['status','work_order_id','limit','offset']);
    if(rawQuery.status!==undefined && !['open','all'].includes(rawQuery.status)) throw bad('INVALID_FILTER');
@@ -354,8 +380,11 @@ export function createStock(db,{production,staffAccounts}) {
    if((rawQuery.status??'open')==='open') where.push(`q.status='open'`);
    if(rawQuery.work_order_id){where.push('q.work_order_id=CAST(:workOrderId AS bigint)');values.workOrderId=bodyId(rawQuery.work_order_id,'INVALID_FILTER');}
    const sql=where.length?'WHERE '+where.join(' AND '):'';
-   const rows=await transaction(t=>query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} ${sql} ORDER BY q.status='open' DESC,q.needed_by,q.id LIMIT :limit OFFSET :offset`,values,t));
-   return {items:rows.slice(0,page.limit).map(row=>presentRequest(row)),has_more:rows.length>page.limit,limit:page.limit,offset:page.offset};
+   return transaction(async t=>{
+    const rows=await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} ${sql} ORDER BY q.status='open' DESC,q.needed_by,q.id LIMIT :limit OFFSET :offset`,values,t);
+    const items=await withPurchase(t,rows.slice(0,page.limit).map(row=>presentRequest(row)));
+    return {items,has_more:rows.length>page.limit,limit:page.limit,offset:page.offset};
+   });
   },
   async createRequest(context,body) {
    const input=requestInput(body);
@@ -368,7 +397,12 @@ export function createStock(db,{production,staffAccounts}) {
     const [row]=await write(`INSERT INTO stock.requests(created_by,updated_by,work_order_id,item_id,quantity,needed_by,notes) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),
      CAST(:itemId AS bigint),CAST(:quantity AS numeric),CAST(:neededBy AS date),:notes) RETURNING id::text AS id`,{actorId:context.actor.id,...input},t);
     await audit(t,context,{action:'stock.request.created',entityType:'stock.requests',entityId:row.id,after:{work_order:workOrder.number,item:item.code,quantity:input.quantity,needed_by:input.neededBy}});
-    return {status:201,body:{item:presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id:row.id},t))[0])}};
+    // K-087: kullanılabilir stok yetmiyorsa eksik adet için satın alma talebi kendiliğinden açılır.
+    const created=presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id:row.id},t))[0]);
+    const shortage=units(created.to_reserve)-units(created.item_available);
+    if(shortage>0n) await purchasing.openForShortage(t,{actorId:context.actor.id,requestId:context.requestId},{itemId:input.itemId,quantity:unitsText(shortage),neededBy:input.neededBy,
+     stockRequestId:row.id,workOrderId:input.workOrderId,source:'auto',notes:`Çıkış isteği: ${workOrder.number} · ${item.code}`});
+    return {status:201,body:{item:await requestDetail(t,row.id)}};
    });
   },
   // İptal: yalnız henüz tahsis bağlanmamış açık istek.
@@ -386,7 +420,7 @@ export function createStock(db,{production,staffAccounts}) {
     await write(`UPDATE stock.requests SET status='cancelled',cancelled_at=now(),cancel_reason=:reason,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
      {reason:input.reason,actorId:context.actor.id,id:targetId},t);
     await audit(t,context,{action:'stock.request.cancelled',entityType:'stock.requests',entityId:targetId,reason:input.reason,before:{status:'open'},after:{status:'cancelled'}});
-    return {status:200,body:{item:presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id:targetId},t))[0])}};
+    return {status:200,body:{item:await requestDetail(t,targetId)}};
    });
   },
   // --- İş emri malzemeleri (K-081) ---

@@ -1,6 +1,7 @@
 // Tedarikçiler ekranı.
 export { default as SuppliersPage } from './pages/suppliers.page.jsx';
-export { canReadSuppliers } from './permissions.js';
+export { default as PurchaseRequestsPage } from './pages/requests.page.jsx';
+export { canReadSuppliers,canReadPurchaseRequests } from './permissions.js';
 // Özellik durumu: tedarikçi kartı uygulandı; satın alma, mal kabul, değerlendirme taslak.
 export const featureStatus = "KISMEN_UYGULANDI";
 

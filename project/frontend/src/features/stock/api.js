@@ -21,6 +21,8 @@ export const lotAction=(id,action,body,key)=>post('/stock/lots/'+encodeURICompon
 // Çıkış istekleri (K-085).
 export const listRequests=filters=>api('/stock/requests'+queryString(filters??{}));
 export const createRequest=(body,key)=>post('/stock/requests',body,key);
+export const toPurchasing=(id,key)=>post('/stock/requests/'+encodeURIComponent(id)+'/actions/to-purchasing',{},key);
+export const activePurchaseRequests=itemId=>api('/purchasing/requests?status=active&limit=100&item_id='+encodeURIComponent(itemId));
 export const cancelRequest=(id,body,key)=>post('/stock/requests/'+encodeURIComponent(id)+'/actions/cancel',body,key);
 export const listReservations=filters=>api('/stock/reservations'+queryString(filters));
 export const reserve=(body,key)=>post('/stock/reservations',body,key);

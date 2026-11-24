@@ -27,8 +27,9 @@ düzeltme audit'te görünür • üretime çıkış tek transaction • tahsisl
 - **K-084 Ölçüm aletleri:** cihaz kartı + kalibrasyon geçmişi (salt ekleme), 7 gün kala uyarı; Depo → Ölçüm aletleri sekmesi.
 - **K-085 Çıkış istekleri:** planlama → depo kuyruğu (ihtiyaç tarihi, gecikme, "satın alma gerekli"); tahsis isteğe bağlanır, çıkış tamamlanınca istek kapanır.
 - **K-086 Takım listesi:** föyde kesici takım / tutucu (stok kartından), FRM-10 ve tablette görünür.
+- **K-087 Satın alma talebi:** eksik malzeme otomatik / aktarımla talebe; Satın alma → Satın alma talepleri (siparişe çevir, iptal); mal kabul talebe bağlanır.
 - **Ana Sayfa uyarıları:** kritik stok, kalibrasyon (7 gün kala / geçmiş), dönüşü geciken dış proses gönderimi.
 
 ## Henüz yok
-Dış proses köprüsü (K-078: GKK kabulü → yarı mamul depo → sonraki adım), satın alma siparişine bağlı mal kabul, depo / raf tanımı, transfer, sayım fişi,
+Dış proses köprüsü (K-078: GKK kabulü → yarı mamul depo → sonraki adım), depo / raf tanımı, transfer, sayım fişi,
 kesici takım ömrü / zimmet, sertifika dosyası (Q08), maliyet.

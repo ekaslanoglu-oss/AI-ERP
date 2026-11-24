@@ -24,7 +24,7 @@ import { WorkOrdersPage,PartsPage,ShopFloorPage,TrackingPage,canReadWorkOrders,c
 // Uygunsuzluk raporları (Adım 11).
 import { NonconformancesPage,canReadNonconformances } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
-import { SuppliersPage,canReadSuppliers } from './features/purchasing/index.js';
+import { SuppliersPage,PurchaseRequestsPage,canReadSuppliers,canReadPurchaseRequests } from './features/purchasing/index.js';
 import { ExternalPage,canReadDispatches } from './features/external/index.js';
 // Depo (stok kartları, lotlar / GKK, tahsis ve çıkış).
 import { StockPage,canReadStock } from './features/stock/index.js';
@@ -198,7 +198,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
   ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
-  ['purchasing','Satın alma',[['suppliers','Tedarikçiler',canReadSuppliers(user)]]],
+  ['purchasing','Satın alma',[['purchase-requests','Satın alma talepleri',canReadPurchaseRequests(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   ['definitions','Tanımlar',[...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
@@ -351,6 +351,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
    {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}
    {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}
+   {view==='purchase-requests'&&<PurchaseRequestsPage user={user} onSessionExpired={expired}/>}
    {view==='stock'&&<StockPage user={user} onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}

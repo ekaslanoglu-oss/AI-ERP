@@ -1,5 +1,8 @@
 // Tedarikçi kartı (K-038, K-075).
 import { createSuppliers,createSupplierReader } from './suppliers.js';
+// Satın alma talebi (K-087).
+import { createPurchaseRequests,createPurchaseRequestOperations } from './purchase-requests.js';
+export { formatPurchaseRequestNumber,PURCHASE_REQUEST_STATUSES } from './purchase-requests.js';
 // HTTP işleyicileri ve route'lar.
 import { createPurchasingController } from './controller.js';
 import { createPurchasingRouter } from './routes.js';
@@ -16,10 +19,12 @@ export { executeCommand } from './service.js';
 export { modulePlan } from './events.js';
 // external modülü için: gönderimde tedarikçi okuyucusu (çağıranın transaction'ında; etkinlik, onay, yapabildiği türler).
 export const buildSupplierReader=db=>createSupplierReader(db);
+// stock modülü için: eksik malzeme talebi ve mal kabul bağlantısı (çağıranın transaction'ında).
+export const buildPurchaseRequestOperations=db=>createPurchaseRequestOperations(db);
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildPurchasingRouter({db,guard,authenticate,requirePermission}) {
  const suppliers=createSuppliers(db,{parties:buildPartyOperations(db),processTypes:buildProcessTypeReader(db)});
- return createPurchasingRouter(createPurchasingController(suppliers),{guard,authenticate,requirePermission});
+ return createPurchasingRouter(createPurchasingController(suppliers,createPurchaseRequests(db,{suppliers:createSupplierReader(db)})),{guard,authenticate,requirePermission});
 }
 
 /*

@@ -800,7 +800,7 @@
   {
     "name": "purchasing.requests",
     "file": "./purchasing-requests.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "purchasing.supplier_quotes",

@@ -22,6 +22,7 @@ export function createStockController(stock,instruments) {
   adjustLot:asyncHandler(async(req,res)=>send(res,await stock.adjust(context(req),req.params.id,req.body))),
   listRequests:asyncHandler(async(req,res)=>res.json(await stock.requests(req.query))),
   createRequest:asyncHandler(async(req,res)=>send(res,await stock.createRequest(context(req),req.body))),
+  toPurchasing:asyncHandler(async(req,res)=>send(res,await stock.toPurchasing(context(req),req.params.id))),
   cancelRequest:asyncHandler(async(req,res)=>send(res,await stock.cancelRequest(context(req),req.params.id,req.body))),
   listReservations:asyncHandler(async(req,res)=>res.json(await stock.reservations(req.query))),
   workOrderMaterials:asyncHandler(async(req,res)=>res.json(await stock.workOrderMaterials(req.params.id))),

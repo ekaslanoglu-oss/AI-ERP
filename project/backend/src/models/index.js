@@ -62,6 +62,7 @@ import { defineModel as defineShipment } from './sales-shipments.model.js';
 // Tedarikçi, dış proses gönderimi ve dönüş / GKK (migration 20261124000100).
 import { defineModel as defineSupplier } from './purchasing-suppliers.model.js';
 import { defineModel as defineSupplierProcessType } from './purchasing-supplier-process-types.model.js';
+import { defineModel as definePurchaseRequest } from './purchasing-requests.model.js';
 import { defineModel as defineDispatch } from './external-dispatches.model.js';
 import { defineModel as defineReceipt } from './external-receipts.model.js';
 // Depo çekirdeği (migration 20261125000100).
@@ -147,6 +148,7 @@ export function initModels(sequelize) {
     // Tedarikçi ve dış proses (migration 20261124000100).
     Supplier: defineSupplier(sequelize),
     SupplierProcessType: defineSupplierProcessType(sequelize),
+    PurchaseRequest: definePurchaseRequest(sequelize),
     Dispatch: defineDispatch(sequelize),
     Receipt: defineReceipt(sequelize),
     // Depo çekirdeği (migration 20261125000100).
