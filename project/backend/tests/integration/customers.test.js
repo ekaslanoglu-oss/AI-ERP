@@ -60,8 +60,9 @@ test('Parties and customers: SQL and HTTP integration',async t=>{
  // Alt test: migration.
  await t.test('Migration creates schemas, tables and constraints; bootstrap grants the nine permissions',async()=>{
   // Kısıtlar.
-  const names=(await rows(`SELECT conname FROM pg_constraint WHERE conname IN ('customers_party_unique','customers_code_check','number_counters_kind_year_unique','customer_requirements_customer_code_unique','parties_tr_tax_id')`)).map(row=>row.conname);
-  assert.equal(names.length,5);assert.equal((await rows(`SELECT 1 FROM pg_constraint WHERE conname='customers_code_unique'`)).length,0);
+  // Müşteri kodu üç harf ve tekil (K-074): customers_code_check + customers_code_unique.
+  const names=(await rows(`SELECT conname FROM pg_constraint WHERE conname IN ('customers_party_unique','customers_code_check','customers_code_unique','number_counters_kind_year_unique','customer_requirements_customer_code_unique','parties_tr_tax_id')`)).map(row=>row.conname);
+  assert.equal(names.length,6);
   assert.equal((await rows(`SELECT 1 FROM pg_indexes WHERE indexname='parties_country_tax_id_unique'`)).length,1);
   // İzinler.
   const me=await request('/auth/me',{cookie});
