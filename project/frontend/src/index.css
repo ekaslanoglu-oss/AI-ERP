@@ -44,18 +44,18 @@ button:disabled { cursor: wait; }
  --text:#0b1b3f; --text-2:#22355f; --muted:#56678f; --muted-2:#6b7ba3; --link:#1d5bd8; --accent:#2f6bff; --accent-strong:#2f6bff; --chip:rgba(255,255,255,.6);
  --shadow:0 10px 30px rgba(30,60,140,.10); --blur:blur(6px) saturate(140%); --track:#dbe5fb;
  --surface-solid:#ffffff; --surface-2-solid:#f2f6ff;
- /* Kenar menüsü: beyaz cam. */
- --side-bg:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.35) 100%); --side-border:rgba(47,107,255,.12);
- --side-active-bg:linear-gradient(90deg,rgba(47,107,255,.18),rgba(47,107,255,.04)); --side-active-mark:#2f6bff; --side-active-text:#1d4ed8;
- --side-hover:rgba(47,107,255,.07); --side-hover-text:#1d4ed8; --side-line:rgba(47,107,255,.2); --side-label:#6b7ba3; --side-text:#3a4a74; --side-strong:#0b1b3f; --side-logo:#2f6bff;
- --badge-bg:#dbe6ff; --badge-text:#1d4ed8;
+ /* Kenar menüsü: açık mavi, yarı saydam (arka plan görseli içinden görünür). */
+ --side-bg:linear-gradient(180deg,rgba(205,223,255,.80) 0%,rgba(186,210,255,.48) 100%); --side-border:rgba(47,107,255,.18);
+ --side-active-bg:linear-gradient(90deg,rgba(47,107,255,.24),rgba(47,107,255,.06)); --side-active-mark:#2f6bff; --side-active-text:#1d4ed8;
+ --side-hover:rgba(255,255,255,.45); --side-hover-text:#1d4ed8; --side-line:rgba(47,107,255,.28); --side-label:#6b7ba3; --side-text:#3a4a74; --side-strong:#0b1b3f; --side-logo:#2f6bff;
+ --badge-bg:rgba(255,255,255,.75); --badge-text:#1d4ed8;
  color-scheme: light; color: #0b1b3f; }
 
 /* Kabuk parçaları (App.jsx). */
 /* Menü bulanıklaştırılmaz: arka plan görselinin sol alttaki çizimi (dünya, uçak, CNC) tasarımdaki gibi menünün arkasında net görünür. */
 .app-side { background: var(--side-bg); border-right: 1px solid var(--side-border); }
 /* Telefonda menü çekmece olarak içeriğin üstüne açılır: arkası okunmasın diye dolu zemin. */
-@media (max-width: 1023px) { .theme-dark .app-side { background: #07102a; } .theme-light .app-side { background: #f7f9ff; } }
+@media (max-width: 1023px) { .theme-dark .app-side { background: #07102a; } .theme-light .app-side { background: #dbe7ff; } }
 .nav-item { color: var(--side-text); transition: background-color .15s, color .15s; }
 .nav-item:hover { background: var(--side-hover); color: var(--side-hover-text); }
 .nav-item[aria-current="page"] { background: var(--side-active-bg); color: var(--side-active-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--side-active-mark); }
