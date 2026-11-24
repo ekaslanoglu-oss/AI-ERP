@@ -26,6 +26,8 @@ import { NonconformancesPage,canReadNonconformances } from './features/quality/i
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
 import { SuppliersPage,canReadSuppliers } from './features/purchasing/index.js';
 import { ExternalPage,canReadDispatches } from './features/external/index.js';
+// Depo (stok kartları, lotlar / GKK, tahsis ve çıkış).
+import { StockPage,canReadStock } from './features/stock/index.js';
 // Kendi parolasını değiştirme formu.
 import { ChangePasswordForm } from './features/auth/index.js';
 // Giriş sonrası ana sayfa (üretim özeti) ve kenar menüsü ikonları.
@@ -197,6 +199,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
   ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
   ['purchasing','Satın alma',[['suppliers','Tedarikçiler',canReadSuppliers(user)]]],
+  ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   ['definitions','Tanımlar',[...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
   ['admin','Yönetim',[['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
@@ -217,11 +220,11 @@ function Workspace({user,onLogout,onRefresh}) {
  // Ekran açar; telefonda çekmece kapanır.
  const open=key=>{setView(key);setOrderFocus(null);setDrawer(false);setExpanded(new Set());};
  // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
- const SECTIONS=[['GENEL',['home','sales','production','quality','purchasing']],['YÖNETİM',['definitions','admin','account']]];
- const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',definitions:'settings',admin:'users',account:'user'};
+ const SECTIONS=[['GENEL',['home','sales','production','quality','stock','purchasing']],['YÖNETİM',['definitions','admin','account']]];
+ const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',stock:'stock',definitions:'settings',admin:'users',account:'user'};
  // Kullanıcı baş harfleri (üst çubuk rozeti).
  const initials=(user.full_name||user.email||'?').trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toLocaleUpperCase('tr-TR')).join('');
- const dark=view==='home'||view==='tracking'||view==='external';
+ const dark=view==='home'||view==='tracking'||view==='external'||view==='stock';
  // Görünüm teması (koyu / açık): kişisel tercih, yalnız bu tarayıcıda saklanır; varsayılan koyu.
  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('erp-theme')==='light'?'light':'dark';}catch{return 'dark';}});
  const switchTheme=()=>{const next=theme==='light'?'dark':'light';setTheme(next);try{localStorage.setItem('erp-theme',next);}catch{/* tarayıcı saklamayı engelliyorsa yalnız bu oturumda */}};
@@ -348,6 +351,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
    {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}
    {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}
+   {view==='stock'&&<StockPage user={user} onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}

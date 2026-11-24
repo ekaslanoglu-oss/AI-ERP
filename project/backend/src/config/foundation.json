@@ -1,5 +1,5 @@
 {
-  "migration": "20261124000100-suppliers-external-dispatches.js",
+  "migration": "20261125000100-stock-core.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -49,6 +49,14 @@
     "purchasing.suppliers",
     "purchasing.supplier_process_types",
     "external.dispatches",
-    "external.receipts"
+    "external.receipts",
+    "stock.items",
+    "stock.locations",
+    "stock.lots",
+    "stock.reservations",
+    "stock.issues",
+    "stock.movements",
+    "stock.instruments",
+    "stock.calibrations"
   ]
 }

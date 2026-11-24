@@ -331,6 +331,9 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     forbidShipping(op);
     if(op.status!=='planned') throw new HttpError(409,'OPERATION_ALREADY_STARTED');
     checkCanStart(flow.operations,index);
+    // Depo (K-081): iş emrine malzeme tahsis edildiyse ilk talaşlı adım, tahsisler çıkış fişiyle verilmeden başlamaz.
+    const firstMachining=op.category==='machining'&&!flow.operations.slice(0,index).some(row=>row.category==='machining'&&row.status!=='planned');
+    if(firstMachining && await repository.unissuedMaterials(workOrder.id,t)) throw new HttpError(409,'MATERIAL_NOT_ISSUED');
     requireTerminal(context,op);
     requireStepRole(person,op,'start');
     const machine=await resolveMachine(t,op,input.machineId);

@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: İş emrine ayrılmış kullanılabilir stok.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: stock.reservations Model.init eşdeğeri. Tabloyu yalnız migration 20261125000100-stock-core oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { commonAttributes } from './identity-common.js';
+// İş emrine malzeme tahsisi: lot, adet, çıkışı yapılan adet; etkin / verildi / iptal.
 export const modelPlan = Object.freeze({
   "schema": "stock",
   "table": "reservations",
-  "model": "Reservations",
-  "purpose": "İş emrine ayrılmış kullanılabilir stok",
+  "model": "Reservation",
+  "purpose": "İş emrine malzeme tahsisi: lot, adet, çıkışı yapılan adet; etkin / verildi / iptal",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -22,12 +23,22 @@ export const modelPlan = Object.freeze({
   ],
   "fields": [
     {
+      "name": "work_order_id",
+      "type": "bigint",
+      "nullable": false
+    },
+    {
+      "name": "lot_id",
+      "type": "bigint",
+      "nullable": false
+    },
+    {
       "name": "quantity",
       "type": "decimal",
       "nullable": false
     },
     {
-      "name": "consumed_qty",
+      "name": "issued_quantity",
       "type": "decimal",
       "nullable": false
     },
@@ -35,40 +46,51 @@ export const modelPlan = Object.freeze({
       "name": "status",
       "type": "text",
       "nullable": false
+    },
+    {
+      "name": "notes",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "released_at",
+      "type": "timestamptz",
+      "nullable": true
+    },
+    {
+      "name": "release_reason",
+      "type": "text",
+      "nullable": true
     }
   ],
   "relations": [
     {
       "field": "work_order_id",
       "target": "production.work_orders",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "item_id",
-      "target": "stock.items",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "onDelete": "RESTRICT"
     },
     {
       "field": "lot_id",
       "target": "stock.lots",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "onDelete": "RESTRICT"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "Kısıtlar migration'da (CHECK, UNIQUE)"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "Firma mimari belgesi Bölüm 07–08; K-079…K-082",
   "modelPath": "backend/src/models/stock-reservations.model.js",
   "ownerModules": [
     "stock"
-  ]
+  ],
+  "migration": "20261125000100-stock-core.js"
 });
-export function defineModel() { throw new PlannedFeatureError("stock.reservations Model.init henüz uygulanmadı"); }
+// Modeli bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.Reservation) return sequelize.models.Reservation;
+ const t=allowNull=>({type:DataTypes.TEXT,allowNull}), i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
+ return sequelize.define('Reservation',{...commonAttributes(),
+  work_order_id:i(false),lot_id:i(false),quantity:d(false),issued_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false,defaultValue:'0'},
+  status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'active',validate:{isIn:[['active','issued','released']]}},notes:t(true),released_at:{type:DataTypes.DATE,allowNull:true},release_reason:t(true),
+ },{sequelize,schema:'stock',tableName:'reservations',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

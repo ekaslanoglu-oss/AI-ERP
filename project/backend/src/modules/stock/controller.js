@@ -1,3 +1,37 @@
-/** PLANLANDI: req/res dönüşümü; iş kuralları service'te. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export async function handle() { throw new PlannedFeatureError('stock controller uygulanmadı'); }
+// Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
+import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
+// Depo uçlarının işleyicileri.
+export function createStockController(stock,instruments) {
+ return {
+  listInstruments:asyncHandler(async(req,res)=>res.json(await instruments.list(req.query))),
+  getInstrument:asyncHandler(async(req,res)=>res.json(await instruments.detail(req.params.id))),
+  createInstrument:asyncHandler(async(req,res)=>send(res,await instruments.create(context(req),req.body))),
+  updateInstrument:asyncHandler(async(req,res)=>send(res,await instruments.update(context(req),req.params.id,req.body))),
+  calibrateInstrument:asyncHandler(async(req,res)=>send(res,await instruments.calibrate(context(req),req.params.id,req.body))),
+  listItems:asyncHandler(async(req,res)=>res.json(await stock.items(req.query))),
+  getItem:asyncHandler(async(req,res)=>res.json(await stock.itemDetail(req.params.id))),
+  createItem:asyncHandler(async(req,res)=>send(res,await stock.createItem(context(req),req.body))),
+  updateItem:asyncHandler(async(req,res)=>send(res,await stock.updateItem(context(req),req.params.id,req.body))),
+  listLocations:asyncHandler(async(req,res)=>res.json(await stock.locations(req.query))),
+  createLocation:asyncHandler(async(req,res)=>send(res,await stock.createLocation(context(req),req.body))),
+  updateLocation:asyncHandler(async(req,res)=>send(res,await stock.updateLocation(context(req),req.params.id,req.body))),
+  listLots:asyncHandler(async(req,res)=>res.json(await stock.lots(req.query))),
+  getLot:asyncHandler(async(req,res)=>res.json(await stock.lotDetail(req.params.id))),
+  receiveLot:asyncHandler(async(req,res)=>send(res,await stock.receive(context(req),req.body))),
+  decideLot:asyncHandler(async(req,res)=>send(res,await stock.decide(context(req),req.params.id,req.body))),
+  adjustLot:asyncHandler(async(req,res)=>send(res,await stock.adjust(context(req),req.params.id,req.body))),
+  listReservations:asyncHandler(async(req,res)=>res.json(await stock.reservations(req.query))),
+  workOrderMaterials:asyncHandler(async(req,res)=>res.json(await stock.workOrderMaterials(req.params.id))),
+  reserve:asyncHandler(async(req,res)=>send(res,await stock.reserve(context(req),req.body))),
+  releaseReservation:asyncHandler(async(req,res)=>send(res,await stock.releaseReservation(context(req),req.params.id,req.body))),
+  issue:asyncHandler(async(req,res)=>send(res,await stock.issue(context(req),req.params.id,req.body))),
+  returnIssue:asyncHandler(async(req,res)=>send(res,await stock.returnIssue(context(req),req.params.id,req.body))),
+  listMovements:asyncHandler(async(req,res)=>res.json(await stock.movements(req.query))),
+ };
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: stock modülü / controller. req/res dönüşümü; iş kuralları stock.js'te.
+ */

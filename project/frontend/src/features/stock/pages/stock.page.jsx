@@ -1,0 +1,281 @@
+// React kancaları.
+import { useEffect, useRef, useState } from 'react';
+// Komut anahtarı üretici.
+import { commandKeys } from '../../../lib/api.js';
+// Depo istekleri.
+import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listReservations,reserve,reservationAction,returnIssue,listMovements,openWorkOrders,suppliers as listSuppliers } from '../api.js';
+const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
+const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
+const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
+const day=value=>value?new Date(value+'T00:00:00').toLocaleDateString('tr-TR'):'—';
+const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'—';
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
+const decimal=value=>String(value??'').trim().replace(',','.');
+const text=value=>value.trim()||null;
+const KINDS={raw_material:'Hammadde',cutting_tool:'Kesici takım',holder:'Tutucu',consumable:'Sarf'};
+const LOT={quarantine:['Karantina (GKK bekliyor)','bg-amber-400/15 text-amber-300'],released:['Serbest','bg-emerald-400/15 text-emerald-300'],rejected:['Ret','bg-orange-400/15 text-orange-300']};
+const MOVE={receipt:'Mal kabul',issue:'Çıkış',return:'İade',adjustment:'Düzeltme'};
+const Chip=({tone,children})=><span className={'inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold '+tone}>{children}</span>;
+function Field({label,children,className=''}) {
+ return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
+}
+const Empty=({children})=><p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
+// Depo ekranı (firma mimari belgesi Bölüm 07–08): stok kartları, lotlar / GKK, tahsis ve çıkış, hareket defteri.
+export default function StockPage({user,onSessionExpired}) {
+ const can=code=>user.permissions.includes(code);
+ const [tab,setTab]=useState('items'),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null);
+ const [lotStatus,setLotStatus]=useState('quarantine'),[q,setQ]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const keys=useRef(commandKeys());
+ const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
+ async function load(status=lotStatus) {
+  setBusy(true);setError('');
+  try {
+   if(can('stock.items.read')){setItems((await listItems({q,limit:200})).items);setMoves((await listMovements({limit:100})).items);}
+   setLots((await listLots({status,q,limit:200})).items);
+   setLocations((await listLocations()).items);
+   if(can('stock.reservations.read')) setReservations((await listReservations({status:'open',limit:200})).items);
+  } catch(e){fail(e);}
+  finally{setBusy(false);}
+ }
+ useEffect(()=>{load();},[]);// ilk yükleme
+ async function run(work,message) {
+  setBusy(true);setError('');setNotice('');
+  try {await work();keys.current.reset();setNotice(message);await load();return true;}
+  catch(e){fail(e);return false;}
+  finally{setBusy(false);}
+ }
+ const props={busy,keys,run,can};
+ const low=(items??[]).filter(i=>i.below_min).length, quarantine=(lots??[]).filter(l=>l.status==='quarantine').length;
+ const TABS=[...(can('stock.items.read')?[['items','Stok kartları',low||null]]:[]),['lots','Lotlar / GKK',lotStatus==='quarantine'?quarantine||null:null],
+  ['locations','Raflar',(locations??[]).filter(l=>l.percent>=80).length||null],
+  ...(can('stock.reservations.read')?[['materials','Tahsis ve çıkış',reservations?.length||null]]:[]),...(can('stock.items.read')?[['ledger','Hareket defteri',null]]:[])];
+ const active=TABS.some(([key])=>key===tab)?tab:TABS[0]?.[0];
+ return <section aria-labelledby="stock-title" className="rounded-2xl border border-stone-200 bg-white p-6">
+  <div className="flex flex-wrap items-start justify-between gap-3">
+   <div><h2 id="stock-title" className="font-semibold">Depo</h2>
+    <p className="mt-2 max-w-3xl text-sm text-slate-500">Mal kabul edilen lot karantinaya girer; GKK serbest bırakmadan kullanılamaz (sertifika şart). Serbest lottan iş emrine tahsis yapılır,
+     stok çıkış fişiyle düşer. Artan malzeme iade, sayım farkı düzeltme hareketiyle işlenir.</p></div>
+   <button type="button" className={ghost} disabled={busy} onClick={()=>load()}>{busy?'Yükleniyor…':'Yenile'}</button>
+  </div>
+  {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+  {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
+  <div className="mt-6 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
+   {[['Stok kartı',items?.length??'…'],['Kritik stok altında',items?low:'…',low?'text-orange-400':''],['Karantinadaki lot',lots&&lotStatus==='quarantine'?quarantine:'—',quarantine?'text-amber-400':''],
+    ['Açık tahsis',reservations?.length??'—']].map(([label,value,tone])=><div key={label} className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
+     <p className="text-xs text-slate-500">{label}</p><p className={'font-display mt-1 text-2xl font-semibold '+(tone??'')}>{value}</p></div>)}
+  </div>
+  <div role="tablist" className="mt-6 flex flex-wrap gap-2 border-b border-stone-200 pb-2">{TABS.map(([key,label,count])=><button key={key} role="tab" type="button" aria-selected={active===key}
+   onClick={()=>setTab(key)} className={'rounded-lg px-3.5 py-2 text-sm transition '+(active===key?'bg-teal-800 font-semibold text-white':'text-slate-600 hover:bg-stone-100')}>
+   {label}{count?<span className={'ml-2 rounded-full px-2 py-0.5 text-xs '+(active===key?'bg-white/20':'bg-stone-200')}>{count}</span>:null}</button>)}</div>
+  {(active==='items'||active==='lots')&&<form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();load();}}>
+   <Field label={active==='items'?'Ara (kod, ad, malzeme, boyut)':'Ara (GKK no, lot, heat, sertifika, malzeme)'} className="min-w-[16rem] flex-1"><input className="field" maxLength={100} value={q} onChange={e=>setQ(e.target.value)}/></Field>
+   {active==='lots'&&<Field label="Durum"><select className="field" value={lotStatus} onChange={e=>{setLotStatus(e.target.value);load(e.target.value);}}>
+    <option value="quarantine">Karantina</option><option value="released">Serbest</option><option value="rejected">Ret</option><option value="all">Tümü</option></select></Field>}
+   <button className={button} disabled={busy}>Ara</button></form>}
+  {active==='items'&&<ItemsTab items={items} {...props}/>}
+  {active==='lots'&&<LotsTab lots={lots} items={items} locations={locations} {...props}/>}
+  {active==='locations'&&<LocationsTab locations={locations} {...props}/>}
+  {active==='materials'&&<MaterialsTab reservations={reservations} {...props}/>}
+  {active==='ledger'&&<Ledger moves={moves}/>}
+ </section>;
+}
+// Stok kartları: yeni kart, kritik stok, düzenleme.
+function ItemsTab({items,busy,keys,run,can}) {
+ const [form,setForm]=useState(null), [edit,setEdit]=useState(null);
+ const set=(key,value)=>setForm({...form,[key]:value});
+ return <div className="mt-4">
+  {can('stock.items.manage')&&!form&&<button type="button" className={button} onClick={()=>setForm({code:'',name:'',kind:'raw_material',material_grade:'',dimensions:'',min_quantity:'',notes:''})}>+ Yeni stok kartı</button>}
+  {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
+    const body={code:form.code.trim(),name:form.name.trim(),kind:form.kind,material_grade:text(form.material_grade),dimensions:text(form.dimensions),min_quantity:text(decimal(form.min_quantity)),notes:text(form.notes)};
+    run(()=>createItem(body,keys.current.keyFor({create:body})),'Stok kartı açıldı.').then(done=>{if(done)setForm(null);});}}>
+   <h3 className="font-semibold">Yeni stok kartı</h3>
+   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <Field label="Kod"><input className="field uppercase" required maxLength={40} placeholder="HM-AL7075-30" value={form.code} onChange={e=>set('code',e.target.value)}/></Field>
+    <Field label="Ad" className="lg:col-span-2"><input className="field" required maxLength={160} value={form.name} onChange={e=>set('name',e.target.value)}/></Field>
+    <Field label="Tür"><select className="field" value={form.kind} onChange={e=>set('kind',e.target.value)}>{Object.entries(KINDS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>
+    <Field label="Malzeme cinsi"><input className="field" maxLength={100} placeholder="AL 7075-T6" value={form.material_grade} onChange={e=>set('material_grade',e.target.value)}/></Field>
+    <Field label="Boyut"><input className="field" maxLength={100} placeholder="Ø30 x 3000 mm" value={form.dimensions} onChange={e=>set('dimensions',e.target.value)}/></Field>
+    <Field label="Kritik stok (adet)"><input className="field" inputMode="decimal" value={form.min_quantity} onChange={e=>set('min_quantity',e.target.value)}/></Field>
+    <Field label="Not"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
+   <p className="text-xs text-slate-500">Birim adettir; boyut kartta yazılır (ör. 5 adet Ø30 x 3000 mm çubuk).</p>
+   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}
+  {!items?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!items.length?<Empty>Stok kartı yok.</Empty>:
+  <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[960px] text-left text-sm">
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Kod / ad</th><th className="py-2.5 pr-3">Tür</th><th className="py-2.5 pr-3">Malzeme / boyut</th>
+    <th className="py-2.5 pr-3">Serbest</th><th className="py-2.5 pr-3">Karantina</th><th className="py-2.5 pr-3">Tahsisli</th><th className="py-2.5 pr-3">Kullanılabilir</th><th className="py-2.5">Kritik</th></tr></thead>
+   <tbody>{items.map(i=><tr key={i.id} className={'border-b border-stone-100 align-top'+(i.active?'':' opacity-60')}>
+    <td className="py-3 pr-3"><span className="font-mono font-semibold">{i.code}</span><span className="block text-xs text-slate-500">{i.name}</span></td>
+    <td className="py-3 pr-3">{KINDS[i.kind]}</td><td className="py-3 pr-3">{i.material_grade??'—'}<span className="block text-xs text-slate-500">{i.dimensions??''}</span></td>
+    <td className="py-3 pr-3">{qty(i.stock.released)}</td><td className="py-3 pr-3">{Number(i.stock.quarantine)?<span className="text-amber-400">{qty(i.stock.quarantine)}</span>:'0'}</td>
+    <td className="py-3 pr-3">{qty(i.stock.reserved)}</td><td className="py-3 pr-3 font-semibold">{qty(i.stock.available)}</td>
+    <td className="py-3">{edit?.id===i.id?<form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();
+      const body={version:i.version,name:i.name,material_grade:i.material_grade,dimensions:i.dimensions,min_quantity:text(decimal(edit.min)),notes:i.notes,active:edit.active};
+      run(()=>updateItem(i.id,body,keys.current.keyFor({id:i.id,body})),'Stok kartı güncellendi.').then(done=>{if(done)setEdit(null);});}}>
+      <input className="field !w-20 !py-1.5" inputMode="decimal" value={edit.min} onChange={e=>setEdit({...edit,min:e.target.value})}/>
+      <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/>Etkin</label>
+      <button className={ghost} disabled={busy}>Kaydet</button></form>
+     :<div className="flex items-center gap-2">{i.below_min?<Chip tone="bg-orange-400/15 text-orange-300">Kritik ({qty(i.min_quantity)} altı)</Chip>:<span className="text-xs text-slate-500">{i.min_quantity?'Min. '+qty(i.min_quantity):'—'}</span>}
+      {can('stock.items.manage')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setEdit({id:i.id,min:i.min_quantity??'',active:i.active})}>Düzenle</button>}</div>}</td></tr>)}</tbody></table></div>}
+ </div>;
+}
+// Lotlar: mal kabul, GKK kararı, sayım düzeltmesi.
+function LotsTab({lots,items,locations,busy,keys,run,can}) {
+ const [form,setForm]=useState(null), [action,setAction]=useState(null), [supplierList,setSupplierList]=useState([]);
+ useEffect(()=>{if(form&&!supplierList.length) listSuppliers().then(d=>setSupplierList(d.items)).catch(()=>{});},[form]);// tedarikçi listesi (izin yoksa boş)
+ const set=(key,value)=>setForm({...form,[key]:value});
+ return <div className="mt-4">
+  {can('stock.lots.receive')&&!form&&<button type="button" className={button} onClick={()=>setForm({item_id:'',lot_no:'',heat_no:'',certificate_no:'',supplier_id:'',waybill_no:'',received_on:today(),quantity:'',location_id:'',notes:''})}>+ Mal kabul</button>}
+  {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
+    const body={item_id:form.item_id,lot_no:form.lot_no.trim(),heat_no:text(form.heat_no),certificate_no:text(form.certificate_no),supplier_id:form.supplier_id||null,waybill_no:text(form.waybill_no),
+     received_on:form.received_on,quantity:decimal(form.quantity),location_id:form.location_id||null,notes:text(form.notes)};
+    run(()=>receiveLot(body,keys.current.keyFor({receive:body})),'Mal kabul kaydedildi; lot karantinada, GKK kararı bekliyor.').then(done=>{if(done)setForm(null);});}}>
+   <h3 className="font-semibold">Mal kabul</h3>
+   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <Field label="Malzeme" className="sm:col-span-2"><select className="field" required value={form.item_id} onChange={e=>set('item_id',e.target.value)}><option value="">Seçin…</option>
+     {(items??[]).filter(i=>i.active).map(i=><option key={i.id} value={i.id}>{i.code} · {i.name}{i.dimensions?' · '+i.dimensions:''}</option>)}</select></Field>
+    <Field label="Adet"><input className="field" inputMode="decimal" required value={form.quantity} onChange={e=>set('quantity',e.target.value)}/></Field>
+    <Field label="Kabul tarihi"><input type="date" className="field" required value={form.received_on} onChange={e=>set('received_on',e.target.value)}/></Field>
+    <Field label="Lot no (firmanın verdiği)"><input className="field" required maxLength={80} value={form.lot_no} onChange={e=>set('lot_no',e.target.value)}/></Field>
+    <Field label="Heat / döküm no (sertifikadan)"><input className="field" maxLength={80} value={form.heat_no} onChange={e=>set('heat_no',e.target.value)}/></Field>
+    <Field label="Sertifika no"><input className="field" maxLength={100} value={form.certificate_no} onChange={e=>set('certificate_no',e.target.value)}/></Field>
+    <Field label="Raf"><select className="field" value={form.location_id} onChange={e=>set('location_id',e.target.value)}><option value="">—</option>
+     {(locations??[]).map(l=><option key={l.id} value={l.id}>{l.code}{l.name?' · '+l.name:''} · %{l.percent.toLocaleString('tr-TR')} dolu ({l.free} adet boş)</option>)}</select></Field>
+    <Field label="Tedarikçi" className="sm:col-span-2"><select className="field" value={form.supplier_id} onChange={e=>set('supplier_id',e.target.value)}><option value="">—</option>
+     {supplierList.map(s=><option key={s.id} value={s.id}>{s.code} · {s.legal_name}</option>)}</select></Field>
+    <Field label="İrsaliye no"><input className="field" maxLength={50} value={form.waybill_no} onChange={e=>set('waybill_no',e.target.value)}/></Field>
+    <Field label="Not"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
+   <p className="text-xs text-slate-500">Lot karantinaya girer ve GKK numarası alır. Sertifika no burada veya GKK kararında yazılabilir; sertifikasız lot serbest bırakılamaz.</p>
+   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}
+  {!lots?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!lots.length?<Empty>Bu durumda lot yok.</Empty>:
+  <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm">
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">GKK no</th><th className="py-2.5 pr-3">Malzeme</th><th className="py-2.5 pr-3">Lot / heat</th>
+    <th className="py-2.5 pr-3">Sertifika</th><th className="py-2.5 pr-3">Kabul</th><th className="py-2.5 pr-3">Bakiye / kullanılabilir</th><th className="py-2.5">Durum</th></tr></thead>
+   <tbody>{lots.map(l=>{const [label,tone]=LOT[l.status];return <tr key={l.id} className="border-b border-stone-100 align-top">
+    <td className="py-3 pr-3 font-mono font-semibold">{l.gkk_number}</td>
+    <td className="py-3 pr-3"><span className="font-mono">{l.item.code}</span><span className="block text-xs text-slate-500">{[l.item.material_grade,l.item.dimensions].filter(Boolean).join(' · ')}</span></td>
+    <td className="py-3 pr-3">{l.lot_no}<span className="block text-xs text-slate-500">{l.heat_no?'Heat '+l.heat_no:''}{l.location?' · raf '+l.location.code:''}</span></td>
+    <td className="py-3 pr-3">{l.certificate_no??<span className="text-amber-400">Yok</span>}</td>
+    <td className="py-3 pr-3">{day(l.received_on)}<span className="block text-xs text-slate-500">{l.supplier?l.supplier.code:''}{l.waybill_no?' · İrs. '+l.waybill_no:''}</span></td>
+    <td className="py-3 pr-3">{qty(l.balance)} / <span className="font-semibold">{qty(l.available)}</span>{Number(l.reserved)>0&&<span className="block text-xs text-slate-500">{qty(l.reserved)} tahsisli</span>}</td>
+    <td className="py-3">{action?.id===l.id?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
+      if(action.name==='decide'){const body={version:l.version,result:action.result,certificate_no:text(action.certificate_no),note:text(action.note)};
+       run(()=>lotAction(l.id,'decide-quality',body,keys.current.keyFor({id:l.id,body})),action.result==='released'?'Lot serbest bırakıldı.':'Lot reddedildi.').then(done=>{if(done)setAction(null);});}
+      else {const body={version:l.version,quantity:decimal(action.quantity),reason:action.reason.trim()};
+       run(()=>lotAction(l.id,'adjust',body,keys.current.keyFor({id:l.id,body})),'Sayım düzeltmesi kaydedildi.').then(done=>{if(done)setAction(null);});}}}>
+      {action.name==='decide'?<><Field label="Karar"><select className="field !py-2" value={action.result} onChange={e=>setAction({...action,result:e.target.value})}><option value="released">Serbest</option><option value="rejected">Ret</option></select></Field>
+       {action.result==='released'&&<Field label="Sertifika no"><input className="field !w-36 !py-2" required maxLength={100} value={action.certificate_no} onChange={e=>setAction({...action,certificate_no:e.target.value})}/></Field>}
+       <Field label={action.result==='rejected'?'Ret gerekçesi':'Not'}><input className="field !w-48 !py-2" required={action.result==='rejected'} maxLength={1000} value={action.note} onChange={e=>setAction({...action,note:e.target.value})}/></Field></>
+      :<><Field label="Fark (+/− adet)"><input className="field !w-24 !py-2" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>
+       <Field label="Gerekçe"><input className="field !w-48 !py-2" required maxLength={1000} value={action.reason} onChange={e=>setAction({...action,reason:e.target.value})}/></Field></>}
+      <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
+     :<div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip>
+      {l.status==='quarantine'&&can('stock.lots.decide-quality')&&<button type="button" className={ghost} onClick={()=>setAction({id:l.id,name:'decide',result:'released',certificate_no:l.certificate_no??'',note:''})}>GKK kararı</button>}
+      {l.status!=='rejected'&&can('stock.movements.adjust')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setAction({id:l.id,name:'adjust',quantity:'',reason:''})}>Sayım düzeltmesi</button>}
+      {l.decision&&<span className="w-full text-xs text-slate-500">{l.decision.decided_by} · {time(l.decision.decided_at)}{l.decision.note?' · '+l.decision.note:''}</span>}</div>}</td></tr>;})}</tbody></table></div>}
+ </div>;
+}
+// Raflar (K-083): doluluk oranı çubuklu tablo; kapasite adet, doluluk raftaki (reddedilmemiş) lotların bakiyesi.
+function LocationsTab({locations,busy,keys,run,can}) {
+ const [form,setForm]=useState(null);
+ const tone=percent=>percent>=100?'bg-red-500':percent>=80?'bg-orange-400':'bg-teal-700';
+ const total=(locations??[]).reduce((sum,l)=>({used:sum.used+Number(l.used),capacity:sum.capacity+Number(l.capacity)}),{used:0,capacity:0});
+ return <div className="mt-4">
+  {can('stock.items.manage')&&!form&&<button type="button" className={button} onClick={()=>setForm({id:null,code:'',name:'',capacity:'',active:true})}>+ Yeni raf</button>}
+  {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
+    const body=form.id?{version:form.version,name:text(form.name),capacity:decimal(form.capacity),active:form.active}:{code:form.code.trim(),name:text(form.name),capacity:decimal(form.capacity)};
+    run(()=>form.id?updateLocation(form.id,body,keys.current.keyFor({id:form.id,body})):createLocation(body,keys.current.keyFor({location:body})),form.id?'Raf güncellendi.':'Raf eklendi.').then(done=>{if(done)setForm(null);});}}>
+   <h3 className="font-semibold">{form.id?'Rafı düzenle':'Yeni raf'}</h3>
+   <div className="grid gap-4 sm:grid-cols-4">
+    <Field label="Raf kodu"><input className="field uppercase" required disabled={Boolean(form.id)} maxLength={30} placeholder="A-01" value={form.code} onChange={e=>setForm({...form,code:e.target.value})}/></Field>
+    <Field label="Ad / açıklama" className="sm:col-span-2"><input className="field" maxLength={120} placeholder="A blok 1. raf" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></Field>
+    <Field label="Kapasite (adet)"><input className="field" inputMode="decimal" required value={form.capacity} onChange={e=>setForm({...form,capacity:e.target.value})}/></Field></div>
+   {form.id&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/>Etkin</label>}
+   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}
+  {!locations?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!locations.length?<Empty>Raf tanımlı değil. Raf ekleyin; mal kabulde lotun rafı seçilir.</Empty>:<>
+   <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm">Toplam doluluk: <span className="font-semibold">{total.capacity?Math.round(total.used/total.capacity*100):0}%</span>
+    <span className="text-slate-500"> · {qty(total.used)} / {qty(total.capacity)} adet · {locations.length} raf</span></div>
+   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
+    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Raf</th><th className="w-[40%] py-2.5 pr-3">Doluluk</th>
+     <th className="py-2.5 pr-3">Dolu / kapasite</th><th className="py-2.5 pr-3">Boş</th><th className="py-2.5 pr-3">Lot</th><th className="py-2.5"/></tr></thead>
+    <tbody>{locations.map(l=><tr key={l.id} className="border-b border-stone-100 align-middle">
+     <td className="py-3 pr-3"><span className="font-mono font-semibold">{l.code}</span><span className="block text-xs text-slate-500">{l.name??''}</span></td>
+     <td className="py-3 pr-3"><div className="flex items-center gap-3"><div className="h-3 flex-1 overflow-hidden rounded-full bg-stone-200" role="progressbar" aria-valuenow={l.percent} aria-valuemin={0} aria-valuemax={100} aria-label={l.code+' doluluk'}>
+      <div className={'h-full rounded-full '+tone(l.percent)} style={{width:Math.min(100,l.percent)+'%'}}/></div>
+      <span className={'w-14 text-right font-semibold '+(l.percent>=100?'text-red-400':l.percent>=80?'text-orange-400':'')}>%{l.percent.toLocaleString('tr-TR',{maximumFractionDigits:1})}</span></div></td>
+     <td className="py-3 pr-3">{qty(l.used)} / {qty(l.capacity)}</td><td className="py-3 pr-3">{qty(l.free)}</td><td className="py-3 pr-3">{l.lot_count}</td>
+     <td className="py-3">{can('stock.items.manage')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setForm({id:l.id,version:l.version,code:l.code,name:l.name??'',capacity:String(l.capacity),active:l.active})}>Düzenle</button>}</td></tr>)}</tbody></table></div>
+   <p className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500"><span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-teal-700 align-middle"/>%80 altı</span>
+    <span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-orange-400 align-middle"/>%80 ve üstü</span><span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-red-500 align-middle"/>Dolu / taşmış</span></p></>}
+ </div>;
+}
+// Tahsis ve çıkış: iş emrine serbest lottan tahsis, çıkış fişi, iade, tahsis iptali.
+function MaterialsTab({reservations,busy,keys,run,can}) {
+ const [form,setForm]=useState(null), [workOrders,setWorkOrders]=useState([]), [usable,setUsable]=useState([]), [action,setAction]=useState(null);
+ useEffect(()=>{if(!form) return;
+  openWorkOrders().then(d=>setWorkOrders(d.items.flatMap(g=>g.work_orders.map(w=>({...w,customer:g.order.customer}))))).catch(()=>setWorkOrders([]));
+  listLots({status:'usable',limit:200}).then(d=>setUsable(d.items)).catch(()=>setUsable([]));},[form?.open]);// seçim listeleri
+ return <div className="mt-4">
+  {can('stock.reservations.reserve')&&!form&&<button type="button" className={button} onClick={()=>setForm({open:true,work_order_id:'',lot_id:'',quantity:'',notes:''})}>+ İş emrine tahsis</button>}
+  {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
+    const body={work_order_id:form.work_order_id,lot_id:form.lot_id,quantity:decimal(form.quantity),notes:text(form.notes)};
+    run(()=>reserve(body,keys.current.keyFor({reserve:body})),'Malzeme iş emrine tahsis edildi. Çıkış fişiyle stoktan düşer.').then(done=>{if(done)setForm(null);});}}>
+   <h3 className="font-semibold">İş emrine tahsis</h3>
+   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <Field label="İş emri" className="sm:col-span-2"><select className="field" required value={form.work_order_id} onChange={e=>setForm({...form,work_order_id:e.target.value})}><option value="">Seçin…</option>
+     {workOrders.map(w=><option key={w.id} value={w.id}>{w.number} · {w.part_no} · {w.customer?.code??''} · {Number(w.quantity)} adet</option>)}</select></Field>
+    <Field label="Serbest lot" className="sm:col-span-2"><select className="field" required value={form.lot_id} onChange={e=>setForm({...form,lot_id:e.target.value})}><option value="">Seçin…</option>
+     {usable.map(l=><option key={l.id} value={l.id}>{l.item.code} · lot {l.lot_no}{l.heat_no?' / heat '+l.heat_no:''} · {qty(l.available)} adet kullanılabilir</option>)}</select></Field>
+    <Field label="Adet"><input className="field" inputMode="decimal" required value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})}/></Field>
+    <Field label="Not" className="lg:col-span-3"><input className="field" maxLength={1000} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></Field></div>
+   {!usable.length&&<p className="text-sm text-amber-800">Kullanılabilir serbest lot yok. Önce mal kabul yapılıp GKK serbest bırakmalı.</p>}
+   <div className="flex gap-2"><button className={button} disabled={busy}>Tahsis et</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}
+  {!reservations?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!reservations.length?<Empty>Çıkışı bekleyen tahsis yok.</Empty>:
+  <div className="mt-4 space-y-3">{reservations.map(r=><div key={r.id} className="rounded-xl border border-stone-200 p-4">
+   <div className="flex flex-wrap items-start justify-between gap-3">
+    <div><p className="font-semibold"><span className="font-mono">{r.work_order.number}</span> · <span className="font-mono">{r.item.code}</span> {r.item.name}</p>
+     <p className="mt-1 text-xs text-slate-500">{r.lot.gkk_number} · lot {r.lot.lot_no}{r.lot.heat_no?' · heat '+r.lot.heat_no:''} · sertifika {r.lot.certificate_no??'—'}{r.item.dimensions?' · '+r.item.dimensions:''}</p></div>
+    <p className="text-right text-sm"><span className="font-display text-xl font-semibold">{qty(r.remaining)}</span> <span className="text-slate-500">/ {qty(r.quantity)} adet çıkış bekliyor</span></p></div>
+   {r.issues.length>0&&<ul className="mt-3 space-y-1 text-sm">{r.issues.map(x=><li key={x.id} className="flex flex-wrap items-center gap-2">
+    <span className="font-mono">{x.number}</span> · {day(x.issued_on)} · {qty(x.quantity)} adet{x.received_by?' · '+x.received_by:''}{Number(x.returned)?<span className="text-slate-500"> · {qty(x.returned)} iade</span>:''}
+    {can('stock.issues.issue')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setAction({id:r.id,issue:x.id,name:'return',quantity:'',reason:''})}>İade</button>}</li>)}</ul>}
+   {action?.id===r.id?<form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
+     if(action.name==='issue'){const body={version:r.version,quantity:decimal(action.quantity),issued_on:action.issued_on,received_by:text(action.received_by),notes:null};
+      run(()=>reservationAction(r.id,'issue',body,keys.current.keyFor({id:r.id,body})),'Çıkış fişi kesildi; stok düştü.').then(done=>{if(done)setAction(null);});}
+     if(action.name==='return'){const body={quantity:decimal(action.quantity),reason:action.reason.trim()};
+      run(()=>returnIssue(action.issue,body,keys.current.keyFor({issue:action.issue,body})),'İade kaydedildi; malzeme lota geri girdi.').then(done=>{if(done)setAction(null);});}
+     if(action.name==='release'){const body={version:r.version,reason:action.reason.trim()};
+      run(()=>reservationAction(r.id,'release',body,keys.current.keyFor({id:r.id,body})),'Tahsis iptal edildi; kalan adet serbest.').then(done=>{if(done)setAction(null);});}}}>
+     {action.name==='issue'&&<><Field label="Adet"><input className="field !w-24 !py-2" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>
+      <Field label="Tarih"><input type="date" className="field !py-2" required value={action.issued_on} onChange={e=>setAction({...action,issued_on:e.target.value})}/></Field>
+      <Field label="Teslim alan"><input className="field !w-44 !py-2" maxLength={120} value={action.received_by} onChange={e=>setAction({...action,received_by:e.target.value})}/></Field></>}
+     {action.name==='return'&&<Field label="İade adedi"><input className="field !w-24 !py-2" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>}
+     {action.name!=='issue'&&<Field label="Gerekçe"><input className="field !w-56 !py-2" required maxLength={1000} value={action.reason} onChange={e=>setAction({...action,reason:e.target.value})}/></Field>}
+     <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
+   :<div className="mt-3 flex flex-wrap gap-2">
+     {can('stock.issues.issue')&&<button type="button" className={button} disabled={busy} onClick={()=>setAction({id:r.id,name:'issue',quantity:String(Number(r.remaining)).replace('.',','),issued_on:today(),received_by:''})}>Çıkış fişi kes</button>}
+     {can('stock.reservations.reserve')&&<button type="button" className={ghost} disabled={busy} onClick={()=>setAction({id:r.id,name:'release',reason:''})}>Tahsisi iptal et</button>}</div>}
+  </div>)}</div>}
+  <p className="mt-4 text-xs text-slate-500">Bir iş emrine malzeme tahsis edildiyse ilk talaşlı adım, tahsisin tamamı çıkış fişiyle verilmeden atölyede başlatılamaz.</p>
+ </div>;
+}
+// Hareket defteri (salt ekleme).
+function Ledger({moves}) {
+ if(!moves) return <p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>;
+ if(!moves.length) return <Empty>Henüz hareket yok.</Empty>;
+ return <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
+  <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Tarih</th><th className="py-2.5 pr-3">Hareket</th><th className="py-2.5 pr-3">Malzeme / lot</th>
+   <th className="py-2.5 pr-3">Adet</th><th className="py-2.5 pr-3">İş emri / fiş</th><th className="py-2.5">Kaydeden · gerekçe</th></tr></thead>
+  <tbody>{moves.map(m=><tr key={m.id} className="border-b border-stone-100 align-top">
+   <td className="py-2.5 pr-3">{time(m.created_at)}</td><td className="py-2.5 pr-3">{MOVE[m.kind]}</td>
+   <td className="py-2.5 pr-3"><span className="font-mono">{m.item.code}</span><span className="block text-xs text-slate-500">{m.lot.gkk_number} · lot {m.lot.lot_no}</span></td>
+   <td className={'py-2.5 pr-3 font-semibold '+(Number(m.quantity)<0?'text-orange-400':'text-emerald-300')}>{Number(m.quantity)>0?'+':''}{qty(m.quantity)}</td>
+   <td className="py-2.5 pr-3 font-mono">{[m.work_order,m.issue].filter(Boolean).join(' · ')||'—'}</td><td className="py-2.5">{m.created_by??'—'}{m.reason?<span className="block text-xs text-slate-500">{m.reason}</span>:null}</td></tr>)}</tbody></table></div>;
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / stock özelliği — "Depo" ekranı (firma mimari belgesi Bölüm 07–08; K-079…K-082). Sekmeler: stok kartları (kritik stok), lotlar / GKK
+ * (mal kabul, GKK kararı, sayım düzeltmesi), tahsis ve çıkış (iş emrine tahsis, çıkış fişi, iade, tahsis iptali), hareket defteri.
+ * Düğmeler izne göre görünür; asıl yetki ve kurallar backend'dedir.
+ */

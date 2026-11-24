@@ -445,7 +445,7 @@
   {
     "name": "stock.items",
     "file": "./stock-items.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.unit_conversions",
@@ -460,12 +460,12 @@
   {
     "name": "stock.locations",
     "file": "./stock-locations.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.lots",
     "file": "./stock-lots.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.lot_genealogy",
@@ -475,12 +475,17 @@
   {
     "name": "stock.movements",
     "file": "./stock-movements.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.issues",
+    "file": "./stock-issues.model.js",
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.reservations",
     "file": "./stock-reservations.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.material_issues",
@@ -520,12 +525,12 @@
   {
     "name": "stock.instruments",
     "file": "./stock-instruments.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.calibrations",
     "file": "./stock-calibrations.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.tool_loans",

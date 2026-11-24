@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Hammadde ve mamul partisi.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: stock.lots Model.init eşdeğeri. Tabloyu yalnız migration 20261125000100-stock-core oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { commonAttributes } from './identity-common.js';
+// Mal kabul lotu: GKK no, lot / heat no, sertifika, tedarikçi, irsaliye, adet, raf; karantina → serbest / ret.
 export const modelPlan = Object.freeze({
   "schema": "stock",
   "table": "lots",
-  "model": "Lots",
-  "purpose": "Hammadde ve mamul partisi",
+  "model": "Lot",
+  "purpose": "Mal kabul lotu: GKK no, lot / heat no, sertifika, tedarikçi, irsaliye, adet, raf; karantina → serbest / ret",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -22,6 +23,16 @@ export const modelPlan = Object.freeze({
   ],
   "fields": [
     {
+      "name": "item_id",
+      "type": "bigint",
+      "nullable": false
+    },
+    {
+      "name": "gkk_number",
+      "type": "text",
+      "nullable": false
+    },
+    {
       "name": "lot_no",
       "type": "text",
       "nullable": false
@@ -32,13 +43,63 @@ export const modelPlan = Object.freeze({
       "nullable": true
     },
     {
+      "name": "certificate_no",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "supplier_id",
+      "type": "bigint",
+      "nullable": true
+    },
+    {
+      "name": "waybill_no",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "received_on",
+      "type": "date",
+      "nullable": false
+    },
+    {
+      "name": "received_quantity",
+      "type": "decimal",
+      "nullable": false
+    },
+    {
+      "name": "location_id",
+      "type": "bigint",
+      "nullable": true
+    },
+    {
+      "name": "notes",
+      "type": "text",
+      "nullable": true
+    },
+    {
       "name": "status",
       "type": "text",
       "nullable": false
     },
     {
-      "name": "received_at",
-      "type": "time",
+      "name": "decision_note",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "decided_at",
+      "type": "timestamptz",
+      "nullable": true
+    },
+    {
+      "name": "decided_by",
+      "type": "bigint",
+      "nullable": true
+    },
+    {
+      "name": "decided_by_staff_id",
+      "type": "bigint",
       "nullable": true
     }
   ],
@@ -46,41 +107,36 @@ export const modelPlan = Object.freeze({
     {
       "field": "item_id",
       "target": "stock.items",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "onDelete": "RESTRICT"
     },
     {
       "field": "supplier_id",
       "target": "purchasing.suppliers",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "onDelete": "RESTRICT"
     },
     {
-      "field": "certificate_version_id",
-      "target": "core.file_versions",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "produced_by_work_order_id",
-      "target": "production.work_orders",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "field": "decided_by_staff_id",
+      "target": "system.staff",
+      "onDelete": "RESTRICT"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "Kısıtlar migration'da (CHECK, UNIQUE)"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "Firma mimari belgesi Bölüm 07–08; K-079…K-082",
   "modelPath": "backend/src/models/stock-lots.model.js",
   "ownerModules": [
     "stock"
-  ]
+  ],
+  "migration": "20261125000100-stock-core.js"
 });
-export function defineModel() { throw new PlannedFeatureError("stock.lots Model.init henüz uygulanmadı"); }
+// Modeli bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.Lot) return sequelize.models.Lot;
+ const t=allowNull=>({type:DataTypes.TEXT,allowNull}), i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
+ return sequelize.define('Lot',{...commonAttributes(),
+  item_id:i(false),gkk_number:t(false),lot_no:t(false),heat_no:t(true),certificate_no:t(true),supplier_id:i(true),waybill_no:t(true),received_on:{type:DataTypes.DATEONLY,allowNull:false},
+  received_quantity:d(false),location_id:i(true),notes:t(true),status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'quarantine',validate:{isIn:[['quarantine','released','rejected']]}},
+  decision_note:t(true),decided_at:{type:DataTypes.DATE,allowNull:true},decided_by:i(true),decided_by_staff_id:i(true),
+ },{sequelize,schema:'stock',tableName:'lots',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

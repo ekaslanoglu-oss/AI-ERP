@@ -1,15 +1,16 @@
-/** TASARIM_ADAYI: Depo raf ve karantina lokasyonu.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: stock.locations Model.init eşdeğeri. Tabloyu yalnız migration 20261125000100-stock-core oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Ortak alanlar.
+import { commonAttributes } from './identity-common.js';
+// Raf: kod, ad, kapasite (adet).
 export const modelPlan = Object.freeze({
   "schema": "stock",
   "table": "locations",
-  "model": "Locations",
-  "purpose": "Depo raf ve karantina lokasyonu",
+  "model": "StockLocation",
+  "purpose": "Raf: kod, ad, kapasite (adet); doluluk oranı için",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -27,29 +28,38 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
-      "name": "kind",
+      "name": "name",
       "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "capacity",
+      "type": "decimal",
+      "nullable": false
+    },
+    {
+      "name": "active",
+      "type": "bool",
       "nullable": false
     }
   ],
-  "relations": [
-    {
-      "field": "warehouse_id",
-      "target": "stock.warehouses",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    }
-  ],
+  "relations": [],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "UNIQUE code",
+    "capacity > 0"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "Kullanıcı isteği 25 Kasım 2026; K-083",
   "modelPath": "backend/src/models/stock-locations.model.js",
   "ownerModules": [
     "stock"
-  ]
+  ],
+  "migration": "20261125000100-stock-core.js"
 });
-export function defineModel() { throw new PlannedFeatureError("stock.locations Model.init henüz uygulanmadı"); }
+// Modeli bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.StockLocation) return sequelize.models.StockLocation;
+ return sequelize.define('StockLocation',{...commonAttributes(),
+  code:{type:DataTypes.TEXT,allowNull:false},name:{type:DataTypes.TEXT,allowNull:true},capacity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
+ },{sequelize,schema:'stock',tableName:'locations',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

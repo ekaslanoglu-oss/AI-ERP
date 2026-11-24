@@ -1,15 +1,14 @@
-/** TASARIM_ADAYI: Eklemeli stok hareket defteri.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: stock.movements Model.init eşdeğeri. Tabloyu yalnız migration 20261125000100-stock-core oluşturur. */
+// Sequelize veri tipleri.
+import { DataTypes } from 'sequelize';
+// Hareket defteri (salt ekleme): kabul +, çıkış −, iade +, düzeltme ±.
 export const modelPlan = Object.freeze({
   "schema": "stock",
   "table": "movements",
-  "model": "Movements",
-  "purpose": "Eklemeli stok hareket defteri",
+  "model": "StockMovement",
+  "purpose": "Hareket defteri (salt ekleme): kabul +, çıkış −, iade +, düzeltme ±",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": true,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -18,6 +17,16 @@ export const modelPlan = Object.freeze({
     "created_by"
   ],
   "fields": [
+    {
+      "name": "lot_id",
+      "type": "bigint",
+      "nullable": false
+    },
+    {
+      "name": "item_id",
+      "type": "bigint",
+      "nullable": false
+    },
     {
       "name": "kind",
       "type": "text",
@@ -29,84 +38,59 @@ export const modelPlan = Object.freeze({
       "nullable": false
     },
     {
-      "name": "unit_cost",
-      "type": "money",
+      "name": "work_order_id",
+      "type": "bigint",
       "nullable": true
     },
     {
-      "name": "source_type",
-      "type": "text",
-      "nullable": false
-    },
-    {
-      "name": "source_id",
-      "type": "text",
-      "nullable": false
-    },
-    {
-      "name": "source_line_id",
-      "type": "text",
+      "name": "issue_id",
+      "type": "bigint",
       "nullable": true
     },
     {
-      "name": "operation_key",
+      "name": "reason",
       "type": "text",
-      "nullable": false
+      "nullable": true
     }
   ],
   "relations": [
     {
-      "field": "item_id",
-      "target": "stock.items",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
       "field": "lot_id",
       "target": "stock.lots",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "onDelete": "RESTRICT"
     },
     {
-      "field": "from_location_id",
-      "target": "stock.locations",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "field": "item_id",
+      "target": "stock.items",
+      "onDelete": "RESTRICT"
     },
     {
-      "field": "to_location_id",
-      "target": "stock.locations",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "field": "work_order_id",
+      "target": "production.work_orders",
+      "onDelete": "RESTRICT"
     },
     {
-      "field": "unit_id",
-      "target": "stock.units",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "reversal_of_id",
-      "target": "stock.movements",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "field": "issue_id",
+      "target": "stock.issues",
+      "onDelete": "RESTRICT"
     }
   ],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "Kısıtlar migration'da (CHECK, UNIQUE)"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "Firma mimari belgesi Bölüm 07–08; K-079…K-082",
   "modelPath": "backend/src/models/stock-movements.model.js",
   "ownerModules": [
     "stock"
-  ]
+  ],
+  "migration": "20261125000100-stock-core.js"
 });
-export function defineModel() { throw new PlannedFeatureError("stock.movements Model.init henüz uygulanmadı"); }
+// Modeli bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
+export function defineModel(sequelize) {
+ if(sequelize.models.StockMovement) return sequelize.models.StockMovement;
+ const t=allowNull=>({type:DataTypes.TEXT,allowNull}), i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
+ return sequelize.define('StockMovement',{id:{type:DataTypes.BIGINT,primaryKey:true,autoIncrement:true},created_by:i(true),
+  lot_id:i(false),item_id:i(false),kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['receipt','issue','return','adjustment']]}},quantity:d(false),
+  work_order_id:i(true),issue_id:i(true),reason:t(true),
+ },{sequelize,schema:'stock',tableName:'movements',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:false});
+}

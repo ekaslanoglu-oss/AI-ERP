@@ -64,6 +64,15 @@ import { defineModel as defineSupplier } from './purchasing-suppliers.model.js';
 import { defineModel as defineSupplierProcessType } from './purchasing-supplier-process-types.model.js';
 import { defineModel as defineDispatch } from './external-dispatches.model.js';
 import { defineModel as defineReceipt } from './external-receipts.model.js';
+// Depo çekirdeği (migration 20261125000100).
+import { defineModel as defineStockItem } from './stock-items.model.js';
+import { defineModel as defineStockLocation } from './stock-locations.model.js';
+import { defineModel as defineLot } from './stock-lots.model.js';
+import { defineModel as defineReservation } from './stock-reservations.model.js';
+import { defineModel as defineStockIssue } from './stock-issues.model.js';
+import { defineModel as defineStockMovement } from './stock-movements.model.js';
+import { defineModel as defineInstrument } from './stock-instruments.model.js';
+import { defineModel as defineCalibration } from './stock-calibrations.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -139,6 +148,15 @@ export function initModels(sequelize) {
     SupplierProcessType: defineSupplierProcessType(sequelize),
     Dispatch: defineDispatch(sequelize),
     Receipt: defineReceipt(sequelize),
+    // Depo çekirdeği (migration 20261125000100).
+    StockItem: defineStockItem(sequelize),
+    StockLocation: defineStockLocation(sequelize),
+    Lot: defineLot(sequelize),
+    Reservation: defineReservation(sequelize),
+    StockIssue: defineStockIssue(sequelize),
+    StockMovement: defineStockMovement(sequelize),
+    Instrument: defineInstrument(sequelize),
+    Calibration: defineCalibration(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

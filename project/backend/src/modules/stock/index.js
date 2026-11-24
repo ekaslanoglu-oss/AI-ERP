@@ -1,17 +1,32 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
+// Depo çekirdeği (K-079…K-082).
+import { createStock } from './stock.js';
+// Ölçüm aletleri ve kalibrasyon (K-084).
+import { createInstruments } from './instruments.js';
+export { DUE_SOON_DAYS,calibrationState,instrumentInput,calibrationInput } from './instruments.js';
+// HTTP işleyicileri ve route'lar.
+import { createStockController } from './controller.js';
+import { createStockRouter } from './routes.js';
+// Modüller arası: iş emri kilidi (production), hesaba bağlı personel (users).
+import { buildWorkOrderLock } from '../production/index.js';
+import { buildStaffAccountReader } from '../users/index.js';
+// Uç izinleri.
+export { STOCK_PERMISSIONS } from './policies.js';
+// Numara biçimleri ve doğrulayıcılar (ekran ve testler).
+export { ITEM_KINDS,LOT_STATUSES,formatGkkNumber,formatIssueNumber,itemInput,receiveInput,adjustInput,locationInput } from './stock.js';
+// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildStockRouter({db,guard,authenticate,requirePermission}) {
+ const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db)});
+ return createStockRouter(createStockController(stock,createInstruments(db)),{guard,authenticate,requirePermission});
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: stock modülü / public arayüz (modülün tek giriş kapısı) — Stok lot hareket rezerv ve cihaz.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller stock modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "stock" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: items, units, warehouses, locations, lots, movements, reservations, material-issues, stocktakes, transfers, instruments, calibrations, tool-loans, tool-life.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: stock modülü / public arayüz. Durum: stok kartı, mal kabul (lot), GKK, iş emrine tahsis, çıkış fişi, iade ve sayım düzeltmesi UYGULANDI
+ * (firma mimari belgesi Bölüm 07–08; K-079…K-082). Depo/raf tanımı, transfer, sayım fişi, ölçüm aleti / kalibrasyon, takım PLANLANDI (501).
+ * Atölye, iş emrinin tahsislerini production tarafında SQL ile okur (ilk talaşlı adım çıkış fişi ister); bu modül production'a yalnız iş emri kilidi için erişir.
  */

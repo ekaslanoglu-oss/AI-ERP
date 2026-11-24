@@ -1,3 +1,52 @@
-/** PLANLANDI: contract.json eylemleri ayrı validation/auth/permission ile mount edilecek. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export function registerRoutes() { throw new PlannedFeatureError('stock routes hazır değil; auth olmadan mount etmeyin'); }
+// Express'in route grubu sınıfı.
+import { Router } from 'express';
+// Ortak HTTP hata sınıfı.
+import { HttpError } from '../../core/http-error.js';
+// Uç izinleri.
+import { STOCK_PERMISSIONS as P } from './policies.js';
+// /api/v1/stock altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
+export function createStockRouter(controller,{guard,authenticate,requirePermission}) {
+ const router=Router();
+ router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+ router.use(guard,authenticate);
+ // Okuma: stok okuma izni; GKK yetkilisi (kalite) de kendi izniyle lotları görür.
+ const readLots=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.lotsDecide)?P.lotsDecide:P.itemsRead)(req,res,next);
+ router.get('/items',requirePermission(P.itemsRead),controller.listItems);
+ router.get('/items/:id',requirePermission(P.itemsRead),controller.getItem);
+ router.post('/items',requirePermission(P.itemsManage),controller.createItem);
+ router.post('/items/:id/actions/update',requirePermission(P.itemsManage),controller.updateItem);
+ // Raflar ve doluluk (K-083).
+ router.get('/locations',readLots,controller.listLocations);
+ router.post('/locations',requirePermission(P.itemsManage),controller.createLocation);
+ router.post('/locations/:id/actions/update',requirePermission(P.itemsManage),controller.updateLocation);
+ router.get('/lots',readLots,controller.listLots);
+ router.get('/lots/:id',readLots,controller.getLot);
+ router.post('/lots',requirePermission(P.lotsReceive),controller.receiveLot);
+ router.post('/lots/:id/actions/decide-quality',requirePermission(P.lotsDecide),controller.decideLot);
+ router.post('/lots/:id/actions/adjust',requirePermission(P.adjust),controller.adjustLot);
+ router.get('/movements',requirePermission(P.itemsRead),controller.listMovements);
+ router.get('/reservations',requirePermission(P.reservationsRead),controller.listReservations);
+ router.get('/work-orders/:id/materials',requirePermission(P.reservationsRead),controller.workOrderMaterials);
+ router.post('/reservations',requirePermission(P.reserve),controller.reserve);
+ router.post('/reservations/:id/actions/release',requirePermission(P.reserve),controller.releaseReservation);
+ router.post('/reservations/:id/actions/issue',requirePermission(P.issue),controller.issue);
+ router.post('/issues/:id/actions/return',requirePermission(P.issue),controller.returnIssue);
+ // Ölçüm aletleri ve kalibrasyon (K-084).
+ router.get('/instruments',requirePermission(P.instrumentsRead),controller.listInstruments);
+ router.get('/instruments/:id',requirePermission(P.instrumentsRead),controller.getInstrument);
+ router.post('/instruments',requirePermission(P.instrumentsManage),controller.createInstrument);
+ router.post('/instruments/:id/actions/update',requirePermission(P.instrumentsManage),controller.updateInstrument);
+ router.post('/instruments/:id/actions/calibrate',requirePermission(P.calibrationsRecord),controller.calibrateInstrument);
+ // Planlanan kaynaklar 501 (sahte başarı yok).
+ for(const path of ['/units','/warehouses','/stocktakes','/transfers','/calibrations','/tool-loans','/tool-life'])
+  router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
+ return router;
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: stock modülü / route tanımları. app.js bunu /api/v1/stock altına bağlar.
+ * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
+ */

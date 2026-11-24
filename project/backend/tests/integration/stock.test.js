@@ -1,0 +1,203 @@
+// Node'un yerleşik test çalıştırıcısı.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { Sequelize } from 'sequelize';
+import settings from '../../config/values.cjs';
+import { initModels } from '../../src/models/index.js';
+import { createApp } from '../../src/app.js';
+import { buildAuthRouter,bootstrapAdmin,buildAuthenticator,requestGuard,requirePermission } from '../../src/modules/auth/index.js';
+import { buildAuditRouter } from '../../src/modules/audit/index.js';
+import { buildUsersRouter } from '../../src/modules/users/index.js';
+import { buildSettingsRouter } from '../../src/modules/settings/index.js';
+import { buildAccountingRouter } from '../../src/modules/accounting/index.js';
+import { buildSalesRouter } from '../../src/modules/sales/index.js';
+import { buildProductionRouter } from '../../src/modules/production/index.js';
+import { buildQualityRouter } from '../../src/modules/quality/index.js';
+import { buildPurchasingRouter } from '../../src/modules/purchasing/index.js';
+import { buildExternalRouter } from '../../src/modules/external/index.js';
+import { buildStockRouter } from '../../src/modules/stock/index.js';
+import { url,resetTestDatabase } from './test-db.js';
+function iban(country,bban) {
+ const digits=(bban+country+'00').replace(/[A-Z]/g,char=>String(char.charCodeAt(0)-55));
+ let remainder=0; for(const digit of digits) remainder=(remainder*10+Number(digit))%97;
+ return country+String(98-remainder).padStart(2,'0')+bban;
+}
+// Depo çekirdeği (firma mimari belgesi Bölüm 07–08 minimum kabul testleri; K-079…K-082).
+test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL and HTTP integration',async t=>{
+ await resetTestDatabase();
+ const db=new Sequelize(url,{...settings.connectionOptions(process.env.DB_SSL==='true'),pool:{max:12,min:0}});
+ const models=initModels(db);let server;
+ t.after(async()=>{if(server) await new Promise(resolve=>{server.close(resolve);server.closeIdleConnections();});await db.close();});
+ const rows=(sql,replacements={})=>db.query(sql,{replacements,type:Sequelize.QueryTypes.SELECT});
+ const adminPassword='Stock-admin-password-2026!';
+ await bootstrapAdmin(db,models,{email:'stock-admin@example.test',fullName:'Depo Yöneticisi',password:adminPassword});
+ const origin='http://localhost:5173',secret='stock-integration-secret-'.repeat(3),guard=requestGuard([origin]);
+ const authenticate=buildAuthenticator({db,models,secret}),deps={db,guard,authenticate,requirePermission};
+ server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),
+  usersRouter:buildUsersRouter({...deps,secret}),settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps),
+  productionRouter:buildProductionRouter({...deps,secret}),qualityRouter:buildQualityRouter(deps),purchasingRouter:buildPurchasingRouter(deps),
+  externalRouter:buildExternalRouter(deps),stockRouter:buildStockRouter(deps)}).listen(0,'127.0.0.1');
+ await new Promise(resolve=>server.once('listening',resolve));
+ const base='http://127.0.0.1:'+server.address().port+'/api/v1';
+ async function request(path,{method='GET',body,cookie,key}={}){
+  const res=await fetch(base+path,{method,headers:{Origin:origin,'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{}),...(key?{'Idempotency-Key':key}:{})},body:body?JSON.stringify(body):undefined});
+  return {res,data:res.status===204?null:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0]};
+ }
+ const login=async(email,password)=>(await request('/auth/login',{method:'POST',body:{email,password}})).cookie;
+ const cookie=await login('stock-admin@example.test',adminPassword);
+ const command=(path,body,{as=cookie,key=randomUUID()}={})=>request(path,{method:'POST',body,cookie:as,key});
+ const get=(path,as=cookie)=>request(path,{cookie:as});
+ const ok=(result,status=200)=>{assert.equal(result.res.status,status,JSON.stringify(result.data));return result.data;};
+ const fails=(result,error,status)=>{assert.equal(result.data.error,error,JSON.stringify(result.data));if(status) assert.equal(result.res.status,status);};
+ let bar, lot, wo, ops, staff, reservation;
+ const lotOf=async id=>(await get('/stock/lots/'+id)).data.item;
+
+ await t.test('Migration: tables, permissions, append-only ledger',async()=>{
+  const me=(await get('/auth/me')).data.user;
+  for(const code of ['stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
+   'stock.movements.adjust','stock.reservations.read']) assert.ok(me.permissions.includes(code),code);
+  const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='stock'`)).map(r=>r.name).sort();
+  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','reservations']);
+  fails(await get('/stock/tool-loans'),'NOT_IMPLEMENTED',501);
+ });
+
+ await t.test('Items: code is unique, kind is required, list and low stock flag',async()=>{
+  bar=ok(await command('/stock/items',{code:'hm-al7075-30',name:'Al 7075 çubuk',kind:'raw_material',material_grade:'AL 7075-T6',dimensions:'Ø30 x 3000 mm',min_quantity:'5'}),201).item;
+  assert.deepEqual([bar.code,bar.unit,bar.stock.available,bar.below_min],['HM-AL7075-30','adet','0',true]);
+  fails(await command('/stock/items',{code:'HM-AL7075-30',name:'İkinci',kind:'raw_material'}),'ITEM_CODE_TAKEN',409);
+  fails(await command('/stock/items',{code:'X1',name:'Tür yok'}),'INVALID_ITEM_KIND',400);
+  ok(await command('/stock/items',{code:'KT-D10',name:'Ø10 parmak freze',kind:'cutting_tool'}),201);
+  assert.equal((await get('/stock/items?kind=raw_material')).data.items.length,1);
+ });
+
+ await t.test('Receipt: lot starts in quarantine with a GKK number; double receipt and quarantine reservation are refused',async()=>{
+  // Raf (K-083): kapasite adet; doluluk raftaki lotların bakiyesi.
+  const shelf=ok(await command('/stock/locations',{code:'a-01',name:'A blok 1. raf',capacity:'40'}),201).item;
+  fails(await command('/stock/locations',{code:'A-01',capacity:'10'}),'LOCATION_CODE_TAKEN',409);
+  const body={item_id:bar.id,lot_no:'L-4410',heat_no:'H-77',certificate_no:null,supplier_id:null,waybill_no:'IRS-9',received_on:'2026-11-25',quantity:'10',location_id:shelf.id,notes:null};
+  const key=randomUUID();
+  lot=ok(await command('/stock/lots',body,{key}),201).item;
+  assert.deepEqual([lot.status,lot.balance,lot.available,lot.location.code],['quarantine','10','0','A-01']);
+  assert.deepEqual((await get('/stock/locations')).data.items.map(x=>[x.code,x.used,x.free,x.percent,x.lot_count]),[['A-01','10','30',25,1]]);assert.match(lot.gkk_number,/^GKK-\d{4}-0001$/);
+  // Aynı istek tekrarında çift hareket yok; aynı lot no ikinci kez kabul edilmez.
+  assert.equal(ok(await command('/stock/lots',body,{key}),201).item.id,lot.id);
+  fails(await command('/stock/lots',body),'LOT_NO_TAKEN',409);
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM stock.movements WHERE lot_id=CAST(:id AS bigint)`,{id:lot.id}))[0].n,1);
+  // Hareket defteri salt eklemedir.
+  await assert.rejects(db.query(`UPDATE stock.movements SET quantity=99 WHERE lot_id=CAST(:id AS bigint)`,{replacements:{id:lot.id}}),/salt eklemedir/);
+ });
+
+ await t.test('GKK: quality staff account required; release needs a certificate; rejection needs a reason',async()=>{
+  fails(await command(`/stock/lots/${lot.id}/actions/decide-quality`,{version:lot.version,result:'released'}),'QUALITY_STAFF_ACCOUNT_REQUIRED',422);
+  const titles=(await get('/users/job-titles')).data.items, me=(await get('/auth/me')).data.user;
+  staff=ok(await command('/users/staff',{full_name:'Depo GKK',employee_no:'K-50',job_title_id:titles.find(x=>x.name==='Kalite mühendisi').id,user_id:me.id}),201).item;
+  fails(await command(`/stock/lots/${lot.id}/actions/decide-quality`,{version:lot.version,result:'released'}),'CERTIFICATE_REQUIRED',422);
+  fails(await command(`/stock/lots/${lot.id}/actions/decide-quality`,{version:lot.version,result:'rejected'}),'REASON_REQUIRED',400);
+  lot=ok(await command(`/stock/lots/${lot.id}/actions/decide-quality`,{version:lot.version,result:'released',certificate_no:'CERT-3.1-889',note:null})).item;
+  assert.deepEqual([lot.status,lot.certificate_no,lot.available,lot.decision.decided_by],['released','CERT-3.1-889','10','Depo GKK']);
+  fails(await command(`/stock/lots/${lot.id}/actions/decide-quality`,{version:lot.version,result:'rejected',note:'x'}),'LOT_ALREADY_DECIDED',409);
+  // Ret edilen lot kullanılamaz.
+  const bad=ok(await command('/stock/lots',{item_id:bar.id,lot_no:'L-RET',received_on:'2026-11-25',quantity:'3'}),201).item;
+  ok(await command(`/stock/lots/${bad.id}/actions/decide-quality`,{version:bad.version,result:'rejected',note:'Sertifika uyumsuz'}));
+  assert.equal((await get('/stock/items/'+bar.id)).data.item.stock.available,'10');
+ });
+
+ await t.test('Setup: released work order (milling first, final inspection)',async()=>{
+  ok(await command('/settings/company-profile/actions/update',{version:0,legal_name:'Örnek Havacılık Ltd. Şti.',short_name:'ÖRNEK',address:'Sanayi Mah. No:1 Ankara',
+   wo_form_code:'FRM-10',wo_form_published_on:'2023-05-22',wo_form_revision:'00',bank_accounts:[{currency:'TRY',bank_name:'Örnek Bank',iban:iban('TR','0001001000000000000001')}]}));
+  const customer=ok(await command('/sales/customers',{code_prefix:'TST',party:{legal_name:'Test Savunma A.Ş.',tax_id:'2222222222',addresses:[{kind:'billing',address:'Örnek Cad. 1',city:'Ankara'}]}}),201).item;
+  const created=ok(await command('/sales/quotes',{customer_id:customer.id}),201).item, detail=(await get('/sales/quotes/'+created.id)).data.item;
+  const updated=ok(await command(`/sales/quotes/${created.id}/actions/update`,{version:detail.version,currency:'TRY',vat_rate:'20',validity_days:30,lead_time_value:null,lead_time_unit:null,
+   delivery_place:null,freight_by:null,payment_terms:null,customer_rfq_no:null,contact_name:null,contact_email:null,notes:null,lines:[{part_no:'PRT-800',description:'Mil',drawing_revision:'A',quantity:'20',unit_price:'5'}]}));
+  const sent=ok(await command(`/sales/quotes/${created.id}/actions/send`,{version:updated.item.version}));
+  ok(await command(`/sales/quotes/${created.id}/actions/accept`,{version:sent.item.version}));
+  const converted=ok(await command(`/sales/quotes/${created.id}/actions/convert-to-order`,{customer_po:'PO-STK-1'}),201);
+  let order=(await get('/sales/orders/'+converted.item.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:'PO-STK-1',order_date:order.order_date,due_date:'2031-06-01',delivery_place:null,
+   freight_by:null,payment_terms:null,notes:null,lines:[{id:order.lines[0].id,quote_line_id:order.lines[0].quote_line_id,quantity:'20',due_date:null,lot_no:'LOT-S1',
+    material_grade:'AL 7075',material_size:'Ø30',processes:[]}]}));
+  order=(await get('/sales/orders/'+order.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/confirm`,{version:order.version}));
+  wo=(await get('/sales/orders/'+order.id)).data.item.lines[0].work_order;
+  const types=(await get('/settings/operation-types')).data.items, fiveAxis=(await get('/settings/machine-groups')).data.items.find(x=>x.code==='5X');
+  const machine=ok(await command('/settings/machines',{code:'CNC-201',name:'5 eksen',kind:'machine',machine_group_id:fiveAxis.id}),201).item;
+  const plan=(await get(`/production/work-orders/${wo.id}/plan`)).data.item;
+  const base={description:null,document_no:null,planned_quantity:null,notes:null,first_piece_waived:false,first_articles_join:false,process_type_id:null};
+  ok(await command(`/production/work-orders/${wo.id}/actions/update-plan`,{version:plan.version,first_article_required:false,measurement_ratio:null,cam_revision:null,cam_archive:null,
+   design_archive:null,planned_start_date:null,target_date:null,project_manager_id:null,production_manager_id:null,quality_manager_id:null,planning_engineer_id:null,
+   operations:[{...base,execution:'in_house',operation_type_id:types.find(x=>x.name==='Frezeleme').id,machine_group_id:fiveAxis.id,machine_id:machine.id,
+     sheet:{sequence_label:'1. Operasyon',sub_operations:[]},characteristics:[]},
+    {...base,execution:'in_house',operation_type_id:types.find(x=>x.name==='Son kontrol').id,machine_group_id:null,machine_id:null,sheet:null,characteristics:[{balloon_no:'1',kind:'attribute',description:'Genel'}]}]}));
+  const ready=(await get(`/production/work-orders/${wo.id}/plan`)).data.item;
+  ok(await command(`/production/work-orders/${wo.id}/actions/release`,{version:ready.version,material_ready:true}));
+  ops=(await get(`/production/work-orders/${wo.id}/plan`)).data.item.operations;
+  wo={...wo,machine};
+ });
+
+ await t.test('Reservation: available limit, concurrency, adjustment cannot cut below reserved; first machining step needs the issue',async()=>{
+  fails(await command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'11'}),'STOCK_NOT_AVAILABLE',409);
+  const [a,b]=await Promise.all([command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'6'}),command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'6'})]);
+  assert.deepEqual([a.res.status,b.res.status].sort(),[201,409]);
+  reservation=[a,b].find(r=>r.res.status===201).data.item;
+  lot=await lotOf(lot.id);
+  assert.deepEqual([lot.reserved,lot.available],['6','4']);
+  fails(await command(`/stock/lots/${lot.id}/actions/adjust`,{version:lot.version,quantity:'-5',reason:'Sayım'}),'STOCK_RESERVED',409);
+  lot=ok(await command(`/stock/lots/${lot.id}/actions/adjust`,{version:lot.version,quantity:'-4',reason:'Sayımda 4 eksik'})).item;
+  assert.deepEqual([lot.balance,lot.available],['6','0']);
+  // K-081: tahsis varsa ilk talaşlı adım çıkış fişi olmadan başlamaz.
+  ok(await command(`/users/staff/${staff.id}/actions/set-pin`,{pin:'739142'}));
+  ok(await command('/production/shop-floor/pin',{staff_id:staff.id,pin:'739142',new_pin:'593718'}));
+  fails(await command(`/production/shop-floor/operations/${ops[0].id}/actions/start`,{staff_id:staff.id,pin:'593718',machine_id:wo.machine.id}),'MATERIAL_NOT_ISSUED',409);
+ });
+
+ await t.test('Issue and return: MCF number, partial issue, limits, ledger equals balance, lot traced to the work order',async()=>{
+  const first=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:reservation.version,quantity:'4',issued_on:'2026-11-26',received_by:'Atölye',notes:null}),201).item;
+  assert.match(first.issues[0].number,/^MCF-\d{4}-0001$/);
+  fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'3',issued_on:'2026-11-26'}),'ISSUE_QUANTITY_EXCEEDS',409);
+  const done=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'2',issued_on:'2026-11-26'}),201).item;
+  assert.deepEqual([done.status,done.issued_quantity,done.remaining],['issued','6','0']);
+  // Çıkış tamamlanınca ilk adımın engeli kalkar (kalite personelinin talaşlı adımı başlatma yetkisi yok).
+  fails(await command(`/production/shop-floor/operations/${ops[0].id}/actions/start`,{staff_id:staff.id,pin:'593718',machine_id:wo.machine.id}),'STAFF_NOT_AUTHORIZED_FOR_STEP',422);
+  // İade: çıkışı aşamaz.
+  const issueId=done.issues[0].id;
+  ok(await command(`/stock/issues/${issueId}/actions/return`,{quantity:'1',reason:'Artan çubuk'}));
+  fails(await command(`/stock/issues/${issueId}/actions/return`,{quantity:'4',reason:'x'}),'RETURN_QUANTITY_EXCEEDS',409);
+  lot=await lotOf(lot.id);
+  assert.deepEqual([lot.balance,lot.available,lot.movements.map(m=>m.kind)],['1','1',['receipt','adjustment','issue','issue','return']]);
+  const [{sum}]=await rows(`SELECT sum(quantity)::text AS sum FROM stock.movements WHERE lot_id=CAST(:id AS bigint)`,{id:lot.id});
+  assert.equal(Number(sum),Number(lot.balance));
+  // İzlenebilirlik: iş emrinin malzemeleri lot, heat ve sertifikayla.
+  const materials=(await get(`/stock/work-orders/${wo.id}/materials`)).data.items;
+  assert.deepEqual([materials[0].lot.lot_no,materials[0].lot.heat_no,materials[0].lot.certificate_no,materials[0].issues.length],['L-4410','H-77','CERT-3.1-889',2]);
+  const ledger=(await get(`/stock/movements?work_order_id=${wo.id}`)).data.items;
+  assert.equal(ledger.length,3);
+  const audit=(await rows(`SELECT action FROM core.audit_logs WHERE action LIKE 'stock.%' ORDER BY id`)).map(a=>a.action);
+  for(const action of ['stock.item.created','stock.lot.received','stock.lot.quality-decided','stock.material.reserved','stock.lot.adjusted','stock.material.issued','stock.material.returned'])
+   assert.ok(audit.includes(action),action);
+  // Tahsis iptali: verilmiş tahsis iptal edilemez.
+  fails(await command(`/stock/reservations/${reservation.id}/actions/release`,{version:done.version,reason:'x'}),'RESERVATION_NOT_ACTIVE',409);
+ });
+
+  await t.test('Instruments: serial unique, calibration states (none, valid, due in 7 days, expired, failed), append-only history',async()=>{
+  const day=offset=>new Date(Date.now()+offset*86400000).toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
+  let mic=ok(await command('/stock/instruments',{code:'mkr-01',name:'Dış çap mikrometresi',kind:'Mikrometre',serial_no:'SN-1001',measuring_range:'0-25 mm',resolution:'0,001',interval_months:12}),201).item;
+  assert.deepEqual([mic.code,mic.calibration_state],['MKR-01','none']);
+  fails(await command('/stock/instruments',{code:'MKR-02',name:'İkinci',serial_no:'SN-1001'}),'SERIAL_NO_TAKEN',409);
+  fails(await command(`/stock/instruments/${mic.id}/actions/calibrate`,{version:mic.version,calibrated_on:day(-300),valid_until:day(60),result:'pass'}),'CERTIFICATE_REQUIRED',400);
+  mic=ok(await command(`/stock/instruments/${mic.id}/actions/calibrate`,{version:mic.version,calibrated_on:day(-300),valid_until:day(60),result:'pass',certificate_no:'KAL-2026-11',performed_by:'Örnek Kalibrasyon Lab.'}),201).item;
+  assert.equal(mic.calibration_state,'valid');
+  mic=ok(await command(`/stock/instruments/${mic.id}/actions/calibrate`,{version:mic.version,calibrated_on:day(-1),valid_until:day(5),result:'pass',certificate_no:'KAL-2026-12'}),201).item;
+  assert.deepEqual([mic.calibration_state,mic.days_left],['due_soon',5]);
+  mic=ok(await command(`/stock/instruments/${mic.id}/actions/calibrate`,{version:mic.version,calibrated_on:day(-1),valid_until:day(-1),result:'pass',certificate_no:'KAL-2026-13'}),201).item;
+  assert.equal(mic.calibration_state,'expired');
+  fails(await command(`/stock/instruments/${mic.id}/actions/calibrate`,{version:mic.version,calibrated_on:day(0),valid_until:day(0),result:'fail'}),'REASON_REQUIRED',400);
+  mic=ok(await command(`/stock/instruments/${mic.id}/actions/calibrate`,{version:mic.version,calibrated_on:day(0),valid_until:day(0),result:'fail',notes:'Sapma tolerans dışı'}),201).item;
+  assert.equal(mic.calibration_state,'failed');
+  assert.equal((await get('/stock/instruments?state=due')).data.items.length,1);
+  assert.equal((await get('/stock/instruments/'+mic.id)).data.item.history.length,4);
+  await assert.rejects(db.query(`DELETE FROM stock.calibrations`),/salt eklemedir/);
+  mic=ok(await command(`/stock/instruments/${mic.id}/actions/update`,{version:mic.version,status:'out_of_service',name:mic.name,serial_no:mic.serial_no})).item;
+  assert.equal(mic.calibration_state,'out_of_service');
+ });
+});

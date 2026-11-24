@@ -14,7 +14,7 @@ import { requireTransaction } from '../../core/transaction.js';
 import { nextNumber } from '../../core/numbering/index.js';
 // Audit yazıcı.
 import { appendAudit } from '../../core/audit/append.js';
-// DP-YYYY-NNNN (gönderim) ve GKK-YYYY-NNNN (dönüş / girdi kontrol kaydı).
+// DP-YYYY-NNNN (gönderim) ve GKK-YYYY-NNNN (dönüş / girdi kontrol kaydı; depo mal kabulüyle ortak sayaç 'quality.gkk').
 export const formatDispatchNumber=(year,value)=>`DP-${year}-${String(value).padStart(4,'0')}`;
 export const formatReceiptNumber=(year,value)=>`GKK-${year}-${String(value).padStart(4,'0')}`;
 export const DISPATCH_STATUSES=Object.freeze(['open','closed','cancelled']);
@@ -233,7 +233,7 @@ export function createDispatches(db,{production,suppliers,nonconformances,staffA
     if(input.receivedOn<row.sent_on) throw bad('INVALID_DATE');
     const outstanding=units(row.quantity)-units(row.received_quantity);
     if(units(input.quantity)>outstanding) throw new HttpError(409,'RECEIPT_QUANTITY_EXCEEDS');
-    const value=await year(t), number=formatReceiptNumber(value,await nextNumber(t,{kind:'external.receipt',year:value,actorId:context.actor.id}));
+    const value=await year(t), number=formatReceiptNumber(value,await nextNumber(t,{kind:'quality.gkk',year:value,actorId:context.actor.id}));
     const [receipt]=await write(`INSERT INTO external.receipts(created_by,updated_by,number,dispatch_id,quantity,received_on,waybill_no,certificate_no,notes)
      VALUES(:actorId,:actorId,:number,CAST(:id AS bigint),CAST(:quantity AS numeric),CAST(:receivedOn AS date),:waybillNo,:certificateNo,:notes) RETURNING id::text AS id`,
      {actorId:context.actor.id,number,id:targetId,...input},t);

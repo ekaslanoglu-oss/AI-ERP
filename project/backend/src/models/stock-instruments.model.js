@@ -1,15 +1,14 @@
-/** TASARIM_ADAYI: Ölçüm cihazı ve kalibrasyon dönemi.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: stock.instruments Model.init eşdeğeri. Tabloyu yalnız migration 20261125000100-stock-core oluşturur. */
+import { DataTypes } from 'sequelize';
+import { commonAttributes } from './identity-common.js';
+// Ölçüm aleti kartı.
 export const modelPlan = Object.freeze({
   "schema": "stock",
   "table": "instruments",
-  "model": "Instruments",
-  "purpose": "Ölçüm cihazı ve kalibrasyon dönemi",
+  "model": "Instrument",
+  "purpose": "Ölçüm aleti kartı",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
+  "status": "MODEL_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
   "commonFields": [
@@ -22,34 +21,77 @@ export const modelPlan = Object.freeze({
   ],
   "fields": [
     {
-      "name": "interval_days",
-      "type": "int",
+      "name": "code",
+      "type": "text",
       "nullable": false
+    },
+    {
+      "name": "name",
+      "type": "text",
+      "nullable": false
+    },
+    {
+      "name": "kind",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "serial_no",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "brand_model",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "measuring_range",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "resolution",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "location",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "interval_months",
+      "type": "int",
+      "nullable": true
     },
     {
       "name": "status",
       "type": "text",
       "nullable": false
-    }
-  ],
-  "relations": [
+    },
     {
-      "field": "asset_id",
-      "target": "stock.serialized_assets",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "name": "notes",
+      "type": "text",
+      "nullable": true
     }
   ],
+  "relations": [],
   "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
+    "Kısıtlar migration'da"
   ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "source": "Firma mimari belgesi Bölüm 25; K-084",
   "modelPath": "backend/src/models/stock-instruments.model.js",
   "ownerModules": [
     "stock"
-  ]
+  ],
+  "migration": "20261125000100-stock-core.js"
 });
-export function defineModel() { throw new PlannedFeatureError("stock.instruments Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize) {
+ if(sequelize.models.Instrument) return sequelize.models.Instrument;
+ const t=allowNull=>({type:DataTypes.TEXT,allowNull});
+ return sequelize.define('Instrument',{...commonAttributes(),
+  code:t(false),name:t(false),kind:t(true),serial_no:t(true),brand_model:t(true),measuring_range:t(true),resolution:t(true),location:t(true),
+  interval_months:{type:DataTypes.INTEGER,allowNull:true},status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'in_use',validate:{isIn:[['in_use','out_of_service','scrapped']]}},notes:t(true),
+ },{sequelize,schema:'stock',tableName:'instruments',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

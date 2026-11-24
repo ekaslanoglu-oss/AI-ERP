@@ -1,2 +1,34 @@
-/** PLANLANDI: Stok lot hareket rezerv ve cihaz; Yetkili HTTP çağrıları. Backend kontrolünün yerine geçmez. */
-export const status = "PLANLANDI";
+// Backend'e istek atan ortak yardımcı.
+import { api } from '../../lib/api.js';
+// Sorgu metni: boş alanlar gönderilmez.
+const queryString=values=>{
+ const params=new URLSearchParams(Object.entries(values).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='').map(([key,value])=>[key,String(value).trim()]));
+ return params.size?'?'+params:'';
+};
+const post=(path,body,key)=>api(path,{method:'POST',body,idempotencyKey:key});
+// Depo (K-079…K-082).
+export const listItems=filters=>api('/stock/items'+queryString(filters));
+export const getItem=id=>api('/stock/items/'+encodeURIComponent(id));
+export const createItem=(body,key)=>post('/stock/items',body,key);
+export const updateItem=(id,body,key)=>post('/stock/items/'+encodeURIComponent(id)+'/actions/update',body,key);
+export const listLocations=filters=>api('/stock/locations'+queryString(filters??{}));
+export const createLocation=(body,key)=>post('/stock/locations',body,key);
+export const updateLocation=(id,body,key)=>post('/stock/locations/'+encodeURIComponent(id)+'/actions/update',body,key);
+export const listLots=filters=>api('/stock/lots'+queryString(filters));
+export const getLot=id=>api('/stock/lots/'+encodeURIComponent(id));
+export const receiveLot=(body,key)=>post('/stock/lots',body,key);
+export const lotAction=(id,action,body,key)=>post('/stock/lots/'+encodeURIComponent(id)+'/actions/'+action,body,key);
+export const listReservations=filters=>api('/stock/reservations'+queryString(filters));
+export const reserve=(body,key)=>post('/stock/reservations',body,key);
+export const reservationAction=(id,action,body,key)=>post('/stock/reservations/'+encodeURIComponent(id)+'/actions/'+action,body,key);
+export const returnIssue=(id,body,key)=>post('/stock/issues/'+encodeURIComponent(id)+'/actions/return',body,key);
+export const listMovements=filters=>api('/stock/movements'+queryString(filters));
+// Tahsis için açık iş emirleri ve mal kabul için tedarikçiler (izin yoksa boş).
+export const openWorkOrders=()=>api('/production/work-orders?status=open&limit=100');
+export const suppliers=()=>api('/purchasing/suppliers?limit=100');
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: Frontend / stock özelliği — HTTP çağrıları. Yetki ve doğrulama backend'dedir; komutlar Idempotency-Key ile gider.
+ */

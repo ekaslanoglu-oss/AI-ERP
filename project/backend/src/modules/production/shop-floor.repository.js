@@ -62,6 +62,9 @@ export function createShopFloorRepository(db) {
   },
   workOrderHead:(id,transaction)=>query(`SELECT ${WORK_ORDER_HEAD} FROM ${WORK_ORDER_FROM} WHERE w.id=CAST(:id AS bigint)`,{id},transaction).then(one),
   // İş emirlerinin adım durumları (sıralı).
+  // Depo (K-081): iş emrinin çıkışı tamamlanmamış etkin malzeme tahsisi sayısı (stock şeması; salt okuma).
+  unissuedMaterials:(workOrderId,transaction)=>query(`SELECT count(*)::int AS n FROM stock.reservations WHERE work_order_id=CAST(:workOrderId AS bigint)
+   AND status='active' AND issued_quantity<quantity`,{workOrderId},transaction).then(rows=>rows[0].n),
   operationStates:(workOrderIds,transaction)=>workOrderIds.length?query(`SELECT ${OPERATION_STATE} FROM ${OPERATION_FROM} WHERE op.work_order_id IN (:workOrderIds)
    ORDER BY op.work_order_id,op.step_no`,{workOrderIds},transaction).then(rows=>rows.map(r=>({...r,started_at:iso(r.started_at),completed_at:iso(r.completed_at)}))):Promise.resolve([]),
   // Atölye panosu: üretimdeki iş emirleri (acil önce, sonra termin); isteğe bağlı tezgâh grubu ve arama.

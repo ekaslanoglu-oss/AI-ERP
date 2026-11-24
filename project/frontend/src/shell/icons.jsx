@@ -7,6 +7,7 @@ const ICONS={
  machine:'M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6',
  quality:'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6zM9 12l2 2 4-4',
  ship:'M3 7h11v10H3zM14 10h4l3 3v4h-7',
+ stock:'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10',
  purchase:'M6 6h15l-2 9H8zM6 6 5 3H2M9 20h.01M18 20h.01',
  report:'M4 20V10M10 20V4M16 20v-7M22 20H2',
  settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',

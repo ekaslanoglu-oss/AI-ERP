@@ -1,3 +1,9 @@
+# 25 Kasım 2026 — Adım 15: Depo çekirdeği (K-079…K-082)
+`stock/stock.js`: stok kartı, mal kabul (lot; firmanın lot / heat no'su, sertifika; GKK no; karantina), GKK kararı (sertifikasız serbest yok),
+iş emrine tahsis, çıkış fişi `MCF-2026-0001` (stok çıkış fişiyle düşer), iade, sayım düzeltmesi, salt ekleme hareket defteri. Tahsisli iş emrinde ilk talaşlı adım
+çıkış fişi olmadan başlamaz. Migration `20261125000100-stock-core`. Ekran: Depo (stok kartları, lotlar / GKK, tahsis ve çıkış, hareket defteri).
+Ayrıntı: [Adım 15](../implementation/015-depo-cekirdegi.md).
+
 # 24 Kasım 2026 — Adım 14: Tedarikçi kartı, dış proses gönderimi ve dönüş / GKK (K-075…K-078; B05)
 `purchasing/suppliers.js` (tedarikçi kartı, onay durumu), `external/dispatches.js` (gönderim `DP-2026-0001`, dönüş = GKK kaydı `GKK-2026-0001`, GKK kararı,
 ret → UYG), dış proses / fason adımının ofisten ilerlemesi (`production` shop-floor akışı). Migration `20261124000100-suppliers-external-dispatches`.
