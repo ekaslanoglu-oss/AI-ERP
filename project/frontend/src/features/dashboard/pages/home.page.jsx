@@ -101,7 +101,8 @@ function MachineSchedule({board}) {
 export default function HomePage({user,onNavigate,onSessionExpired}) {
  const can=code=>user.permissions.includes(code);
  const access={workOrders:can('production.work-orders.read'),quotes:can('sales.quotes.read'),ncr:can('quality.nonconformances.read'),
-  ready:can('sales.shipments.manage'),orders:can('sales.orders.read'),shipments:can('sales.shipments.read')||can('quality.inspections.decide')};
+  ready:can('sales.shipments.manage'),orders:can('sales.orders.read'),shipments:can('sales.shipments.read')||can('quality.inspections.decide'),
+  stock:can('stock.items.read'),instruments:can('stock.instruments.read'),dispatches:can('external.dispatches.read')||can('external.receipts.decide-quality')};
  // Her kaynak ayrı: {loading, data, error}; biri düşerse diğerleri gösterilir.
  const [state,setState]=useState({});
  const [reload,setReload]=useState(0);
@@ -113,6 +114,10 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
    ['quotes',access.quotes,()=>api('/sales/quotes?status=sent&limit=1')],
    ['ncr',access.ncr,()=>api('/quality/nonconformances?status=open&limit=5')],
    ['ready',access.ready,()=>api('/sales/shipments/ready')],
+   // Depo ve dış proses uyarıları: kritik stok, kalibrasyon (7 gün kala / süresi geçmiş), dönüşü geciken gönderim.
+   ['lowStock',access.stock,()=>api('/stock/items?below_min=true&limit=200')],
+   ['instruments',access.instruments,()=>api('/stock/instruments?state=due')],
+   ['lateDispatches',access.dispatches,()=>api('/external/dispatches?status=open&overdue=true&limit=20')],
   ].filter(([, allowed])=>allowed);
   setState(Object.fromEntries(jobs.map(([key])=>[key,{loading:true}])));
   Promise.allSettled(jobs.map(([, ,load])=>load())).then(results=>{
@@ -147,6 +152,10 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
  // Uyarılar: termin ve uygunsuzluk (gerçek kayıtlardan).
  const alerts=[
   ...overdue.slice(0,3).map(wo=>({level:'danger',title:`${wo.number} termini geçti`,text:`${wo.part_no} · ${wo.customer?.code??''} · termin ${trDate(wo.due_date)}`})),
+  ...(state.lateDispatches?.data?.items??[]).slice(0,3).map(d=>({level:'danger',title:`${d.number} dönüşü gecikti`,text:`${d.work_order.part_no} · ${d.operation.name} · ${d.supplier.code} · beklenen ${trDate(d.expected_return_on)}`})),
+  ...(state.instruments?.data?.items??[]).filter(i=>['expired','failed'].includes(i.calibration_state)).slice(0,3).map(i=>({level:'danger',title:`${i.code} kalibrasyonu ${i.calibration_state==='failed'?'uygun değil':'geçti'}`,text:`${i.name}${i.last_calibration?' · geçerlilik '+trDate(i.last_calibration.valid_until):''}`})),
+  ...(state.instruments?.data?.items??[]).filter(i=>i.calibration_state==='due_soon').slice(0,3).map(i=>({level:'warn',title:`${i.code} kalibrasyonu ${i.days_left} gün içinde doluyor`,text:`${i.name} · geçerlilik ${trDate(i.last_calibration.valid_until)}`})),
+  ...(state.lowStock?.data?.items??[]).slice(0,3).map(i=>({level:'warn',title:`${i.code} kritik stok altında`,text:`${i.name}${i.dimensions?' · '+i.dimensions:''} · ${qty(i.stock.available)} kullanılabilir (min. ${qty(i.min_quantity)})`})),
   ...ncrs.slice(0,3).map(n=>({level:'warn',title:`${n.number} · ${qty(n.quantity)} adet bloke`,text:`${n.work_order.number} · ${n.work_order.part_no}${n.operation?.name?' · '+n.operation.name:''}`})),
  ];
  const ALERT_TONE={danger:'shadow-[inset_3px_0_0_#f87171]',warn:'shadow-[inset_3px_0_0_#fbbf24]'};

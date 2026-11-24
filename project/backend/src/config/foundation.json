@@ -1,5 +1,5 @@
 {
-  "migration": "20261125000100-stock-core.js",
+  "migration": "20261125000200-stock-requests.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -57,6 +57,7 @@
     "stock.issues",
     "stock.movements",
     "stock.instruments",
-    "stock.calibrations"
+    "stock.calibrations",
+    "stock.requests"
   ]
 }

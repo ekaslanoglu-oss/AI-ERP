@@ -249,6 +249,11 @@ const messages={
  DECISION_QUANTITY_MISMATCH:'Kabul + ret, gelen adede eşit olmalı.',
  QUALITY_STAFF_ACCOUNT_REQUIRED:'GKK kararı için giriş hesabınız bir personel kaydına bağlı olmalı (Tanımlar → Personel → Giriş hesabı).',
  // Depo (K-079…K-082).
+ INVALID_REQUEST:'Çıkış isteği geçersiz.',
+ REQUEST_NOT_OPEN:'Çıkış isteği açık değil (kapanmış veya iptal).',
+ REQUEST_HAS_RESERVATIONS:'Tahsis bağlanmış istek iptal edilemez; önce tahsisi iptal edin.',
+ REQUEST_MISMATCH:'Tahsis, isteğin iş emri ve malzemesiyle aynı olmalı.',
+ REQUEST_QUANTITY_EXCEEDS:'Tahsis, isteğin kalan adedini aşamaz.',
  INSTRUMENT_CODE_TAKEN:'Bu cihaz kodu kullanılıyor.',
  SERIAL_NO_TAKEN:'Bu seri no başka bir cihazda kayıtlı.',
  INVALID_INSTRUMENT_CODE:'Cihaz kodu harf, rakam ve . / _ - içerebilir (en çok 30).',

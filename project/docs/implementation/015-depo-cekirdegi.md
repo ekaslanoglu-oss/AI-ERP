@@ -24,7 +24,9 @@ düzeltme audit'te görünür • üretime çıkış tek transaction • tahsisl
 
 ## Ek (25 Kasım)
 - **K-083 Raflar:** raf kodu, ad, kapasite (adet); doluluk çubuklu tablo; mal kabulde raf seçimi.
-- **K-084 Ölçüm aletleri:** cihaz kartı + kalibrasyon geçmişi (salt ekleme), 7 gün kala uyarı; API hazır, ekran sekmesi sıradaki iş.
+- **K-084 Ölçüm aletleri:** cihaz kartı + kalibrasyon geçmişi (salt ekleme), 7 gün kala uyarı; Depo → Ölçüm aletleri sekmesi.
+- **K-085 Çıkış istekleri:** planlama → depo kuyruğu (ihtiyaç tarihi, gecikme, "satın alma gerekli"); tahsis isteğe bağlanır, çıkış tamamlanınca istek kapanır.
+- **Ana Sayfa uyarıları:** kritik stok, kalibrasyon (7 gün kala / geçmiş), dönüşü geciken dış proses gönderimi.
 
 ## Henüz yok
 Dış proses köprüsü (K-078: GKK kabulü → yarı mamul depo → sonraki adım), satın alma siparişine bağlı mal kabul, depo / raf tanımı, transfer, sayım fişi,

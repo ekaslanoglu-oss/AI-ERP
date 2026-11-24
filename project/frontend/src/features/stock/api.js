@@ -18,6 +18,10 @@ export const listLots=filters=>api('/stock/lots'+queryString(filters));
 export const getLot=id=>api('/stock/lots/'+encodeURIComponent(id));
 export const receiveLot=(body,key)=>post('/stock/lots',body,key);
 export const lotAction=(id,action,body,key)=>post('/stock/lots/'+encodeURIComponent(id)+'/actions/'+action,body,key);
+// Çıkış istekleri (K-085).
+export const listRequests=filters=>api('/stock/requests'+queryString(filters??{}));
+export const createRequest=(body,key)=>post('/stock/requests',body,key);
+export const cancelRequest=(id,body,key)=>post('/stock/requests/'+encodeURIComponent(id)+'/actions/cancel',body,key);
 export const listReservations=filters=>api('/stock/reservations'+queryString(filters));
 export const reserve=(body,key)=>post('/stock/reservations',body,key);
 export const reservationAction=(id,action,body,key)=>post('/stock/reservations/'+encodeURIComponent(id)+'/actions/'+action,body,key);

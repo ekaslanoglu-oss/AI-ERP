@@ -55,10 +55,10 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
 
  await t.test('Migration: tables, permissions, append-only ledger',async()=>{
   const me=(await get('/auth/me')).data.user;
-  for(const code of ['stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
+  for(const code of ['stock.requests.create','stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
    'stock.movements.adjust','stock.reservations.read']) assert.ok(me.permissions.includes(code),code);
   const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='stock'`)).map(r=>r.name).sort();
-  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','reservations']);
+  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','requests','reservations']);
   fails(await get('/stock/tool-loans'),'NOT_IMPLEMENTED',501);
  });
 
@@ -136,8 +136,15 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
  });
 
  await t.test('Reservation: available limit, concurrency, adjustment cannot cut below reserved; first machining step needs the issue',async()=>{
+  // K-085: planlama çıkış isteği açar (ihtiyaç tarihi geçmiş → gecikti); depo tahsisi isteğe bağlar, istek kalanını aşamaz.
+  let request=ok(await command('/stock/requests',{work_order_id:wo.id,item_id:bar.id,quantity:'6',needed_by:'2026-01-01',notes:null}),201).item;
+  assert.deepEqual([request.progress,request.overdue,request.shortage,request.to_reserve],['waiting',true,false,'6']);
+  const big=ok(await command('/stock/requests',{work_order_id:wo.id,item_id:bar.id,quantity:'50',needed_by:'2031-01-01'}),201).item;
+  assert.equal(big.shortage,true);
+  ok(await command(`/stock/requests/${big.id}/actions/cancel`,{version:big.version,reason:'Yanlış adet'}));
+  fails(await command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'7',request_id:request.id}),'REQUEST_QUANTITY_EXCEEDS',409);
   fails(await command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'11'}),'STOCK_NOT_AVAILABLE',409);
-  const [a,b]=await Promise.all([command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'6'}),command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'6'})]);
+  const [a,b]=await Promise.all([command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'6',request_id:request.id}),command('/stock/reservations',{work_order_id:wo.id,lot_id:lot.id,quantity:'6',request_id:request.id})]);
   assert.deepEqual([a.res.status,b.res.status].sort(),[201,409]);
   reservation=[a,b].find(r=>r.res.status===201).data.item;
   lot=await lotOf(lot.id);
@@ -157,6 +164,9 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'3',issued_on:'2026-11-26'}),'ISSUE_QUANTITY_EXCEEDS',409);
   const done=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'2',issued_on:'2026-11-26'}),201).item;
   assert.deepEqual([done.status,done.issued_quantity,done.remaining],['issued','6','0']);
+  // Çıkışı tamamlanan istek kendiliğinden kapanır.
+  assert.equal((await get('/stock/requests?status=open')).data.items.length,0);
+  assert.deepEqual((await get('/stock/requests?status=all')).data.items.map(x=>x.status).sort(),['cancelled','closed']);
   // Çıkış tamamlanınca ilk adımın engeli kalkar (kalite personelinin talaşlı adımı başlatma yetkisi yok).
   fails(await command(`/production/shop-floor/operations/${ops[0].id}/actions/start`,{staff_id:staff.id,pin:'593718',machine_id:wo.machine.id}),'STAFF_NOT_AUTHORIZED_FOR_STEP',422);
   // İade: çıkışı aşamaz.

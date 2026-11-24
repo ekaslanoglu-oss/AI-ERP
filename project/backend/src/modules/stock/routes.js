@@ -25,6 +25,11 @@ export function createStockRouter(controller,{guard,authenticate,requirePermissi
  router.post('/lots/:id/actions/decide-quality',requirePermission(P.lotsDecide),controller.decideLot);
  router.post('/lots/:id/actions/adjust',requirePermission(P.adjust),controller.adjustLot);
  router.get('/movements',requirePermission(P.itemsRead),controller.listMovements);
+ // Çıkış istekleri (K-085): planlama açar, depo karşılar.
+ const readRequests=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.requestsCreate)?P.requestsCreate:P.reservationsRead)(req,res,next);
+ router.get('/requests',readRequests,controller.listRequests);
+ router.post('/requests',requirePermission(P.requestsCreate),controller.createRequest);
+ router.post('/requests/:id/actions/cancel',requirePermission(P.requestsCreate),controller.cancelRequest);
  router.get('/reservations',requirePermission(P.reservationsRead),controller.listReservations);
  router.get('/work-orders/:id/materials',requirePermission(P.reservationsRead),controller.workOrderMaterials);
  router.post('/reservations',requirePermission(P.reserve),controller.reserve);

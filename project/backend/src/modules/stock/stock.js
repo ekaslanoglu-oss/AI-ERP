@@ -76,8 +76,8 @@ export function adjustInput(body) {
  return {version:versionValue(body.version),quantity:quantityValue(body.quantity,'INVALID_QUANTITY',{signed:true}),reason:reasonValue(body.reason)};
 }
 export function reserveInput(body) {
- plainBody(body,['work_order_id','lot_id','quantity','notes']);
- return {workOrderId:bodyId(body.work_order_id,'INVALID_WORK_ORDER'),lotId:bodyId(body.lot_id,'INVALID_LOT'),quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),
+ plainBody(body,['work_order_id','lot_id','quantity','notes','request_id']);
+ return {requestId:body.request_id===undefined||body.request_id===null||body.request_id===''?null:bodyId(body.request_id,'INVALID_REQUEST'),workOrderId:bodyId(body.work_order_id,'INVALID_WORK_ORDER'),lotId:bodyId(body.lot_id,'INVALID_LOT'),quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),
   notes:optionalText(body.notes,1000,'INVALID_NOTES')};
 }
 export function issueInput(body) {
@@ -88,6 +88,12 @@ export function issueInput(body) {
 export function returnInput(body) {
  plainBody(body,['quantity','reason']);
  return {quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),reason:reasonValue(body.reason)};
+}
+// Çıkış isteği (K-085): iş emri, malzeme, adet, ihtiyaç tarihi.
+export function requestInput(body) {
+ plainBody(body,['work_order_id','item_id','quantity','needed_by','notes']);
+ return {workOrderId:bodyId(body.work_order_id,'INVALID_WORK_ORDER'),itemId:bodyId(body.item_id,'INVALID_ITEM'),quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),
+  neededBy:dateValue(body.needed_by,'INVALID_DATE'),notes:optionalText(body.notes,1000,'INVALID_NOTES')};
 }
 const releaseInput=body=>{plainBody(body,['version','reason']);return {version:versionValue(body.version),reason:reasonValue(body.reason)};};
 // --- Sorgu parçaları ---
@@ -135,6 +141,26 @@ export const presentReservation=row=>({id:row.id,status:row.status,quantity:n(ro
  lot:{id:row.lot_id,gkk_number:row.gkk_number,lot_no:row.lot_no,heat_no:row.heat_no??null,certificate_no:row.certificate_no??null},
  item:{id:row.item_id,code:row.item_code,name:row.item_name,material_grade:row.material_grade??null,dimensions:row.dimensions??null},
  issues:(row.issues??[]).map(x=>({...x,quantity:n(x.quantity),returned:n(x.returned)}))});
+const REQUEST_COLUMNS=`q.id::text AS id,q.status,q.quantity::text AS quantity,to_char(q.needed_by,'YYYY-MM-DD') AS needed_by,q.notes,q.version,q.created_at,cu.full_name AS created_by_name,
+ q.closed_at,q.cancelled_at,q.cancel_reason,q.work_order_id::text AS work_order_id,w.number AS work_order_number,w.status AS work_order_status,
+ i.id::text AS item_id,i.code AS item_code,i.name AS item_name,i.material_grade,i.dimensions,
+ COALESCE((SELECT sum(CASE WHEN r.status='released' THEN r.issued_quantity ELSE r.quantity END) FROM stock.reservations r WHERE r.request_id=q.id),0)::text AS reserved,
+ COALESCE((SELECT sum(r.issued_quantity) FROM stock.reservations r WHERE r.request_id=q.id),0)::text AS issued,
+ COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=q.item_id AND l.status='released'),0)
+  -COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN stock.lots l ON l.id=r.lot_id JOIN production.work_orders rw ON rw.id=r.work_order_id
+   WHERE l.item_id=q.item_id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0) AS item_available`;
+const REQUEST_FROM=`stock.requests q JOIN production.work_orders w ON w.id=q.work_order_id JOIN stock.items i ON i.id=q.item_id LEFT JOIN system.users cu ON cu.id=q.created_by`;
+// Durum: bekliyor / kısmen tahsisli / tahsisli / verildi; gecikme (ihtiyaç tarihi geçti, tamamı verilmedi); stok yetersiz (satın alma gerekli).
+export const presentRequest=(row,today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'}))=>{
+ const quantity=units(row.quantity), reserved=units(row.reserved), issued=units(row.issued), open=quantity-reserved, available=units(String(row.item_available));
+ const progress=issued>=quantity?'issued':reserved>=quantity?'reserved':reserved>0n?'partial':'waiting';
+ return {id:row.id,status:row.status,quantity:n(row.quantity),needed_by:row.needed_by,notes:row.notes??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
+  closed_at:iso(row.closed_at),cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
+  work_order:{id:row.work_order_id,number:row.work_order_number,status:row.work_order_status},
+  item:{id:row.item_id,code:row.item_code,name:row.item_name,material_grade:row.material_grade??null,dimensions:row.dimensions??null},
+  reserved:unitsText(reserved),issued:unitsText(issued),to_reserve:unitsText(open<0n?0n:open),item_available:unitsText(available<0n?0n:available),progress,
+  overdue:row.status==='open'&&issued<quantity&&row.needed_by<today,shortage:row.status==='open'&&open>0n&&available<open};
+};
 // Stok servisi. production: iş emri kilidi (production public index); staffAccounts: hesaba bağlı personel (users; GKK kararı).
 export function createStock(db,{production,staffAccounts}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
@@ -320,6 +346,49 @@ export function createStock(db,{production,staffAccounts}) {
     return {status:200,body:{item:presentLot(await getLot(targetId,t))}};
    });
   },
+  // --- Çıkış istekleri (K-085) ---
+  async requests(rawQuery) {
+   onlyQuery(rawQuery,['status','work_order_id','limit','offset']);
+   if(rawQuery.status!==undefined && !['open','all'].includes(rawQuery.status)) throw bad('INVALID_FILTER');
+   const page=paging(rawQuery), where=[], values={limit:page.limit+1,offset:page.offset};
+   if((rawQuery.status??'open')==='open') where.push(`q.status='open'`);
+   if(rawQuery.work_order_id){where.push('q.work_order_id=CAST(:workOrderId AS bigint)');values.workOrderId=bodyId(rawQuery.work_order_id,'INVALID_FILTER');}
+   const sql=where.length?'WHERE '+where.join(' AND '):'';
+   const rows=await transaction(t=>query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} ${sql} ORDER BY q.status='open' DESC,q.needed_by,q.id LIMIT :limit OFFSET :offset`,values,t));
+   return {items:rows.slice(0,page.limit).map(row=>presentRequest(row)),has_more:rows.length>page.limit,limit:page.limit,offset:page.offset};
+  },
+  async createRequest(context,body) {
+   const input=requestInput(body);
+   return runCommand(transaction,context,{name:'stock.requests.create',parts:{body:input}},async t=>{
+    const workOrder=await lockWorkOrder(t,input.workOrderId);
+    if(['cancelled','completed'].includes(workOrder.status)) throw new HttpError(409,'WORK_ORDER_CLOSED');
+    const item=await getItem(input.itemId,t);
+    if(!item) throw new HttpError(422,'INVALID_ITEM');
+    if(!item.active) throw new HttpError(422,'ITEM_INACTIVE');
+    const [row]=await write(`INSERT INTO stock.requests(created_by,updated_by,work_order_id,item_id,quantity,needed_by,notes) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),
+     CAST(:itemId AS bigint),CAST(:quantity AS numeric),CAST(:neededBy AS date),:notes) RETURNING id::text AS id`,{actorId:context.actor.id,...input},t);
+    await audit(t,context,{action:'stock.request.created',entityType:'stock.requests',entityId:row.id,after:{work_order:workOrder.number,item:item.code,quantity:input.quantity,needed_by:input.neededBy}});
+    return {status:201,body:{item:presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id:row.id},t))[0])}};
+   });
+  },
+  // İptal: yalnız henüz tahsis bağlanmamış açık istek.
+  async cancelRequest(context,id,body) {
+   const targetId=recordId(id), input=releaseInput(body);
+   return runCommand(transaction,context,{name:'stock.requests.cancel',parts:{id:targetId,body:input}},async t=>{
+    const [current]=await query(`SELECT work_order_id::text AS work_order_id FROM stock.requests WHERE id=CAST(:id AS bigint)`,{id:targetId},t);
+    if(!current) throw new HttpError(404,'NOT_FOUND');
+    await lockWorkOrder(t,current.work_order_id);
+    const [row]=await write(`SELECT version,status,(SELECT count(*) FROM stock.reservations r WHERE r.request_id=q.id AND r.status<>'released')::int AS linked FROM stock.requests q
+     WHERE q.id=CAST(:id AS bigint) FOR UPDATE`,{id:targetId},t);
+    if(row.version!==input.version) throw new HttpError(409,'VERSION_CONFLICT');
+    if(row.status!=='open') throw new HttpError(409,'REQUEST_NOT_OPEN');
+    if(row.linked) throw new HttpError(409,'REQUEST_HAS_RESERVATIONS');
+    await write(`UPDATE stock.requests SET status='cancelled',cancelled_at=now(),cancel_reason=:reason,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
+     {reason:input.reason,actorId:context.actor.id,id:targetId},t);
+    await audit(t,context,{action:'stock.request.cancelled',entityType:'stock.requests',entityId:targetId,reason:input.reason,before:{status:'open'},after:{status:'cancelled'}});
+    return {status:200,body:{item:presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id:targetId},t))[0])}};
+   });
+  },
   // --- İş emri malzemeleri (K-081) ---
   async workOrderMaterials(id) {
    const value=recordId(id);
@@ -343,8 +412,17 @@ export function createStock(db,{production,staffAccounts}) {
     if(!lot) throw new HttpError(422,'INVALID_LOT');
     if(lot.status!=='released') throw new HttpError(409,'LOT_NOT_RELEASED');
     if(units(input.quantity)>units(presentLot(lot).available)) throw new HttpError(409,'STOCK_NOT_AVAILABLE');
-    const [row]=await write(`INSERT INTO stock.reservations(created_by,updated_by,work_order_id,lot_id,quantity,notes) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),
-     CAST(:lotId AS bigint),CAST(:quantity AS numeric),:notes) RETURNING id::text AS id`,{actorId:context.actor.id,...input},t);
+    // İsteğe bağlı tahsis (K-085): açık istek, aynı iş emri ve malzeme; isteğin kalanını aşamaz.
+    if(input.requestId) {
+     const [request]=await write(`SELECT q.work_order_id::text AS work_order_id,q.item_id::text AS item_id,q.status,q.quantity::text AS quantity,
+      COALESCE((SELECT sum(CASE WHEN r.status='released' THEN r.issued_quantity ELSE r.quantity END) FROM stock.reservations r WHERE r.request_id=q.id),0)::text AS reserved
+      FROM stock.requests q WHERE q.id=CAST(:id AS bigint) FOR UPDATE`,{id:input.requestId},t);
+     if(!request || request.status!=='open') throw new HttpError(409,'REQUEST_NOT_OPEN');
+     if(request.work_order_id!==input.workOrderId || request.item_id!==lot.item_id) throw new HttpError(422,'REQUEST_MISMATCH');
+     if(units(request.reserved)+units(input.quantity)>units(request.quantity)) throw new HttpError(409,'REQUEST_QUANTITY_EXCEEDS');
+    }
+    const [row]=await write(`INSERT INTO stock.reservations(created_by,updated_by,work_order_id,lot_id,quantity,notes,request_id) VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),
+     CAST(:lotId AS bigint),CAST(:quantity AS numeric),:notes,CAST(:requestId AS bigint)) RETURNING id::text AS id`,{actorId:context.actor.id,...input},t);
     await audit(t,context,{action:'stock.material.reserved',entityType:'stock.reservations',entityId:row.id,after:{work_order:workOrder.number,item:lot.item_code,
      gkk_number:lot.gkk_number,lot_no:lot.lot_no,quantity:input.quantity}});
     return {status:201,body:{item:presentReservation(await getReservation(row.id,t))}};
@@ -389,6 +467,10 @@ export function createStock(db,{production,staffAccounts}) {
     const full=units(input.quantity)===remaining;
     await write(`UPDATE stock.reservations SET issued_quantity=issued_quantity+CAST(:quantity AS numeric),${full?`status='issued',`:''}version=version+1,updated_at=now(),updated_by=:actorId
      WHERE id=CAST(:id AS bigint) RETURNING id`,{quantity:input.quantity,actorId:context.actor.id,id:targetId},t);
+    // Bağlı istek: çıkışı tamamlanınca kapanır (K-085).
+    await write(`UPDATE stock.requests q SET status='closed',closed_at=now(),version=version+1,updated_at=now(),updated_by=:actorId
+     WHERE q.id=(SELECT request_id FROM stock.reservations WHERE id=CAST(:id AS bigint)) AND q.status='open'
+     AND (SELECT COALESCE(sum(r.issued_quantity),0) FROM stock.reservations r WHERE r.request_id=q.id)>=q.quantity RETURNING q.id`,{id:targetId,actorId:context.actor.id},t);
     await audit(t,context,{action:'stock.material.issued',entityType:'stock.issues',entityId:issue.id,after:{number,work_order:row.work_order_number,item:row.item_code,
      gkk_number:row.gkk_number,lot_no:row.lot_no,quantity:input.quantity,issued_on:input.issuedOn,received_by:input.receivedBy}});
     return {status:201,body:{item:presentReservation(await getReservation(targetId,t))}};

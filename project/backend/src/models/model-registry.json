@@ -483,6 +483,11 @@
     "status": "MODEL_UYGULANDI"
   },
   {
+    "name": "stock.requests",
+    "file": "./stock-requests.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
     "name": "stock.reservations",
     "file": "./stock-reservations.model.js",
     "status": "MODEL_UYGULANDI"

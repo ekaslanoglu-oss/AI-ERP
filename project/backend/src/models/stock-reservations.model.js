@@ -22,6 +22,7 @@ export const modelPlan = Object.freeze({
     "version"
   ],
   "fields": [
+    {"name": "request_id", "type": "bigint", "nullable": true},
     {
       "name": "work_order_id",
       "type": "bigint",
@@ -90,7 +91,7 @@ export function defineModel(sequelize) {
  if(sequelize.models.Reservation) return sequelize.models.Reservation;
  const t=allowNull=>({type:DataTypes.TEXT,allowNull}), i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
  return sequelize.define('Reservation',{...commonAttributes(),
-  work_order_id:i(false),lot_id:i(false),quantity:d(false),issued_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false,defaultValue:'0'},
+  work_order_id:i(false),lot_id:i(false),request_id:i(true),quantity:d(false),issued_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false,defaultValue:'0'},
   status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'active',validate:{isIn:[['active','issued','released']]}},notes:t(true),released_at:{type:DataTypes.DATE,allowNull:true},release_reason:t(true),
  },{sequelize,schema:'stock',tableName:'reservations',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

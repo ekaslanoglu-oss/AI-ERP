@@ -68,6 +68,7 @@ import { defineModel as defineReceipt } from './external-receipts.model.js';
 import { defineModel as defineStockItem } from './stock-items.model.js';
 import { defineModel as defineStockLocation } from './stock-locations.model.js';
 import { defineModel as defineLot } from './stock-lots.model.js';
+import { defineModel as defineStockRequest } from './stock-requests.model.js';
 import { defineModel as defineReservation } from './stock-reservations.model.js';
 import { defineModel as defineStockIssue } from './stock-issues.model.js';
 import { defineModel as defineStockMovement } from './stock-movements.model.js';
@@ -152,6 +153,7 @@ export function initModels(sequelize) {
     StockItem: defineStockItem(sequelize),
     StockLocation: defineStockLocation(sequelize),
     Lot: defineLot(sequelize),
+    StockRequest: defineStockRequest(sequelize),
     Reservation: defineReservation(sequelize),
     StockIssue: defineStockIssue(sequelize),
     StockMovement: defineStockMovement(sequelize),
