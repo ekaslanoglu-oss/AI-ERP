@@ -2,6 +2,9 @@
 @layer components {
  .field { @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-3.5 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 disabled:bg-stone-100; }
 }
+/* Yazı tipleri (main.jsx paketten yükler): gövde Inter, başlık ve büyük sayılar Space Grotesk (.font-display). */
+body { font-family: 'Inter Variable', Inter, system-ui, 'Segoe UI', sans-serif; }
+.font-display { font-family: 'Space Grotesk', 'Inter Variable', Inter, system-ui, sans-serif; }
 button { cursor: pointer; }
 /* Televizyon ve çok geniş ekran: tüm ölçüler rem tabanlı olduğu için kök yazı boyutu büyütülür (giriş ve çalışma alanı birlikte ölçeklenir). Yazdırma etkilenmez. */
 @media screen and (min-width: 2200px) { html { font-size: 22px; } }
@@ -19,67 +22,110 @@ button { cursor: pointer; }
 button:disabled { cursor: wait; }
 
 /*
- * Koyu tema (çalışma alanı; Ana Sayfa ile aynı lacivert görünüm). Ekranlar açık renk sınıflarıyla yazılmıştır; .theme-dark içinde bu sınıflar
- * koyu karşılıklarına çevrilir. Katmansız kurallar Tailwind katmanlarından önce gelir. Yazdırılan belgeler (.print-area: teklif, FRM-10, COC, UYG)
+ * Çalışma alanı teması (tasarım: indirilenlerdeki admasol-erp, 24 Kasım 2026). Koyu: lacivert arka plan görseli + yarı saydam "cam" kartlar;
+ * açık: aynı görselin açık mavi sürümü + beyaz cam kartlar. Arka plan görseli App.jsx Workspace'te verilir.
+ * Ekranlar açık renk Tailwind sınıflarıyla yazılmıştır (bg-white, border-stone-200, text-teal-800 …); aşağıdaki kurallar bu sınıfları iki temada
+ * da tasarım renklerine çevirir. Katmansız kurallar Tailwind katmanlarından önce gelir. Yazdırılan belgeler (.print-area: teklif, FRM-10, COC, UYG)
  * beyaz kağıt olarak kalır. Yeni ekranlar aynı açık sınıfları kullandıkça otomatik uyar.
  */
-/* Tema renkleri (kabuk ve Ana Sayfa bu değişkenleri kullanır). Koyu: lacivert; açık: kenar menüsündeki petrol mavisinin beyaza kaçan tonu. */
-.theme-dark { --app-bg:#101e42; --app-glow:#23428a; --surface:rgba(29,46,94,.85); --surface-2:rgba(12,22,50,.55); --line:#283d72; --line-2:#344c88;
- --text:#e6ecff; --text-2:#c7d8ff; --muted:#a0b0d8; --link:#8fb4ff; --accent:#2f6bff; --header-bg:rgba(21,36,76,.95); --header-text:#ffffff; --chip:rgba(255,255,255,.06);
- --surface-solid:#1a2b58; --surface-2-solid:#14234a;
- /* Kenar menüsü: zeminle aynı lacivert, iki ton açık. */
- --side-from:#1f3672; --side-to:#1a2e63; --side-border:#2c4584; --side-active:#2f55b8; --side-active-border:#5277dc; --side-line:#3a58a6; --side-label:#9fb2e6; --side-text:#c9d5f3; --side-logo:#8fb4ff; }
-.theme-light { --app-bg:#e9f4f6; --app-glow:#cfe8ec; --surface:#ffffff; --surface-2:#f1f8f9; --line:#d3e5e8; --line-2:#b9d5da;
- --text:#10303a; --text-2:#26474f; --muted:#5a7780; --link:#0e6f80; --accent:#0e7c8e; --header-bg:rgba(255,255,255,.9); --header-text:#10303a; --chip:rgba(14,124,142,.07);
- --surface-solid:#ffffff; --surface-2-solid:#eef6f7;
- /* Kenar menüsü: petrol mavisi. */
- --side-from:#0e6170; --side-to:#0a4552; --side-border:#13798a; --side-active:#14899c; --side-active-border:#36b9cb; --side-line:#1f8fa0; --side-label:#8fd3dc; --side-text:#cdeaee; --side-logo:#7fdbe6;
- color-scheme: light; }
+/* Tema renkleri (kabuk ve Ana Sayfa bu değişkenleri kullanır). --glass: Ana Sayfa kartları (tasarımdaki gibi çok saydam);
+ * --surface: diğer ekranların kartları, formları, pencereleri (yoğun tablo ve form okunsun diye biraz daha dolu). */
+.theme-dark { --app-bg:#050b1c; --glass:rgba(10,22,54,.32); --surface:rgba(10,22,54,.58); --surface-2:rgba(4,10,28,.36); --line:rgba(120,160,255,.14); --line-2:rgba(120,160,255,.22);
+ --text:#e6ecff; --text-2:#c7d8ff; --muted:#a9b7da; --muted-2:#8fa0c8; --link:#8fb4ff; --accent:#3b7bff; --accent-strong:#2f6bff; --chip:rgba(255,255,255,.05);
+ --shadow:0 10px 30px rgba(0,4,20,.35); --blur:blur(3px) saturate(130%); --track:#1a2a52;
+ --surface-solid:#0d1a3d; --surface-2-solid:#0a1532;
+ /* Kenar menüsü: yukarıdan aşağı saydamlaşan lacivert. */
+ --side-bg:linear-gradient(180deg,rgba(6,14,38,.55) 0%,rgba(6,14,38,.15) 100%); --side-border:rgba(120,160,255,.10);
+ --side-active-bg:linear-gradient(90deg,rgba(59,123,255,.35),rgba(59,123,255,.08)); --side-active-mark:#5b8cff; --side-active-text:#ffffff;
+ --side-hover:rgba(255,255,255,.06); --side-hover-text:#ffffff; --side-line:rgba(120,160,255,.18); --side-label:#8fa0c8; --side-text:#a9b7da; --side-strong:#e6ecff; --side-logo:#5b8cff;
+ --badge-bg:#1d3a7a; --badge-text:#c7d8ff;
+ color-scheme: dark; color: #e6ecff; }
+.theme-light { --app-bg:#eef3fd; --glass:rgba(255,255,255,.55); --surface:rgba(255,255,255,.78); --surface-2:rgba(240,245,255,.7); --line:rgba(47,107,255,.13); --line-2:rgba(47,107,255,.22);
+ --text:#0b1b3f; --text-2:#22355f; --muted:#56678f; --muted-2:#6b7ba3; --link:#1d5bd8; --accent:#2f6bff; --accent-strong:#2f6bff; --chip:rgba(255,255,255,.6);
+ --shadow:0 10px 30px rgba(30,60,140,.10); --blur:blur(6px) saturate(140%); --track:#dbe5fb;
+ --surface-solid:#ffffff; --surface-2-solid:#f2f6ff;
+ /* Kenar menüsü: beyaz cam. */
+ --side-bg:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.35) 100%); --side-border:rgba(47,107,255,.12);
+ --side-active-bg:linear-gradient(90deg,rgba(47,107,255,.18),rgba(47,107,255,.04)); --side-active-mark:#2f6bff; --side-active-text:#1d4ed8;
+ --side-hover:rgba(47,107,255,.07); --side-hover-text:#1d4ed8; --side-line:rgba(47,107,255,.2); --side-label:#6b7ba3; --side-text:#3a4a74; --side-strong:#0b1b3f; --side-logo:#2f6bff;
+ --badge-bg:#dbe6ff; --badge-text:#1d4ed8;
+ color-scheme: light; color: #0b1b3f; }
+
+/* Kabuk parçaları (App.jsx). */
+.app-side { background: var(--side-bg); border-right: 1px solid var(--side-border); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* Telefonda menü çekmece olarak içeriğin üstüne açılır: arkası okunmasın diye dolu zemin. */
+@media (max-width: 1023px) { .theme-dark .app-side { background: #07102a; } .theme-light .app-side { background: #f7f9ff; } }
+.nav-item { color: var(--side-text); transition: background-color .15s, color .15s; }
+.nav-item:hover { background: var(--side-hover); color: var(--side-hover-text); }
+.nav-item[aria-current="page"] { background: var(--side-active-bg); color: var(--side-active-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--side-active-mark); }
+.glass { background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.glass-control { background: var(--chip); border: 1px solid var(--line-2); color: var(--text-2); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+
 /* Açık temada koyu zemin için seçilmiş açık durum renkleri okunur tona çevrilir (Ana Sayfa rozetleri). */
 .theme-light .text-emerald-300 { color: #047857; }
 .theme-light :is(.text-orange-300,.text-orange-400) { color: #c2410c; }
 .theme-light .text-slate-300 { color: #475569; }
 .theme-light .text-green-400 { color: #15803d; }
-.theme-dark { color-scheme: dark; color: #e6ecff; }
 .theme-dark .print-area { color-scheme: light; color: #0f172a; }
-.theme-dark option { background: #182a58; color: #e6ecff; }
-/* Yüzeyler. */
-.theme-dark .bg-white:not(.print-area *) { background-color: var(--surface); }
-.theme-dark :is(.bg-stone-50,.bg-stone-100):not(.print-area *) { background-color: var(--surface-2); }
-.theme-dark .bg-stone-200:not(.print-area *) { background-color: #22346a; }
-.theme-dark :is(.bg-teal-50,.bg-teal-50\/40,.bg-teal-50\/50,.bg-teal-50\/60):not(.print-area *) { background-color: rgba(47,107,255,.12); }
-.theme-dark .bg-teal-800:not(.print-area *) { background-color: #2f6bff; }
+.theme-dark option { background: #0d1a3d; color: #e6ecff; }
+
+/* Yüzeyler: kartlar cam (yarı saydam + bulanık arka plan). */
+:is(.theme-dark,.theme-light) .bg-white:not(.print-area *) { background-color: var(--surface); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+:is(.theme-dark,.theme-light) :is(.rounded-2xl,.rounded-xl).bg-white:not(.print-area *) { box-shadow: var(--shadow); }
+:is(.theme-dark,.theme-light) :is(.bg-stone-50,.bg-stone-100):not(.print-area *) { background-color: var(--surface-2); }
+.theme-dark .bg-stone-200:not(.print-area *) { background-color: rgba(120,160,255,.16); }
+.theme-light .bg-stone-200:not(.print-area *) { background-color: rgba(47,107,255,.1); }
+.theme-dark :is(.bg-teal-50,.bg-teal-50\/40,.bg-teal-50\/50,.bg-teal-50\/60):not(.print-area *) { background-color: rgba(59,123,255,.12); }
+.theme-light :is(.bg-teal-50,.bg-teal-50\/40,.bg-teal-50\/50,.bg-teal-50\/60):not(.print-area *) { background-color: rgba(47,107,255,.08); }
+:is(.theme-dark,.theme-light) .bg-teal-800:not(.print-area *) { background-color: var(--accent-strong); }
 .theme-dark :is(.bg-red-50,.bg-red-50\/40,.bg-red-50\/50,.bg-red-50\/60):not(.print-area *) { background-color: rgba(127,29,29,.38); }
 .theme-dark .bg-red-100:not(.print-area *) { background-color: rgba(127,29,29,.55); }
 .theme-dark :is(.bg-amber-50,.bg-amber-50\/50,.bg-amber-100,.bg-orange-50,.bg-orange-100):not(.print-area *) { background-color: rgba(120,53,15,.38); }
 .theme-dark :is(.bg-sky-50,.bg-sky-50\/50,.bg-sky-50\/60):not(.print-area *) { background-color: rgba(14,116,144,.22); }
+/* Koyu "bilgi kartı" (ör. Hesabım izin sayısı): açık temada lacivert vurgu kartı. */
+.theme-dark .bg-slate-950:not(.print-area *) { background-color: rgba(59,123,255,.16); border: 1px solid var(--line-2); }
+.theme-light .bg-slate-950:not(.print-area *) { background-color: #1e3a8a; }
 /* Üzerine gelince. */
 .theme-dark :is(.hover\:bg-stone-50,.hover\:bg-stone-100,.hover\:bg-white):not(.print-area *):hover { background-color: rgba(255,255,255,.08); }
+.theme-light :is(.hover\:bg-stone-50,.hover\:bg-stone-100,.hover\:bg-white):not(.print-area *):hover { background-color: rgba(47,107,255,.07); }
 .theme-dark .hover\:bg-teal-900:not(.print-area *):hover { background-color: #3b7bff; }
-.theme-dark .hover\:bg-teal-100:not(.print-area *):hover { background-color: rgba(47,107,255,.22); }
+.theme-light .hover\:bg-teal-900:not(.print-area *):hover { background-color: #1d4ed8; }
+.theme-dark .hover\:bg-teal-100:not(.print-area *):hover { background-color: rgba(59,123,255,.22); }
+.theme-light .hover\:bg-teal-100:not(.print-area *):hover { background-color: rgba(47,107,255,.14); }
 .theme-dark .hover\:bg-red-50:not(.print-area *):hover { background-color: rgba(127,29,29,.45); }
 /* Yazılar. */
 .theme-dark :is(.text-slate-900,.text-slate-950,.text-black):not(.print-area *) { color: #e6ecff; }
 .theme-dark :is(.text-slate-700,.text-slate-800):not(.print-area *) { color: #c7d8ff; }
 .theme-dark .text-slate-600:not(.print-area *) { color: #bccaeb; }
-.theme-dark :is(.text-slate-500,.text-stone-500):not(.print-area *) { color: #a8b8de; }
-.theme-dark :is(.text-slate-400,.text-stone-400):not(.print-area *) { color: #93a4cf; }
+.theme-dark :is(.text-slate-500,.text-stone-500):not(.print-area *) { color: #a9b7da; }
+.theme-dark :is(.text-slate-400,.text-stone-400):not(.print-area *) { color: #8fa0c8; }
 .theme-dark :is(.text-teal-700,.text-teal-800,.text-teal-900):not(.print-area *) { color: #8fb4ff; }
+.theme-light :is(.text-slate-900,.text-slate-950,.text-black):not(.print-area *) { color: #0b1b3f; }
+.theme-light :is(.text-slate-700,.text-slate-800):not(.print-area *) { color: #22355f; }
+.theme-light :is(.text-slate-500,.text-stone-500):not(.print-area *) { color: #56678f; }
+.theme-light :is(.text-teal-700,.text-teal-800,.text-teal-900):not(.print-area *) { color: #1d5bd8; }
 .theme-dark :is(.text-red-700,.text-red-800):not(.print-area *) { color: #fca5a5; }
 .theme-dark :is(.text-amber-700,.text-amber-800,.text-amber-900):not(.print-area *) { color: #fcd34d; }
 .theme-dark :is(.text-sky-800,.text-sky-900):not(.print-area *) { color: #7dd3fc; }
 .theme-dark .hover\:text-slate-800:not(.print-area *):hover { color: #e6ecff; }
 /* Çizgiler. */
-.theme-dark :is(.border-stone-100,.border-stone-200):not(.print-area *) { border-color: var(--line); }
-.theme-dark :is(.border-stone-300,.border-stone-400,.border-stone-500,.border-stone-600):not(.print-area *) { border-color: var(--line-2); }
-.theme-dark :is(.border-teal-200,.border-teal-600,.border-teal-700):not(.print-area *) { border-color: #2f6bff; }
+:is(.theme-dark,.theme-light) :is(.border-stone-100,.border-stone-200):not(.print-area *) { border-color: var(--line); }
+:is(.theme-dark,.theme-light) :is(.border-stone-300,.border-stone-400,.border-stone-500,.border-stone-600):not(.print-area *) { border-color: var(--line-2); }
+:is(.theme-dark,.theme-light) :is(.border-teal-200,.border-teal-600,.border-teal-700):not(.print-area *) { border-color: var(--accent); }
 .theme-dark :is(.border-red-200,.border-red-300,.border-red-500,.\!border-red-300):not(.print-area *) { border-color: rgba(248,113,113,.45); }
 .theme-dark :is(.border-amber-200,.border-amber-300,.border-amber-400):not(.print-area *) { border-color: rgba(251,191,36,.4); }
 .theme-dark .border-sky-200:not(.print-area *) { border-color: rgba(56,189,248,.35); }
-.theme-dark .divide-stone-100:not(.print-area *) > :not(:last-child) { border-color: var(--line); }
-.theme-dark .ring-teal-700:not(.print-area *) { --tw-ring-color: #2f6bff; }
+:is(.theme-dark,.theme-light) .divide-stone-100:not(.print-area *) > :not(:last-child) { border-color: var(--line); }
+:is(.theme-dark,.theme-light) .ring-teal-700:not(.print-area *) { --tw-ring-color: var(--accent); }
 /* Form alanları. */
-.theme-dark .field:not(.print-area *) { background-color: rgba(12,22,50,.65); border-color: var(--line-2); color: #eef2ff; }
-.theme-dark .field:not(.print-area *):focus { border-color: #3b7bff; box-shadow: 0 0 0 3px rgba(59,123,255,.2); }
-.theme-dark .field:not(.print-area *):disabled { background-color: rgba(255,255,255,.05); color: #a8b8de; }
+.theme-dark .field:not(.print-area *) { background-color: rgba(4,10,28,.55); border-color: var(--line-2); color: #eef2ff; }
+.theme-dark .field:not(.print-area *):disabled { background-color: rgba(255,255,255,.05); color: #a9b7da; }
 .theme-dark .field::placeholder { color: #8293c0; }
+.theme-light .field:not(.print-area *) { background-color: rgba(255,255,255,.85); border-color: var(--line-2); }
+.theme-light .field:not(.print-area *):disabled { background-color: rgba(47,107,255,.05); }
+:is(.theme-dark,.theme-light) .field:not(.print-area *):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59,123,255,.2); }
+/* Baskı önizlemesi (tam ekran .print-area): cam bulanıklığı fixed konumlu öğeyi kartın içine hapseder; önizlemeyi içeren öğede kapatılır.
+ * Önizleme zemini saydam olmaz (arkadaki ekran görünmesin). */
+:is(.theme-dark,.theme-light) :has(> .print-area, .print-area) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.theme-dark .print-area.bg-stone-200 { background-color: #0a1532; }
+.theme-light .print-area.bg-stone-200 { background-color: #e3eafb; }

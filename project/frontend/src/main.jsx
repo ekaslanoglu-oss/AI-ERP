@@ -2,6 +2,11 @@
 import React from 'react';
 // React 18+ kök oluşturma API'si.
 import { createRoot } from 'react-dom/client';
+// Yazı tipleri (tasarım: Inter gövde, Space Grotesk başlık ve büyük sayılar). Paketten gelir; CSP font-src 'self' dışarıdan yüklemeye izin vermez.
+import '@fontsource-variable/inter';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/600.css';
+import '@fontsource/space-grotesk/700.css';
 // Global stiller (Tailwind).
 import './index.css';
 // Kök uygulama bileşeni.

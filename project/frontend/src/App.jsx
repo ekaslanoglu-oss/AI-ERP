@@ -5,6 +5,9 @@ import { api } from './lib/api.js';
 // Giriş ekranı arka planı (uydu, yıldızlar, uçak, CNC; logo görselin içinde) ve dik ekranda ayrıca gösterilen parlayan logo (beyaz yazılı).
 import loginBackground from './assets/login-background.jpg';
 import loginLogo from './assets/login-logo.png';
+// Çalışma alanı arka planları (tasarım: admasol-erp 24 Kasım 2026): koyu lacivert ve açık mavi sürüm.
+import workspaceDark from './assets/workspace-bg-dark.jpg';
+import workspaceLight from './assets/workspace-bg-light.jpg';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
@@ -130,6 +133,43 @@ function Login({onLogin,initialError}) {
  </main>;
 // Login sonu.
 }
+// Üst çubuktaki ekran arama kutusu: kullanıcının açabildiği ekranları adına göre bulur (Ctrl+K ile odaklanır, Enter ilk sonucu açar).
+// Kayıt araması (iş emri, parça, müşteri) için backend yok; kutu yalnız ekran bulur, sahte sonuç göstermez.
+function ScreenSearch({screens,onOpen}) {
+ const [text,setText]=useState('');
+ const [open,setOpen]=useState(false);
+ const [active,setActive]=useState(0);
+ const fold=value=>value.toLocaleLowerCase('tr-TR');
+ const results=text.trim()?screens.filter(([, label,group])=>fold(label+' '+group).includes(fold(text.trim()))).slice(0,8):[];
+ // Ctrl+K / Cmd+K: kutuya odaklan.
+ useEffect(()=>{const onKey=event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();document.getElementById('screen-search')?.focus();}};
+  window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);},[]);
+ const choose=key=>{onOpen(key);setText('');setOpen(false);document.getElementById('screen-search')?.blur();};
+ const onKeyDown=event=>{
+  if(event.key==='ArrowDown'){event.preventDefault();setActive(i=>Math.min(i+1,results.length-1));}
+  else if(event.key==='ArrowUp'){event.preventDefault();setActive(i=>Math.max(i-1,0));}
+  else if(event.key==='Enter'&&results[active]){event.preventDefault();choose(results[active][0]);}
+  else if(event.key==='Escape'){setText('');setOpen(false);event.currentTarget.blur();}
+ };
+ return <div className="relative hidden min-w-[12rem] flex-[0_1_21rem] md:block">
+  <label className="glass-control flex h-11 items-center gap-2.5 rounded-xl px-3.5 text-[var(--muted-2)]">
+   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+   <span className="sr-only">Ekran ara</span>
+   <input id="screen-search" type="search" role="combobox" aria-expanded={open&&results.length>0} aria-controls="screen-search-list" autoComplete="off"
+    value={text} placeholder="Ekran ara…" onChange={e=>{setText(e.target.value);setActive(0);setOpen(true);}}
+    onFocus={()=>setOpen(true)} onBlur={()=>setTimeout(()=>setOpen(false),150)} onKeyDown={onKeyDown}
+    className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted-2)]"/>
+   <kbd className="hidden rounded-md border border-[var(--line-2)] px-1.5 py-0.5 text-[11px] lg:inline">Ctrl K</kbd>
+  </label>
+  {open&&text.trim()&&<ul id="screen-search-list" role="listbox" className="absolute inset-x-0 top-12 z-30 overflow-hidden rounded-xl border border-[var(--line-2)] bg-[var(--surface-solid)] py-1 shadow-[var(--shadow)]">
+   {results.length?results.map(([key,label,group],i)=><li key={key} role="option" aria-selected={i===active}>
+    <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>choose(key)} onMouseEnter={()=>setActive(i)}
+     className={'flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-sm '+(i===active?'bg-[var(--accent)]/15 text-[var(--text)]':'text-[var(--text-2)]')}>
+     <span>{label}</span><span className="text-[11px] text-[var(--muted)]">{group}</span></button></li>)
+   :<li className="px-3.5 py-2 text-sm text-[var(--muted)]">Eşleşen ekran yok.</li>}
+  </ul>}
+ </div>;
+}
 // Giriş sonrası çalışma alanı: hesap bilgileri, roller, izinler, çıkış.
 function Workspace({user,onLogout,onRefresh}) {
  // İstek sürüyor mu.
@@ -206,60 +246,76 @@ function Workspace({user,onLogout,onRefresh}) {
   finally{setBusy(false);}
  // permissions sonu.
  }
- // Kenar menüsü öğesi (ikonlu satır).
- const navItem=(active)=>'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition '+(active?'border border-[var(--side-active-border)] bg-[var(--side-active)] font-semibold text-white shadow-sm':'border border-transparent text-[var(--side-text)] hover:bg-orange-400/15 hover:text-orange-300');
- // Sayfa kapsayıcısı: solda kenar menüsü (koyu temada lacivert, açıkta petrol mavisi) (telefonda çekmece), üstte çubuk, içerik. Tema .theme-dark / .theme-light (index.css).
+ // Kenar menüsü öğesi (ikonlu satır; renkler index.css .nav-item, seçili ekran aria-current ile).
+ const navItem=()=>'nav-item flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm';
+ // Ekran araması için liste: [anahtar, ekran adı, ana başlık].
+ const searchable=groups.flatMap(([,groupLabel,items])=>items.map(([key,label])=>[key,label,groupLabel]));
+ // Üst çubuk başlığı: Ana Sayfada selamlama ve tarih (tasarım), diğer ekranlarda ana başlık + ekran adı.
+ const hour=Number(new Date().toLocaleString('en-GB',{hour:'2-digit',hour12:false,timeZone:'Europe/Istanbul'}));
+ const hello=hour<12?'Günaydın':hour<18?'İyi günler':'İyi akşamlar';
+ const firstName=(user.full_name||'').trim().split(/\s+/)[0];
+ const today=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long',timeZone:'Europe/Istanbul'});
+ // Sayfa kapsayıcısı: tasarımdaki arka plan görseli (koyu / açık), solda cam kenar menüsü (telefonda çekmece), üstte başlık + arama + kullanıcı, içerik.
+ // Tema .theme-dark / .theme-light (index.css); ekranların açık renk sınıfları orada iki temaya çevrilir.
  return <div className={(theme==='light'?'theme-light':'theme-dark')+' min-h-dvh text-slate-900'}
-  style={{background:'radial-gradient(1200px 600px at 85% -10%,var(--app-glow) 0%,transparent 60%),var(--app-bg)',backgroundAttachment:'fixed'}}>
+  style={{backgroundColor:'var(--app-bg)',backgroundImage:`url(${theme==='light'?workspaceLight:workspaceDark})`,backgroundSize:'cover',backgroundPosition:'center',backgroundAttachment:'fixed'}}>
   {/* Telefonda çekmece açıkken arka plan (dokununca kapanır). */}
   {drawer&&<div aria-hidden="true" onClick={()=>setDrawer(false)} className="fixed inset-0 z-30 bg-black/50 lg:hidden"/>}
   {/* Kenar menüsü. */}
-  <aside className={'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--side-border)] bg-gradient-to-b from-[var(--side-from)] to-[var(--side-to)] text-white transition-transform lg:translate-x-0 '+(drawer?'translate-x-0':'-translate-x-full')}>
+  <aside className={'app-side fixed inset-y-0 left-0 z-40 flex w-64 flex-col transition-transform lg:translate-x-0 '+(drawer?'translate-x-0':'-translate-x-full')}>
    {/* Marka. */}
-   <div className="flex items-center gap-3 px-5 pb-6 pt-6">
+   <div className="flex items-center gap-3 px-6 pb-7 pt-6">
     <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--side-logo)" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="17" cy="6" r="2.5"/><path d="M15.8 8.3 7 30M18.2 8.3 27 30M10 22h14"/></svg>
-    <div className="min-w-0"><p className="text-lg font-bold tracking-wide">ADMASOL</p><p className="text-[11px] leading-4 text-[var(--side-text)]">Advanced Machining Solutions</p></div>
-    <button type="button" aria-label="Menüyü kapat" onClick={()=>setDrawer(false)} className="ml-auto rounded-lg p-1.5 text-[var(--side-text)] hover:bg-white/10 lg:hidden"><Icon name="close"/></button>
+    <div className="min-w-0"><p className="font-display text-xl font-bold tracking-[1px] text-[var(--side-strong)]">ADMASOL</p><p className="text-[11px] leading-4 text-[var(--side-label)]">Advanced Machining Solutions</p></div>
+    <button type="button" aria-label="Menüyü kapat" onClick={()=>setDrawer(false)} className="ml-auto rounded-lg p-1.5 text-[var(--side-text)] hover:bg-[var(--side-hover)] lg:hidden"><Icon name="close"/></button>
    </div>
    {/* Bölümler (GENEL / YÖNETİM); tek ekranlı başlık doğrudan açılır, çok ekranlı başlık genişler. */}
    <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 pb-6 [scrollbar-color:var(--side-line)_transparent] [scrollbar-width:thin]">{SECTIONS.map(([title,keys])=>{
     const items=keys.map(key=>groups.find(g=>g[0]===key)).filter(Boolean);
     if(!items.length) return null;
-    return <div key={title} className="mb-5">
-     <p className="px-3 pb-2 text-[11px] font-semibold tracking-[.14em] text-[var(--side-label)]">{title}</p>
+    return <div key={title} className="mb-6">
+     <p className="px-3 pb-2 text-[11px] font-semibold tracking-[1.2px] text-[var(--side-label)]">{title}</p>
      <ul className="space-y-1">{items.map(([key,label,screens])=>screens.length===1
-      ?<li key={key}><button type="button" aria-current={view===screens[0][0]?'page':undefined} onClick={()=>open(screens[0][0])} className={navItem(view===screens[0][0])}>
+      ?<li key={key}><button type="button" aria-current={view===screens[0][0]?'page':undefined} onClick={()=>open(screens[0][0])} className={navItem()}>
         <Icon name={GROUP_ICONS[key]}/><span>{key==='account'?'Hesabım':screens[0][1]}</span></button></li>
       :<li key={key}>
-        <button type="button" aria-expanded={isOpen(key)} onClick={()=>toggle(key)} className={navItem(false)+(group?.[0]===key?' !text-white hover:!text-orange-300':'')}>
-         <Icon name={GROUP_ICONS[key]}/><span className="flex-1">{label}</span><Icon name="chevron" size={14} className={'transition-transform '+(isOpen(key)?'rotate-90':'')}/></button>
-        {isOpen(key)&&<ul className="mt-1 space-y-0.5 border-l border-[var(--side-line)] pl-3 ml-5">{screens.map(([screen,screenLabel])=><li key={screen}>
+        <button type="button" aria-expanded={isOpen(key)} onClick={()=>toggle(key)} className={navItem()+(group?.[0]===key?' !text-[var(--side-strong)]':'')}>
+         <Icon name={GROUP_ICONS[key]}/><span className="flex-1">{label}</span>
+         {/* Alt ekran sayısı (tasarımdaki menü rozeti). */}
+         <span className="rounded-[10px] bg-[var(--badge-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--badge-text)]">{screens.length}</span>
+         <Icon name="chevron" size={14} className={'transition-transform '+(isOpen(key)?'rotate-90':'')}/></button>
+        {isOpen(key)&&<ul className="mt-1 ml-5 space-y-0.5 border-l border-[var(--side-line)] pl-3">{screens.map(([screen,screenLabel])=><li key={screen}>
          <button type="button" aria-current={view===screen?'page':undefined} onClick={()=>open(screen)}
-          className={'w-full rounded-lg px-3 py-2 text-left text-[13px] transition '+(view===screen?'bg-[var(--side-active)] font-semibold text-white':'text-[var(--side-text)] hover:bg-orange-400/15 hover:text-orange-300')}>{screenLabel}</button></li>)}</ul>}
+          className="nav-item w-full rounded-lg px-3 py-2 text-left text-[13px]">{screenLabel}</button></li>)}</ul>}
        </li>)}</ul>
     </div>;})}</nav>
   </aside>
   {/* Sağ taraf: üst çubuk + içerik. */}
   <div className="lg:pl-64">
-   <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--header-bg)] text-[var(--header-text)] backdrop-blur">
-    <div className="flex min-h-16 items-center gap-3 px-4 sm:px-7">
-     <button type="button" aria-label="Menüyü aç" onClick={()=>setDrawer(true)} className="rounded-lg p-2 text-[var(--text-2)] hover:bg-[var(--chip)] lg:hidden"><Icon name="menu" size={20}/></button>
-     <div className="min-w-0 flex-1"><p className="text-[11px] uppercase tracking-wider text-[var(--muted)]">{group&&group[0]!=='home'&&group[1]!==currentLabel?group[1]:'ADMASOL · ERP + MES'}</p>
-      <p className="truncate text-base font-semibold">{currentLabel}</p></div>
-     {/* Tema değiştir (koyu / açık). */}
-     <button type="button" onClick={switchTheme} aria-label={theme==='light'?'Koyu temaya geç':'Açık temaya geç'} title={theme==='light'?'Koyu tema':'Açık tema'}
-      className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--line-2)] bg-[var(--chip)] text-[var(--text-2)] hover:text-[var(--text)]"><Icon name={theme==='light'?'moon':'sun'}/></button>
-     {/* Kullanıcı ve güvenli çıkış. */}
-     <button type="button" onClick={()=>open('account')} className="flex items-center gap-3 rounded-xl border border-[var(--line-2)] bg-[var(--chip)] py-1.5 pl-1.5 pr-3 hover:brightness-110" title="Hesabım">
-      <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">{initials}</span>
-      <span className="hidden text-left sm:block"><span className="block text-sm font-semibold leading-4">{user.full_name}</span><span className="block text-[11px] text-[var(--muted)]">{user.roles[0]??user.email}</span></span>
-     </button>
-     <button type="button" onClick={logout} disabled={busy} title="Güvenli çıkış" className="flex items-center gap-2 rounded-xl border border-[var(--line-2)] px-3 py-2 text-sm text-[var(--text-2)] hover:bg-[var(--chip)] disabled:opacity-50">
-      <Icon name="logout"/><span className="hidden md:inline">Çıkış</span></button>
+   <header className={'mx-auto flex flex-wrap items-center gap-3 px-4 pt-6 sm:gap-4 sm:px-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
+    <button type="button" aria-label="Menüyü aç" onClick={()=>setDrawer(true)} className="glass-control grid h-11 w-11 place-items-center rounded-xl lg:hidden"><Icon name="menu" size={20}/></button>
+    {/* Başlık: Ana Sayfada selamlama + tarih; diğer ekranlarda ana başlık + ekran adı. */}
+    <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1 text-[var(--text)]">
+     {view==='home'
+      ?<><h1 className="font-display truncate text-[28px] font-semibold leading-tight">{hello}{firstName?`, ${firstName}`:''}</h1>
+        <p className="text-sm text-[var(--muted)]">{today} · Üretim genel görünümü</p></>
+      :<><p className="text-[11px] font-semibold uppercase tracking-[1.2px] text-[var(--muted-2)]">{group&&group[1]!==currentLabel?group[1]:'ADMASOL · ERP + MES'}</p>
+        <p className="font-display truncate text-2xl font-semibold leading-tight">{currentLabel}</p></>}
     </div>
+    <ScreenSearch screens={searchable} onOpen={open}/>
+    {/* Tema değiştir (koyu / açık). */}
+    <button type="button" onClick={switchTheme} aria-label={theme==='light'?'Koyu temaya geç':'Açık temaya geç'} title={theme==='light'?'Koyu tema':'Açık tema'}
+     className="glass-control grid h-11 w-11 place-items-center rounded-xl hover:text-[var(--text)]"><Icon name={theme==='light'?'moon':'sun'} size={20}/></button>
+    {/* Kullanıcı (Hesabım açar) ve güvenli çıkış. */}
+    <button type="button" onClick={()=>open('account')} className="glass-control flex h-11 items-center gap-2.5 rounded-xl pl-1.5 pr-3 hover:text-[var(--text)]" title="Hesabım">
+     <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-[var(--accent)] text-[13px] font-semibold text-white">{initials}</span>
+     <span className="hidden text-left sm:block"><span className="block text-[13px] font-semibold leading-4 text-[var(--text)]">{user.full_name}</span><span className="block text-[11px] text-[var(--muted)]">{user.roles[0]??user.email}</span></span>
+    </button>
+    <button type="button" onClick={logout} disabled={busy} title="Güvenli çıkış" aria-label="Güvenli çıkış" className="glass-control grid h-11 w-11 place-items-center rounded-xl hover:text-[var(--text)] disabled:opacity-50">
+     <Icon name="logout" size={20}/></button>
    </header>
   {/* Ana içerik. */}
-  <main className={'mx-auto px-4 py-6 sm:px-7 sm:py-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
+  <main className={'mx-auto px-4 pb-10 pt-6 sm:px-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
    {/* Ana Sayfa: giriş sonrası varsayılan ekran; kartlar ilgili ekranlara yönlendirir. */}
    {view==='home'&&<HomePage user={user} onSessionExpired={expired} onNavigate={key=>{if(tabs.some(([k])=>k===key))open(key);}}/>}
    {view==='home'&&error&&<p role="alert" className="mt-4 rounded-xl bg-red-950/60 p-4 text-sm text-red-100">{error}</p>}
