@@ -29,8 +29,8 @@ button:disabled { cursor: wait; }
  * beyaz kağıt olarak kalır. Yeni ekranlar aynı açık sınıfları kullandıkça otomatik uyar.
  */
 /* Tema renkleri (kabuk ve Ana Sayfa bu değişkenleri kullanır). --glass: Ana Sayfa kartları (tasarımdaki gibi çok saydam);
- * --surface: diğer ekranların kartları, formları, pencereleri (yoğun tablo ve form okunsun diye biraz daha dolu). */
-.theme-dark { --app-bg:#050b1c; --glass:rgba(10,22,54,.32); --surface:rgba(10,22,54,.58); --surface-2:rgba(4,10,28,.36); --line:rgba(120,160,255,.14); --line-2:rgba(120,160,255,.22);
+ * --surface: diğer ekranların kartları, formları, pencereleri (yoğun tablo ve form okunsun diye biraz daha dolu; arka plan görseli yine görünür). */
+.theme-dark { --app-bg:#050b1c; --glass:rgba(10,22,54,.32); --surface:rgba(10,22,54,.42); --surface-2:rgba(4,10,28,.30); --line:rgba(120,160,255,.14); --line-2:rgba(120,160,255,.22);
  --text:#e6ecff; --text-2:#c7d8ff; --muted:#a9b7da; --muted-2:#8fa0c8; --link:#8fb4ff; --accent:#3b7bff; --accent-strong:#2f6bff; --chip:rgba(255,255,255,.05);
  --shadow:0 10px 30px rgba(0,4,20,.35); --blur:blur(3px) saturate(130%); --track:#1a2a52;
  --surface-solid:#0d1a3d; --surface-2-solid:#0a1532;
@@ -52,7 +52,8 @@ button:disabled { cursor: wait; }
  color-scheme: light; color: #0b1b3f; }
 
 /* Kabuk parçaları (App.jsx). */
-.app-side { background: var(--side-bg); border-right: 1px solid var(--side-border); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* Menü bulanıklaştırılmaz: arka plan görselinin sol alttaki çizimi (dünya, uçak, CNC) tasarımdaki gibi menünün arkasında net görünür. */
+.app-side { background: var(--side-bg); border-right: 1px solid var(--side-border); }
 /* Telefonda menü çekmece olarak içeriğin üstüne açılır: arkası okunmasın diye dolu zemin. */
 @media (max-width: 1023px) { .theme-dark .app-side { background: #07102a; } .theme-light .app-side { background: #f7f9ff; } }
 .nav-item { color: var(--side-text); transition: background-color .15s, color .15s; }
