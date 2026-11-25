@@ -8,7 +8,8 @@ export const buildMachineGroups=db=>createDefinitionService(db,{name:'settings.m
  select:`t.id::text AS id,t.code,t.name,t.active,t.version`,
  fields:{code:pattern(/^[A-Z0-9][A-Z0-9-]{0,19}$/,'INVALID_CODE',{upper:true}),name:text(100,'INVALID_NAME')},
  conflicts:{machine_groups_code_unique:'DUPLICATE_CODE'}});
-// Makine ve ekipman (system.machines). Grup yalnız tezgâhta (kind = machine) ve etkin olmalı.
+// Makine ve ekipman (system.machines). Grup yalnız tezgâhta (kind = machine) ve etkin olmalı; etkin tezgâhta zorunlu
+// (plandaki Tezgâh kutusu makineleri grubun altında listeler). Grubu olmayan eski tezgâh grup verilmeden yalnız pasife alınabilir.
 export const buildMachines=db=>createDefinitionService(db,{name:'settings.machines',action:'settings.machine',table:'system.machines',entityType:'system.machines',
  from:'system.machines t LEFT JOIN system.machine_groups g ON g.id=t.machine_group_id',order:'t.active DESC,t.kind,t.code',
  select:`t.id::text AS id,t.code,t.name,t.kind,t.machine_group_id::text AS machine_group_id,g.name AS machine_group_name,t.active,t.version`,
@@ -17,6 +18,7 @@ export const buildMachines=db=>createDefinitionService(db,{name:'settings.machin
  conflicts:{machines_code_unique:'DUPLICATE_CODE'},
  check:async(transaction,values,current)=>{
   if(values.machine_group_id && values.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE_GROUP');
+  if(values.kind==='machine' && !values.machine_group_id && values.active!==false) throw new HttpError(422,'MACHINE_GROUP_REQUIRED_FOR_MACHINE');
   await activeReference(transaction,'system.machine_groups',values.machine_group_id,'INVALID_MACHINE_GROUP',{allowInactiveId:current?.machine_group_id});
  }});
 // İşlem türleri (production.operation_types). Sistem türlerinin kodu değişmez (şablonlar kodla bulur).

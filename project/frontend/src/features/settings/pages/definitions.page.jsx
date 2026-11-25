@@ -137,7 +137,7 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
      {key:'starts_machining',label:'Talaşlı başlatır',type:'checkbox'},{key:'works_machining',label:'Talaşlıda çalışır',type:'checkbox'},
      {key:'works_manual',label:'Elle adımda çalışır',type:'checkbox'},{key:'works_lifecycle',label:'Sipariş/sevk',type:'checkbox'}]}/>}
    {section==='machines'&&<DefinitionList key="m" title="Makine ve ekipman" path="/settings/machines" canUpdate={can('settings.machines.update')} {...props}
-    description="FRM-10'daki makine/ekipman no (ör. CNC-002, CMM-001, LZR-001, KMP-05). Tezgâh grubu yalnız tezgâhlarda seçilir. Kalibrasyon takibi sonraki adımlarda."
+    description="FRM-10'daki makine/ekipman no (ör. CNC-002, CMM-001, LZR-001, KMP-05). Tezgâhta tezgâh grubu zorunludur (plandaki Tezgâh listesinde grubunun altında görünür); ölçüm aleti ve diğer ekipmanda seçilmez."
     blank={{code:'',name:'',kind:'machine',machine_group_id:''}}
     columns={[{key:'code',label:'Kod',upper:true,max:30},{key:'name',label:'Ad'},{key:'kind',label:'Tür',type:'select',optional:false,options:Object.entries(KINDS)},
      {key:'machine_group_id',label:'Tezgâh grubu',type:'select'}]}/>}

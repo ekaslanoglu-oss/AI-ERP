@@ -92,7 +92,9 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
   fiveAxis=(await get('/settings/machine-groups')).data.items.find(x=>x.code==='5X');
   cnc=ok(await command('/settings/machines',{code:'cnc-002',name:'Örnek 5 eksen',kind:'machine',machine_group_id:fiveAxis.id}),201).item;
   assert.equal(cnc.code,'CNC-002');assert.equal(cnc.machine_group_name,'5 eksen');
-  assert.equal((await command('/settings/machines',{code:'CNC-002',name:null,kind:'machine',machine_group_id:null})).data.error,'DUPLICATE_CODE');
+  assert.equal((await command('/settings/machines',{code:'CNC-002',name:null,kind:'machine',machine_group_id:fiveAxis.id})).data.error,'DUPLICATE_CODE');
+  // Tezgâh grupsuz açılamaz (plandaki Tezgâh kutusu makineleri grubun altında listeler).
+  assert.equal((await command('/settings/machines',{code:'CNC-009',name:null,kind:'machine',machine_group_id:null})).data.error,'MACHINE_GROUP_REQUIRED_FOR_MACHINE');
   assert.equal((await command('/settings/machines',{code:'KMP-05',name:'Kumpas',kind:'measuring',machine_group_id:fiveAxis.id})).data.error,'INVALID_MACHINE_GROUP');
   kmp=ok(await command('/settings/machines',{code:'KMP-05',name:'Kumpas',kind:'measuring',machine_group_id:null}),201).item;
   const types=(await get('/settings/operation-types')).data.items;

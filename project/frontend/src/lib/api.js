@@ -204,6 +204,7 @@ const messages={
  SHEET_NOT_ALLOWED:'Operasyon föyü yalnız yapılışı İmalat olan talaşlı adımda olur.',
  MACHINE_GROUP_MISMATCH:'Seçilen makine bu tezgâh grubunda değil.',
  MACHINE_GROUP_REQUIRED:'Talaşlı adımlarda tezgâh grubu seçilmeli.',
+ MACHINE_GROUP_REQUIRED_FOR_MACHINE:'Tezgâh için tezgâh grubu seçin (ölçüm aleti ve diğer ekipmanda grup yoktur). Grubu olmayan eski tezgâh yalnız pasife alınabilir.',
  DESCRIPTION_REQUIRED:'"Diğer" işlem türünde açıklama yazılmalı.',
  MATERIAL_READY_REQUIRED:'Üretime açmak için "Malzeme hazır" beyanı gerekli.',
  LOT_NO_REQUIRED:'Üretime açmadan önce sipariş kaleminde kafile no girilmeli.',
