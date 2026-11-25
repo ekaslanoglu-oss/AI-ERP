@@ -137,7 +137,7 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
     const body={item_id:form.item_id,lot_no:form.lot_no.trim(),heat_no:text(form.heat_no),certificate_no:text(form.certificate_no),supplier_id:form.supplier_id||null,waybill_no:text(form.waybill_no),
      received_on:form.received_on,quantity:decimal(form.quantity),location_id:form.location_id||null,purchase_request_id:form.purchase_request_id||null,notes:text(form.notes)};
-    run(()=>receiveLot(body,keys.current.keyFor({receive:body})),'Mal kabul kaydedildi; lot karantinada, GKK kararı bekliyor.').then(done=>{if(done)setForm(null);});}}>
+    run(()=>receiveLot(body,keys.current.keyFor({receive:body})),'Mal kabul kaydedildi; lot karantinada. Kullanılabilmesi için aşağıdaki listede lotun satırındaki "GKK kararı" ile serbest bırakılmalı (kalite personeli).').then(done=>{if(done)setForm(null);});}}>
    <h3 className="font-semibold">Mal kabul</h3>
    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <Field label="Malzeme" className="sm:col-span-2"><select className="field" required value={form.item_id} onChange={e=>set('item_id',e.target.value)}><option value="">Seçin…</option>
@@ -156,7 +156,7 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
       setForm({...form,purchase_request_id:e.target.value,supplier_id:pr?.order?.supplier.id??form.supplier_id});}}><option value="">—</option>
      {purchaseRequests.map(pr=><option key={pr.id} value={pr.id}>{pr.number} · {Number(pr.quantity)} adet{pr.order?' · '+pr.order.supplier.code+(pr.order.order_no?' · '+pr.order.order_no:''):' · sipariş bekliyor'}</option>)}</select></Field>}
     <Field label="Not"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
-   <p className="text-xs text-slate-500">Lot karantinaya girer ve GKK numarası alır. Sertifika no burada veya GKK kararında yazılabilir; sertifikasız lot serbest bırakılamaz.</p>
+   <p className="text-xs text-slate-500">Lot karantinaya girer ve GKK numarası alır. Kaydettikten sonra kalite personeli listede lotun satırındaki "GKK kararı" ile Serbest / Ret der; serbest lot iş emrine tahsis edilir. Sertifika no burada veya GKK kararında yazılabilir; sertifikasız lot serbest bırakılamaz.</p>
    <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}
   {!lots?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!lots.length?<Empty>Bu durumda lot yok.</Empty>:
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm">
