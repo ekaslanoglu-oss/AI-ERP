@@ -97,6 +97,37 @@ function Tools({list,options,disabled,onChange}) {
   {!disabled&&list.length<30&&<button type="button" className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm" onClick={()=>onChange([...list,{item_id:'',quantity:'1',notes:''}])}>+ Takım ekle</button>}</>}
  </div>;
 }
+// Tek "Tezgâh" kutusu (K-041): makineler tezgâh grubunun altında listelenir. "Herhangi bir …" yalnız grubu seçer (tezgâhı atölye belirler);
+// makine seçilince grubu kendiliğinden gelir. Ölçüm aleti / diğer ekipmanın grubu yoktur; grubu atanmamış tezgâh ayrı başlıkta görünür.
+function MachinePicker({op,type,options,machines,disabled,onChange}) {
+ const required=type?.requires_machine_group&&op.execution==='in_house';
+ const value=op.machine_id?'m:'+op.machine_id:op.machine_group_id?'g:'+op.machine_group_id:'';
+ const machine=machines.get(op.machine_id), groupless=op.machine_id&&!op.machine_group_id;
+ const pick=v=>{
+  if(!v) return onChange({machine_group_id:'',machine_id:''});
+  const [kind,id]=[v.slice(0,1),v.slice(2)];
+  if(kind==='g') return onChange({machine_group_id:id,machine_id:''});
+  onChange({machine_id:id,machine_group_id:machines.get(id)?.machine_group_id||''});
+ };
+ const label=m=>m.code+(m.name?' — '+m.name:'');
+ const ungroupedTools=options.machines.filter(m=>!m.machine_group_id&&m.kind==='machine'), equipment=options.machines.filter(m=>m.kind!=='machine');
+ return <>
+  <select className={small} value={value} disabled={disabled} onChange={e=>pick(e.target.value)}>
+   <option value="">{required?'Seçin (zorunlu)':'—'}</option>
+   {options.machine_groups.map(g=><optgroup key={g.id} label={g.name}>
+    <option value={'g:'+g.id}>Herhangi bir {g.name} (atölye seçer)</option>
+    {options.machines.filter(m=>m.machine_group_id===g.id).map(m=><option key={m.id} value={'m:'+m.id}>{label(m)}</option>)}</optgroup>)}
+   {ungroupedTools.length>0&&<optgroup label="Grubu atanmamış tezgâhlar">{ungroupedTools.map(m=><option key={m.id} value={'m:'+m.id}>{label(m)}</option>)}</optgroup>}
+   {equipment.length>0&&<optgroup label="Ölçüm aleti / diğer ekipman">{equipment.map(m=><option key={m.id} value={'m:'+m.id}>{label(m)}</option>)}</optgroup>}
+   {/* Kayıtlı ama artık listede olmayan (pasif) seçim kaybolmasın. */}
+   {op.machine_id&&!machine&&<option value={'m:'+op.machine_id}>Pasif makine</option>}
+   {!op.machine_id&&op.machine_group_id&&!options.machine_groups.some(g=>g.id===op.machine_group_id)&&<option value={'g:'+op.machine_group_id}>Pasif tezgâh grubu</option>}
+  </select>
+  {machine&&op.machine_group_id&&machine.machine_group_id&&machine.machine_group_id!==op.machine_group_id&&<p className="mt-1 text-xs text-red-700">Bu makine plandaki tezgâh grubunda değil; yeniden seçin.</p>}
+  {required&&groupless&&<p className="mt-1 text-xs text-amber-800">Bu tezgâhın grubu yok; üretime açmak için Tanımlar → Makineler'den gruba bağlayın veya bir grup seçin.</p>}
+ </>;
+}
+
 export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  const [plan,setPlan]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[options,setOptions]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reason,setReason]=useState(''),[material,setMaterial]=useState(false),[printing,setPrinting]=useState(null),[template,setTemplate]=useState('in_house');
@@ -206,7 +237,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
     İşlem sırasına kendiliğinden eklenir; üretime açmak için hepsi işlem sırasında olmalı. Değişiklik siparişte yapılır.</p>}
    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm">
     <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Yapılış</th><th className="py-2 pr-2">İşlem</th>
-     <th className="py-2 pr-2">Tezgâh grubu</th><th className="py-2 pr-2">Makine / ekipman</th><th className="py-2 pr-2">Doküman no</th><th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Açıklama</th><th/></tr></thead>
+     <th className="py-2 pr-2">Tezgâh</th><th className="py-2 pr-2">Doküman no</th><th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Açıklama</th><th/></tr></thead>
     <tbody>{form.operations.map((op,index)=>{const type=types.get(op.operation_type_id), external=op.execution==='external_process';
      const disabled=busy||!editable||locked(index), measured=type?.measurable===true&&((op.execution==='in_house'&&['machining','inspection'].includes(type?.category))||(op.execution==='purchase'&&type?.category==='inspection'));
      return [<tr key={op.key} className={'border-b border-stone-100 align-top '+(locked(index)?'bg-stone-50':'')}>
@@ -224,17 +255,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
          // Ölçü alınmayan türe (ör. Görsel kontrol) geçince girilmiş ölçüler bırakılır.
          ...(types.get(e.target.value)?.measurable?{}:{characteristics:[],measures:false})})}><option value="">İşlem…</option>
         {options.operation_types.filter(t=>allows(t,op.execution)||t.id===op.operation_type_id).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}{op.operation_type_id&&!type&&<option value={op.operation_type_id}>Pasif tür</option>}</select>}</td>
-      <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_group_id} disabled={disabled} onChange={e=>{const group=e.target.value, machine=machines.get(op.machine_id);
-       // Grup değişince başka gruptaki (veya grupsuz) makine seçimi kalkar.
-       setOp(index,{...op,machine_group_id:group,machine_id:group&&machine&&machine.machine_group_id!==group?'':op.machine_id});}}>
-       <option value="">{type?.requires_machine_group&&op.execution==='in_house'?'Seçin (zorunlu)':'—'}</option>{options.machine_groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}</td>
-      <td className="py-2 pr-2">{!external&&<select className={small} value={op.machine_id} disabled={disabled} onChange={e=>{const machine=machines.get(e.target.value);
-       // Grup seçilmemişse makinenin grubu kendiliğinden gelir.
-       setOp(index,{...op,machine_id:e.target.value,machine_group_id:op.machine_group_id||machine?.machine_group_id||''});}}>
-       {/* Grup seçiliyse yalnız o gruptaki makineler (ör. 3 eksen → CNC-001, CNC-002); grup yoksa hepsi (ekipman dahil). */}
-       <option value="">—</option>{options.machines.filter(m=>!op.machine_group_id||m.machine_group_id===op.machine_group_id).map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}</option>)}
-       {op.machine_id&&!machines.has(op.machine_id)&&<option value={op.machine_id}>Pasif makine</option>}
-       {op.machine_id&&machines.has(op.machine_id)&&op.machine_group_id&&machines.get(op.machine_id).machine_group_id!==op.machine_group_id&&<option value={op.machine_id}>{machines.get(op.machine_id).code} (başka grup, değiştirin)</option>}</select>}</td>
+      <td className="py-2 pr-2">{!external&&<MachinePicker op={op} type={type} options={options} machines={machines} disabled={disabled} onChange={value=>setOp(index,{...op,...value})}/>}</td>
       <td className="py-2 pr-2"><input className={small+' !w-32'} value={op.document_no} maxLength={100} disabled={disabled} onChange={e=>setOp(index,{...op,document_no:e.target.value})}/></td>
       <td className="py-2 pr-2"><input className={small+' !w-20'} inputMode="decimal" value={op.planned_quantity} disabled={disabled} onChange={e=>setOp(index,{...op,planned_quantity:e.target.value})}/></td>
       <td className="py-2 pr-2"><input className={small} value={op.description} maxLength={200} disabled={disabled} placeholder={type?.code==='other'?'Zorunlu':''} onChange={e=>setOp(index,{...op,description:e.target.value})}/></td>
@@ -247,7 +268,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
         <button type="button" className={ghost+' ml-1 !px-2 !py-1'} disabled={busy||index===form.operations.length-1} aria-label="Aşağı" onClick={()=>move(index,1)}>↓</button>
         <button type="button" className={ghost+' ml-1 !px-2 !py-1'} disabled={busy} aria-label="Adımı sil" onClick={()=>set('operations',form.operations.filter((_,i)=>i!==index))}>×</button></>}
       </td></tr>,
-      isMachining(op)&&op.open&&op.sheet&&<tr key={op.key+'-s'} className="border-b border-stone-100"><td/><td colSpan={8} className="pb-3">
+      isMachining(op)&&op.open&&op.sheet&&<tr key={op.key+'-s'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3">
        <div className="grid gap-3 rounded-lg bg-stone-50 p-3 sm:grid-cols-4">
         {[['sequence_label','Operasyon sıra adı (ör. 1. Operasyon)'],['fixture_no','Kalıp no'],['vise_no','Mengene no'],['cam_program_no','CAM / program no'],['cam_program_revision','Program rev.'],
          ['raw_material_size','Ham malzeme ölçüsü']].map(([k,l])=><Field key={k} label={l}><input className={small} value={op.sheet[k]} disabled={disabled} onChange={e=>setOp(index,{...op,sheet:{...op.sheet,[k]:e.target.value}})}/></Field>)}
@@ -258,7 +279,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
         <Field label="Notlar" className="sm:col-span-2"><textarea className="field" rows={3} value={op.sheet.notes} maxLength={2000} disabled={disabled} onChange={e=>setOp(index,{...op,sheet:{...op.sheet,notes:e.target.value}})}/></Field>
         <Tools list={op.sheet.tools??[]} options={options.tools??[]} disabled={disabled} onChange={tools=>setOp(index,{...op,sheet:{...op.sheet,tools}})}/>
        </div></td></tr>,
-      measured&&op.measures&&<tr key={op.key+'-m'} className="border-b border-stone-100"><td/><td colSpan={8} className="pb-3">
+      measured&&op.measures&&<tr key={op.key+'-m'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3">
        <Characteristics list={op.characteristics} disabled={disabled} onChange={characteristics=>setOp(index,{...op,characteristics})}/></td></tr>];})}</tbody></table></div>
    {!form.operations.length&&<p className="mt-2 text-sm text-slate-500">İşlem sırası boş. Şablon türünü seçip "Şablonu uygula" ile başlayın ya da adım ekleyin.</p>}
    {editable&&form.operations.length<60&&<button type="button" className={ghost+' mt-3'} disabled={busy} onClick={addOperation}>+ Adım ekle</button>}
