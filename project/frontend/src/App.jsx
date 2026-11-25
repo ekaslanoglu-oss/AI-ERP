@@ -400,7 +400,7 @@ function Workspace({user,onLogout,onRefresh}) {
     {/* Başlık ve 'Bilgileri yenile' düğmesi (/me tekrar okunur). */}
     <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="font-semibold">Erişim izinlerim</h2><button disabled={busy} onClick={onRefresh} className="text-sm font-medium text-teal-800 underline underline-offset-4">Bilgileri yenile</button></div>
     {/* Kullanıcının izin kodları listesi. */}
-    <ul className="mt-4 space-y-2 text-sm text-slate-600">{user.permissions.map(x=><li key={x} className="break-all">{x}</li>)}</ul>
+    <ul className="mt-4 space-y-4 text-sm text-slate-600">{user.permissions.map(x=><li key={x} className="break-all">{x}</li>)}</ul>
     {/* Hiç izin yoksa bilgi metni. */}
     {!user.permissions.length&&<p className="mt-4 text-sm text-slate-500">Hesabınıza henüz işlem izni atanmadı.</p>}
     {/* İzni olana katalog getirme düğmesi. */}
