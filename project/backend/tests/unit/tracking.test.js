@@ -42,3 +42,21 @@ test('Tracking row: work order without steps has empty cells and pending shippin
  assert.deepEqual([row.machining,row.gkk,row.first_check,row.manual_measurement,row.inspection],[null,null,null,null,null]);
  assert.equal(row.shipping.state,'pending');
 });
+
+test('Tracking row: dış proses firması gönderimlerden, alınan firma ve GKK no tahsisli lotlardan',()=>{
+ const ops=[
+  op(1,{code:'raw_material_order',category:'lifecycle',name:'Hammadde siparişi',status:'completed',started_at:t(0),completed_at:t(1)}),
+  op(2,{execution:'external_process',category:null,name:'Isıl işlem',status:'started',started_at:t(2),suppliers:['Isıl A.Ş.']}),
+  op(3,{category:'machining',name:'Frezeleme'}),
+  op(4,{execution:'external_process',category:null,name:'Kaplama',suppliers:['Kaplama Ltd.','Eloksal A.Ş.']}),
+  op(5,{execution:'external_process',category:null,name:'Boya',suppliers:['Kaplama Ltd.']}),
+ ];
+ const row=trackingRow(wo,ops,[],[{gkk_number:'GKK-2026-0004',supplier:'Metal A.Ş.'},{gkk_number:'GKK-2026-0007',supplier:'Metal A.Ş.'}]);
+ assert.equal(row.pre_process.supplier,'Isıl A.Ş.');
+ assert.equal(row.post_process.supplier,'Kaplama Ltd., Eloksal A.Ş.');
+ assert.deepEqual([row.material_supply.state,row.material_supply.supplier],['done','Metal A.Ş.']);
+ // GKK adımı yok ama lot var: hücre lot numaralarıyla tamamlanmış görünür.
+ assert.deepEqual([row.gkk.state,row.gkk.number],['done','GKK-2026-0004, GKK-2026-0007']);
+ const empty=trackingRow(wo,[op(1,{category:'machining',name:'Frezeleme'})],[]);
+ assert.deepEqual([empty.gkk,empty.material_supply,empty.pre_process],[null,null,null]);
+});

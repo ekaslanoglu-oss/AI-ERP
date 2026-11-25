@@ -6,7 +6,8 @@ import { likePattern } from '../../core/validation.js';
 import { HttpError } from '../../core/http-error.js';
 
 // Üretim / Parça Takip Tablosu: her iş emri bir satır; hücreler iş emri adımlarından, kalite ölçümlerinden ve sevkiyatlardan türetilir.
-// Satın alma, GKK no, dış proses firması, CMM programlama ve fatura modülleri gelene kadar ilgili hücreler null döner (ekranda "—").
+// Dış proses firması gönderimlerden (iptal hariç), malzemenin alındığı firma ve GKK no iş emrine tahsis edilen depo lotlarından gelir.
+// CMM programlama ve fatura modülleri gelene kadar o hücreler null döner (ekranda "—").
 const STATUSES=Object.freeze({open:`w.status IN ('planned','released')`,completed:`w.status='completed'`,all:`w.status<>'cancelled'`});
 const WORK_ORDERS_SQL=where=>`SELECT w.id::text AS id,w.number,w.status,w.is_urgent,w.quantity::text AS quantity,w.released_at,w.completed_at,
  o.customer_po,o.work_order_number,c.code AS customer_code,pa.legal_name AS customer_name,l.part_no,l.description AS part_name,l.drawing_revision,
@@ -22,7 +23,9 @@ const OPERATIONS_SQL=`SELECT op.id::text AS id,op.work_order_id::text AS work_or
   FROM production.operation_setups s LEFT JOIN system.machines m ON m.id=s.machine_id WHERE s.operation_id=op.id) AS setups,
  (SELECT json_agg(DISTINCT st.full_name) FROM production.operation_entries e JOIN system.staff st ON st.id=e.performed_by_staff_id
   WHERE e.operation_id=op.id AND e.check_status<>'cancelled') AS performers,
- (SELECT count(*)::int FROM quality.measurements q WHERE q.operation_id=op.id) AS measurements
+ (SELECT count(*)::int FROM quality.measurements q WHERE q.operation_id=op.id) AS measurements,
+ (SELECT json_agg(DISTINCT sp.legal_name) FROM external.dispatches d JOIN purchasing.suppliers s ON s.id=d.supplier_id JOIN accounting.parties sp ON sp.id=s.party_id
+  WHERE d.operation_id=op.id AND d.status<>'cancelled') AS suppliers
  FROM production.work_order_operations op LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
  LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.machines pm ON pm.id=op.machine_id
  LEFT JOIN system.staff sts ON sts.id=op.started_by_staff_id
@@ -30,8 +33,15 @@ const OPERATIONS_SQL=`SELECT op.id::text AS id,op.work_order_id::text AS work_or
 const SHIPMENTS_SQL=`SELECT work_order_id::text AS work_order_id,status,quantity::text AS quantity,inspection_result,inspected_on::text AS inspected_on,shipped_on::text AS shipped_on
  FROM sales.shipments WHERE work_order_id IN (:ids) AND status<>'cancelled' ORDER BY id`;
 
+// İş emrine tahsis edilen lotlar (çıkışı yapılmadan iptal edilen tahsis hariç): GKK no ve malzemenin alındığı firma.
+const LOTS_SQL=`SELECT DISTINCT r.work_order_id::text AS work_order_id,l.gkk_number,sp.legal_name AS supplier
+ FROM stock.reservations r JOIN stock.lots l ON l.id=r.lot_id LEFT JOIN purchasing.suppliers s ON s.id=l.supplier_id LEFT JOIN accounting.parties sp ON sp.id=s.party_id
+ WHERE r.work_order_id IN (:ids) AND (r.status<>'released' OR r.issued_quantity>0)`;
+
 const iso=value=>value?new Date(value).toISOString():null;
 const unique=list=>[...new Set(list.filter(Boolean))];
+// Birden çok değer virgülle; hiç yoksa null.
+const joined=list=>unique(list).join(', ')||null;
 const GKK=['raw_material_inspection','incoming_inspection'], MATERIAL=['raw_material_order','part_order'];
 const isCmm=op=>/cmm/i.test(op.name??'');
 // Adım kümesinin durumu: yok (null) / bekliyor / devam ediyor / tamamlandı; başlangıç en erken başlama, bitiş hepsi bitince en geç bitiş.
@@ -42,8 +52,8 @@ function stepCell(ops,extra={}) {
   end:done?iso(ops.map(op=>op.completed_at).filter(Boolean).sort().at(-1)):null,names:unique(ops.map(op=>op.name)),
   by:unique(ops.flatMap(op=>[op.started_by,...(op.performers??[])])),...extra};
 }
-// Bir iş emrinin takip satırı (adımlar step_no sıralı).
-export function trackingRow(wo,ops,shipments) {
+// Bir iş emrinin takip satırı (adımlar step_no sıralı). lots: tahsisli depo lotları ({gkk_number, supplier}).
+export function trackingRow(wo,ops,shipments,lots=[]) {
  const machining=ops.filter(op=>op.category==='machining'&&op.execution!=='purchase');
  const firstMachining=machining.length?Math.min(...machining.map(op=>op.step_no)):Infinity;
  const external=ops.filter(op=>op.execution==='external_process');
@@ -56,19 +66,23 @@ export function trackingRow(wo,ops,shipments) {
   start:null,end:iso(firstPieces.map(s=>s.decided_at).filter(Boolean).sort().at(-1)),names:['İlk parça'],by:[]}:null;
  const shipped=shipments.filter(s=>s.status==='shipped'), shippedQty=shipped.reduce((sum,s)=>sum+Number(s.quantity),0);
  const inspected=shipments.filter(s=>s.inspection_result);
+ // Hücre adımı yoksa ama tahsisli lot varsa (malzeme depodan verildi) hücre lot bilgisiyle tamamlanmış görünür.
+ const lotCell=(cell,extra)=>cell?{...cell,...extra}:lots.length?{state:'done',start:null,end:null,names:[],by:[],...extra}:null;
+ const viaSuppliers=list=>joined(list.flatMap(op=>op.suppliers??[]));
+ const pre=external.filter(op=>op.step_no<firstMachining), post=external.filter(op=>op.step_no>firstMachining);
  const manual=ops.reduce((sum,op)=>sum+(isCmm(op)?0:Number(op.measurements??0)),0);
  return {id:wo.id,number:wo.number,status:wo.status,is_urgent:wo.is_urgent===true,customer:{code:wo.customer_code,name:wo.customer_name},customer_po:wo.customer_po,
   order_number:wo.work_order_number,part_no:wo.part_no,part_name:wo.part_name??null,revision:wo.drawing_revision??null,quantity:wo.quantity,due_date:wo.due_date??null,
   material:{grade:wo.material_grade??null,standard:wo.material_standard??null,size:wo.material_size??null},
-  // Malzeme: sipariş adımının başlaması sipariş tarihi, bitmesi geliş tarihi. Alınan firma satın alma modülüyle gelecek.
-  material_supply:stepCell(ops.filter(op=>MATERIAL.includes(op.code)),{supplier:null}),
-  gkk:stepCell(ops.filter(op=>GKK.includes(op.code)),{number:null}),
-  pre_process:stepCell(external.filter(op=>op.step_no<firstMachining),{supplier:null}),
+  // Malzeme: sipariş adımının başlaması sipariş tarihi, bitmesi geliş tarihi; alınan firma ve GKK no tahsisli lotlardan.
+  material_supply:lotCell(stepCell(ops.filter(op=>MATERIAL.includes(op.code))),{supplier:joined(lots.map(l=>l.supplier))}),
+  gkk:lotCell(stepCell(ops.filter(op=>GKK.includes(op.code))),{number:joined(lots.map(l=>l.gkk_number))}),
+  pre_process:stepCell(pre,{supplier:viaSuppliers(pre)}),
   machining:stepCell(machining,{machines:unique([...setups.map(s=>s.machine),...machining.map(op=>op.planned_machine)])}),
   first_check:firstCheck,
   mid_check:stepCell(inspections.filter(op=>!op.code&&!isCmm(op))),
   deburring:stepCell(ops.filter(op=>op.code==='deburring')),
-  post_process:stepCell(external.filter(op=>op.step_no>firstMachining),{supplier:null}),
+  post_process:stepCell(post,{supplier:viaSuppliers(post)}),
   final_check:stepCell(inspections.filter(op=>op.code==='final_inspection')),
   cmm_programming:null,
   cmm:stepCell(inspections.filter(isCmm)),
@@ -99,9 +113,9 @@ export function createTracking(db) {
    return db.transaction(async t=>{
     const orders=await query(WORK_ORDERS_SQL(where.join(' AND ')),{limit:filter.limit,offset:filter.offset,q:likePattern(filter.q)},t);
     const ids=orders.map(w=>w.id);
-    const [ops,shipments]=ids.length?await Promise.all([query(OPERATIONS_SQL,{ids},t),query(SHIPMENTS_SQL,{ids},t)]):[[],[]];
+    const [ops,shipments,lots]=ids.length?await Promise.all([query(OPERATIONS_SQL,{ids},t),query(SHIPMENTS_SQL,{ids},t),query(LOTS_SQL,{ids},t)]):[[],[],[]];
     const by=(list,id)=>list.filter(x=>x.work_order_id===id);
-    return {items:orders.map(w=>trackingRow(w,by(ops,w.id),by(shipments,w.id))),total:Number(orders[0]?.total??0),limit:filter.limit,offset:filter.offset};
+    return {items:orders.map(w=>trackingRow(w,by(ops,w.id),by(shipments,w.id),by(lots,w.id))),total:Number(orders[0]?.total??0),limit:filter.limit,offset:filter.offset};
    });
   },
  };
@@ -114,5 +128,5 @@ export function createTracking(db) {
  * Hücre kaynakları: malzeme siparişi (hammadde/parça siparişi adımı), GKK (girdi kontrol adımları), imalat öncesi/sonrası dış proses (ilk talaşlı adımdan
  * önce/sonra gelen dış proses adımları), tezgâh (talaşlı adımlar, ayardaki makineler, operatörler), ilk kontrol (ilk ürün kontrolü veya ilk parça kararları),
  * ara kontrol (sistem kodu olmayan kontrol türleri, CMM hariç), tesviye, son kontrol, CMM ölçümü (adı CMM içeren kontrol), manuel ölçüm (CMM dışı ölçüm sayısı),
- * denetim ve sevk (sevkiyatlar). Alınan/gönderilen firma, GKK no, CMM programlama ve fatura ilgili modüller gelince doldurulur.
+ * denetim ve sevk (sevkiyatlar), dış proses firması (gönderimler), alınan firma ve GKK no (tahsisli depo lotları). CMM programlama ve fatura modülleri gelince doldurulur.
  */

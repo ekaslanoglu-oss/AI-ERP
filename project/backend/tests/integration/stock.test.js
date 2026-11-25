@@ -187,6 +187,9 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'3',issued_on:'2026-11-26'}),'ISSUE_QUANTITY_EXCEEDS',409);
   const done=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'2',issued_on:'2026-11-26'}),201).item;
   assert.deepEqual([done.status,done.issued_quantity,done.remaining],['issued','6','0']);
+  // Takip tablosu: tahsis edilen lotun GKK no'su iş emrinin satırında görünür.
+  const tracked=(await get('/production/tracking?status=all')).data.items.find(x=>x.id===wo.id);
+  assert.match(tracked.gkk.number,/GKK-\d{4}-\d{4}/);
   // Çıkışı tamamlanan istek kendiliğinden kapanır.
   assert.equal((await get('/stock/requests?status=open')).data.items.length,0);
   assert.deepEqual((await get('/stock/requests?status=all')).data.items.map(x=>x.status).sort(),['cancelled','closed']);
