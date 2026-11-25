@@ -223,6 +223,8 @@ test('Suppliers, external dispatches, receipts and GKK: SQL and HTTP integration
   ok(await command('/production/shop-floor/pin',{staff_id:qualityStaff.id,pin:'739142',new_pin:'593718'}));
   // Dış proses adımı tabletten işlenmez (K-077).
   fails(await command(`/production/shop-floor/operations/${ops[0].id}/actions/complete`,{staff_id:qualityStaff.id,pin:'593718'}),'EXTERNAL_FROM_OFFICE',409);
+  // Tablet bu adımda düğme göstermez; sonraki talaşlı adım tabletten yürür.
+  assert.deepEqual([(await operation(ops[0].id)).office_external,(await operation(ops[1].id)).office_external],[true,false]);
   ok(await command(`/production/shop-floor/nonconformances/${report.id}/actions/disposition`,{staff_id:qualityStaff.id,pin:'593718',disposition:'scrap',note:'Hurda'}));
   const finished=await operation(ops[0].id);
   assert.deepEqual([finished.status,finished.good,finished.nonconforming],['completed','95','5']);

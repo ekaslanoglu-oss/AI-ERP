@@ -111,7 +111,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    const ratio=op.sheet_ratio??workOrder.measurement_ratio??null;
    const pieces=Number(unitsText(units(op.good_entries)+units(op.nc_entries)));
    const measured=new Set(opValues.filter(v=>v.context==='sample'&&active.has(v.entry_id)).map(v=>v.entry_id+':'+v.piece_no)).size;
-   const item={id:op.id,step_no:op.step_no,name:nameOf(op),status:op.status,execution:op.execution,category:op.category??null,type_code:op.type_code??null,
+   // office_external: dış proses / fason adımı ofisteki Dış proses ekranından yürür; tablet düğme göstermez (K-077).
+   const item={id:op.id,step_no:op.step_no,name:nameOf(op),status:op.status,execution:op.execution,category:op.category??null,type_code:op.type_code??null,office_external:isOfficeExternal(op),
     quantity_step:op.quantity_step,side_step:op.side_step,short_close_reason:op.short_close_reason??null,first_piece_required:op.first_piece_required===true,first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,requires_machine:op.execution==='in_house'&&Boolean(op.machine_group_id||op.requires_machine_group),
     machine_group_id:op.machine_group_id??null,machine_group_name:op.machine_group_name??null,planned_machine_code:op.planned_machine_code??null,document_no:op.document_no??null,
     planned_quantity:op.planned_quantity??null,notes:op.notes??null,started_at:op.started_at,started_by_name:op.started_by_name??null,completed_at:op.completed_at,
