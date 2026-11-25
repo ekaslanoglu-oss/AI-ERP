@@ -293,8 +293,6 @@ function Workspace({user,onLogout,onRefresh}) {
       :<li key={key}>
         <button type="button" aria-expanded={isOpen(key)} onClick={()=>toggle(key)} className={navItem()+(group?.[0]===key?' !text-[var(--side-strong)]':'')}>
          <Icon name={GROUP_ICONS[key]}/><span className="flex-1">{label}</span>
-         {/* Alt ekran sayısı (tasarımdaki menü rozeti). */}
-         <span className="rounded-[10px] bg-[var(--badge-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--badge-text)]">{screens.length}</span>
          <Icon name="chevron" size={14} className={'transition-transform '+(isOpen(key)?'rotate-90':'')}/></button>
         {isOpen(key)&&<ul className="mt-1 ml-5 space-y-0.5 border-l border-[var(--side-line)] pl-3">{screens.map(([screen,screenLabel])=><li key={screen}>
          <button type="button" aria-current={view===screen?'page':undefined} onClick={()=>open(screen)}
