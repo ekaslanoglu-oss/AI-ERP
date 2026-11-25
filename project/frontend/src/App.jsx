@@ -1,5 +1,5 @@
 // React durum (useState) ve yan etki (useEffect) kancaları.
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 // Backend'e istek atan yardımcı (çerez, başlık ve hata mesajlarını yönetir).
 import { api } from './lib/api.js';
 // Giriş ekranı arka planı (uydu, yıldızlar, uçak, CNC; logo görselin içinde) ve dik ekranda ayrıca gösterilen parlayan logo (beyaz yazılı).
@@ -218,7 +218,9 @@ function Workspace({user,onLogout,onRefresh}) {
  // Akordeon: bir başlık açılınca diğerleri kapanır (açık ekranın başlığı yine görünür).
  const toggle=key=>setExpanded(set=>set.has(key)?new Set():new Set([key]));
  // Ekran açar; telefonda çekmece kapanır.
- const open=key=>{setView(key);setOrderFocus(null);setDrawer(false);setExpanded(new Set());};
+ // visit: her açılışta artar; ekran anahtarı değiştiği için açık ekran (ör. Atölye'de bir iş) kapanıp ana görünümüne döner.
+ const [visit,setVisit]=useState(0);
+ const open=key=>{setView(key);setVisit(n=>n+1);setOrderFocus(null);setDrawer(false);setExpanded(new Set());};
  // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
  const SECTIONS=[['GENEL',['home','sales','production','quality','stock','purchasing']],['YÖNETİM',['definitions','admin','account']]];
  const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',stock:'stock',definitions:'settings',admin:'users',account:'user'};
@@ -326,6 +328,8 @@ function Workspace({user,onLogout,onRefresh}) {
    </header>
   {/* Ana içerik. */}
   <main className={'mx-auto px-4 pb-10 pt-6 sm:px-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
+   {/* Menüden bir ekran her açıldığında (aynı ekrana tekrar basınca da) ekran baştan kurulur: ana sayfasına döner. */}
+   <Fragment key={view+':'+visit}>
    {/* Ana Sayfa: giriş sonrası varsayılan ekran; kartlar ilgili ekranlara yönlendirir. */}
    {view==='home'&&<HomePage user={user} onSessionExpired={expired} onNavigate={key=>{if(tabs.some(([k])=>k===key))open(key);}}/>}
    {view==='home'&&error&&<p role="alert" className="mt-4 rounded-xl bg-red-950/60 p-4 text-sm text-red-100">{error}</p>}
@@ -417,7 +421,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Hesap sekmesi sonu. */}
    </>}
   {/* Ana içerik sonu. */}
-  </main>
+   </Fragment></main>
   </div>
  {/* Sayfa sonu. */}
  </div>;
