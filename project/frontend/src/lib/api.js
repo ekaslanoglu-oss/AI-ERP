@@ -156,7 +156,7 @@ const messages={
  LINE_NOT_OPEN:'Bu kalem iptal edilmiş veya kapanmış.',
  WORK_ORDER_STARTED:'Adımı başlamış veya tamamlanmış iş emri iptal edilemez.',
  WORK_ORDER_NOT_OPEN:'İptal edilmiş iş emri değiştirilemez.',
- PART_INACTIVE:'Parça kartı pasif. "Parçalar" ekranından etkinleştirin veya kalemi çıkarın.',
+ PART_INACTIVE:'Bu parçanın kartı pasif. Sistem yöneticisine bildirin veya kalemi çıkarın.',
  UNKNOWN_PROCESS_TYPE:'Dış proses türü bulunamadı. Sayfayı yenileyin.',
  PROCESS_TYPE_INACTIVE:'Pasif dış proses türü yeni kaleme eklenemez.',
  INVALID_PROCESS:'Dış proses satırlarını kontrol edin (tür ve aşama seçili; en çok 20 satır).',

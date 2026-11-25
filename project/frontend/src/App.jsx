@@ -19,8 +19,8 @@ import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDe
  definitionSections } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
 import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments } from './features/sales/index.js';
-// İş emirleri ve parça kartı ekranları (Adım 09).
-import { WorkOrdersPage,PartsPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canReadParts,canUseShopFloor } from './features/production/index.js';
+// İş emirleri ekranı (Adım 09).
+import { WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor } from './features/production/index.js';
 // Uygunsuzluk raporları (Adım 11).
 import { NonconformancesPage,canReadNonconformances } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
@@ -196,7 +196,7 @@ function Workspace({user,onLogout,onRefresh}) {
  const groups=[
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
-  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['parts','Parçalar',canReadParts(user)]]],
+  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)]]],
   ['quality','Kalite',[['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
   ['purchasing','Satın alma',[['purchase-requests','Satın alma talepleri',canReadPurchaseRequests(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
@@ -353,7 +353,6 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}
    {view==='purchase-requests'&&<PurchaseRequestsPage user={user} onSessionExpired={expired}/>}
    {view==='stock'&&<StockPage user={user} onSessionExpired={expired}/>}
-   {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}

@@ -27,10 +27,6 @@ export const shopCommand=(path,body,key)=>api('/production/shop-floor'+path,{met
 // Ofis: iş emri ilerlemesi ve adet kaydı iptali.
 export const getWorkOrderProgress=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/progress');
 export const cancelOperationEntry=(id,body,key)=>api('/production/operation-entries/'+encodeURIComponent(id)+'/actions/cancel',{method:'POST',body,idempotencyKey:key});
-// Parça kartları.
-export const listParts=filters=>api('/production/parts'+queryString(filters));
-export const getPart=id=>api('/production/parts/'+encodeURIComponent(id));
-export const updatePart=(id,body,key)=>api('/production/parts/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey:key});
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
