@@ -15,8 +15,8 @@ const State=({cell})=>!cell?<Dash/>:<span className={'whitespace-nowrap '+(STATE
 const Dash=()=><span className="text-slate-400">—</span>;
 const Text=({value})=>value?<span>{value}</span>:<Dash/>;
 
-// Sütunlar: [grup, başlık, ekran değeri, Excel değeri]. Henüz modülü olmayan sütunlar (firma, GKK no, CMM programlama, fatura) boş gelir.
-const C=(label,show,text)=>({label,show,text});
+// Sütunlar: [grup, başlık, ekran değeri, Excel değeri, adım (renk için)]. Modülü henüz olmayan sütunlar (CMM programlama, fatura) boş gelir.
+const C=(label,show,text,step=null)=>({label,show,text,step});
 const GROUPS=[
  ['İş emri',[
   C('İş emri no',r=><span className="font-semibold text-teal-800">{r.number}{r.is_urgent&&<span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">ACİL</span>}</span>,r=>r.number+(r.is_urgent?' (ACİL)':'')),
@@ -30,46 +30,59 @@ const GROUPS=[
  ['Malzeme',[
   C('Malzeme',r=><Text value={[r.material?.grade,r.material?.standard].filter(Boolean).join(' · ')}/>,r=>[r.material?.grade,r.material?.standard].filter(Boolean).join(' · ')),
   C('Malzeme ölçüsü',r=><Text value={r.material?.size}/>,r=>r.material?.size),
-  C('Alınan firma',r=><Text value={r.material_supply?.supplier}/>,r=>r.material_supply?.supplier),
-  C('Sipariş tarihi',r=><Text value={day(r.material_supply?.start)}/>,r=>day(r.material_supply?.start)),
-  C('Geldiği tarih',r=><Text value={day(r.material_supply?.end)}/>,r=>day(r.material_supply?.end))]],
+  C('Alınan firma',r=><Text value={r.material_supply?.supplier}/>,r=>r.material_supply?.supplier,'material_supply'),
+  C('Sipariş tarihi',r=><Text value={day(r.material_supply?.start)}/>,r=>day(r.material_supply?.start),'material_supply'),
+  C('Geldiği tarih',r=><Text value={day(r.material_supply?.end)}/>,r=>day(r.material_supply?.end),'material_supply')]],
  ['GKK',[
-  C('GKK',r=><State cell={r.gkk}/>,r=>stateText(r.gkk)),
-  C('GKK no',r=><Text value={r.gkk?.number}/>,r=>r.gkk?.number)]],
+  C('GKK',r=><State cell={r.gkk}/>,r=>stateText(r.gkk),'gkk'),
+  C('GKK no',r=><Text value={r.gkk?.number}/>,r=>r.gkk?.number,'gkk')]],
  ['İmalat öncesi dış proses',[
-  C('Proses',r=><Text value={list(r.pre_process?.names)}/>,r=>list(r.pre_process?.names)),
-  C('Gittiği firma',r=><Text value={r.pre_process?.supplier}/>,r=>r.pre_process?.supplier),
-  C('Gittiği tarih',r=><Text value={day(r.pre_process?.start)}/>,r=>day(r.pre_process?.start)),
-  C('Geldiği tarih',r=><Text value={day(r.pre_process?.end)}/>,r=>day(r.pre_process?.end))]],
+  C('Proses',r=><Text value={list(r.pre_process?.names)}/>,r=>list(r.pre_process?.names),'pre_process'),
+  C('Gittiği firma',r=><Text value={r.pre_process?.supplier}/>,r=>r.pre_process?.supplier,'pre_process'),
+  C('Gittiği tarih',r=><Text value={day(r.pre_process?.start)}/>,r=>day(r.pre_process?.start),'pre_process'),
+  C('Geldiği tarih',r=><Text value={day(r.pre_process?.end)}/>,r=>day(r.pre_process?.end),'pre_process')]],
  ['Tezgâh',[
-  C('Tezgâh',r=><Text value={list(r.machining?.machines)}/>,r=>list(r.machining?.machines)),
-  C('Operatör',r=><Text value={list(r.machining?.by)}/>,r=>list(r.machining?.by)),
-  C('Giriş tarihi',r=><Text value={day(r.machining?.start)}/>,r=>day(r.machining?.start)),
-  C('Çıkış tarihi',r=><Text value={day(r.machining?.end)}/>,r=>day(r.machining?.end))]],
+  C('Tezgâh',r=><Text value={list(r.machining?.machines)}/>,r=>list(r.machining?.machines),'machining'),
+  C('Operatör',r=><Text value={list(r.machining?.by)}/>,r=>list(r.machining?.by),'machining'),
+  C('Giriş tarihi',r=><Text value={day(r.machining?.start)}/>,r=>day(r.machining?.start),'machining'),
+  C('Çıkış tarihi',r=><Text value={day(r.machining?.end)}/>,r=>day(r.machining?.end),'machining')]],
  ['Kontrol',[
-  C('İlk kontrol',r=><State cell={r.first_check}/>,r=>stateText(r.first_check)),
-  C('Ara kontrol',r=><State cell={r.mid_check}/>,r=>stateText(r.mid_check))]],
+  C('İlk kontrol',r=><State cell={r.first_check}/>,r=>stateText(r.first_check),'first_check'),
+  C('Ara kontrol',r=><State cell={r.mid_check}/>,r=>stateText(r.mid_check),'mid_check')]],
  ['Tesviye',[
-  C('Giriş',r=><Text value={day(r.deburring?.start)}/>,r=>day(r.deburring?.start)),
-  C('Çıkış',r=><Text value={day(r.deburring?.end)}/>,r=>day(r.deburring?.end))]],
+  C('Giriş',r=><Text value={day(r.deburring?.start)}/>,r=>day(r.deburring?.start),'deburring'),
+  C('Çıkış',r=><Text value={day(r.deburring?.end)}/>,r=>day(r.deburring?.end),'deburring')]],
  ['İmalat sonrası dış proses',[
-  C('Proses',r=><Text value={list(r.post_process?.names)}/>,r=>list(r.post_process?.names)),
-  C('Gittiği firma',r=><Text value={r.post_process?.supplier}/>,r=>r.post_process?.supplier),
-  C('Gittiği tarih',r=><Text value={day(r.post_process?.start)}/>,r=>day(r.post_process?.start)),
-  C('Geldiği tarih',r=><Text value={day(r.post_process?.end)}/>,r=>day(r.post_process?.end))]],
+  C('Proses',r=><Text value={list(r.post_process?.names)}/>,r=>list(r.post_process?.names),'post_process'),
+  C('Gittiği firma',r=><Text value={r.post_process?.supplier}/>,r=>r.post_process?.supplier,'post_process'),
+  C('Gittiği tarih',r=><Text value={day(r.post_process?.start)}/>,r=>day(r.post_process?.start),'post_process'),
+  C('Geldiği tarih',r=><Text value={day(r.post_process?.end)}/>,r=>day(r.post_process?.end),'post_process')]],
  ['Kalite',[
-  C('Son kontrol',r=><State cell={r.final_check}/>,r=>stateText(r.final_check)),
-  C('CMM programlama',r=><State cell={r.cmm_programming}/>,r=>stateText(r.cmm_programming)),
-  C('CMM ölçümü',r=><State cell={r.cmm}/>,r=>stateText(r.cmm)),
-  C('Manuel ölçüm',r=>r.manual_measurement?<span className="text-teal-700">✓ {r.manual_measurement.count} ölçüm</span>:<Dash/>,r=>r.manual_measurement?`${r.manual_measurement.count} ölçüm`:''),
-  C('Denetim',r=><State cell={r.inspection}/>,r=>stateText(r.inspection))]],
+  C('Son kontrol',r=><State cell={r.final_check}/>,r=>stateText(r.final_check),'final_check'),
+  C('CMM programlama',r=><State cell={r.cmm_programming}/>,r=>stateText(r.cmm_programming),'cmm_programming'),
+  C('CMM ölçümü',r=><State cell={r.cmm}/>,r=>stateText(r.cmm),'cmm'),
+  C('Manuel ölçüm',r=>r.manual_measurement?<span className="text-teal-700">✓ {r.manual_measurement.count} ölçüm</span>:<Dash/>,r=>r.manual_measurement?`${r.manual_measurement.count} ölçüm`:'','manual_measurement'),
+  C('Denetim',r=><State cell={r.inspection}/>,r=>stateText(r.inspection),'inspection')]],
  ['Sevk / fatura',[
   C('Sevk durumu',r=>{const s=r.shipping;return s.state==='done'?<span className="text-teal-700">✓ Sevk edildi {day(s.end)}</span>:s.state==='partial'?<span className="text-amber-700">Kısmi {quantity(s.shipped)}/{quantity(r.quantity)}</span>
    :s.state==='active'?<span className="text-amber-700">Hazırlanıyor</span>:<span className="text-slate-400">Sevk edilmedi</span>;},
-   r=>{const s=r.shipping;return s.state==='done'?`Sevk edildi ${day(s.end)}`:s.state==='partial'?`Kısmi ${quantity(s.shipped)}/${quantity(r.quantity)}`:s.state==='active'?'Hazırlanıyor':'Sevk edilmedi';}),
-  C('Fatura durumu',r=><State cell={r.invoice}/>,r=>stateText(r.invoice))]],
+   r=>{const s=r.shipping;return s.state==='done'?`Sevk edildi ${day(s.end)}`:s.state==='partial'?`Kısmi ${quantity(s.shipped)}/${quantity(r.quantity)}`:s.state==='active'?'Hazırlanıyor':'Sevk edilmedi';},'shipping'),
+  C('Fatura durumu',r=><State cell={r.invoice}/>,r=>stateText(r.invoice),'invoice')]],
 ];
 const COLUMNS=GROUPS.flatMap(([group,cols])=>cols.map(c=>({...c,group})));
+// Adım renkleri: yapılan adım yeşil, iş emrinin o an bulunduğu adım sarı. Sıra iş akışına göre; devam eden adım yoksa
+// sıradaki (henüz başlamamış) ilk adım "şu an burada" sayılır. Tamamlanan / iptal iş emrinde sarı yok.
+const FLOW=['material_supply','gkk','pre_process','machining','first_check','mid_check','deburring','post_process','final_check','cmm','inspection','shipping'];
+const DONE_BG='bg-emerald-500/20', CURRENT_BG='bg-amber-400/30';
+function stepColors(r) {
+ const colors={};
+ for(const key of [...FLOW,'cmm_programming','manual_measurement','invoice']) if(r[key]?.state==='done') colors[key]=DONE_BG;
+ if(r.status==='completed'||r.status==='cancelled') return colors;
+ const active=FLOW.filter(key=>['active','partial'].includes(r[key]?.state));
+ const current=active.length?active:[FLOW.find(key=>r[key]&&r[key].state==='pending')].filter(Boolean);
+ for(const key of current) colors[key]=CURRENT_BG;
+ return colors;
+}
 
 // Excel (CSV, noktalı virgül, UTF-8 BOM): ekrandaki süzgeçle gelen satırlar.
 function exportCsv(items) {
@@ -101,7 +114,8 @@ export default function TrackingPage({onSessionExpired}) {
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 className="text-xl font-semibold text-slate-900">Üretim / Parça Takip Tablosu</h2>
     <p className="mt-1 text-sm text-slate-600">Her iş emri bir satır. Bilgiler iş emri adımlarından, kalite kayıtlarından ve sevkiyatlardan otomatik dolar.
-     Firma, GKK no, CMM programlama ve fatura sütunları ilgili modüller eklenince dolacak.</p></div>
+     <span className="ml-1 inline-block rounded bg-emerald-500/20 px-1.5">yeşil</span> yapılan adım, <span className="inline-block rounded bg-amber-400/30 px-1.5">sarı</span> iş emrinin şu an bulunduğu adım.
+     CMM programlama ve fatura sütunları ilgili modüller eklenince dolacak.</p></div>
    <button type="button" disabled={!page?.items.length} onClick={()=>exportCsv(page.items)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50 disabled:opacity-50">Excel'e aktar</button>
   </div>
   <form onSubmit={e=>{e.preventDefault();load(filters);}} className="mt-5 flex flex-wrap items-end gap-3">
@@ -123,10 +137,10 @@ export default function TrackingPage({onSessionExpired}) {
      </tr>
      <tr className="bg-[var(--surface-2-solid)] text-slate-600">{COLUMNS.map((c,i)=><th key={c.group+c.label} className={head+' font-medium '+(i===0?'sticky left-10 z-30 !bg-[var(--surface-2-solid)]':'')}>{c.label}</th>)}</tr>
     </thead>
-    <tbody>{page.items.map((r,index)=><tr key={r.id} className="hover:bg-stone-50">
+    <tbody>{page.items.map((r,index)=>{const colors=stepColors(r);return <tr key={r.id} className="hover:bg-stone-50">
      <td className={cell+' '+sticky+' left-0 w-10 min-w-10 text-slate-500'}>{index+1}</td>
-     {COLUMNS.map((c,i)=><td key={c.group+c.label} className={cell+(i===0?' '+sticky+' left-10':'')}>{c.show(r)}</td>)}
-    </tr>)}</tbody>
+     {COLUMNS.map((c,i)=><td key={c.group+c.label} className={cell+(i===0?' '+sticky+' left-10':'')+(c.step&&colors[c.step]?' '+colors[c.step]:'')}>{c.show(r)}</td>)}
+    </tr>;})}</tbody>
    </table>
   </div>}
   {page&&page.items.length>0&&<div className="mt-3 flex items-center justify-between text-xs text-slate-500">
