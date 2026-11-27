@@ -58,7 +58,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   for(const code of ['purchasing.requests.read','purchasing.requests.approve','stock.requests.create','stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
    'stock.movements.adjust','stock.reservations.read']) assert.ok(me.permissions.includes(code),code);
   const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='stock'`)).map(r=>r.name).sort();
-  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','requests','reservations']);
+  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','requests','reservations','wip_issues','wip_lots']);
   fails(await get('/stock/tool-loans'),'NOT_IMPLEMENTED',501);
  });
 

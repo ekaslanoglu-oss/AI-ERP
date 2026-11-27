@@ -36,6 +36,8 @@ export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);r
 export const buildExternalStepOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForExternal:shop.lockForExternal,externalSteps:shop.externalSteps,externalChanged:shop.externalChanged});};
 // stock modülü için: iş emri satır kilidi (tahsis / çıkış iş emri kilidi altında; başlığı döner, yoksa null).
 export const buildWorkOrderLock=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockWorkOrder:shop.lockForExternal});};
+// stock modülü için yarı mamul köprüsü (K-088): iş emri kilidi, dış proses adımının sonraki adımı ve depodan verilince adımların yeniden değerlendirilmesi.
+export const buildSemiFinishedOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockWorkOrder:shop.lockForExternal,semiFinishedTarget:shop.semiFinishedTarget,externalChanged:shop.externalChanged});};
 // Ofisten yürüyen dış proses adımı kuralı (ekran ve testler).
 export { EXTERNAL_EXECUTIONS,isOfficeExternal } from './shop-floor.service.js';
 // Katmanları bağlayıp hazır Express router döndürür.

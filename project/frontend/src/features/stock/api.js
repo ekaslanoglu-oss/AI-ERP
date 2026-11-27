@@ -34,6 +34,10 @@ export const getInstrument=id=>api('/stock/instruments/'+encodeURIComponent(id))
 export const createInstrument=(body,key)=>post('/stock/instruments',body,key);
 export const instrumentAction=(id,action,body,key)=>post('/stock/instruments/'+encodeURIComponent(id)+'/actions/'+action,body,key);
 export const listMovements=filters=>api('/stock/movements'+queryString(filters));
+// Yarı mamul depo (K-078, K-088): dış proses / fason dönüşünün GKK kabulü → depo girişi → üretime ver.
+export const listSemiFinished=filters=>api('/stock/semi-finished'+queryString(filters??{}));
+export const storeSemiFinished=(receiptId,body,key)=>post('/stock/semi-finished/receipts/'+encodeURIComponent(receiptId)+'/actions/store',body,key);
+export const issueSemiFinished=(id,body,key)=>post('/stock/semi-finished/'+encodeURIComponent(id)+'/actions/issue',body,key);
 // Tahsis için açık iş emirleri ve mal kabul için tedarikçiler (izin yoksa boş).
 export const openWorkOrders=()=>api('/production/work-orders?status=open&limit=100');
 export const suppliers=()=>api('/purchasing/suppliers?limit=100');

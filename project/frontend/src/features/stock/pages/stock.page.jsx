@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // Depo istekleri.
-import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listRequests,createRequest,cancelRequest,toPurchasing,activePurchaseRequests,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,openWorkOrders,suppliers as listSuppliers } from '../api.js';
+import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listRequests,createRequest,cancelRequest,toPurchasing,activePurchaseRequests,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,listSemiFinished,storeSemiFinished,issueSemiFinished,openWorkOrders,suppliers as listSuppliers } from '../api.js';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
@@ -23,7 +23,7 @@ const Empty=({children})=><p role="status" className="mt-6 rounded-xl border bor
 // Depo ekranı (firma mimari belgesi Bölüm 07–08): stok kartları, lotlar / GKK, tahsis ve çıkış, hareket defteri.
 export default function StockPage({user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code);
- const [tab,setTab]=useState('items'),[requests,setRequests]=useState(null),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null);
+ const [tab,setTab]=useState('items'),[requests,setRequests]=useState(null),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null),[semi,setSemi]=useState(null);
  const [lotStatus,setLotStatus]=useState('quarantine'),[q,setQ]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
@@ -33,6 +33,7 @@ export default function StockPage({user,onSessionExpired}) {
    if(can('stock.items.read')){setItems((await listItems({q,limit:100})).items);setMoves((await listMovements({limit:100})).items);}
    setLots((await listLots({status,q,limit:100})).items);
    setLocations((await listLocations()).items);
+   setSemi((await listSemiFinished({status:'open',limit:100})).items);
    if(can('stock.instruments.read')) setInstruments((await listInstruments()).items);
    if(can('stock.reservations.read')||can('stock.requests.create')) setRequests((await listRequests({status:'open',limit:100})).items);
    if(can('stock.reservations.read')) setReservations((await listReservations({status:'open',limit:100})).items);
@@ -50,6 +51,7 @@ export default function StockPage({user,onSessionExpired}) {
  const low=(items??[]).filter(i=>i.below_min).length, quarantine=(lots??[]).filter(l=>l.status==='quarantine').length;
  const TABS=[...(can('stock.items.read')?[['items','Stok kartları',low||null]]:[]),
   ...(can('stock.reservations.read')||can('stock.requests.create')?[['requests','Çıkış istekleri',(requests??[]).filter(r=>r.overdue||r.shortage).length||null]]:[]),['lots','Lotlar / GKK',lotStatus==='quarantine'?quarantine||null:null],
+  ['semi','Yarı mamul',(semi??[]).filter(x=>x.status==='awaiting').length||null],
   ['locations','Raflar',(locations??[]).filter(l=>l.percent>=80).length||null],
   ...(can('stock.instruments.read')?[['instruments','Ölçüm aletleri',(instruments??[]).filter(i=>['expired','due_soon','none','failed'].includes(i.calibration_state)).length||null]]:[]),
   ...(can('stock.reservations.read')?[['materials','Tahsis ve çıkış',reservations?.length||null]]:[]),...(can('stock.items.read')?[['ledger','Hareket defteri',null]]:[])];
@@ -58,7 +60,7 @@ export default function StockPage({user,onSessionExpired}) {
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="stock-title" className="font-semibold">Depo</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Mal kabul edilen lot karantinaya girer; GKK serbest bırakmadan kullanılamaz (sertifika şart). Serbest lottan iş emrine tahsis yapılır,
-     stok çıkış fişiyle düşer. Artan malzeme iade, sayım farkı düzeltme hareketiyle işlenir.</p></div>
+     stok çıkış fişiyle düşer. Artan malzeme iade, sayım farkı düzeltme hareketiyle işlenir. Dış proses / fason dönüşünde GKK'nın kabul ettiği parça Yarı mamul sekmesinde rafa alınır ve üretime verilir.</p></div>
    <button type="button" className={ghost} disabled={busy} onClick={()=>load()}>{busy?'Yükleniyor…':'Yenile'}</button>
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
@@ -78,6 +80,7 @@ export default function StockPage({user,onSessionExpired}) {
    <button className={button} disabled={busy}>Ara</button></form>}
   {active==='items'&&<ItemsTab items={items} {...props}/>}
   {active==='lots'&&<LotsTab lots={lots} items={items} locations={locations} {...props}/>}
+  {active==='semi'&&<SemiFinishedTab items={semi} locations={locations} {...props}/>}
   {active==='locations'&&<LocationsTab locations={locations} {...props}/>}
   {active==='requests'&&<RequestsTab requests={requests} items={items} {...props}/>}
   {active==='instruments'&&<InstrumentsTab instruments={instruments} {...props}/>}
@@ -184,6 +187,50 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
       {l.status==='quarantine'&&can('stock.lots.decide-quality')&&<button type="button" className={ghost} onClick={()=>setAction({id:l.id,name:'decide',result:'released',certificate_no:l.certificate_no??'',note:''})}>GKK kararı</button>}
       {l.status!=='rejected'&&can('stock.movements.adjust')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setAction({id:l.id,name:'adjust',quantity:'',reason:''})}>Sayım düzeltmesi</button>}
       {l.decision&&<span className="w-full text-xs text-slate-500">{l.decision.decided_by} · {time(l.decision.decided_at)}{l.decision.note?' · '+l.decision.note:''}</span>}</div>}</td></tr>;})}</tbody></table></div>}
+ </div>;
+}
+// Yarı mamul (K-078, K-088): dış proses / fason dönüşünde GKK'nın kabul ettiği parça. Depocu rafa alır (depo girişi), sonra parça parça üretime verir;
+// sonraki adım yalnız verilen adedi kullanır. Depoda parça varken sonraki adım kapanmaz.
+const SEMI={awaiting:['Depo girişi bekliyor','bg-amber-400/15 text-amber-300'],stored:['Rafta','bg-sky-400/15 text-sky-300'],issued:['Üretime verildi','bg-emerald-400/15 text-emerald-300']};
+function SemiFinishedTab({items,locations,busy,keys,run,can}) {
+ const [action,setAction]=useState(null), [history,setHistory]=useState(null);
+ const showHistory=()=>listSemiFinished({status:'issued',limit:100}).then(d=>setHistory(d.items)).catch(()=>setHistory([]));
+ const rows=history??items;
+ return <div className="mt-4">
+  <div className="flex flex-wrap items-center justify-between gap-3">
+   <p className="max-w-3xl text-sm text-slate-500">Dış proses / fason dönüşünde GKK'nın kabul ettiği parçalar buraya düşer. Önce <b>Depoya al</b> (raf seçilir), sonra <b>Üretime ver</b>:
+    iş emrinin sonraki adımı yalnız üretime verilen adedi kullanabilir. Son adımdan sonra verilen parça sevk edilebilir adede eklenir.</p>
+   <button type="button" className={ghost} disabled={busy} onClick={()=>history?setHistory(null):showHistory()}>{history?'Açık kayıtlar':'Verilenler (geçmiş)'}</button>
+  </div>
+  {!rows?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!rows.length?<Empty>{history?'Üretime verilmiş yarı mamul yok.':'Depo girişi veya üretime verilmeyi bekleyen yarı mamul yok.'}</Empty>:
+  <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-sm">
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">GKK no</th><th className="py-2.5 pr-3">İş emri / parça</th>
+    <th className="py-2.5 pr-3">Dış proses</th><th className="py-2.5 pr-3">Sonraki adım</th><th className="py-2.5 pr-3">Kabul / rafta / verilen</th><th className="py-2.5 pr-3">Raf</th><th className="py-2.5">Durum</th></tr></thead>
+   <tbody>{rows.map(x=>{const [label,tone]=SEMI[x.status];const key=x.receipt.id;return <tr key={key} className="border-b border-stone-100 align-top">
+    <td className="py-3 pr-3"><span className="font-mono font-semibold">{x.receipt.gkk_number}</span><span className="block text-xs text-slate-500">Dönüş {day(x.receipt.received_on)}{x.receipt.certificate_no?' · Sert. '+x.receipt.certificate_no:''}</span></td>
+    <td className="py-3 pr-3"><span className="font-mono">{x.work_order.number}</span>{x.work_order.is_urgent&&<span className="ml-2 text-xs font-semibold text-red-400">ACİL</span>}
+     <span className="block text-xs text-slate-500">{[x.work_order.part_no,x.work_order.part_name,x.work_order.lot_no?'Lot '+x.work_order.lot_no:null].filter(Boolean).join(' · ')}</span></td>
+    <td className="py-3 pr-3">{x.operation.step_no}. {x.operation.name??(x.operation.execution==='subcontract'?'Fason':'Dış proses')}<span className="block text-xs text-slate-500">{x.supplier.code} · {x.dispatch.number}</span></td>
+    <td className="py-3 pr-3">{x.next_step?<>{x.next_step.step_no}. {x.next_step.name}</>:<span className="text-slate-500">Son adım (sevkiyat)</span>}</td>
+    <td className="py-3 pr-3">{qty(x.quantity)} / <span className="font-semibold">{x.status==='awaiting'?'—':qty(x.remaining)}</span> / {qty(x.issued_quantity)}
+     {x.issues.length>0&&<span className="block text-xs text-slate-500">{x.issues.map(i=>day(i.issued_on)+' '+qty(i.quantity)+(i.received_by?' ('+i.received_by+')':'')).join(' · ')}</span>}</td>
+    <td className="py-3 pr-3">{x.location?<span className="font-mono">{x.location.code}</span>:'—'}{x.stored_on&&<span className="block text-xs text-slate-500">{day(x.stored_on)}{x.stored_by?' · '+x.stored_by:''}</span>}</td>
+    <td className="py-3">{action?.key===key?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
+      if(action.name==='store'){const body={location_id:action.location_id,stored_on:action.date,notes:text(action.notes)};
+       run(()=>storeSemiFinished(key,body,keys.current.keyFor({store:key,body})),'Yarı mamul rafa alındı. Sonraki adımın kullanabilmesi için "Üretime ver" ile verilmeli.').then(done=>{if(done)setAction(null);});}
+      else {const body={version:x.version,quantity:decimal(action.quantity),issued_on:action.date,received_by:text(action.received_by),notes:text(action.notes)};
+       run(()=>issueSemiFinished(x.id,body,keys.current.keyFor({issue:x.id,body})),'Üretime verildi; sonraki adım bu adedi kullanabilir.').then(done=>{if(done)setAction(null);});}}}>
+      {action.name==='store'?<Field label="Raf"><select className="field !py-2" required value={action.location_id} onChange={e=>setAction({...action,location_id:e.target.value})}><option value="">Seçin…</option>
+        {(locations??[]).map(l=><option key={l.id} value={l.id}>{l.code} · %{l.percent.toLocaleString('tr-TR')} dolu ({l.free} boş)</option>)}</select></Field>
+       :<><Field label="Adet"><input className="field !w-24 !py-2" inputMode="decimal" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>
+        <Field label="Teslim alan"><input className="field !w-36 !py-2" maxLength={120} value={action.received_by} onChange={e=>setAction({...action,received_by:e.target.value})}/></Field></>}
+      <Field label="Tarih"><input type="date" className="field !py-2" required value={action.date} onChange={e=>setAction({...action,date:e.target.value})}/></Field>
+      <Field label="Not"><input className="field !w-40 !py-2" maxLength={1000} value={action.notes} onChange={e=>setAction({...action,notes:e.target.value})}/></Field>
+      <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
+     :<div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip>
+      {x.status==='awaiting'&&can('stock.lots.receive')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'store',location_id:'',date:today(),notes:''})}>Depoya al</button>}
+      {x.status==='stored'&&can('stock.issues.issue')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'issue',quantity:x.remaining,received_by:'',date:today(),notes:''})}>Üretime ver</button>}
+      {x.legacy&&<span className="w-full text-xs text-slate-500">Depo köprüsünden önce doğrudan sonraki adıma geçti.</span>}</div>}</td></tr>;})}</tbody></table></div>}
  </div>;
 }
 // Raflar (K-083): doluluk oranı çubuklu tablo; kapasite adet, doluluk raftaki (reddedilmemiş) lotların bakiyesi.

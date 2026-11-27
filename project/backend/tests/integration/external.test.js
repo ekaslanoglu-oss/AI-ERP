@@ -17,6 +17,7 @@ import { buildProductionRouter } from '../../src/modules/production/index.js';
 import { buildQualityRouter } from '../../src/modules/quality/index.js';
 import { buildPurchasingRouter } from '../../src/modules/purchasing/index.js';
 import { buildExternalRouter } from '../../src/modules/external/index.js';
+import { buildStockRouter } from '../../src/modules/stock/index.js';
 import { url,resetTestDatabase } from './test-db.js';
 // Geçerli IBAN (uydurma).
 function iban(country,bban) {
@@ -25,7 +26,7 @@ function iban(country,bban) {
  return country+String(98-remainder).padStart(2,'0')+bban;
 }
 // Tedarikçi kartı, dış proses gönderimi, dönüş ve GKK (K-075…K-077; B05 kabul kriteri).
-test('Suppliers, external dispatches, receipts and GKK: SQL and HTTP integration',async t=>{
+test('Suppliers, external dispatches, receipts, GKK and semi-finished stock bridge: SQL and HTTP integration',async t=>{
  await resetTestDatabase();
  const db=new Sequelize(url,{...settings.connectionOptions(process.env.DB_SSL==='true'),pool:{max:12,min:0}});
  const models=initModels(db);let server;
@@ -38,7 +39,7 @@ test('Suppliers, external dispatches, receipts and GKK: SQL and HTTP integration
  server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),
   usersRouter:buildUsersRouter({...deps,secret}),settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps),
   productionRouter:buildProductionRouter({...deps,secret}),qualityRouter:buildQualityRouter(deps),purchasingRouter:buildPurchasingRouter(deps),
-  externalRouter:buildExternalRouter(deps)}).listen(0,'127.0.0.1');
+  externalRouter:buildExternalRouter(deps),stockRouter:buildStockRouter(deps)}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  const base='http://127.0.0.1:'+server.address().port+'/api/v1';
  async function request(path,{method='GET',body,cookie,key}={}){
@@ -205,8 +206,49 @@ test('Suppliers, external dispatches, receipts and GKK: SQL and HTTP integration
   assert.deepEqual([decided.decision.accepted_quantity,decided.decision.rejected_quantity,decided.decision.decided_by],['35','5','GKK Sorumlusu']);
   assert.match(decided.decision.nonconformance.number,/^UYG-\d{4}-0001$/);
   fails(await command(`/external/receipts/${pending[0].id}/actions/decide-quality`,{...decision,version:decided.version}),'RECEIPT_ALREADY_DECIDED',409);
-  // B05 Kabul: sonraki adım en fazla 35 kullanabilir.
-  assert.equal((await operation(ops[1].id)).available,'35');
+  // K-078 / K-088: GKK kabulü depoya girer; depodan üretime verilmeden sonraki adım kullanamaz (depoda bekleyen adet görünür).
+  let next=await operation(ops[1].id);
+  assert.deepEqual([next.available,next.held_in_stock],['0','35']);
+  ok(await command(`/users/staff/${qualityStaff.id}/actions/set-pin`,{pin:'739142'}));
+  ok(await command('/production/shop-floor/pin',{staff_id:qualityStaff.id,pin:'739142',new_pin:'593718'}));
+  const inspector={staff_id:qualityStaff.id,pin:'593718'};
+  fails(await command(`/production/shop-floor/operations/${ops[1].id}/actions/start`,inspector),'STOCK_ISSUE_PENDING',409);
+  // Yarı mamul listesi: depo girişi bekleyen GKK kaydı, sonraki adım Son kontrol.
+  let waiting=(await get('/stock/semi-finished')).data.items;
+  assert.deepEqual(waiting.map(x=>[x.status,x.receipt.gkk_number,x.quantity,x.next_step?.name]),[['awaiting',pending[0].number,'35','Son kontrol']]);
+  const shelf=ok(await command('/stock/locations',{code:'YM-01',name:'Yarı mamul rafı',capacity:'500'}),201).item;
+  // Yetki: okuma izni olan liste görür, depo girişi yapamaz; izni olmayan göremez.
+  const viewer=await userWith('stock_viewer',['stock.items.read']);
+  assert.equal((await get('/stock/semi-finished',viewer.cookie)).data.items.length,1);
+  fails(await command(`/stock/semi-finished/receipts/${pending[0].id}/actions/store`,{location_id:shelf.id,stored_on:'2026-11-28'},{as:viewer.cookie}),'FORBIDDEN',403);
+  fails(await get('/stock/semi-finished',(await userWith('no_stock',['sales.customers.read'])).cookie),'FORBIDDEN',403);
+  // Depo girişi: raf ve tarih zorunlu, dönüşten önce olamaz; tekrar istek aynı yanıt; ikinci giriş 409.
+  fails(await command(`/stock/semi-finished/receipts/${pending[0].id}/actions/store`,{location_id:shelf.id}),'INVALID_DATE',400);
+  fails(await command(`/stock/semi-finished/receipts/${pending[0].id}/actions/store`,{location_id:shelf.id,stored_on:'2026-11-27'}),'INVALID_DATE',422);
+  const storeKey=randomUUID(), storeBody={location_id:shelf.id,stored_on:'2026-11-28',notes:null};
+  let lot=ok(await command(`/stock/semi-finished/receipts/${pending[0].id}/actions/store`,storeBody,{key:storeKey}),201).item;
+  assert.equal(ok(await command(`/stock/semi-finished/receipts/${pending[0].id}/actions/store`,storeBody,{key:storeKey}),201).item.id,lot.id);
+  fails(await command(`/stock/semi-finished/receipts/${pending[0].id}/actions/store`,storeBody),'ALREADY_STORED',409);
+  assert.deepEqual([lot.status,lot.location.code,lot.remaining],['stored','YM-01','35']);
+  // Rafta durmak sonraki adıma geçirmez; raf doluluğuna sayılır.
+  assert.equal((await operation(ops[1].id)).available,'0');
+  assert.equal((await get('/stock/locations')).data.items.find(x=>x.id===shelf.id).used,'35');
+  // Üretime ver: kalanı aşamaz; aynı sürümle eşzamanlı iki çıkıştan biri geçer.
+  const issue=(changes={})=>({version:lot.version,quantity:'10',issued_on:'2026-11-28',received_by:'Kalite',notes:null,...changes});
+  fails(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({quantity:'36'})),'QUANTITY_EXCEEDS_STOCK',409);
+  fails(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({issued_on:'2026-11-27'})),'INVALID_DATE',422);
+  const [x1,x2]=await Promise.all([command(`/stock/semi-finished/${lot.id}/actions/issue`,issue()),command(`/stock/semi-finished/${lot.id}/actions/issue`,issue())]);
+  assert.deepEqual([x1.res.status,x2.res.status].sort(),[200,409]);
+  lot=[x1,x2].find(r=>r.res.status===200).data.item;
+  lot=ok(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({version:lot.version}))).item;
+  assert.deepEqual([lot.issued_quantity,lot.remaining,lot.issues.length],['20','15',2]);
+  next=await operation(ops[1].id);
+  assert.deepEqual([next.available,next.held_in_stock],['20','15']);
+  assert.equal((await get('/stock/locations')).data.items.find(x=>x.id===shelf.id).used,'15');
+  // B05 Kabul: kalanı da verilince sonraki adım en fazla 35 kullanabilir.
+  lot=ok(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({version:lot.version,quantity:'15'}))).item;
+  assert.deepEqual([lot.status,(await operation(ops[1].id)).available],['issued','35']);
+  fails(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({version:lot.version,quantity:'1'})),'QUANTITY_EXCEEDS_STOCK',409);
   const report=(await get('/quality/nonconformances?status=open')).data.items[0];
   assert.deepEqual([report.source,Number(report.quantity),report.detected_by.name],['incoming',5,'GKK Sorumlusu']);
   // Kalan 20 + 40 döner ve kabul edilir; açık UYG varken adım bitmez.
@@ -217,19 +259,37 @@ test('Suppliers, external dispatches, receipts and GKK: SQL and HTTP integration
   assert.equal(closed.status,'closed');
   for(const item of (await get('/external/receipts?status=pending')).data.items)
    ok(await command(`/external/receipts/${item.id}/actions/decide-quality`,{version:item.version,accepted_quantity:item.quantity,rejected_quantity:'0',note:null}));
-  assert.deepEqual([(await operation(ops[0].id)).status,(await operation(ops[1].id)).available],['started','95']);
-  // UYG kararı (hurda): kalite personeli PIN'iyle; sonra dış proses adımı kendiliğinden biter.
-  ok(await command(`/users/staff/${qualityStaff.id}/actions/set-pin`,{pin:'739142'}));
-  ok(await command('/production/shop-floor/pin',{staff_id:qualityStaff.id,pin:'739142',new_pin:'593718'}));
+  next=await operation(ops[1].id);
+  assert.deepEqual([(await operation(ops[0].id)).status,next.available,next.held_in_stock],['started','35','60']);
+  // İki yeni GKK kaydı rafa alınır; 20'lik verilir, 40'lık rafta kalır.
+  waiting=(await get('/stock/semi-finished?status=awaiting')).data.items;
+  assert.equal(waiting.length,2);
+  const lots=[];
+  for(const item of waiting) lots.push(ok(await command(`/stock/semi-finished/receipts/${item.receipt.id}/actions/store`,{location_id:shelf.id,stored_on:'2026-11-29'}),201).item);
+  const small=lots.find(x=>x.quantity==='20'), big=lots.find(x=>x.quantity==='40');
+  ok(await command(`/stock/semi-finished/${small.id}/actions/issue`,{version:small.version,quantity:'20',issued_on:'2026-11-29'}));
+  assert.equal((await operation(ops[1].id)).available,'55');
+  // Son kontrol başlar ve verilen 55'i işler.
+  ok(await command(`/production/shop-floor/operations/${ops[1].id}/actions/start`,inspector));
+  ok(await command(`/production/shop-floor/operations/${ops[1].id}/actions/record`,{...inspector,good_quantity:'55'}));
   // Dış proses adımı tabletten işlenmez (K-077).
-  fails(await command(`/production/shop-floor/operations/${ops[0].id}/actions/complete`,{staff_id:qualityStaff.id,pin:'593718'}),'EXTERNAL_FROM_OFFICE',409);
+  fails(await command(`/production/shop-floor/operations/${ops[0].id}/actions/complete`,inspector),'EXTERNAL_FROM_OFFICE',409);
   // Tablet bu adımda düğme göstermez; sonraki talaşlı adım tabletten yürür.
   assert.deepEqual([(await operation(ops[0].id)).office_external,(await operation(ops[1].id)).office_external],[true,false]);
-  ok(await command(`/production/shop-floor/nonconformances/${report.id}/actions/disposition`,{staff_id:qualityStaff.id,pin:'593718',disposition:'scrap',note:'Hurda'}));
+  ok(await command(`/production/shop-floor/nonconformances/${report.id}/actions/disposition`,{...inspector,disposition:'scrap',note:'Hurda'}));
   const finished=await operation(ops[0].id);
   assert.deepEqual([finished.status,finished.good,finished.nonconforming],['completed','95','5']);
-  const audit=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type IN ('external.dispatches','external.receipts','production.work_order_operations') ORDER BY id`)).map(a=>a.action);
+  // Rafta 40 parça varken son kontrol kapanmaz (eksik kapatma gerekçesiyle de); iş emri tamamlanmaz.
+  fails(await command(`/production/shop-floor/operations/${ops[1].id}/actions/complete`,{...inspector,short_close_reason:'Kalan yok sanıldı'}),'STOCK_ISSUE_PENDING',409);
+  ok(await command(`/stock/semi-finished/${big.id}/actions/issue`,{version:big.version,quantity:'40',issued_on:'2026-11-30',received_by:'Kalite'}));
+  ok(await command(`/production/shop-floor/operations/${ops[1].id}/actions/record`,{...inspector,good_quantity:'40'}));
+  ok(await command(`/production/shop-floor/operations/${ops[1].id}/actions/complete`,inspector));
+  const done=(await get(`/production/work-orders/${wo.id}`)).data.item;
+  assert.deepEqual([done.status,Number(done.completed_quantity)],['completed',95]);
+  assert.deepEqual((await get('/stock/semi-finished')).data.items,[]);
+  assert.equal((await get('/stock/locations')).data.items.find(x=>x.id===shelf.id).used,'0');
+  const audit=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type IN ('external.dispatches','external.receipts','production.work_order_operations','stock.wip_lots') ORDER BY id`)).map(a=>a.action);
   for(const action of ['external.dispatch.created','external.dispatch.cancelled','external.receipt.received','external.dispatch.closed','external.receipt.quality-decided',
-   'production.operation.started','production.operation.completed']) assert.ok(audit.includes(action),action);
+   'production.operation.started','production.operation.completed','stock.semi-finished.stored','stock.semi-finished.issued']) assert.ok(audit.includes(action),action);
  });
 });

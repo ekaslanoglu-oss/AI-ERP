@@ -1,3 +1,8 @@
+# 27 Kasım 2026 — Adım 16: Dış proses dönüşü → yarı mamul depo → sonraki adım (K-078, K-088)
+`stock/semi-finished.js`: GKK kabulü yarı mamul olarak rafa alınır (depo girişi), parça parça üretime verilir; sonraki adım yalnız verilen adedi kullanır, depoda parça
+varken sonraki adım kapanmaz (`STOCK_ISSUE_PENDING`). Üretim akışı (`computeFlow`) depoda bekleyen adedi (`held_in_stock`) gösterir. Migration `20261127000100-semi-finished-stock`.
+Ekran: Depo → Yarı mamul. Ayrıntı: [Adım 16](../implementation/016-yari-mamul-depo.md).
+
 # 25 Kasım 2026 — Adım 15: Depo çekirdeği (K-079…K-082)
 `stock/stock.js`: stok kartı, mal kabul (lot; firmanın lot / heat no'su, sertifika; GKK no; karantina), GKK kararı (sertifikasız serbest yok),
 iş emrine tahsis, çıkış fişi `MCF-2026-0001` (stok çıkış fişiyle düşer), iade, sayım düzeltmesi, salt ekleme hareket defteri. Tahsisli iş emrinde ilk talaşlı adım

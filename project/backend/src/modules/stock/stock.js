@@ -238,13 +238,15 @@ export function createStock(db,{production,staffAccounts,purchasing}) {
     return {status:200,body:{item:presentItem(await getItem(targetId,t))}};
    });
   },
-  // --- Raflar (K-083): doluluk = raftaki (reddedilmemiş) lotların bakiyesi / kapasite. ---
+  // --- Raflar (K-083): doluluk = raftaki (reddedilmemiş) lotların bakiyesi + raftaki yarı mamulün kalanı (K-088) / kapasite. ---
   async locations(rawQuery) {
    onlyQuery(rawQuery,['active']);
    if(rawQuery.active!==undefined && !['true','all'].includes(rawQuery.active)) throw bad('INVALID_FILTER');
    const rows=await transaction(t=>query(`SELECT c.id::text AS id,c.code,c.name,c.capacity::text AS capacity,c.active,c.version,
-    COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE l.location_id=c.id AND l.status<>'rejected'),0)::text AS used,
-    (SELECT count(*) FROM stock.lots l WHERE l.location_id=c.id AND l.status<>'rejected' AND (SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=l.id)>0)::int AS lot_count
+    (COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE l.location_id=c.id AND l.status<>'rejected'),0)
+     +COALESCE((SELECT sum(y.quantity-y.issued_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0))::text AS used,
+    ((SELECT count(*) FROM stock.lots l WHERE l.location_id=c.id AND l.status<>'rejected' AND (SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=l.id)>0)
+     +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity<y.quantity))::int AS lot_count
     FROM stock.locations c ${rawQuery.active==='all'?'':'WHERE c.active'} ORDER BY c.code`,{},t));
    return {items:rows.map(row=>{const used=units(row.used), capacity=units(row.capacity);
     return {id:row.id,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,

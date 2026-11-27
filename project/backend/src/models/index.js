@@ -75,6 +75,8 @@ import { defineModel as defineStockIssue } from './stock-issues.model.js';
 import { defineModel as defineStockMovement } from './stock-movements.model.js';
 import { defineModel as defineInstrument } from './stock-instruments.model.js';
 import { defineModel as defineCalibration } from './stock-calibrations.model.js';
+import { defineModel as defineWipLot } from './stock-wip-lots.model.js';
+import { defineModel as defineWipIssue } from './stock-wip-issues.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
@@ -161,6 +163,9 @@ export function initModels(sequelize) {
     StockMovement: defineStockMovement(sequelize),
     Instrument: defineInstrument(sequelize),
     Calibration: defineCalibration(sequelize),
+    // Yarı mamul depo köprüsü (migration 20261127000100).
+    WipLot: defineWipLot(sequelize),
+    WipIssue: defineWipIssue(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

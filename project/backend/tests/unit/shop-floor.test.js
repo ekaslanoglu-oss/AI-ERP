@@ -111,3 +111,18 @@ test('Plan characteristics: variable needs nominal and ordered limits; attribute
  * Katman: Test / atölye takibi, PIN ve ölçü girdileri (Adım 11; DB gerektirmez). Kısmi aktarım hesabı (K-045), PIN kuralları (K-044),
  * ölçü ve uygunsuzluk girdileri (K-048, K-049).
  */
+
+// K-078 / K-088: dış proses dönüşünün GKK kabulü depoya girer; sonraki adım yalnız depodan üretime verilen adedi kullanır.
+test('Semi-finished bridge: next step uses only the quantity issued from stock; the rest is held',()=>{
+ const external={id:'1',type_code:null,execution:'external_process',good_entries:'35',nc_entries:'5',external_open:'60',external_accepted:'35',external_rejected:'5'};
+ const flow=computeFlow('100.0000',[{...external,external_forwarded:'20'},{id:'2',type_code:'final_inspection',execution:'in_house',good_entries:'0',nc_entries:'0'}],[]);
+ assert.deepEqual([flow[0].good,flow[0].waiting,flow[0].passed].map(unitsText),['35','15','20']);
+ assert.deepEqual([flow[1].available,flow[1].held].map(unitsText),['20','15']);
+ // Henüz hiç verilmediyse sonraki adım kullanamaz; eski kayıt gibi tamamı verildiyse depoda bekleyen yok.
+ const none=computeFlow('100.0000',[{...external},{id:'2',type_code:'final_inspection',good_entries:'0',nc_entries:'0'}],[]);
+ assert.deepEqual([none[1].available,none[1].held].map(unitsText),['0','35']);
+ const all=computeFlow('100.0000',[{...external,external_forwarded:'35'},{id:'2',type_code:'final_inspection',good_entries:'0',nc_entries:'0'}],[]);
+ assert.deepEqual([all[1].available,all[1].held].map(unitsText),['35','0']);
+ // İçeride yapılan adımda depo yoktur.
+ assert.equal(computeFlow('10',[{id:'1',type_code:'deburring',good_entries:'10',nc_entries:'0'}],[])[0].waiting,0n);
+});

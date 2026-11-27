@@ -259,7 +259,7 @@ export function createDispatches(db,{production,suppliers,nonconformances,staffA
    const value=recordId(id);
    return transaction(async t=>({item:presentReceipt(found(await getReceipt(value,t)))}));
   },
-  // GKK kararı (K-077, B05): kalite personeline bağlı hesap verir. Kabul edilen adet adımın sağlamı olur (sonraki adım yalnız onu kullanır);
+  // GKK kararı (K-077, B05): kalite personeline bağlı hesap verir. Kabul edilen adet adımın sağlamı olur; depoya alınıp üretime verilince sonraki adıma geçer (K-088);
   // reddedilen adet için UYG (kaynak 'incoming') açılır ve karara kadar bloke kalır. Bütün partiler dönüp karar verilince adım kendiliğinden biter.
   async decide(context,id,body) {
    const targetId=recordId(id), input=decideInput(body);
@@ -296,6 +296,6 @@ export function createDispatches(db,{production,suppliers,nonconformances,staffA
  * beklenen dönüş tarihi elle; adım başlar) → dönüş kaydı (GKK no verilir, parça karantinada) → GKK kararı (kalite personeline bağlı hesap: kabul +
  * ret = gelen adet; ret UYG açar) → kabul edilen adet adımın sağlamı olur ve sonraki adım yalnız onu kullanır. Bütün partiler dönüp karar verilince,
  * önceki adımlar bitmiş ve açık UYG yoksa adım kendiliğinden biter. Gönderilen ama GKK kararı verilmemiş adet adımda tüketilmiş sayılır (yeniden gönderilemez).
- * Depo girişi ayrı modülde gelecek (GKK kabulü → depo → sonraki adım köprüsü). Eksik dönüş / kayıp kapatma ve e-posta takibi PLANLANDI.
+ * GKK kabulü yarı mamul depoya girer; depodan üretime verilen adet sonraki adıma geçer (stock/semi-finished.js; K-078, K-088). Eksik dönüş / kayıp kapatma ve e-posta takibi PLANLANDI.
  * Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir; kilit sırası önce iş emri, sonra gönderim / dönüş.
  */

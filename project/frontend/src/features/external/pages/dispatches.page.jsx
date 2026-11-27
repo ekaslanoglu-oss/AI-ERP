@@ -65,7 +65,7 @@ export default function ExternalPage({user,onSessionExpired}) {
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="external-title" className="font-semibold">Dış proses</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Dış proses ve fason adımlarına gelen parçalar onaylı tedarikçiye parça parça gönderilir. Dönen parça GKK'ya düşer;
-     yalnız GKK'nın kabul ettiği adet sonraki adıma geçer, ret uygunsuzluk açar.</p></div>
+     GKK'nın kabul ettiği adet depoya (Yarı mamul) girer ve depodan üretime verilince sonraki adıma geçer; ret uygunsuzluk açar.</p></div>
    {!item&&<button type="button" className={ghost} disabled={busy} onClick={load}>{busy?'Yükleniyor…':'Yenile'}</button>}
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
@@ -163,7 +163,7 @@ function GkkList({rows,decide,busy,keys,run,onOpen}) {
    <td className="py-3">{!decide?<span className="text-xs text-slate-500">Kararı kalite verir.</span>
     :form?.id===r.id?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
       const body={version:r.version,accepted_quantity:decimal(form.accepted),rejected_quantity:decimal(form.rejected),note:text(form.note)};
-      run(()=>decideReceipt(r.id,body,keys.current.keyFor({id:r.id,body})),Number(body.rejected_quantity)>0?'GKK kararı kaydedildi; reddedilen adet için uygunsuzluk raporu açıldı.':'GKK kabulü kaydedildi; parçalar sonraki adıma geçebilir.',{reopen:false})
+      run(()=>decideReceipt(r.id,body,keys.current.keyFor({id:r.id,body})),Number(body.rejected_quantity)>0?'GKK kararı kaydedildi; reddedilen adet için uygunsuzluk raporu açıldı. Kabul edilen parçalar Depo → Yarı mamul sekmesinde rafa alınıp üretime verilir.':'GKK kabulü kaydedildi. Parçalar Depo → Yarı mamul sekmesinde rafa alınıp üretime verilince sonraki adıma geçer.',{reopen:false})
        .then(done=>{if(done)setForm(null);});}}>
       <Field label="Kabul"><input className="field !w-20 !py-2" inputMode="decimal" required value={form.accepted} onChange={e=>{const accepted=e.target.value;
        setForm({...form,accepted,rejected:String(Math.max(0,Number(r.quantity)-Number(decimal(accepted)||0))).replace('.',',')});}}/></Field>

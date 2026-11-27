@@ -1,8 +1,12 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Depo uçlarının işleyicileri.
-export function createStockController(stock,instruments) {
+export function createStockController(stock,instruments,semiFinished) {
  return {
+  // Yarı mamul depo (K-088).
+  listSemiFinished:asyncHandler(async(req,res)=>res.json(await semiFinished.list(req.query))),
+  storeSemiFinished:asyncHandler(async(req,res)=>send(res,await semiFinished.store(context(req),req.params.receiptId,req.body))),
+  issueSemiFinished:asyncHandler(async(req,res)=>send(res,await semiFinished.issue(context(req),req.params.id,req.body))),
   listInstruments:asyncHandler(async(req,res)=>res.json(await instruments.list(req.query))),
   getInstrument:asyncHandler(async(req,res)=>res.json(await instruments.detail(req.params.id))),
   createInstrument:asyncHandler(async(req,res)=>send(res,await instruments.create(context(req),req.body))),

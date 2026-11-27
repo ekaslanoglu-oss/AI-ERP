@@ -1,5 +1,5 @@
 {
-  "migration": "20261125000400-purchase-requests.js",
+  "migration": "20261127000100-semi-finished-stock.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -59,6 +59,8 @@
     "stock.instruments",
     "stock.calibrations",
     "stock.requests",
-    "purchasing.requests"
+    "purchasing.requests",
+    "stock.wip_lots",
+    "stock.wip_issues"
   ]
 }
