@@ -1,5 +1,8 @@
 // Uygunsuzluk raporları ekranı (Adım 11).
 export { default as NonconformancesPage } from './pages/nonconformances.page.jsx';
+// Kalite ana ekranı: bekleyen onaylar, GKK, UYG, sevkiyat kalite onayı, kalibrasyon (salt okuma).
+export { default as QualityDashboardPage } from './pages/dashboard.page.jsx';
+export const canReadQualityDashboard=user=>['quality.nonconformances.read','quality.inspections.decide','external.receipts.decide-quality','stock.lots.decide-quality'].some(code=>user.permissions.includes(code));
 // Sekme görünürlüğü (yalnız arayüz; asıl denetim backend'de).
 export const canReadNonconformances=user=>user.permissions.includes('quality.nonconformances.read');
 // Özellik durumu: uygunsuzluk raporu uygulandı; diğer kalite ekranları taslak.
