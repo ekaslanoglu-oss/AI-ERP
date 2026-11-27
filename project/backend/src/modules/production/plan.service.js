@@ -53,7 +53,8 @@ const presentOperation=op=>({id:op.id,step_no:op.step_no,execution:op.execution,
 const operationName=op=>[op.operation_type_name??op.process_type_name,op.description,op.process_standard?'Standart: '+op.process_standard:null].filter(Boolean).join(' / ');
 // İş emri planı servisi. readers: tanım listeleri (settings), processTypes (settings), staff (users), companyProfile (settings).
 // progress: atölye ilerlemesi (Adım 11; FRM-10'un uygulama sütunları ve kumpas formu için).
-export function createPlanService(repository,{definitions,processTypes,staff,companyProfile,progress=null}) {
+// balloonList: parça revizyonunun balon listesi (quality, K-090); verilmezse plan yanıtında balloon_list null.
+export function createPlanService(repository,{definitions,processTypes,staff,companyProfile,progress=null,balloonList=null}) {
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
  // İşlem sırası doğrulaması. strict=true üretime açmada (tamamlık): tezgâh grubu ve "Diğer" açıklaması.
  async function validate(transaction,operations,current,{strict=false}={}) {
@@ -143,10 +144,13 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
      staff:people.map(row=>({id:row.id,full_name:row.full_name,job_title_name:row.job_title_name,department:row.department})),tools};
    });
   },
-  // Plan: iş emri, sipariş/kalem bilgisi, kapak ve işlem sırası.
+  // Plan: iş emri, sipariş/kalem bilgisi, kapak, işlem sırası ve parça revizyonunun balon listesi (K-090; adımlara listeden ölçü eklemek için).
   async getPlan(id) {
    const value=recordId(id);
-   return repository.transaction(async t=>({item:presentPlan(found(await repository.getPlan(value,t)),await repository.operations(value,t))}));
+   return repository.transaction(async t=>{
+    const row=found(await repository.getPlan(value,t));
+    return {item:{...presentPlan(row,await repository.operations(value,t)),balloon_list:balloonList?await balloonList.forPartRevision(t,row.part_revision_id):null}};
+   });
   },
   // Şablon: yönteme göre veya aynı parça revizyonunun önceki iş emrinden (pasif tür ve artık izinli olmayan yapılış atlanır, pasif makine/grup boşaltılır). Kaydedilmez.
   async template(id,query) {

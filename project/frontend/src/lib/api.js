@@ -348,6 +348,9 @@ const messages={
  DUPLICATE_BALLOON:'Aynı adımda aynı balon no iki kez girilmiş.',
  INVALID_CHARACTERISTIC:'Ölçü satırını kontrol edin (balon no zorunlu, en çok 100 ölçü).',
  INVALID_LIMITS:'Ölçüde nominal, alt ve üst limit sayı olmalı; alt limit üst limitten büyük olamaz.',
+ // Balon listesi (K-090).
+ DUPLICATE_BALLOON_NO:'Balon listesinde aynı balon no iki kez geçiyor (büyük/küçük harf farkı sayılmaz).',
+ INVALID_BALLOON_NO:'Balon no zorunlu, en çok 20 karakter.',
 // Mesaj tablosu sonu.
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.

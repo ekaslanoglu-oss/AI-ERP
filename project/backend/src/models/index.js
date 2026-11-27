@@ -78,6 +78,8 @@ import { defineModel as defineCalibration } from './stock-calibrations.model.js'
 import { defineModel as defineWipLot } from './stock-wip-lots.model.js';
 import { defineModel as defineWipIssue } from './stock-wip-issues.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
+import { defineModel as defineControlPlan } from './quality-control-plans.model.js';
+import { defineModel as defineCharacteristic } from './quality-characteristics.model.js';
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
 export function initModels(sequelize) {
@@ -166,6 +168,9 @@ export function initModels(sequelize) {
     // Yarı mamul depo köprüsü (migration 20261127000100).
     WipLot: defineWipLot(sequelize),
     WipIssue: defineWipIssue(sequelize),
+    // Balon listesi (migration 20261128000100).
+    ControlPlan: defineControlPlan(sequelize),
+    Characteristic: defineCharacteristic(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

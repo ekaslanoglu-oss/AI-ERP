@@ -280,7 +280,19 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
         <Tools list={op.sheet.tools??[]} options={options.tools??[]} disabled={disabled} onChange={tools=>setOp(index,{...op,sheet:{...op.sheet,tools}})}/>
        </div></td></tr>,
       measured&&op.measures&&<tr key={op.key+'-m'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3">
-       <Characteristics list={op.characteristics} disabled={disabled} onChange={characteristics=>setOp(index,{...op,characteristics})}/></td></tr>];})}</tbody></table></div>
+       <Characteristics list={op.characteristics} disabled={disabled} balloonList={plan.balloon_list}
+        elsewhere={new Map(form.operations.flatMap((other,i)=>i===index?[]:other.characteristics.map(ch=>[balloonKey(ch.balloon_no),i+1])))}
+        onChange={characteristics=>setOp(index,{...op,characteristics})}/></td></tr>];})}</tbody></table></div>
+   {/* Balon listesi kapsamı (K-090): listede olup hiçbir adıma atanmamış balonlar. */}
+   {(()=>{
+    const list=plan.balloon_list?.characteristics??[];
+    if(!plan.balloon_list) return <p className="mt-2 text-xs text-slate-500">Bu parça revizyonunun balon listesi yok; ölçüler adımlara elle girilir. Liste Kalite → Balon listeleri'nden girilir.</p>;
+    const assigned=new Set(form.operations.flatMap(op=>op.characteristics.map(ch=>balloonKey(ch.balloon_no))));
+    const missing=list.filter(ch=>!assigned.has(balloonKey(ch.balloon_no)));
+    return <p className={'mt-2 text-xs '+(missing.length?'text-amber-800':'text-teal-800')}>Balon listesi: {list.length} balon. {missing.length
+     ?<>Hiçbir adıma atanmamış: <span className="font-mono">{missing.slice(0,30).map(ch=>ch.balloon_no).join(', ')}{missing.length>30?'…':''}</span> (ilgili adımın Ölçüler bölümünden "Balon listesinden ekle").</>
+     :'Hepsi en az bir adıma atanmış.'}</p>;
+   })()}
    {!form.operations.length&&<p className="mt-2 text-sm text-slate-500">İşlem sırası boş. Şablon türünü seçip "Şablonu uygula" ile başlayın ya da adım ekleyin.</p>}
    {editable&&form.operations.length<60&&<button type="button" className={ghost+' mt-3'} disabled={busy} onClick={addOperation}>+ Adım ekle</button>}
   </div>
@@ -303,9 +315,38 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  </section>;
 }
 // Ölçü düzenleyici (balon no, tanım, tür, nominal, alt/üst limit, birim, ölçüm aleti).
-function Characteristics({list,disabled,onChange}) {
+// Balon no karşılaştırma anahtarı (balon listesiyle aynı: büyük/küçük harf ve baş/son boşluk farkı sayılmaz).
+const balloonKey=value=>String(value??'').trim().toLocaleLowerCase('tr-TR');
+// balloonList: parça revizyonunun balon listesi (K-090; yoksa null). elsewhere: başka adımlara atanmış balon → adım no.
+function Characteristics({list,disabled,onChange,balloonList=null,elsewhere=new Map()}) {
  const set=(index,row)=>onChange(list.map((x,i)=>i===index?row:x));
+ const [picking,setPicking]=useState(false),[chosen,setChosen]=useState(()=>new Set());
+ const here=new Set(list.map(ch=>balloonKey(ch.balloon_no)));
+ const offered=(balloonList?.characteristics??[]).filter(ch=>!here.has(balloonKey(ch.balloon_no)));
+ // Seçilen balonlar listeden kopyalanır (kritik işareti iş emri ölçüsünde tutulmaz); listedeki sonraki düzeltme bu adımı değiştirmez.
+ const addChosen=()=>{const add=offered.filter(ch=>chosen.has(balloonKey(ch.balloon_no))).map(ch=>characteristicForm(ch));
+  onChange([...list,...add].slice(0,100));setChosen(new Set());setPicking(false);};
+ const toggle=key=>setChosen(prev=>{const next=new Set(prev);if(next.has(key))next.delete(key);else next.add(key);return next;});
  return <div className="rounded-lg bg-sky-50/60 p-3">
+  {!disabled&&balloonList&&<div className="mb-3">
+   <button type="button" className={ghost+' !py-1'} onClick={()=>{setPicking(!picking);setChosen(new Set());}}>{picking?'Balon listesini kapat':'Balon listesinden ekle ('+offered.length+')'}</button>
+   {picking&&<div className="mt-2 rounded-lg border border-sky-200 bg-white p-3">
+    {!offered.length?<p className="text-xs text-slate-500">Listedeki bütün balonlar bu adımda zaten var.</p>:<>
+     <div className="mb-2 flex flex-wrap gap-2 text-xs">
+      <button type="button" className="underline" onClick={()=>setChosen(new Set(offered.filter(ch=>!elsewhere.has(balloonKey(ch.balloon_no))).map(ch=>balloonKey(ch.balloon_no))))}>Başka adıma atanmamışları seç</button>
+      <button type="button" className="underline" onClick={()=>setChosen(new Set(offered.map(ch=>balloonKey(ch.balloon_no))))}>Hepsini seç</button>
+      <button type="button" className="underline" onClick={()=>setChosen(new Set())}>Seçimi temizle</button></div>
+     <div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><tbody>{offered.map(ch=>{const key=balloonKey(ch.balloon_no);return <tr key={key} className="border-t border-stone-100">
+      <td className="py-1 pr-2"><input type="checkbox" checked={chosen.has(key)} aria-label={'Balon '+ch.balloon_no} onChange={()=>toggle(key)}/></td>
+      <td className="py-1 pr-2 font-mono font-semibold">{ch.balloon_no}{ch.is_key&&<span className="ml-1 text-amber-800" title="Kritik karakteristik">★</span>}</td>
+      <td className="py-1 pr-2">{ch.description??''}</td>
+      <td className="py-1 pr-2">{ch.kind==='variable'?[ch.nominal,ch.lower_limit,ch.upper_limit].map(toInput).join(' · ')+(ch.unit?' '+ch.unit:''):'Uygun / uygun değil'}</td>
+      <td className="py-1 pr-2 text-slate-500">{ch.instrument??''}</td>
+      <td className="py-1 text-slate-500">{elsewhere.has(key)?elsewhere.get(key)+'. adımda da var':''}</td></tr>;})}</tbody></table></div>
+     <button type="button" className={ghost+' mt-2 !py-1'} disabled={!chosen.size||list.length+chosen.size>100} onClick={addChosen}>Seçilenleri ekle ({chosen.size})</button>
+     {list.length+chosen.size>100&&<span className="ml-2 text-xs text-red-800">Bir adımda en çok 100 ölçü olabilir.</span>}</>}
+   </div>}
+  </div>}
   <p className="mb-2 text-xs text-slate-600">İlk parça ve ara ölçümlerde bu ölçüler girilir; kumpas ölçüm formu bunlarla basılır. Değişkende nominal ve limitler (ör. 20 · 19,95 · 20,05); "uygun/uygun değil" türünde değer girilmez.</p>
   <table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="pr-1">Balon no</th><th className="pr-1">Tanım</th><th className="pr-1">Tür</th><th className="pr-1">Nominal</th>
    <th className="pr-1">Alt limit</th><th className="pr-1">Üst limit</th><th className="pr-1">Birim</th><th className="pr-1">Ölçüm aleti</th><th/></tr></thead>

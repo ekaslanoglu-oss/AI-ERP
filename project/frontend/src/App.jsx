@@ -22,7 +22,7 @@ import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canR
 // İş emirleri ekranı (Adım 09).
 import { WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor } from './features/production/index.js';
 // Uygunsuzluk raporları (Adım 11).
-import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard } from './features/quality/index.js';
+import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
 import { SuppliersPage,PurchaseRequestsPage,canReadSuppliers,canReadPurchaseRequests } from './features/purchasing/index.js';
 import { ExternalPage,canReadDispatches } from './features/external/index.js';
@@ -197,7 +197,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)]]],
-  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)]]],
+  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['control-plans','Balon listeleri',canReadControlPlans(user)]]],
   ['purchasing','Satın alma',[['purchase-requests','Satın alma talepleri',canReadPurchaseRequests(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
@@ -351,6 +351,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='shop-floor'&&<ShopFloorPage user={user} onSessionExpired={expired}/>}
    {view==='quality-home'&&<QualityDashboardPage user={user} onSessionExpired={expired} onOpen={open}/>}
    {view==='nonconformances'&&<NonconformancesPage onSessionExpired={expired}/>}
+   {view==='control-plans'&&<ControlPlansPage user={user} onSessionExpired={expired}/>}
    {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
    {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}
    {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}

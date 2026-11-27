@@ -5,7 +5,10 @@ export { default as QualityDashboardPage } from './pages/dashboard.page.jsx';
 export const canReadQualityDashboard=user=>['quality.nonconformances.read','quality.inspections.decide','external.receipts.decide-quality','stock.lots.decide-quality'].some(code=>user.permissions.includes(code));
 // Sekme görünürlüğü (yalnız arayüz; asıl denetim backend'de).
 export const canReadNonconformances=user=>user.permissions.includes('quality.nonconformances.read');
-// Özellik durumu: uygunsuzluk raporu uygulandı; diğer kalite ekranları taslak.
+// Balon listeleri (K-090): parça revizyonu başına balonlu ölçü listesi, Excel'den yapıştırma.
+export { default as ControlPlansPage } from './pages/control-plans.page.jsx';
+export const canReadControlPlans=user=>user.permissions.includes('quality.control-plans.read');
+// Özellik durumu: uygunsuzluk raporu ve balon listesi uygulandı; diğer kalite ekranları taslak.
 export const featureStatus = "KISMEN_UYGULANDI";
 
 /*

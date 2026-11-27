@@ -560,12 +560,14 @@
   {
     "name": "quality.control_plans",
     "file": "./quality-control-plans.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000100-control-plans.js"
   },
   {
     "name": "quality.characteristics",
     "file": "./quality-characteristics.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000100-control-plans.js"
   },
   {
     "name": "quality.inspections",

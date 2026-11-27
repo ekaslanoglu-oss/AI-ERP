@@ -106,6 +106,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['quality.nonconformances.read','Uygunsuzluk raporlarını görüntüleme ve basma'],
  // Kalite kararı (migration 20261115000100, K-055).
  ['quality.inspections.decide','Kalite işlemleri (kalite personelinin PIN\'iyle): ilk parça ölçümü ve kararı, adet kaydı kontrol onayı, kontrol adımı kaydı, uygunsuzluk kararı ve yeniden işlem kontrolü'],
+ // Balon listesi (migration 20261128000100, K-090).
+ ['quality.control-plans.read','Balon listelerini görüntüleme'],
+ ['quality.control-plans.update','Balon listesi girme ve düzeltme (Excel\'den aktarma dahil)'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

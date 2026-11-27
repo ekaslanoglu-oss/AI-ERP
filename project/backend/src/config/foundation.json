@@ -1,5 +1,5 @@
 {
-  "migration": "20261127000100-semi-finished-stock.js",
+  "migration": "20261128000100-control-plans.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -61,6 +61,8 @@
     "stock.requests",
     "purchasing.requests",
     "stock.wip_lots",
-    "stock.wip_issues"
+    "stock.wip_issues",
+    "quality.control_plans",
+    "quality.characteristics"
   ]
 }

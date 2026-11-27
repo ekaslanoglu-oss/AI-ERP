@@ -5,6 +5,9 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  // Kalite işlemleri (K-055): ilk parça ölçümü ve kararı, kayıt kontrol onayı, kontrol adımı kaydı, uygunsuzluk kararı, yeniden işlem kontrolü.
  // Uçlar PIN'li atölye uçlarıdır; hesapta bu izin, PIN sahibinde kalite bölümü birlikte aranır.
  inspectionsDecide:'quality.inspections.decide',
+ // Balon listesi (K-090; migration 20261128000100): görüntüleme ve girme/düzeltme.
+ controlPlansRead:'quality.control-plans.read',
+ controlPlansUpdate:'quality.control-plans.update',
 });
 
 /*

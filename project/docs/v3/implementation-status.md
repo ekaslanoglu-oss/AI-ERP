@@ -1,3 +1,9 @@
+# 28 Kasım 2026 — Adım 18: Balon listesi (K-090)
+`quality/control-plans.js`: parça revizyonu başına balonlu ölçü listesi (`quality.control_plans`, `quality.characteristics`), bütün listenin sürüm kilitli kaydı,
+audit'te önceki/yeni liste. İş emri planı yanıtında `balloon_list`; plan ekranında "Balon listesinden ekle" (satır kopyalanır) ve atanmamış balonlar.
+Ekran: Kalite → Balon listeleri (Excel'den yapıştırma, `balloon-import.js`). Migration `20261128000100-control-plans`, 2 izin.
+Ayrıntı: [Adım 18](../implementation/018-balon-listesi.md).
+
 # 27 Kasım 2026 — Adım 16: Dış proses dönüşü → yarı mamul depo → sonraki adım (K-078, K-088)
 `stock/semi-finished.js`: GKK kabulü yarı mamul olarak rafa alınır (depo girişi), parça parça üretime verilir; sonraki adım yalnız verilen adedi kullanır, depoda parça
 varken sonraki adım kapanmaz (`STOCK_ISSUE_PENDING`). Üretim akışı (`computeFlow`) depoda bekleyen adedi (`held_in_stock`) gösterir. Migration `20261127000100-semi-finished-stock`.

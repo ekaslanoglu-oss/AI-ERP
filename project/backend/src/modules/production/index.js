@@ -26,7 +26,7 @@ import { createShopFloorService } from './shop-floor.service.js';
 import { createMachineBoard } from './machine-board.js';
 // Üretim / Parça Takip Tablosu.
 import { createTracking } from './tracking.js';
-import { buildNonconformanceOperations,buildMeasurementOperations } from '../quality/index.js';
+import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader } from '../quality/index.js';
 // secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
 export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db)});
@@ -44,7 +44,7 @@ export { EXTERNAL_EXECUTIONS,isOfficeExternal } from './shop-floor.service.js';
 export function buildProductionRouter({db,guard,authenticate,requirePermission,secret}) {
  const shop=buildShopFloorService(db,{secret});
  const plan=createPlanService(createPlanRepository(db),{definitions:buildDefinitionReaders(db),processTypes:buildProcessTypeReader(db),staff:buildStaffReader(db),
-  companyProfile:buildCompanyProfileReader(db),progress:shop});
+  companyProfile:buildCompanyProfileReader(db),progress:shop,balloonList:buildBalloonListReader(db)});
  return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db),createTracking(db)),{guard,authenticate,requirePermission});
 }
 
