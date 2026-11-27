@@ -14,7 +14,7 @@ test('Balloon list: valid rows, attribute rows and key flag',()=>{
  // Sayı string olarak korunur (NUMERIC).
  assert.equal(input.characteristics[0].lower_limit,'24.95');
  // Boş liste kaydedilebilir (liste temizlenir).
- assert.deepEqual(saveInput({version:3,notes:'Rev B',characteristics:[]}),{version:3,notes:'Rev B',characteristics:[]});
+ assert.deepEqual(saveInput({version:3,notes:'Rev B',characteristics:[]}),{version:3,notes:'Rev B',drawing:null,characteristics:[]});
 });
 
 test('Balloon list: invalid rows are rejected with field codes',()=>{
@@ -46,6 +46,21 @@ test('Balloon list: duplicates, size limit and version',()=>{
  assert.equal(errorCode(()=>saveInput({version:null,notes:null,characteristics:{}})),'INVALID_CHARACTERISTIC');
  assert.equal(errorCode(()=>saveInput({version:null,characteristics:[],part_revision_id:'1'})),'UNKNOWN_FIELD');
  assert.equal(code(()=>saveInput({version:null,notes:null,characteristics:[]})),null);
+});
+
+test('Balloon positions and drawing (K-091): ratios, page bound, drawing required',()=>{
+ const drawing={name:'BLN-100 rev B.pdf',sha256:'a'.repeat(64),pages:2};
+ const at=(page,extra={})=>({page,x:0.5,y:0.25,anchor_x:0.48,anchor_y:0.26,...extra});
+ const input=saveInput({version:null,notes:null,drawing,characteristics:[variable('1',{position:at(1,{x:0.123456789})}),variable('2',{position:null}),variable('3')]});
+ assert.deepEqual(input.characteristics.map(ch=>ch.position),[{page:1,x:'0.12346',y:'0.25000',anchor_x:'0.48000',anchor_y:'0.26000'},null,null]);
+ assert.deepEqual(input.drawing,drawing);
+ // Konumlu satır PDF bilgisi ister; sayfa no PDF'i aşamaz.
+ assert.equal(errorCode(()=>saveInput({version:null,notes:null,characteristics:[variable('1',{position:at(1)})]})),'DRAWING_REQUIRED');
+ assert.equal(errorCode(()=>saveInput({version:null,notes:null,drawing,characteristics:[variable('1',{position:at(3)})]})),'INVALID_POSITION');
+ for(const bad of [at(0),at(1.5),at(1,{x:1.01}),at(1,{y:-0.1}),at(1,{anchor_x:'0.5'}),at(1,{z:1}),{page:1,x:0.1,y:0.1},[]])
+  assert.equal(errorCode(()=>saveInput({version:null,notes:null,drawing,characteristics:[variable('1',{position:bad})]})),bad.z?'UNKNOWN_FIELD':'INVALID_POSITION',JSON.stringify(bad));
+ for(const bad of [{...drawing,sha256:'A'.repeat(64)},{...drawing,sha256:'abc'},{...drawing,pages:0},{...drawing,name:''},{...drawing,extra:1},'x'])
+  assert.ok(['INVALID_DRAWING','UNKNOWN_FIELD'].includes(errorCode(()=>saveInput({version:null,notes:null,drawing:bad,characteristics:[]}))),JSON.stringify(bad));
 });
 
 /*

@@ -23,12 +23,17 @@ export const modelPlan = Object.freeze({
     {"name": "upper_limit","type": "decimal","nullable": true},
     {"name": "unit","type": "text","nullable": true},
     {"name": "instrument","type": "text","nullable": true},
-    {"name": "is_key","type": "bool","nullable": false}
+    {"name": "is_key","type": "bool","nullable": false},
+    {"name": "page_no","type": "integer","nullable": true},
+    {"name": "pos_x","type": "decimal","nullable": true},
+    {"name": "pos_y","type": "decimal","nullable": true},
+    {"name": "anchor_x","type": "decimal","nullable": true},
+    {"name": "anchor_y","type": "decimal","nullable": true}
   ],
   "relations": [
     {"field": "plan_id","target": "quality.control_plans","onDelete": "RESTRICT"}
   ],
-  "constraints": ["(plan_id, sort_order) tekil","(plan_id, lower(balloon_no)) tekil","ölçülen değerde nominal ve alt ≤ üst; uygun/uygun değilde değer yok"],
+  "constraints": ["(plan_id, sort_order) tekil","(plan_id, lower(balloon_no)) tekil","ölçülen değerde nominal ve alt ≤ üst; uygun/uygun değilde değer yok","konum alanları (sayfa, balon, ölçü yazısı; 0–1) hepsi dolu ya da boş (20261128000200)"],
   "source": "K-090 (kullanıcı kararı, 27 Kasım 2026)",
   "modelPath": "backend/src/models/quality-characteristics.model.js",
   "ownerModules": ["quality"],
@@ -41,5 +46,8 @@ export function defineModel(sequelize) {
   plan_id:{type:DataTypes.BIGINT,allowNull:false},sort_order:{type:DataTypes.INTEGER,allowNull:false},balloon_no:t(false),description:t(true),
   kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['variable','attribute']]}},nominal:d(),lower_limit:d(),upper_limit:d(),unit:t(true),instrument:t(true),
   is_key:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  // PDF balonlama (K-091; migration 20261128000200): balonun yeri.
+  page_no:{type:DataTypes.INTEGER,allowNull:true},pos_x:{type:DataTypes.DECIMAL(6,5),allowNull:true},pos_y:{type:DataTypes.DECIMAL(6,5),allowNull:true},
+  anchor_x:{type:DataTypes.DECIMAL(6,5),allowNull:true},anchor_y:{type:DataTypes.DECIMAL(6,5),allowNull:true},
  },{sequelize,schema:'quality',tableName:'characteristics',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:false});
 }

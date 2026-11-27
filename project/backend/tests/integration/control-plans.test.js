@@ -214,6 +214,31 @@ test('Balloon lists (control plans): SQL and HTTP integration',async t=>{
   assert.deepEqual(plan.balloon_list.characteristics.map(ch=>[ch.balloon_no,ch.nominal]),[['1','26']]);
   assert.equal(plan.balloon_list.version,listVersion+1);
  });
+
+ await t.test('PDF ballooning (K-091): positions and drawing fingerprint are stored, the plan copy carries no position',async()=>{
+  const current=ok(await get('/quality/control-plans/part-revisions/'+revision.id)).item;
+  const drawing={name:'BLN-100 rev B.pdf',sha256:'0123456789abcdef'.repeat(4),pages:2};
+  const at=(page,x,y)=>({page,x,y,anchor_x:x-0.02,anchor_y:y+0.01});
+  const saved=ok(await command(`/quality/control-plans/part-revisions/${revision.id}/actions/save`,{version:current.plan.version,notes:null,drawing,
+   characteristics:[{...LIST[0],position:at(1,0.4,0.3)},{...LIST[1],position:at(2,0.123456,0.9)},LIST[2]]},{as:editor})).item;
+  assert.deepEqual(saved.plan.drawing,drawing);
+  assert.deepEqual(saved.characteristics.map(ch=>ch.position),[at(1,0.4,0.3),{page:2,x:0.12346,y:0.9,anchor_x:0.10346,anchor_y:0.91},null]);
+  // Konumlu satır PDF'siz, PDF'in sayfa sayısını aşan konum ve DB'de eksik konum reddedilir.
+  const next=saved.plan.version;
+  fails(await command(`/quality/control-plans/part-revisions/${revision.id}/actions/save`,{version:next,notes:null,characteristics:[{...LIST[0],position:at(1,0.4,0.3)}]},{as:editor}),'DRAWING_REQUIRED',400);
+  fails(await command(`/quality/control-plans/part-revisions/${revision.id}/actions/save`,{version:next,notes:null,drawing,characteristics:[{...LIST[0],position:at(3,0.4,0.3)}]},{as:editor}),'INVALID_POSITION',400);
+  const [plan]=await rows('SELECT id FROM quality.control_plans LIMIT 1');
+  await assert.rejects(db.query(`INSERT INTO quality.characteristics(plan_id,sort_order,balloon_no,kind,page_no) VALUES(:id,95,'Z','attribute',1)`,{replacements:{id:plan.id}}));
+  await assert.rejects(db.query(`UPDATE quality.control_plans SET drawing_sha256=NULL WHERE id=:id`,{replacements:{id:plan.id}}));
+  // İş emri planındaki liste konum taşımaz (plan gövdesine kopyalanabilir).
+  const wo_plan=await planOf(wo.id,planner);
+  assert.ok(wo_plan.balloon_list.characteristics.every(ch=>!('position' in ch)));
+  // PDF olmadan kayıt: PDF bilgisi ve konumlar temizlenir.
+  const cleared=ok(await command(`/quality/control-plans/part-revisions/${revision.id}/actions/save`,{version:next,notes:null,characteristics:[LIST[0]]},{as:editor})).item;
+  assert.deepEqual([cleared.plan.drawing,cleared.characteristics[0].position],[null,null]);
+  const [log]=await rows(`SELECT after FROM core.audit_logs WHERE entity_type='quality.control_plans' AND after->>'drawing_name'='BLN-100 rev B.pdf'`);
+  assert.equal(log.after.characteristics[0].position.page,1);
+ });
 });
 
 /*

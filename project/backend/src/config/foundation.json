@@ -1,5 +1,5 @@
 {
-  "migration": "20261128000100-control-plans.js",
+  "migration": "20261128000200-balloon-positions.js",
   "tables": [
     "system.users",
     "system.roles",

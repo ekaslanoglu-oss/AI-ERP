@@ -1,9 +1,11 @@
 // React kancaları.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 // Backend'e istek atan ortak yardımcı ve tekrar koruması anahtarları.
 import { api,commandKeys } from '../../../lib/api.js';
 // Excel'den yapıştırma yardımcıları (yalnız tarayıcıda; dosya yüklenmez).
 import { IMPORT_FIELDS,MAX_BALLOONS,parseClipboard,guessMapping,buildRows } from '../balloon-import.js';
+// PDF balonlama (K-091): pdf.js ve pdf-lib büyük olduğundan yalnız açılınca yüklenir.
+const BalloonPdfPage=lazy(()=>import('./balloon-pdf.page.jsx'));
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const small='field !px-2 !py-1.5 text-sm';
@@ -15,8 +17,8 @@ const toInput=value=>value===null||value===undefined?'':String(value).replace('.
 const toDecimal=value=>{const text=String(value??'').trim().replace(',','.');return text===''?null:text;};
 const text=value=>typeof value==='string'&&value.trim()?value.trim():null;
 const formRow=ch=>({key:crypto.randomUUID(),balloon_no:ch.balloon_no??'',description:ch.description??'',kind:ch.kind??'variable',nominal:toInput(ch.nominal),
- lower_limit:toInput(ch.lower_limit),upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??'',is_key:ch.is_key===true});
-const bodyRow=ch=>({balloon_no:ch.balloon_no.trim(),description:text(ch.description),kind:ch.kind,unit:text(ch.unit),instrument:text(ch.instrument),is_key:ch.is_key===true,
+ lower_limit:toInput(ch.lower_limit),upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??'',is_key:ch.is_key===true,position:ch.position??null});
+const bodyRow=ch=>({balloon_no:ch.balloon_no.trim(),description:text(ch.description),kind:ch.kind,unit:text(ch.unit),instrument:text(ch.instrument),is_key:ch.is_key===true,position:ch.position??null,
  ...(ch.kind==='variable'?{nominal:toDecimal(ch.nominal),lower_limit:toDecimal(ch.lower_limit),upper_limit:toDecimal(ch.upper_limit)}:{nominal:null,lower_limit:null,upper_limit:null})});
 const balloonKey=value=>String(value??'').trim().toLocaleLowerCase('tr-TR');
 const revisionLabel=r=>r.part.part_no+(r.revision?' · Rev '+r.revision:' · revizyonsuz');
@@ -66,12 +68,12 @@ export default function ControlPlansPage({user,onSessionExpired}) {
 // Bir revizyonun balon listesi: satır düzenleme, sıralama, Excel'den yapıştırma ve bütün listenin kaydı (sürüm kilidiyle).
 function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
  const [data,setData]=useState(null),[rows,setRows]=useState([]),[notes,setNotes]=useState(''),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
- const [error,setError]=useState(''),[notice,setNotice]=useState(''),[importing,setImporting]=useState(false);
+ const [error,setError]=useState(''),[notice,setNotice]=useState(''),[importing,setImporting]=useState(false),[drawing,setDrawing]=useState(null),[ballooning,setBallooning]=useState(false);
  const keys=useRef(commandKeys());
  async function load() {
   setError('');
   try {const item=(await api('/quality/control-plans/part-revisions/'+encodeURIComponent(revisionId))).item;setData(item);setRows(item.characteristics.map(formRow));
-   setNotes(item.plan?.notes??'');setDirty(false);}
+   setNotes(item.plan?.notes??'');setDrawing(item.plan?.drawing??null);setDirty(false);}
   catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
  }
  useEffect(()=>{load();},[revisionId]);// revizyon değişince
@@ -83,11 +85,12 @@ function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
   return new Set([...count].filter(([,n])=>n>1).map(([k])=>k));},[rows]);
  async function save() {
   if(duplicates.size){setError('Aynı balon no birden fazla satırda var: '+[...duplicates].join(', '));return;}
-  const body={version:data.plan?.version??null,notes:text(notes),characteristics:rows.map(bodyRow)};
+  const placed=rows.some(r=>r.position);
+  const body={version:data.plan?.version??null,notes:text(notes),drawing:placed?drawing:null,characteristics:rows.map(bodyRow)};
   setBusy(true);setError('');setNotice('');
   try {
    const item=(await api(`/quality/control-plans/part-revisions/${encodeURIComponent(revisionId)}/actions/save`,{method:'POST',body,idempotencyKey:keys.current.keyFor({revisionId,body})})).item;
-   keys.current.reset();setData(item);setRows(item.characteristics.map(formRow));setNotes(item.plan?.notes??'');setDirty(false);
+   keys.current.reset();setData(item);setRows(item.characteristics.map(formRow));setNotes(item.plan?.notes??'');setDrawing(item.plan?.drawing??null);setDirty(false);
    setNotice('Balon listesi kaydedildi ('+item.characteristics.length+' balon). Yeni iş emirlerinde adımlara bu listeden ölçü eklenebilir; mevcut iş emirlerinin ölçüleri değişmez.');
   } catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')await load();}}
   finally{setBusy(false);}
@@ -96,23 +99,27 @@ function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
  if(!data) return <section className="rounded-2xl border border-stone-200 bg-white p-6"><button type="button" className={ghost} onClick={onBack}>← Balon listeleri</button>
   {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>:<p role="status" className="mt-4 text-sm text-slate-500">Yükleniyor…</p>}</section>;
  const r=data.part_revision, disabled=!canEdit||busy;
+ if(ballooning) return <Suspense fallback={<p className="p-6 text-sm text-slate-500">PDF araçları yükleniyor…</p>}>
+  <BalloonPdfPage rows={rows} drawing={drawing} title={revisionLabel(r)} canEdit={canEdit} makeRow={formRow} onClose={()=>setBallooning(false)}
+   onApply={(next,file)=>{change(next);setDrawing(file);setBallooning(false);setNotice('Balonlar listeye aktarıldı ('+next.length+' satır). Kontrol edip Kaydet düğmesine basın.');}}/></Suspense>;
  return <section aria-labelledby="cp-edit-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><button type="button" className={ghost} onClick={back}>← Balon listeleri</button>
     <h2 id="cp-edit-title" className="mt-4 font-semibold">Balon listesi — <span className="font-mono">{revisionLabel(r)}</span></h2>
     <p className="mt-1 text-sm text-slate-500">{r.part.name??''}{r.part.name?' · ':''}{r.customer.code} {r.customer.name}
      {data.plan?<> · son değişiklik {data.plan.updated_by??'—'}, {time(data.plan.updated_at)}</>:' · henüz liste yok'}</p></div>
-   {canEdit&&<div className="flex flex-wrap gap-2"><button type="button" className={ghost} disabled={busy} onClick={()=>setImporting(!importing)}>{importing?'Yapıştırmayı kapat':'Excel\'den yapıştır'}</button>
-    <button type="button" className={button} disabled={busy||!dirty} onClick={save}>{busy?'Kaydediliyor…':'Kaydet'}</button></div>}
+   <div className="flex flex-wrap gap-2"><button type="button" className={ghost} disabled={busy} onClick={()=>setBallooning(true)}>PDF'ten balonla</button>
+    {canEdit&&<><button type="button" className={ghost} disabled={busy} onClick={()=>setImporting(!importing)}>{importing?'Yapıştırmayı kapat':'Excel\'den yapıştır'}</button>
+    <button type="button" className={button} disabled={busy||!dirty} onClick={save}>{busy?'Kaydediliyor…':'Kaydet'}</button></>}</div>
   </div>
   {!canEdit&&<p className="mt-4 rounded-xl bg-stone-50 p-3 text-sm text-slate-600">Bu listeyi yalnız görüntüleyebilirsiniz (düzenleme için "Balon listesi girme" izni gerekir).</p>}
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
   {importing&&canEdit&&<Import current={rows} onApply={(next,replace)=>{change(replace?next:[...rows,...next]);setImporting(false);
    setNotice((replace?'Liste yapıştırılan satırlarla değiştirildi':'Yapıştırılan satırlar listenin sonuna eklendi')+' ('+next.length+' satır). Kontrol edip Kaydet\'e basın.');}}/>}
-  <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[980px] text-left text-xs">
+  <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[1020px] text-left text-xs">
    <thead className="text-slate-500"><tr><th className="pr-1">Sıra</th><th className="pr-1">Balon no</th><th className="pr-1">Tanım</th><th className="pr-1">Tür</th><th className="pr-1">Nominal</th>
-    <th className="pr-1">Alt sınır</th><th className="pr-1">Üst sınır</th><th className="pr-1">Birim</th><th className="pr-1">Ölçü aleti</th><th className="pr-1" title="Kritik / anahtar karakteristik">Kritik</th><th/></tr></thead>
+    <th className="pr-1">Alt sınır</th><th className="pr-1">Üst sınır</th><th className="pr-1">Birim</th><th className="pr-1">Ölçü aleti</th><th className="pr-1" title="Kritik / anahtar karakteristik">Kritik</th><th className="pr-1" title="Balonun resimdeki sayfası">Resim</th><th/></tr></thead>
    <tbody>{rows.map((ch,index)=>{const variable=ch.kind==='variable',dup=duplicates.has(balloonKey(ch.balloon_no));return <tr key={ch.key} className={ch.is_key?'bg-amber-50/60':''}>
     <td className="whitespace-nowrap pr-1 text-slate-500">{index+1}{canEdit&&<><button type="button" className="ml-1 px-1 disabled:opacity-30" aria-label="Yukarı taşı" disabled={disabled||index===0} onClick={()=>move(index,-1)}>↑</button>
      <button type="button" className="px-1 disabled:opacity-30" aria-label="Aşağı taşı" disabled={disabled||index===rows.length-1} onClick={()=>move(index,1)}>↓</button></>}</td>
@@ -123,6 +130,7 @@ function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
     <td className="pr-1"><input className={small+' !w-14'} value={ch.unit} maxLength={10} disabled={disabled} onChange={e=>set(index,{...ch,unit:e.target.value})}/></td>
     <td className="pr-1"><input className={small+' !w-28'} value={ch.instrument} maxLength={50} disabled={disabled} onChange={e=>set(index,{...ch,instrument:e.target.value})}/></td>
     <td className="pr-1 text-center"><input type="checkbox" checked={ch.is_key} disabled={disabled} aria-label="Kritik karakteristik" onChange={e=>set(index,{...ch,is_key:e.target.checked})}/></td>
+    <td className="pr-1 text-center text-slate-500">{ch.position?'s.'+ch.position.page:'—'}</td>
     <td>{canEdit&&<button type="button" className={ghost+' !px-2 !py-1'} aria-label="Satırı sil" disabled={disabled} onClick={()=>change(rows.filter((_,i)=>i!==index))}>×</button>}</td></tr>;})}</tbody></table></div>
   {!rows.length&&<p className="mt-3 text-sm text-slate-500">Listede balon yok.{canEdit?' Satır ekleyin veya Excel\'den yapıştırın.':''}</p>}
   {canEdit&&rows.length<MAX_BALLOONS&&<button type="button" className={ghost+' mt-3 !py-1'} disabled={disabled} onClick={()=>change([...rows,formRow({balloon_no:String(rows.length+1),kind:'variable',unit:'mm'})])}>+ Satır</button>}
