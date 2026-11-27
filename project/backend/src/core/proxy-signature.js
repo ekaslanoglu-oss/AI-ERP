@@ -12,8 +12,10 @@ function decodeJson(part) {
  try { const value=JSON.parse(Buffer.from(part,'base64url').toString('utf8')); return value&&typeof value==='object'?value:null; } catch { return null; }
 // decodeJson sonu.
 }
-// Netlify'ın x-nf-sign başlığını (JWS, HS256) doğrular; {ok:true} veya {ok:false, reason} döner.
-export function verifyNetlifySignature(token,{secret,siteOrigins,now=Date.now()}) {
+// Proxy imzasını (JWS, HS256) doğrular; {ok:true} veya {ok:false, reason} döner. issuer: 'netlify' (Netlify'ın x-nf-sign başlığı) veya
+// 'cloudflare' (Cloudflare Pages Function'ın x-proxy-sign başlığı; frontend/functions/api/[[path]].js). Cloudflare imzası istemci IP'sini
+// yükte taşır ({ok:true, ip}); imzalı olduğu için tarayıcı değiştiremez.
+export function verifyNetlifySignature(token,{secret,siteOrigins,issuer='netlify',now=Date.now()}) {
  // Başlık yoksa veya aşırı uzunsa.
  if(typeof token!=='string' || !token.length || token.length>4096) return {ok:false,reason:'missing'};
  // JWS üç parçadır: başlık.yük.imza.
@@ -29,7 +31,7 @@ export function verifyNetlifySignature(token,{secret,siteOrigins,now=Date.now()}
  // İmza doğru; yük alanları denetlenir.
  const payload=decodeJson(parts[1]); if(!payload) return {ok:false,reason:'payload'};
  // Yayıncı Netlify olmalı.
- if(payload.iss!=='netlify') return {ok:false,reason:'issuer'};
+ if(payload.iss!==issuer) return {ok:false,reason:'issuer'};
  // Süre dolmamış olmalı (küçük saat toleransıyla).
  if(typeof payload.exp!=='number' || payload.exp*1000<now-CLOCK_SKEW_SECONDS*1000) return {ok:false,reason:'expired'};
  // İmzayı üreten site izinli frontend adreslerinden biri olmalı.
@@ -39,8 +41,8 @@ export function verifyNetlifySignature(token,{secret,siteOrigins,now=Date.now()}
  // Dağıtım bağlamı: imzada varsa yalnız canlı (production) dağıtım kabul edilir. Aynı sitenin deploy preview / branch deploy
  // kopyaları (değiştirilmiş frontend kodu çalıştırabilir) canlı backend'e imzalı istek atamaz. Alan yoksa (eski imza biçimi) geçer.
  if(payload.deploy_context!==undefined && payload.deploy_context!=='production') return {ok:false,reason:'context'};
- // Geçerli imza.
- return {ok:true};
+ // Geçerli imza (Cloudflare: yükteki istemci IP'si de döner).
+ return issuer==='cloudflare'?{ok:true,ip:typeof payload.ip==='string'?payload.ip:null}:{ok:true};
 // verifyNetlifySignature sonu.
 }
 // Giriş sınırı için IP grubu: IPv4 aynen, IPv4-eşlemeli IPv6 IPv4'e, IPv6 ilk 64 bitine (/64) indirgenir.
@@ -69,12 +71,13 @@ export function proxySignatureGuard({secret,siteOrigins}) {
  return (req,_res,next)=>{
   // Anahtar yoksa (yerel geliştirme/test) imza istenmez; IP Express'in güven ayarından gelir.
   if(!secret){req.clientIp=req.ip;return next();}
-  // İmza doğrulanır.
-  const result=verifyNetlifySignature(req.get('x-nf-sign'),{secret,siteOrigins});
+  // İmza doğrulanır: Netlify başlığı varsa Netlify, yoksa Cloudflare Pages imzası (başlık ve yayıncı birbirine bağlı; karıştırılamaz).
+  const netlify=req.get('x-nf-sign')!==undefined;
+  const result=verifyNetlifySignature(netlify?req.get('x-nf-sign'):req.get('x-proxy-sign'),{secret,siteOrigins,issuer:netlify?'netlify':'cloudflare'});
   // Geçersizse yalnız neden kodu loglanır (başlık, anahtar veya IP loglanmaz) ve 403 döner.
   if(!result.ok){console.warn(JSON.stringify({level:'warn',code:'PROXY_SIGNATURE_REJECTED',reason:result.reason,requestId:req.requestId}));return next(new HttpError(403,'PROXY_SIGNATURE_REQUIRED'));}
   // İmzalı istekte istemci IP'si Netlify'ın bağlantı başlığından; geçersizse Express'in hesapladığı IP.
-  const forwarded=req.get('x-nf-client-connection-ip'); req.clientIp=isIP(forwarded||'')?forwarded:req.ip;
+  const forwarded=netlify?req.get('x-nf-client-connection-ip'):result.ip; req.clientIp=isIP(forwarded||'')?forwarded:req.ip;
   // Devam.
   next();
  // Ara katman sonu.
@@ -93,6 +96,9 @@ export function proxySignatureGuard({secret,siteOrigins}) {
  * Denetimler: yalnız HS256 ('none' yok), sabit süreli imza karşılaştırması, iss=netlify, süre (30 sn tolerans),
  * site_url izinli frontend adresi, deploy_context varsa 'production' (deploy preview / branch deploy kopyası canlıya erişemez).
  * İmzalı istekte IP, proxy sayısından bağımsız olarak x-nf-client-connection-ip'den okunur.
+ * Cloudflare Pages (K-089): Pages Function /api/* isteğini Render'a iletirken aynı anahtarla iss=cloudflare, site_url ve istemci IP'si
+ * (CF-Connecting-IP) içeren HS256 imzayı x-proxy-sign başlığında gönderir. site_url isteğin geldiği adrestir; preview adresi
+ * (xxx.proje.pages.dev) CLIENT_URL'de olmadığından canlı backend'e erişemez.
  * ipBucket: giriş sınırında IPv6 adresleri /64 ağına göre gruplanır (bir kullanıcı aynı blokta adres değiştirerek
  * sınırı aşamasın); IPv4 aynen kalır. Anahtar yoksa (yerel/test) imza istenmez; production'da anahtar zorunludur.
  */

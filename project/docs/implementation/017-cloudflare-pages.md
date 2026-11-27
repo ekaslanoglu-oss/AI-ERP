@@ -1,0 +1,17 @@
+# 017 — Cloudflare Pages ile yayın (K-089)
+
+`*.netlify.app` Türkiye'den açılmadığı ve Netlify kredisi yetmediği için frontend Cloudflare Pages'te de yayınlanabilir. Backend (Render) ve DB (Neon) değişmez.
+
+## Kod
+- `frontend/functions/api/[[path]].js`: Pages Function. `/api/*` isteğini `API_PROXY_TARGET`'a (Render) iletir; `API_PROXY_SIGNING_SECRET` ile 60 sn geçerli HS256 imza (`x-proxy-sign`; iss=cloudflare, site_url, ip) ekler. Tarayıcıdan gelen `x-nf-sign`, `x-proxy-sign`, IP başlıkları atılır. Ayar yoksa 503 `PROXY_NOT_CONFIGURED`.
+- `backend/src/core/proxy-signature.js`: `x-nf-sign` varsa Netlify (iss=netlify), yoksa `x-proxy-sign` (iss=cloudflare) doğrulanır. Cloudflare'de istemci IP'si imzalı yükten alınır.
+- `frontend/cloudflare/_headers`: CSP ve diğer güvenlik başlıkları (`netlify.toml` ile aynı tutulmalı). `npm run build:cloudflare` derleme sonrası `dist/_headers`'a kopyalar.
+
+## Cloudflare Pages ayarları
+- Proje: Workers & Pages → Create → Pages → Connect to Git → repo.
+- Production branch: `main`. Framework preset: None. Build command: `npm run build:cloudflare`. Build output directory: `dist`. Root directory: `project/frontend`.
+- Variables and Secrets (Production): `API_PROXY_TARGET` = Render kök adresi (https); `API_PROXY_SIGNING_SECRET` (Secret) = Render `PROXY_SIGNING_SECRET`; `NODE_VERSION` = `22`.
+- Render `CLIENT_URL`: virgülle yeni adres(ler) eklenir (`https://proje.pages.dev`, `https://erp.firma.com`). Eklenmeyen adresten gelen istek 403 (imza site) / CORS hatası alır.
+
+## Testler
+`tests/unit/proxy-signature.test.js`: Cloudflare imzası kabul; başlık/yayıncı karıştırma, başka site ve imzasız istek reddi; Pages Function'ın gerçek backend'e GET ve POST (gövde, Idempotency-Key, çerez) iletmesi, sahte başlıkların atılması, ayar eksikliğinde 503.
