@@ -9,4 +9,11 @@ export default {
   if(pathname==='/api'||pathname.startsWith('/api/')) return onRequest({request,env});
   return env.ASSETS.fetch(request);
  },
+ // Uyandırma (K-095): Render ücretsiz planı 15 dk boşta kalınca uyur; uyanırken önündeki Cloudflare JSON yerine HTML ("Just a moment") döner
+ // ve ekran "Sunucudan beklenmeyen yanıt" der. wrangler.jsonc'deki zamanlayıcı 10 dakikada bir canlılık ucunu yoklar (veri okumaz, oturum gerekmez).
+ async scheduled(_event,env,ctx) {
+  const target=String(env.API_PROXY_TARGET??'').replace(/\/$/,'');
+  if(!/^https:\/\//.test(target)) return;
+  ctx.waitUntil(fetch(target+'/api/v1/health/live',{headers:{'User-Agent':'admasol-erp-keepalive'}}).then(r=>r.body?.cancel()).catch(()=>{}));
+ },
 };
