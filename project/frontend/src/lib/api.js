@@ -381,16 +381,26 @@ export async function api(path,{method='GET',body,idempotencyKey}={}) {
  if(!base)throw new Error('Uygulamanın API adresi ayarlanmamış. Sistem yöneticinize bildirin.');
  // Sunucu yanıtı.
  let response;
- // Ağ hatası yakalanır.
- try{
-  // Çerezler gönderilir (credentials), CSRF başlığı eklenir, gövde varsa JSON tipi, anahtar varsa Idempotency-Key.
-  response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{}),
-   // Tekrar koruması başlığı.
-   ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},
-   // Gövde JSON'a çevrilir; 30 sn'de yanıt gelmezse istek iptal edilir.
-   body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)});
- // Sunucuya ulaşılamadı veya zaman aşımı.
- }catch{throw new Error('Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');}
+ // Ara katman reddi (K-096): Render önündeki Cloudflare'in bot doğrulaması (HTML 429) veya uyanan sunucunun HTML 502/503/504'ü.
+ // Bu yanıtlar backend'e ulaşmamış isteklerdir; yeniden göndermek güvenlidir (komutlarda Idempotency-Key de aynı kalır). ~30 sn boyunca tekrar denenir.
+ const edgeRejected=r=>[429,502,503,504].includes(r.status)&&!(r.headers.get('content-type')??'').includes('application/json');
+ const waits=[2000,3000,5000,8000,12000];
+ for(let attempt=0;;attempt++) {
+  // Ağ hatası yakalanır.
+  try{
+   // Çerezler gönderilir (credentials), CSRF başlığı eklenir, gövde varsa JSON tipi, anahtar varsa Idempotency-Key.
+   response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{}),
+    // Tekrar koruması başlığı.
+    ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},
+    // Gövde JSON'a çevrilir; 30 sn'de yanıt gelmezse istek iptal edilir.
+    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)});
+  // Sunucuya ulaşılamadı veya zaman aşımı.
+  }catch{throw new Error('Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');}
+  if(!edgeRejected(response)||attempt>=waits.length) break;
+  await new Promise(resolve=>setTimeout(resolve,waits[attempt]));
+ }
+ // Denemeler bittiyse anlaşılır mesaj.
+ if(edgeRejected(response)) throw new Error('Sunucu bağlantısı şu an kurulamıyor (ara katman engeli). Bir iki dakika sonra tekrar deneyin; veriniz kaybolmadı.');
  // 204 İçerik Yok (ör. çıkış) → null.
  if(response.status===204)return null;
  // Yanıt gövdesi.
