@@ -22,3 +22,5 @@
 - `frontend/cloudflare/worker.js`: `/api/*` → Pages Function'daki `onRequest` (aynı imza), diğerleri `env.ASSETS`. Güvenlik başlıkları yine `dist/_headers`'tan.
 - Kurulum: Workers & Pages → Create → Workers → Import a repository → repo `yarenirem/admasol-erp`, dal `ortak-main`, Root directory `project/frontend`, Build command `npm run build:cloudflare`, Deploy command `npx wrangler deploy`. Build variable `NODE_VERSION=22`.
 - İlk dağıtımdan sonra Worker → Settings → Variables and Secrets: `API_PROXY_SIGNING_SECRET` (Secret) = Render `PROXY_SIGNING_SECRET`. Adres `https://admasol-erp.<hesap>.workers.dev`; Render `CLIENT_URL`'e eklenir.
+- 28 Kasım: panelden oluşturma 500 verdi; Worker `npx wrangler@4 deploy` ile yayınlandı (`https://admasol-erp.yarenirem-03.workers.dev`), secret `wrangler secret put`. Git'e bağlı değil: frontend değişince `npm run build:cloudflare && npx wrangler@4 deploy` (project/frontend).
+- K-093: Render'ın Cloudflare'i proxy isteklerine ara ara JSON olmayan 429 verir; proxy bunu 3 kez tekrar dener (test: `proxy-signature.test.js`).

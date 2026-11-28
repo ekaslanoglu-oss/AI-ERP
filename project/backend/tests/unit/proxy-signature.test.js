@@ -137,3 +137,22 @@ test('Cloudflare Pages Function proxies to backend with a valid signature',async
  assert.equal((await onRequest({request:browser(),env:{API_PROXY_TARGET:'https://backend.example'}})).status,503);
  assert.equal((await onRequest({request:browser(),env:{...env,API_PROXY_TARGET:'http://backend.example'}})).status,503);
 });
+
+// K-093: Render önündeki Cloudflare'in JSON olmayan 429'u (istek backend'e ulaşmadı) aynı gövdeyle tekrar gönderilir;
+// backend'in kendi JSON 429'u tekrar edilmez; tekrarlar tükenince son yanıt tarayıcıya döner.
+test('Proxy retries edge 429 (non-JSON) but not backend 429',async t=>{
+ const { onRequest }=await import('../../../frontend/functions/api/[[path]].js');
+ const realFetch=globalThis.fetch;t.after(()=>{globalThis.fetch=realFetch;});
+ const env={API_PROXY_TARGET:'https://backend.example',API_PROXY_SIGNING_SECRET:secret,API_PROXY_RETRY_DELAY_MS:'1'};
+ const post=()=>new Request(site+'/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':'k-9'},body:'{"a":1}'});
+ const run=async replies=>{const calls=[];globalThis.fetch=async(_url,init)=>{calls.push({body:new TextDecoder().decode(init.body),sign:init.headers.get('x-proxy-sign')});return replies[Math.min(calls.length-1,replies.length-1)]();};return {res:await onRequest({request:post(),env}),calls};};
+ const edge=()=>new Response('<html>Just a moment...</html>',{status:429,headers:{'content-type':'text/html'}});
+ const ok=()=>Response.json({ok:true});
+ const own=()=>Response.json({error:'TOO_MANY_ATTEMPTS'},{status:429});
+ let {res,calls}=await run([edge,edge,ok]);
+ assert.equal(res.status,200);assert.equal(calls.length,3);assert.ok(calls.every(c=>c.body==='{"a":1}'&&c.sign));
+ ({res,calls}=await run([own]));
+ assert.equal(res.status,429);assert.equal(calls.length,1);
+ ({res,calls}=await run([edge]));
+ assert.equal(res.status,429);assert.equal(calls.length,4);
+});

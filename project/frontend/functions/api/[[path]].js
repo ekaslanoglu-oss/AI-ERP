@@ -24,15 +24,27 @@ function targetOrigin(value) {
  catch { return null; }
 }
 
+// Render'ın önündeki Cloudflare, Cloudflare'den (Pages/Workers) gelen istekleri ara ara bot sayıp JSON olmayan 429 döndürür
+// (HTML "Just a moment..." veya düz metin; K-093). Bu yanıtta istek backend'e ulaşmamıştır, aynısı güvenle tekrar gönderilir.
+// Backend'in kendi 429'u (TOO_MANY_ATTEMPTS) JSON'dur ve tekrar edilmez. En fazla 3 tekrar, bekleme 0,5 → 1 → 2 sn.
+const RETRIES=3;
+const edgeRejected=response=>response.status===429&&!(response.headers.get('content-type')??'').includes('application/json');
+
 export async function onRequest({request,env}) {
  const target=targetOrigin(env.API_PROXY_TARGET), secret=env.API_PROXY_SIGNING_SECRET;
  if(!target||!secret||secret.length<32) return Response.json({error:'PROXY_NOT_CONFIGURED'},{status:503});
  const incoming=new URL(request.url);
  const headers=new Headers(request.headers);
  for(const name of DROP) headers.delete(name);
- headers.set('x-proxy-sign',await sign(secret,{site_url:incoming.origin,ip:request.headers.get('cf-connecting-ip')??''}));
- // Yol ve sorgu aynen korunur (/api/v1/... → Render /api/v1/...). Yönlendirmeler tarayıcıya aynen döner.
- const init={method:request.method,headers,redirect:'manual'};
- if(!['GET','HEAD'].includes(request.method)) Object.assign(init,{body:request.body,duplex:'half'});
- return fetch(target+incoming.pathname+incoming.search,init);
+ // Gövde tekrar gönderilebilsin diye bir kez okunur (JSON komutları küçüktür; dosya yüklemesi bu yoldan geçmez).
+ const body=['GET','HEAD'].includes(request.method)?undefined:await request.arrayBuffer();
+ const delay=Number(env.API_PROXY_RETRY_DELAY_MS??500);
+ for(let attempt=0;;attempt++) {
+  headers.set('x-proxy-sign',await sign(secret,{site_url:incoming.origin,ip:request.headers.get('cf-connecting-ip')??''}));
+  // Yol ve sorgu aynen korunur (/api/v1/... → Render /api/v1/...). Yönlendirmeler tarayıcıya aynen döner.
+  const response=await fetch(target+incoming.pathname+incoming.search,{method:request.method,headers,body,redirect:'manual'});
+  if(!edgeRejected(response)||attempt>=RETRIES) return response;
+  await response.body?.cancel();
+  await new Promise(resolve=>setTimeout(resolve,delay*2**attempt));
+ }
 }
