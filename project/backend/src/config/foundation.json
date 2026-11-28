@@ -1,5 +1,5 @@
 {
-  "migration": "20261128000200-balloon-positions.js",
+  "migration": "20261128000300-corrective-actions.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -63,6 +63,10 @@
     "stock.wip_lots",
     "stock.wip_issues",
     "quality.control_plans",
-    "quality.characteristics"
+    "quality.characteristics",
+    "quality.corrective_actions",
+    "quality.corrective_action_steps",
+    "quality.capa_evidence",
+    "quality.corrective_action_reviews"
   ]
 }

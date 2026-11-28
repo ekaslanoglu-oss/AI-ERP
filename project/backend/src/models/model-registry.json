@@ -612,12 +612,26 @@
   {
     "name": "quality.corrective_actions",
     "file": "./quality-corrective-actions.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
+  },
+  {
+    "name": "quality.corrective_action_steps",
+    "file": "./quality-corrective-action-steps.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
   },
   {
     "name": "quality.capa_evidence",
     "file": "./quality-capa-evidence.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
+  },
+  {
+    "name": "quality.corrective_action_reviews",
+    "file": "./quality-corrective-action-reviews.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
   },
   {
     "name": "quality.reports",

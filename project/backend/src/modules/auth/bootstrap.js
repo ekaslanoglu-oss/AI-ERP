@@ -109,6 +109,13 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Balon listesi (migration 20261128000100, K-090).
  ['quality.control-plans.read','Balon listelerini görüntüleme'],
  ['quality.control-plans.update','Balon listesi girme ve düzeltme (Excel\'den aktarma dahil)'],
+ // DÖF (CAPA, migration 20261128000300, K-094).
+ ['quality.corrective-actions.read','DÖF (CAPA) kayıtlarını görüntüleme ve basma'],
+ ['quality.corrective-actions.create','Uygunsuzluk raporundan DÖF açma'],
+ ['quality.corrective-actions.assign','DÖF konusunu, sorumlusunu ve terminini değiştirme'],
+ ['quality.corrective-actions.update','DÖF adımlarını (8D) doldurma ve kanıt ekleme'],
+ ['quality.corrective-actions.verify-effectiveness','DÖF etkinlik kararı verme'],
+ ['quality.corrective-actions.close','DÖF kapatma ve iptal etme'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

@@ -8,7 +8,10 @@ export const canReadNonconformances=user=>user.permissions.includes('quality.non
 // Balon listeleri (K-090): parça revizyonu başına balonlu ölçü listesi, Excel'den yapıştırma.
 export { default as ControlPlansPage } from './pages/control-plans.page.jsx';
 export const canReadControlPlans=user=>user.permissions.includes('quality.control-plans.read');
-// Özellik durumu: uygunsuzluk raporu ve balon listesi uygulandı; diğer kalite ekranları taslak.
+// DÖF (CAPA, K-094): UYG raporundan açılan 8D faaliyetleri.
+export { default as CorrectiveActionsPage } from './pages/corrective-actions.page.jsx';
+export const canReadCorrectiveActions=user=>user.permissions.includes('quality.corrective-actions.read');
+// Özellik durumu: uygunsuzluk raporu, balon listesi ve DÖF uygulandı; diğer kalite ekranları taslak.
 export const featureStatus = "KISMEN_UYGULANDI";
 
 /*

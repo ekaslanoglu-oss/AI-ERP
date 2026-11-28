@@ -80,6 +80,11 @@ import { defineModel as defineWipIssue } from './stock-wip-issues.model.js';
 // Model ilişkilerini kaydeden fonksiyon.
 import { defineModel as defineControlPlan } from './quality-control-plans.model.js';
 import { defineModel as defineCharacteristic } from './quality-characteristics.model.js';
+// DÖF (CAPA, migration 20261128000300).
+import { defineModel as defineCorrectiveAction } from './quality-corrective-actions.model.js';
+import { defineModel as defineCorrectiveActionStep } from './quality-corrective-action-steps.model.js';
+import { defineModel as defineCapaEvidence } from './quality-capa-evidence.model.js';
+import { defineModel as defineCorrectiveActionReview } from './quality-corrective-action-reviews.model.js';
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
 export function initModels(sequelize) {
@@ -171,6 +176,11 @@ export function initModels(sequelize) {
     // Balon listesi (migration 20261128000100).
     ControlPlan: defineControlPlan(sequelize),
     Characteristic: defineCharacteristic(sequelize),
+    // DÖF (migration 20261128000300).
+    CorrectiveAction: defineCorrectiveAction(sequelize),
+    CorrectiveActionStep: defineCorrectiveActionStep(sequelize),
+    CapaEvidence: defineCapaEvidence(sequelize),
+    CorrectiveActionReview: defineCorrectiveActionReview(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

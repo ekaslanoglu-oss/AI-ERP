@@ -17,15 +17,19 @@ export const buildMeasurementOperations=db=>createMeasurements(db);
 import { createControlPlans } from './control-plans.js';
 // production modülü için: iş emri planında parça revizyonunun balon listesi (çağıranın transaction'ında; liste yoksa null).
 export const buildBalloonListReader=db=>({forPartRevision:createControlPlans(db).forPartRevision});
+// DÖF (CAPA, K-094).
+import { createCorrectiveActions } from './corrective-actions.js';
+export { CAPA_METHODS,formatCapaNumber } from './corrective-actions.js';
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildQualityRouter({db,guard,authenticate,requirePermission}) {
- return createQualityRouter(createNonconformances(db),createControlPlans(db),{guard,authenticate,requirePermission});
+ const correctiveActions=createCorrectiveActions(db);
+ return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: quality modülü / public arayüz (modülün tek giriş kapısı). Durum: uygunsuzluk (UYG) raporu UYGULANDI (Adım 11);
- * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; FAI raporu, hold, CAPA, doküman, denetim ve diğer kaynaklar PLANLANDI (501).
+ * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu, hold, doküman, denetim ve diğer kaynaklar PLANLANDI (501).
  * Ölçüm değerleri (quality.measurements) atölye akışının parçası olarak production modülünün transaction'ında yazılır.
  */

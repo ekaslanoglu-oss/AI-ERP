@@ -22,7 +22,7 @@ import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canR
 // İş emirleri ekranı (Adım 09).
 import { WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor } from './features/production/index.js';
 // Uygunsuzluk raporları (Adım 11).
-import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans } from './features/quality/index.js';
+import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
 import { SuppliersPage,PurchaseRequestsPage,canReadSuppliers,canReadPurchaseRequests } from './features/purchasing/index.js';
 import { ExternalPage,canReadDispatches } from './features/external/index.js';
@@ -192,12 +192,14 @@ function Workspace({user,onLogout,onRefresh}) {
  const [drawer,setDrawer]=useState(false);
  // Teklif ekranından açılan sipariş (sekmeler arası geçiş; router yok).
  const [orderFocus,setOrderFocus]=useState(null);
+ // DÖF ekranında açılacak kayıt (UYG raporundan geçiş).
+ const [capaFocus,setCapaFocus]=useState(null);
  // Kenar menüsü: ana başlıklar ve altlarındaki ekranlar; yalnız kullanıcının görebildikleri kalır (yalnız arayüz; asıl denetim sunucuda).
  const groups=[
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)],['customers','Müşteriler',canReadCustomers(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)]]],
-  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['control-plans','Balon listeleri',canReadControlPlans(user)]]],
+  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)]]],
   ['purchasing','Satın alma',[['purchase-requests','Satın alma talepleri',canReadPurchaseRequests(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
@@ -220,7 +222,7 @@ function Workspace({user,onLogout,onRefresh}) {
  // Ekran açar; telefonda çekmece kapanır.
  // visit: her açılışta artar; ekran anahtarı değiştiği için açık ekran (ör. Atölye'de bir iş) kapanıp ana görünümüne döner.
  const [visit,setVisit]=useState(0);
- const open=key=>{setView(key);setVisit(n=>n+1);setOrderFocus(null);setDrawer(false);setExpanded(new Set());};
+ const open=key=>{setView(key);setVisit(n=>n+1);setOrderFocus(null);setCapaFocus(null);setDrawer(false);setExpanded(new Set());};
  // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
  const SECTIONS=[['GENEL',['home','sales','production','quality','stock','purchasing']],['YÖNETİM',['definitions','admin','account']]];
  const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',stock:'stock',definitions:'settings',admin:'users',account:'user'};
@@ -350,7 +352,8 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Atölye ve uygunsuzluklar (Adım 11). */}
    {view==='shop-floor'&&<ShopFloorPage user={user} onSessionExpired={expired}/>}
    {view==='quality-home'&&<QualityDashboardPage user={user} onSessionExpired={expired} onOpen={open}/>}
-   {view==='nonconformances'&&<NonconformancesPage onSessionExpired={expired}/>}
+   {view==='nonconformances'&&<NonconformancesPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
+   {view==='corrective-actions'&&<CorrectiveActionsPage key={(capaFocus??'list')+':'+visit} user={user} initialId={capaFocus} onSessionExpired={expired}/>}
    {view==='control-plans'&&<ControlPlansPage user={user} onSessionExpired={expired}/>}
    {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
    {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}

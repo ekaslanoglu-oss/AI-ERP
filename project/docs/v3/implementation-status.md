@@ -1,3 +1,9 @@
+# 28 Kasım 2026 — Adım 20: DÖF (CAPA, K-094)
+`quality/corrective-actions.js`: UYG raporundan DÖF açma, 8D adımları (içerik + tamamlanma), kanıt notu (dosyasız), etkinlik kararı (etkin değil → D4),
+kapanış/iptal; konu/sorumlu/termin. Tablolar `quality.corrective_actions`, `quality.corrective_action_steps`, `quality.capa_evidence`, `quality.corrective_action_reviews`
+(migration `20261128000300-corrective-actions`, 6 izin). Ekran: Kalite → DÖF (CAPA) (8D raporu çıktısı); Uygunsuzluklar → rapor → "DÖF aç".
+PDF balonlama: PDF açılınca ölçüler otomatik bulunur. Ayrıntı: [Adım 20](../implementation/020-dof-capa.md).
+
 # 28 Kasım 2026 — Adım 19: PDF otomatik balonlama (K-091)
 Kalite → Balon listeleri → revizyon → "PDF'ten balonla": PDF tarayıcıda açılır (pdf.js), vektör PDF'te ölçüler otomatik bulunur (`balloon-detect.js`),
 tıklayarak balon, sürükleme, yeniden numaralama; balonlu PDF yalnız bilgisayara indirilir (`balloon-export.js`, pdf-lib). Konumlar ve PDF adı/özeti

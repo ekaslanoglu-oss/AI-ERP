@@ -8,6 +8,13 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  // Balon listesi (K-090; migration 20261128000100): görüntüleme ve girme/düzeltme.
  controlPlansRead:'quality.control-plans.read',
  controlPlansUpdate:'quality.control-plans.update',
+ // DÖF (CAPA, K-094; migration 20261128000300): görüntüleme, UYG'den açma, konu/sorumlu/termin, adım ve kanıt, etkinlik kararı, kapatma/iptal.
+ correctiveActionsRead:'quality.corrective-actions.read',
+ correctiveActionsCreate:'quality.corrective-actions.create',
+ correctiveActionsAssign:'quality.corrective-actions.assign',
+ correctiveActionsUpdate:'quality.corrective-actions.update',
+ correctiveActionsVerify:'quality.corrective-actions.verify-effectiveness',
+ correctiveActionsClose:'quality.corrective-actions.close',
 });
 
 /*

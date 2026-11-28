@@ -51,7 +51,8 @@ export function nonconformanceListQuery(query={}) {
  return {q:searchText(query.q),status:query.status??'open',...paging(query)};
 }
 // Uygunsuzluk raporu veri erişimi ve işlemleri.
-export function createNonconformances(db) {
+// correctiveActions (isteğe bağlı): ayrıntıda raporun DÖF'ü gösterilir.
+export function createNonconformances(db,correctiveActions=null) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const audit=(transaction,meta,entry)=>appendAudit(transaction,{...entry,entityType:'quality.nonconformances',actorId:meta.actorId,requestId:meta.requestId,reason:meta.reason??null});
@@ -124,7 +125,8 @@ export function createNonconformances(db) {
    return db.transaction(async t=>{
     const rows=await query(`SELECT ${COLUMNS} FROM ${FROM} ${sql} ORDER BY n.id DESC LIMIT :limit OFFSET :offset`,replacements,t);
     const [{total}]=await query(`SELECT count(*)::int AS total FROM ${FROM} ${sql}`,replacements,t);
-    return {items:rows.map(presentNonconformance),total,limit:filter.limit,offset:filter.offset};
+    const capas=new Map(correctiveActions?(await correctiveActions.forNonconformances(rows.map(r=>r.id),t)).map(c=>[c.nonconformance_id,{id:c.id,number:c.number,status:c.status}]):[]);
+    return {items:rows.map(row=>({...presentNonconformance(row),corrective_action:capas.get(row.id)??null})),total,limit:filter.limit,offset:filter.offset};
    });
   },
   // Ayrıntı (rapor çıktısı için ölçümlerle).
@@ -132,7 +134,8 @@ export function createNonconformances(db) {
    const value=recordId(id);
    return db.transaction(async t=>{
     const row=found(await get(value,t));
-    return {item:presentNonconformance({...row,measurements:await measurements(row,t)})};
+    const capa=correctiveActions?(await correctiveActions.forNonconformances([row.id],t))[0]??null:null;
+    return {item:{...presentNonconformance({...row,measurements:await measurements(row,t)}),corrective_action:capa?{id:capa.id,number:capa.number,status:capa.status}:null}};
    });
   },
  });

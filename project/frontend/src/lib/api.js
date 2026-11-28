@@ -351,6 +351,27 @@ const messages={
  // Balon listesi (K-090).
  DUPLICATE_BALLOON_NO:'Balon listesinde aynı balon no iki kez geçiyor (büyük/küçük harf farkı sayılmaz).',
  INVALID_BALLOON_NO:'Balon no zorunlu, en çok 20 karakter.',
+ // DÖF (CAPA, K-094).
+ CAPA_EXISTS:'Bu uygunsuzluk raporuna zaten bir DÖF açılmış.',
+ CAPA_NOT_OPEN:'DÖF kapalı veya iptal edilmiş; değiştirilemez. Güncel hâl yüklendi.',
+ STEP_LOCKED:'Etkin kararı verildiği için D1–D7 değiştirilemez.',
+ STEPS_INCOMPLETE:'Önce gerekli adımları tamamlayın.',
+ EFFECTIVENESS_REQUIRED:'Kapatmak için önce "Etkin" kararı verilmeli.',
+ ALREADY_EFFECTIVE:'Bu DÖF için etkin kararı zaten verilmiş.',
+ OWNER_NOT_ACTIVE:'Seçilen sorumlu etkin bir kullanıcı değil.',
+ NONCONFORMANCE_NOT_FOUND:'Uygunsuzluk raporu bulunamadı.',
+ INVALID_NONCONFORMANCE:'Uygunsuzluk raporu seçin.',
+ STEP_CONTENT_REQUIRED:'Tamamlanan adımın içeriği boş olamaz.',
+ INVALID_STEP:'Adım geçersiz.',
+ INVALID_STEP_CONTENT:'Adım içeriği en çok 4000 karakter olabilir.',
+ INVALID_TITLE:'Konu zorunlu, en çok 200 karakter.',
+ INVALID_OWNER:'Sorumlu seçin.',
+ INVALID_METHOD:'DÖF yöntemi geçersiz.',
+ INVALID_EVIDENCE:'Kanıt zorunlu (en çok 2000 karakter); belge yeri en çok 300 karakter.',
+ INVALID_EFFECTIVENESS:'Etkinlik kararını seçin.',
+ INVALID_EFFECTIVENESS_NOTE:'Etkinlik değerlendirmesi zorunlu, en çok 2000 karakter.',
+ INVALID_CLOSE_NOTE:'Kapanış notu en çok 1000 karakter olabilir.',
+ INVALID_CANCEL_REASON:'İptal gerekçesi zorunlu, en çok 500 karakter.',
 // Mesaj tablosu sonu.
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.
