@@ -1,0 +1,17 @@
+// Cloudflare Workers yayını (K-092). Derleme: npm run build:cloudflare, dağıtım: npx wrangler deploy.
+// API_PROXY_SIGNING_SECRET burada yazılmaz; Worker → Settings → Variables and Secrets içinde Secret olarak girilir.
+{
+  "name": "admasol-erp",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "API_PROXY_TARGET": "https://admasol-erp.onrender.com"
+  },
+  "keep_vars": true
+}

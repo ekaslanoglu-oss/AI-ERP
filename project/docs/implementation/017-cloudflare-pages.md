@@ -15,3 +15,10 @@
 
 ## Testler
 `tests/unit/proxy-signature.test.js`: Cloudflare imzası kabul; başlık/yayıncı karıştırma, başka site ve imzasız istek reddi; Pages Function'ın gerçek backend'e GET ve POST (gövde, Idempotency-Key, çerez) iletmesi, sahte başlıkların atılması, ayar eksikliğinde 503.
+
+## Cloudflare Workers (`*.workers.dev`, K-092)
+`*.pages.dev` TT Güvenli İnternet'te engelli, `*.workers.dev` açılıyor. Aynı derleme Worker olarak da yayınlanır:
+- `frontend/wrangler.jsonc`: `dist` statik varlık (SPA), `/api/*` önce Worker'a (`run_worker_first`). `API_PROXY_TARGET` burada; `keep_vars` paneldeki değişkenleri korur.
+- `frontend/cloudflare/worker.js`: `/api/*` → Pages Function'daki `onRequest` (aynı imza), diğerleri `env.ASSETS`. Güvenlik başlıkları yine `dist/_headers`'tan.
+- Kurulum: Workers & Pages → Create → Workers → Import a repository → repo `yarenirem/admasol-erp`, dal `ortak-main`, Root directory `project/frontend`, Build command `npm run build:cloudflare`, Deploy command `npx wrangler deploy`. Build variable `NODE_VERSION=22`.
+- İlk dağıtımdan sonra Worker → Settings → Variables and Secrets: `API_PROXY_SIGNING_SECRET` (Secret) = Render `PROXY_SIGNING_SECRET`. Adres `https://admasol-erp.<hesap>.workers.dev`; Render `CLIENT_URL`'e eklenir.
