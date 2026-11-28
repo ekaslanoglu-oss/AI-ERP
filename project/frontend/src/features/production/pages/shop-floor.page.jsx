@@ -49,6 +49,12 @@ function MeasureInput({ch,value,onChange}) {
 const limits=ch=>ch.kind==='attribute'?'uygun / uygun değil':`${num(ch.nominal)} (${num(ch.lower_limit)} – ${num(ch.upper_limit)})${ch.unit?' '+ch.unit:''}`;
 const toMeasurement=(ch,value,extra={})=>value===''||value===undefined?null:{characteristic_id:ch.id,...(ch.kind==='attribute'?{ok:value==='true'}:{value:decimal(value)}),...extra};
 // Atölye sekmesi: iş listesi, adım ekranı, kalite kutusu, PIN değiştirme.
+// Seçilecek tezgâh yok: adımın tezgâh grubunda etkin tezgâh tanımlı değil (liste yalnız o gruptaki etkin tezgâhları gösterir).
+function NoMachines({op}) {
+ return <p role="alert" className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">
+  {op.machine_group_name?<>Bu adımın tezgâh grubunda (<strong>{op.machine_group_name}</strong>) etkin tezgâh yok.</>:'Tanımlı etkin tezgâh yok.'} Yönetici Tanımlar → Makine ve ekipman
+  ekranında tezgâhı ekleyip türünü "Tezgâh / makine", grubunu {op.machine_group_name?<strong>{op.machine_group_name}</strong>:'doğru grup'} seçmeli (etkin olmalı); sonra bu ekranı yenileyin.</p>;
+}
 export default function ShopFloorPage({user,onSessionExpired}) {
  // Kalite kararı izni (K-055): yoksa karar düğmeleri gösterilmez (atölye tableti); asıl denetim backend'de.
  const quality=user.permissions.includes('quality.inspections.decide');
@@ -171,6 +177,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
    {form.name==='start'&&<><h4 className="text-lg font-semibold">Adımı başlat</h4>
     {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??plannedId??''}
      onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}><option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}{m.code===op.planned_machine_code?' (planlanan)':''}</option>)}</select></Field>}
+    {op.requires_machine&&!op.machines.length&&<NoMachines op={op}/>}
     {deviates(form.values.machine_id??plannedId)&&<><p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Planlanan tezgâh <strong>{op.planned_machine_code}</strong>; farklı tezgâh seçtiniz. Nedenini yazın.</p>
      <Field label="Neden farklı tezgâh?"><input className={input} required maxLength={500} value={form.values.machine_reason??''} onChange={e=>setForm({...form,values:{...form.values,machine_reason:e.target.value}})}/></Field></>}
     {op.requires_machine&&op.category==='machining'&&(op.first_piece_waived?<p className="text-sm text-amber-800">Bu adımda ilk parça onayı planda kapatılmış.</p>
@@ -178,6 +185,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
    {form.name==='setup'&&<><h4 className="text-lg font-semibold">Yeni ayar (tezgâh, program veya bağlama değişti)</h4>
     {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??''} onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}>
      <option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}{m.code===op.planned_machine_code?' (planlanan)':''}</option>)}</select></Field>}
+    {op.requires_machine&&!op.machines.length&&<NoMachines op={op}/>}
     {deviates(form.values.machine_id)&&<p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Planlanan tezgâh <strong>{op.planned_machine_code}</strong>; farklı tezgâh seçtiniz. Nedeni aşağıya yazın.</p>}
     <Field label="Neden?"><input className={input} required maxLength={500} value={form.values.reason??''} onChange={e=>setForm({...form,values:{...form.values,reason:e.target.value}})}/></Field></>}
    {form.name==='measure'&&<><h4 className="text-lg font-semibold">İlk parça ölçümü (ayar {op.last_setup.setup_no})</h4>

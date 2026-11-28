@@ -66,17 +66,23 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
    const list=[];for(let i=1;i<=doc.numPages;i++) list.push((await doc.getPage(i)).getViewport({scale:1}));
    setViews(list);setPageNo(1);setZoom(1);setFile({name:picked.name.slice(0,255),bytes,sha256,pages:doc.numPages});
    if(drawing&&drawing.sha256!==sha256) setNotice('Bu PDF, listenin balonlandığı dosyadan ('+drawing.name+') farklı. Balonların yeri uymayabilir; gerekirse "Konumları temizle" ile yeniden yerleştirin.');
-   else if(!rows.some(r=>r.position)) setNotice('PDF açıldı ('+doc.numPages+' sayfa). "Ölçüleri bul" ile otomatik öneri alın veya "Balon ekle" ile resme tıklayın.');
+   // Resimde henüz balon yoksa ölçüler açılır açılmaz bütün sayfalarda otomatik bulunur (elle düzeltme, ekleme, silme sonra yapılır).
+   else if(!rows.some(r=>r.position)) {
+    if(canEdit) await detect(true,{doc,pages:doc.numPages});
+    else setNotice('PDF açıldı ('+doc.numPages+' sayfa). Balon eklemek için "Balon listesi girme" izni gerekir.');
+   }
   } catch(e){setError(pdfErrorMessage(e));}
   finally{setBusy(false);}
  }
  // Otomatik bulma: bu sayfa veya bütün sayfalar. Zaten balonu olan ölçü (çizgi ucu yakın) tekrar eklenmez; numara sıradakinden devam eder.
- async function detect(all) {
-  const doc=docRef.current;if(!doc) return;
+ // opened: PDF açılırken çağrılır (durum henüz güncellenmediği için belge ve sayfa sayısı doğrudan verilir).
+ async function detect(all,opened=null) {
+  const doc=opened?.doc??docRef.current;if(!doc) return;
+  const pageCount=opened?.pages??views.length;
   setBusy(true);setError('');
   try {
    const found=[];
-   for(const n of all?views.map((_,i)=>i+1):[pageNo]) {
+   for(const n of all?Array.from({length:pageCount},(_,i)=>i+1):[pageNo]) {
     const page=await doc.getPage(n), vp=page.getViewport({scale:1}), text=await page.getTextContent();
     for(const c of detectDimensions(text.items,{toView:p=>vp.convertToViewportPoint(p[0],p[1]),width:vp.width,height:vp.height})) found.push({...c,page:n});
    }
@@ -159,8 +165,8 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
      <span>%{Math.round(zoom*100)}</span>
      <button type="button" className={ghost+' !px-2'} onClick={()=>setZoom(z=>Math.min(4,z*1.25))} aria-label="Yakınlaştır">+</button>
      {canEdit&&<>
-      <button type="button" className={ghost} disabled={busy} onClick={()=>detect(false)}>Ölçüleri bul (bu sayfa)</button>
-      {file.pages>1&&<button type="button" className={ghost} disabled={busy} onClick={()=>detect(true)}>Ölçüleri bul (tüm sayfalar)</button>}
+      <button type="button" className={button} disabled={busy} onClick={()=>detect(file.pages>1)}>{busy?'Ölçüler aranıyor…':'Ölçüleri otomatik bul'+(file.pages>1?' (tüm sayfalar)':'')}</button>
+      {file.pages>1&&<button type="button" className={ghost} disabled={busy} onClick={()=>detect(false)}>Yalnız bu sayfa</button>}
       <button type="button" className={ghost+(adding?' !border-teal-700 !bg-teal-50':'')} onClick={()=>{setAdding(!adding);setPlacing(null);}}>{adding?'Balon ekleme açık (kapat)':'Balon ekle'}</button>
       <button type="button" className={ghost} disabled={busy||!rows.length} onClick={renumber}>Yeniden numarala</button>
       {selected&&<button type="button" className={ghost} onClick={()=>{change(rows.filter(r=>r.key!==selected));setSelected(null);}}>Seçili balonu sil</button>}
@@ -168,7 +174,8 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
     </div>}
     {(adding||placing)&&<p className="mb-2 text-xs text-teal-800">{placing?'Balon '+(rows.find(r=>r.key===placing)?.balloon_no??'')+' için resimde ölçü yazısına tıklayın.':'Resimde ölçü yazısına tıklayın: balon yanına konur. Balonu sürükleyerek taşıyın; seçili balonun çizgi ucunu (kare) da sürükleyebilirsiniz.'}</p>}
     <div ref={boxRef} className="max-h-[78vh] overflow-auto rounded-lg border border-stone-200 bg-stone-100">
-     {!file&&<p className="p-10 text-center text-sm text-slate-500">Teknik resmin PDF'ini açın. Yazıları seçilebilen (CAD'den çıkmış) PDF'lerde ölçüler otomatik bulunur; taranmış PDF'te balonları tıklayarak koyarsınız.</p>}
+     {!file&&<p className="p-10 text-center text-sm text-slate-500">Teknik resmin PDF'ini açın: ölçüler otomatik bulunup balonlanır (yazıları seçilebilen, CAD'den çıkmış PDF'lerde).
+      Sonra yanlış balonu seçip silin, kaçanı "Balon ekle" ile resme tıklayarak ekleyin, balonu sürükleyerek taşıyın. Taranmış PDF'te balonları tıklayarak koyarsınız.</p>}
      {file&&<div className="relative" style={{width:vw,height:vh}}>
       <canvas ref={canvasRef} className="block bg-white"/>
       <svg width={vw} height={vh} className={'absolute inset-0 '+(adding||placing?'cursor-crosshair':'')} onClick={clickPage} onPointerMove={moveDrag} onPointerUp={()=>{dragRef.current=null;}}>
