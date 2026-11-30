@@ -12,7 +12,7 @@ button { cursor: pointer; }
 /* Teklif çıktısı: yazdırırken yalnız .print-area görünür, A4 kenar boşluğu 8 mm. */
 @media print {
  @page { size: A4; margin: 8mm; }
- body * { visibility: hidden; }
+ body * { visibility: visible; }
  .print-area, .print-area * { visibility: visible; }
  .print-area { position: absolute; inset: 0; overflow: visible; padding: 0; background: white; }
  .print-area article { max-width: none; padding: 0; }
