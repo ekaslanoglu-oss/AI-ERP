@@ -108,21 +108,21 @@ export function createOrdersService(repository,{production,processTypes,parties,
    return repository.transaction(async t=>({item:presentOrder(found(await repository.getOrder(value,t)),await repository.getLines(value,t))}));
   },
   // Sipariş formu çıktısı (müşteriye sipariş onayı): sipariş ayrıntısı + firma (tedarikçi) + müşteri cari bilgisi + form doküman bilgisi.
-  // Dondurulmaz; her istekte güncel kayıttan üretilir. İptal edilen kalemler çıktıya girmez.
+  // Dondurulmaz; her istekte güncel kayıttan üretilir. İptal edilen kalemler, fiyatlar ve banka bilgisi çıktıya girmez.
   async getDocument(context,id) {
    const value=recordId(id);
    return repository.transaction(async t=>{
     const row=found(await repository.getOrder(value,t));
-    const order=presentOrder(row,(await repository.getLines(value,t)).filter(line=>line.status!=='cancelled'));
+    // Fiyatlar formda yok (sipariş ekranıyla aynı); yanıttan da çıkarılır.
+    const {subtotal,vat_rate,vat_amount,total,...detail}=presentOrder(row,(await repository.getLines(value,t)).filter(line=>line.status!=='cancelled'));
+    const order={...detail,lines:detail.lines.map(({unit_price,line_total,...line})=>line)};
     const party=await parties.get(t,row.customer_party_id);
     if(party) await logSensitiveRead(t,context,party,{resourceType:'sales.orders',resourceId:order.id,purpose:'Sipariş formu çıktısı: müşteri vergi / kimlik numarası'});
-    const {profile,bankAccounts}=await companyProfile.get(t);
-    const bank=bankAccounts.find(item=>item.currency===order.currency)??null;
+    const {profile}=await companyProfile.get(t);
     return {item:{order,
      form:profile?{code:profile.order_form_code??null,published_on:profile.order_form_published_on??null,revision:profile.order_form_revision??null}:null,
      supplier:profile?{legal_name:profile.legal_name,short_name:profile.short_name,address:profile.address,tax_office:profile.tax_office??null,tax_id:profile.tax_id??null,
-      email:profile.email??null,phone:profile.phone??null,contact_name:context.actor.full_name??null,
-      bank:bank?{bank_name:bank.bank_name,branch:bank.branch??null,iban:bank.iban}:null}:null,
+      email:profile.email??null,phone:profile.phone??null,contact_name:context.actor.full_name??null}:null,
      customer:{code:row.customer_code,legal_name:party?.legal_name??row.customer_name,address:partyAddress(party),tax_office:party?.tax_office??null,tax_id:party?.tax_id??null,
       contact_name:row.quote_contact_name??null,contact_email:row.quote_contact_email??null}}};
    });

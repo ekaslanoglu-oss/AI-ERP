@@ -333,11 +333,12 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   const item=doc.data.item, detail=await order(first.id);
   assert.deepEqual(item.form,{code:'FRM-05',published_on:'2026-12-01',revision:'00'});
   assert.equal(item.supplier.legal_name,'Örnek Havacılık Ltd. Şti.');
-  assert.equal(item.supplier.bank.bank_name,'Örnek Bank');
+  assert.equal(item.supplier.bank,undefined);
   assert.equal(item.customer.legal_name,'ASE Savunma A.Ş.');assert.equal(item.customer.address,'Örnek Cad. 1 Ankara');assert.equal(item.customer.tax_id,'1111111111');
   assert.equal(item.order.customer_po,detail.customer_po);
   assert.deepEqual(item.order.lines.map(l=>l.id),detail.lines.filter(l=>l.status!=='cancelled').map(l=>l.id));
-  assert.ok(item.order.lines.every(l=>l.unit_price!==undefined&&l.line_total!==undefined));
+  assert.ok(item.order.lines.every(l=>l.unit_price===undefined&&l.line_total===undefined));
+  assert.deepEqual([item.order.subtotal,item.order.total,item.order.vat_amount],[undefined,undefined,undefined]);
   // Kurumsal müşteride hassas okuma kaydı yazılmaz.
   assert.equal((await rows(`SELECT count(*)::int AS n FROM core.access_logs WHERE resource_type='sales.orders'`))[0].n,0);
   // Yetki: sipariş okuma izni olmayan 403; bilinmeyen sipariş 404.
