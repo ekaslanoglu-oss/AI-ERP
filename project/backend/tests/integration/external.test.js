@@ -155,6 +155,7 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   fails(await command('/external/dispatches',body({supplier_id:heatOnly.id})),'SUPPLIER_CANNOT_PERFORM',422);
   // Tarih ve adet.
   fails(await command('/external/dispatches',body({expected_return_on:'2026-11-20'})),'INVALID_RETURN_DATE',400);
+  fails(await command('/external/dispatches',body({expected_return_on:'4 Aralık'})),'INVALID_RETURN_DATE',400);
   fails(await command('/external/dispatches',body({quantity:'101'})),'DISPATCH_QUANTITY_EXCEEDS',409);
   fails(await command('/external/dispatches',body({operation_id:ops[1].id})),'NOT_EXTERNAL_STEP',422);
   // Aynı anda iki 60'lık gönderim: kalan 100; biri geçer, diğeri 409.
@@ -165,8 +166,10 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   // FM-036 formu: malzeme ve standart siparişten gelir.
   assert.deepEqual([first.work_order.material_grade,first.operation.process_standard],['AL 7075','MIL-A-8625 Tip II']);
   // Tekrar istek: aynı anahtar aynı yanıt, ikinci kayıt yok.
-  const key=randomUUID(), again=body({quantity:'40',waybill_no:'IRS-G-2'});
+  // Beklenen dönüş tarihi isteğe bağlı (migration 20261201000400): boş gönderim gecikmiş sayılmaz.
+  const key=randomUUID(), again=body({quantity:'40',waybill_no:'IRS-G-2',expected_return_on:null});
   const second=ok(await command('/external/dispatches',again,{key}),201).item;
+  assert.deepEqual([second.expected_return_on,second.overdue],[null,false]);
   assert.equal(ok(await command('/external/dispatches',again,{key}),201).item.id,second.id);
   fails(await command('/external/dispatches',body({quantity:'1'})),'DISPATCH_QUANTITY_EXCEEDS',409);
   // Adım ilk gönderimde başladı; tabletten işlenmez (K-077).

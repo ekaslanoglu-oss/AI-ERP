@@ -25,6 +25,7 @@ const TONE={ok:'bg-emerald-400/15 text-emerald-300',warn:'bg-amber-400/15 text-a
 function returnState(d) {
  if(d.status==='cancelled') return ['İptal',TONE.idle];
  if(d.status==='closed') return ['Hepsi döndü',TONE.ok];
+ if(!d.expected_return_on) return [Number(d.received_quantity)>0?'Kısmi döndü':'Dönüş tarihi yok',Number(d.received_quantity)>0?TONE.info:TONE.idle];
  const left=daysBetween(today(),d.expected_return_on);
  if(d.overdue) return [`${-left} gün gecikti`,TONE.risk];
  if(Number(d.received_quantity)>0) return ['Kısmi döndü',TONE.info];
@@ -136,7 +137,7 @@ function ReadyList({rows,suppliers,busy,keys,run}) {
       <option value="">Seçin…</option>{list.map(s=><option key={s.id} value={s.id}>{s.code} · {s.legal_name}{s.approval.effective==='conditional'?' (şartlı)':''}</option>)}</select></Field>
      <Field label="Adet"><input className="field" inputMode="decimal" required value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></Field>
      <Field label="Gidiş tarihi"><input type="date" className="field" required value={draft.sent_on} onChange={e=>setDraft({...draft,sent_on:e.target.value})}/></Field>
-     <Field label="Beklenen dönüş (firmanın verdiği)"><input type="date" className="field" required min={draft.sent_on} value={draft.expected_return_on} onChange={e=>setDraft({...draft,expected_return_on:e.target.value})}/></Field>
+     <Field label="Beklenen dönüş (firmanın verdiği, isteğe bağlı)"><input type="date" className="field" min={draft.sent_on} value={draft.expected_return_on} onChange={e=>setDraft({...draft,expected_return_on:e.target.value})}/></Field>
      <Field label="İrsaliye no"><input className="field" maxLength={50} value={draft.waybill_no} onChange={e=>setDraft({...draft,waybill_no:e.target.value})}/></Field>
      <Field label="Not (formdaki ek notlar)" className="sm:col-span-2 lg:col-span-6"><input className="field" maxLength={1000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></Field>
      {!list.length&&<p className="text-sm text-amber-800 sm:col-span-2 lg:col-span-6">Bu işi yapabilen onaylı tedarikçi yok. Satın alma → Tedarikçiler ekranında firmanın yapabildiği işleri ve onay durumunu kontrol edin.</p>}
@@ -262,7 +263,7 @@ function FormCopy({d,copy}) {
    <tr className="h-[6mm]"><td className={head}>{label('Tarih','Date')}</td><td className={cell}>{day(d.sent_on)}</td><td className={head}>{label('Tarih','Date')}</td><td className={cell}/></tr>
   </tbody></table>
   <table className="mt-1.5 w-full border-collapse"><tbody><tr><td className={head+' w-[22%]'}>{label('AÇIKLAMA','Remarks')}</td>
-   <td className={cell+' h-[8mm]'}>{[d.waybill_no&&'İrsaliye no: '+d.waybill_no,'Beklenen dönüş: '+day(d.expected_return_on)].filter(Boolean).join(' · ')}</td></tr></tbody></table>
+   <td className={cell+' h-[8mm]'}>{[d.waybill_no&&'İrsaliye no: '+d.waybill_no,d.expected_return_on&&'Beklenen dönüş: '+day(d.expected_return_on)].filter(Boolean).join(' · ')}</td></tr></tbody></table>
  </div>;
 }
 function ProcessForm({item,onClose}) {

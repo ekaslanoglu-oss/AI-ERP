@@ -55,7 +55,7 @@ export const modelPlan = Object.freeze({
     {
       "name": "expected_return_on",
       "type": "date",
-      "nullable": false
+      "nullable": true
     },
     {
       "name": "waybill_no",
@@ -112,7 +112,7 @@ export const modelPlan = Object.freeze({
   ],
   "constraints": [
     "UNIQUE number",
-    "expected_return_on >= sent_on",
+    "expected_return_on IS NULL OR expected_return_on >= sent_on (migration 20261201000400: isteğe bağlı)",
     "durum ile kapanış/iptal alanları tutarlı (CHECK)"
   ],
   "source": "K-075…K-078; B05; migration 20261124000100-suppliers-external-dispatches",
@@ -128,7 +128,7 @@ export function defineModel(sequelize) {
  const text=allowNull=>({type:DataTypes.TEXT,allowNull}), id=allowNull=>({type:DataTypes.BIGINT,allowNull});
  return sequelize.define('Dispatch',{...commonAttributes(),
   number:text(false),work_order_id:id(false),operation_id:id(false),supplier_id:id(false),quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
-  sent_on:{type:DataTypes.DATEONLY,allowNull:false},expected_return_on:{type:DataTypes.DATEONLY,allowNull:false},waybill_no:text(true),notes:text(true),
+  sent_on:{type:DataTypes.DATEONLY,allowNull:false},expected_return_on:{type:DataTypes.DATEONLY,allowNull:true},waybill_no:text(true),notes:text(true),
   status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'open',validate:{isIn:[['open','closed','cancelled']]}},
   closed_at:{type:DataTypes.DATE,allowNull:true},cancelled_at:{type:DataTypes.DATE,allowNull:true},cancelled_by:id(true),cancel_reason:text(true),
  },{sequelize,schema:'external',tableName:'dispatches',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});

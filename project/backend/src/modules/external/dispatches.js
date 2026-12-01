@@ -47,13 +47,13 @@ export function receiptListQuery(query={}) {
  if(query.status!==undefined && !['pending','decided','all'].includes(query.status)) throw bad('INVALID_FILTER');
  return {q:searchText(query.q),status:query.status??'pending',...paging(query)};
 }
-// Gönderim (K-076): adım, tedarikçi, adet (parça parça olabilir), gidiş tarihi, firmanın verdiği beklenen dönüş tarihi (elle), irsaliye no.
+// Gönderim (K-076): adım, tedarikçi, adet (parça parça olabilir), gidiş tarihi, firmanın verdiği beklenen dönüş tarihi (elle, isteğe bağlı), irsaliye no.
 export function dispatchCreateInput(body) {
  plainBody(body,['operation_id','supplier_id','quantity','sent_on','expected_return_on','waybill_no','notes']);
  const input={operationId:bodyId(body.operation_id,'INVALID_OPERATION'),supplierId:bodyId(body.supplier_id,'INVALID_SUPPLIER'),
-  quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),sentOn:dateValue(body.sent_on,'INVALID_DATE'),expectedReturnOn:dateValue(body.expected_return_on,'INVALID_RETURN_DATE'),
+  quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),sentOn:dateValue(body.sent_on,'INVALID_DATE'),expectedReturnOn:body.expected_return_on===undefined||body.expected_return_on===null||body.expected_return_on===''?null:dateValue(body.expected_return_on,'INVALID_RETURN_DATE'),
   waybillNo:optionalText(body.waybill_no,50,'INVALID_WAYBILL'),notes:optionalText(body.notes,1000,'INVALID_NOTES')};
- if(input.expectedReturnOn<input.sentOn) throw bad('INVALID_RETURN_DATE');
+ if(input.expectedReturnOn!==null && input.expectedReturnOn<input.sentOn) throw bad('INVALID_RETURN_DATE');
  return input;
 }
 export function cancelInput(body) {
@@ -93,7 +93,7 @@ const stepName=row=>[row.operation_name,row.operation_description].filter(Boolea
 export const presentDispatch=(row,today=todayIso())=>{
  const outstanding=units(row.quantity)-units(row.received_quantity);
  return {id:row.id,number:row.number,status:row.status,quantity:trimDecimal(row.quantity),received_quantity:trimDecimal(row.received_quantity),outstanding_quantity:unitsText(outstanding),
-  sent_on:row.sent_on,expected_return_on:row.expected_return_on,overdue:row.status==='open'&&outstanding>0n&&row.expected_return_on<today,
+  sent_on:row.sent_on,expected_return_on:row.expected_return_on,overdue:row.status==='open'&&outstanding>0n&&row.expected_return_on!==null&&row.expected_return_on<today,
   waybill_no:row.waybill_no??null,notes:row.notes??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
   closed_at:iso(row.closed_at),cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
   supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name},

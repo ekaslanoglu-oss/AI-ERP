@@ -1,3 +1,7 @@
+# 1 Aralık 2026 — Dış proses: beklenen dönüş tarihi isteğe bağlı
+`external.dispatches.expected_return_on` NULL olabilir (migration `20261201000400-dispatch-return-optional`); boşsa gecikme hesaplanmaz,
+listede "Dönüş tarihi yok", FM-036'da basılmaz. Tanımlar: Müşteriler ve Tedarikçiler Tanımlar altında; "Görevler (Atölye)".
+
 # 1 Aralık 2026 — Malzeme fiyat listesi ve teklifte malzeme hesabı (K-098)
 Tanımlar → Malzeme fiyatları (`settings/material-prices`, tablo `sales.material_prices`, migration `20261201000200-material-prices`, 2 izin).
 Teklif → Fiyat oluştur → Malzeme: listeden malzeme + Çubuk/Levha ham ölçü → kg × kg fiyatı (`GET /sales/quotes/material-prices`, `sales.quotes.costing`).
