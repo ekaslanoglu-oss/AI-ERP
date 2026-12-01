@@ -95,7 +95,7 @@ function StaffPin({row,reload,onSessionExpired}) {
 export function definitionSections(user) {
  const can=code=>user.permissions.includes(code);
  return [
-  ['staff','Personel',can('users.staff.read')],['job-titles','Görevler',can('users.staff.read')],['machines','Makine ve ekipman',can('settings.machines.read')],
+  ['staff','Personel',can('users.staff.read')],['job-titles','Görevler (Atölye)',can('users.staff.read')],['machines','Makine ve ekipman',can('settings.machines.read')],
   ['machine-groups','Tezgâh grupları',can('settings.machines.read')],['operation-types','İşlem türleri',can('settings.operation-types.read')],
   ['process-types','Dış proses türleri',can('settings.process-types.read')],['material-prices','Malzeme fiyatları',can('settings.material-prices.read')]].filter(([,,visible])=>visible);
 // definitionSections sonu.
@@ -130,7 +130,7 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
     extra={can('users.staff.pin')?{label:'Atölye PIN',render:(row,reload)=><StaffPin row={row} reload={reload} onSessionExpired={onSessionExpired}/>}:null}
     columns={[{key:'full_name',label:'Ad soyad',max:120},{key:'employee_no',label:'Sicil no',max:30},{key:'job_title_id',label:'Görev',type:'select',optional:false},
      ...(can('users.users.read')?[{key:'user_id',label:'Giriş hesabı',type:'select'}]:[])]}/>}
-   {section==='job-titles'&&<DefinitionList key="jt" title="Görevler" path="/users/job-titles" canUpdate={can('users.staff.update')} {...props}
+   {section==='job-titles'&&<DefinitionList key="jt" title="Görevler (Atölye)" path="/users/job-titles" canUpdate={can('users.staff.update')} {...props}
     description="Atölye ekranında PIN'ini giren kişinin görevi, hangi adımda ne yapabileceğini belirler. 'Talaşlı başlatır': talaşlı adımı başlatır ve yeni ayar açar (üretim sorumlusu). 'Talaşlıda çalışır': talaşlı adımda adet girer ve adımı bitirir (operatör). 'Elle adımda çalışır': tesviye, markalama gibi adımı kendi başlatır, adet girer, bitirir. 'Sipariş/sevk': sipariş, fason, dış proses, paketleme ve sevkiyat adımlarını başlatır ve bitirir. Kontrol adımları ve kalite işlemleri bölümü Kalite olan görevlere aittir."
     blank={{name:'',department:'production',starts_machining:false,works_machining:false,works_manual:false,works_lifecycle:false}}
     columns={[{key:'name',label:'Görev'},{key:'department',label:'Bölüm',type:'select',optional:false,options:Object.entries(DEPARTMENTS)},
