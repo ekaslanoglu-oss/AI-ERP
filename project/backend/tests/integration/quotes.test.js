@@ -26,6 +26,9 @@ import { createQuotesRepository } from '../../src/modules/sales/quotes.repositor
 import { createSalesRepository } from '../../src/modules/sales/repository.js';
 // Test DB adresi ve sıfırlama.
 import { url,resetTestDatabase } from './test-db.js';
+// CommonJS migration (teklif rollerine malzeme fiyatı izni; K-098).
+import { createRequire } from 'node:module';
+const quoteRolesMigration=createRequire(import.meta.url)('../../migrations/20261201000300-material-prices-quote-roles.js');
 // Geçerli IBAN üretir (ISO 13616 kontrol haneleri); test verisi uydurmadır.
 function iban(country,bban) {
  const digits=(bban+country+'00').replace(/[A-Z]/g,char=>String(char.charCodeAt(0)-55));
@@ -341,6 +344,16 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   const clerk=await login('clerk@example.test','Kisisel-parola-2026!');
   assert.equal((await get('/sales/quotes/material-prices',clerk)).res.status,403);
   assert.equal((await get('/settings/material-prices',clerk)).res.status,403);
+  // Migration 20261201000300: teklif hazırlayan role (sales.quotes.update) liste izinleri verilir, audit'e yazılır; tekrar çalışınca çoğaltmaz.
+  await quoteRolesMigration.up({sequelize:db});await quoteRolesMigration.up({sequelize:db});
+  const granted=await rows(`SELECT p.code FROM system.role_permissions rp JOIN system.roles r ON r.id=rp.role_id JOIN system.permissions p ON p.id=rp.permission_id
+   WHERE r.code='quote_clerk' AND p.code LIKE 'settings.material-prices.%' ORDER BY p.code`);
+  assert.deepEqual(granted.map(x=>x.code),['settings.material-prices.read','settings.material-prices.update']);
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM core.audit_logs WHERE request_id='migration:20261201000300-material-prices-quote-roles'`))[0].n,2);
+  const fresh=await login('clerk@example.test','Kisisel-parola-2026!');
+  assert.equal((await get('/settings/material-prices',fresh)).res.status,200);
+  // Fiyat oluşturma ucu hâlâ maliyet izni ister.
+  assert.equal((await get('/sales/quotes/material-prices',fresh)).res.status,403);
  });
 });
 
