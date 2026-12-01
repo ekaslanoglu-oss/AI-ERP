@@ -19,6 +19,47 @@ const small='field !px-2 !py-2';
 function Field({label,children,className=''}) {
  return <label className={'text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
+// Malzeme ölçüsü kalıbı: çubuk "Ø20 x 100 mm", levha "10 x 200 x 300"; uymayan eski değerler serbest metin kalır.
+// Kayıt tek metin alanında (material_size) tutulur; biçim metinden okunur.
+const SIZE_SHAPES={bar:'Çubuk',plate:'Levha',free:'Serbest'};
+const BAR_SIZE=/^Ø\s*([^x]*?)\s*x\s*([^x]*?)\s*mm$/i;
+const PLATE_SIZE=/^([^xØ]*?)\s*x\s*([^x]*?)\s*x\s*([^x]*?)$/i;
+function parseSize(value) {
+ const v=(value??'').trim();
+ let m=v.match(BAR_SIZE);if(m)return{shape:'bar',parts:[m[1],m[2]]};
+ m=v.match(PLATE_SIZE);if(m)return{shape:'plate',parts:[m[1],m[2],m[3]]};
+ return{shape:v?'free':'bar',parts:[]};
+}
+// Parçalar boşsa ölçü boş kaydedilir.
+function composeSize(shape,parts) {
+ if(!parts.some(p=>p.trim()))return'';
+ return shape==='bar'?`Ø${parts[0].trim()} x ${parts[1].trim()} mm`:parts.map(p=>p.trim()).join(' x ');
+}
+// Çubuk/levha seçimli ölçü girişi; kutulara yalnız sayı yazılır ("x" ve "Ø" ayraçları otomatik).
+function MaterialSize({value,onChange,disabled,compact=false}) {
+ const [shape,setShape]=useState(()=>parseSize(value).shape);
+ const parsed=parseSize(value);
+ const count=shape==='bar'?2:3;
+ const parts=parsed.shape===shape?parsed.parts:Array(count).fill('');
+ const clean=v=>v.replace(/[xX×Ø*]/g,'');
+ const setPart=(i,v)=>{const next=[...parts];next[i]=clean(v);onChange(composeSize(shape,next));};
+ // Biçim değişince eski ölçü yeni kalıba uymuyorsa temizlenir; serbest metne geçişte metin korunur.
+ const changeShape=next=>{setShape(next);if(next!=='free'&&parseSize(value).shape!==next)onChange('');};
+ const box=small+(compact?' !w-14 text-center':' !w-20 text-center');
+ const sep=t=><span className="text-sm text-slate-500">{t}</span>;
+ return <div className="space-y-1">
+  <select className={small+(compact?' !w-36':'')} value={shape} disabled={disabled} aria-label="Malzeme biçimi" onChange={e=>changeShape(e.target.value)}>
+   {Object.entries(SIZE_SHAPES).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
+  {shape==='free'?<input className={small+(compact?' !w-36':'')} value={value} maxLength={100} placeholder="Ölçüsü" disabled={disabled} onChange={e=>onChange(e.target.value)}/>
+   :<div className="flex items-center gap-1">
+    {shape==='bar'&&sep('Ø')}
+    <input className={box} inputMode="decimal" value={parts[0]} maxLength={20} aria-label={shape==='bar'?'Çap':'Kalınlık'} placeholder={shape==='bar'?'çap':'kalınlık'} disabled={disabled} onChange={e=>setPart(0,e.target.value)}/>
+    {sep('x')}
+    <input className={box} inputMode="decimal" value={parts[1]} maxLength={20} aria-label={shape==='bar'?'Boy':'En'} placeholder={shape==='bar'?'boy':'en'} disabled={disabled} onChange={e=>setPart(1,e.target.value)}/>
+    {shape==='bar'?sep('mm'):<>{sep('x')}<input className={box} inputMode="decimal" value={parts[2]} maxLength={20} aria-label="Boy" placeholder="boy" disabled={disabled} onChange={e=>setPart(2,e.target.value)}/></>}
+   </div>}
+ </div>;
+}
 // Sunucu ondalığı → giriş metni; giriş metni → API ondalığı.
 const toInput=value=>value===null||value===undefined?'':(String(value).includes('.')?String(value).replace(/0+$/,'').replace(/\.$/,''):String(value)).replace('.',',');
 const toDecimal=value=>String(value??'').trim().replace(',','.');
@@ -88,7 +129,7 @@ function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
    <Field label="Kafile no"><input className={small} value={info.lot_no} maxLength={60} disabled={busy} onChange={e=>setInfo({...info,lot_no:e.target.value})}/></Field>
    <Field label="Malzeme cinsi"><input className={small} value={info.material_grade} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_grade:e.target.value})}/></Field>
    <Field label="Malzeme standardı"><input className={small} value={info.material_standard} maxLength={100} placeholder="ör. AMS 4078" disabled={busy} onChange={e=>setInfo({...info,material_standard:e.target.value})}/></Field>
-   <Field label="Malzeme ölçüsü"><input className={small} value={info.material_size} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_size:e.target.value})}/></Field></div>
+   <Field label="Malzeme ölçüsü"><MaterialSize value={info.material_size} disabled={busy} onChange={material_size=>setInfo({...info,material_size})}/></Field></div>
    <Processes value={info.processes} types={types} disabled={busy} onChange={processes=>setInfo({...info,processes})}/></>}
   {kind==='change-due'&&<div className="grid gap-3 sm:grid-cols-3"><Field label="Kalemin kendi termini (boş = sipariş termini)"><div className="flex gap-2">
    <input type="date" className={small} value={due} min={today()} disabled={busy} onChange={e=>setDue(e.target.value)}/>
@@ -175,7 +216,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
        :<span className="block pt-1">{line.lot_no||'—'}</span>}{line.lot_no_reused&&<span className="mt-1 block max-w-36 text-xs text-amber-700">Bu kafile no aynı parçada başka siparişte de var.</span>}</td>
       <td className="py-2 pr-2">{draft?<div className="space-y-1"><input className={small+' !w-36'} value={line.material_grade} maxLength={100} placeholder="Cinsi" disabled={disabled} onChange={e=>setLine(index,{...line,material_grade:e.target.value})}/>
        <input className={small+' !w-36'} value={line.material_standard} maxLength={100} placeholder="Standardı" disabled={disabled} onChange={e=>setLine(index,{...line,material_standard:e.target.value})}/>
-       <input className={small+' !w-36'} value={line.material_size} maxLength={100} placeholder="Ölçüsü" disabled={disabled} onChange={e=>setLine(index,{...line,material_size:e.target.value})}/></div>
+       <MaterialSize compact value={line.material_size} disabled={disabled} onChange={material_size=>setLine(index,{...line,material_size})}/></div>
        :<span className="block pt-1">{[line.material_grade,line.material_standard,line.material_size].filter(Boolean).join(' · ')||'—'}</span>}</td>
       <td className="py-2 pr-2 pt-3 text-xs">{processSummary(line.processes.map(p=>({...p,name:p.name??types.find(t=>t.id===p.process_type_id)?.name})))}</td>
       <td className="whitespace-nowrap py-2">
