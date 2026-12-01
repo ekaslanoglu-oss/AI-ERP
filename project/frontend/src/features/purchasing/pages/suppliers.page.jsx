@@ -23,7 +23,7 @@ function ProcessTypePicker({types,value,onChange,disabled}) {
  return <div className="flex flex-wrap gap-2">{types.map(type=>{const on=value.includes(type.id);
   return <button key={type.id} type="button" disabled={disabled} aria-pressed={on} onClick={()=>onChange(on?value.filter(id=>id!==type.id):[...value,type.id])}
    className={'rounded-full border px-3 py-1.5 text-sm transition '+(on?'border-teal-700 bg-teal-50 font-semibold text-teal-800':'border-stone-300 text-slate-600 hover:bg-stone-50')}>
-   {on?'✓ ':''}{type.name}<span className="ml-1 text-xs text-slate-500">({type.default_stage==='pre'?'öncesi':'sonrası'})</span></button>;})}</div>;
+   {on?'✓ ':''}{type.name}<span className="ml-1 text-xs text-slate-500">({type.default_stage==='pre'?'talaşlı imalat öncesi':'talaşlı imalat sonrası'})</span></button>;})}</div>;
 }
 // Tedarikçiler (Satın alma): onaylı tedarikçi listesi, yapabildiği dış prosesler ve fason; onay durumu ayrı yetkiyle.
 export default function SuppliersPage({user,onSessionExpired}) {

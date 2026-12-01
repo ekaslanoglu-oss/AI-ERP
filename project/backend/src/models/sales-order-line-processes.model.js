@@ -8,7 +8,7 @@ export const modelPlan = Object.freeze({
   "schema": "sales",
   "table": "order_line_processes",
   "model": "OrderLineProcesses",
-  "purpose": "Sipariş kaleminin işlem öncesi/sonrası dış prosesleri",
+  "purpose": "Sipariş kaleminin talaşlı imalat öncesi/sonrası dış prosesleri",
   "phase": "V1",
   "status": "MODEL_UYGULANDI",
   "immutable": false,

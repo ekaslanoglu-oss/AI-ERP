@@ -77,7 +77,7 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
      <td className="py-2 pr-3">{wo.lot_no||<span className="text-amber-700">girilmedi</span>}</td>
      <td className={'py-2 pr-3 '+dueStyle(wo.due_date,wo.status)}>{day(wo.due_date)}</td>
      <td className="py-2 pr-3">{[wo.material_grade,wo.material_standard,wo.material_size].filter(Boolean).join(' · ')||'—'}</td>
-     <td className="py-2 pr-3 text-xs">{wo.processes.length?wo.processes.map(p=>`${p.name} (${p.stage==='pre'?'önce':'sonra'})`).join(', '):'—'}</td>
+     <td className="py-2 pr-3 text-xs">{wo.processes.length?wo.processes.map(p=>`${p.name} (${p.stage==='pre'?'talaşlı imalat öncesi':'talaşlı imalat sonrası'})`).join(', '):'—'}</td>
      <td className={'py-2 pr-3 '+(wo.status==='released'?'font-medium text-teal-800':'')}>{STATUS[wo.status]}
       {wo.status==='completed'&&wo.completed_quantity!==null&&Number(wo.completed_quantity)<Number(wo.quantity)&&<span className="block text-xs font-medium text-red-700">eksik: {quantity(wo.completed_quantity)} / {quantity(wo.quantity)}</span>}
       {wo.status==='released'&&wo.current_step&&<span className="block text-xs font-normal text-slate-600">{wo.current_step.step_no}. {wo.current_step.name}{wo.current_step.status==='started'?' (devam)':''}</span>}</td>

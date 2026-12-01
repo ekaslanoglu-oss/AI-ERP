@@ -246,7 +246,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
        setOp(index,{...op,execution,operation_type_id:keep?op.operation_type_id:'',sheet:execution==='in_house'&&keep?op.sheet:null});}}>
        {Object.entries(EXECUTIONS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td>
       <td className="py-2 pr-2">{external&&<select className={small} value={op.process_type_id} required disabled={disabled} onChange={e=>setOp(index,{...op,process_type_id:e.target.value})}><option value="">Dış proses…</option>
-        {options.process_types.map(t=><option key={t.id} value={t.id}>{t.name} ({t.default_stage==='pre'?'talaşlı öncesi':'talaşlı sonrası'})</option>)}{op.process_type_id&&!options.process_types.some(t=>t.id===op.process_type_id)&&<option value={op.process_type_id}>Pasif tür</option>}</select>}
+        {options.process_types.map(t=><option key={t.id} value={t.id}>{t.name} ({t.default_stage==='pre'?'talaşlı imalat öncesi':'talaşlı imalat sonrası'})</option>)}{op.process_type_id&&!options.process_types.some(t=>t.id===op.process_type_id)&&<option value={op.process_type_id}>Pasif tür</option>}</select>}
        {/* Dış proseste uygulanacak standart (ör. MIL-A-8625 Tip II); üretime açmadan önce zorunlu (K-070). */}
        {external&&<input className={small+' mt-1'} value={op.process_standard??''} maxLength={200} disabled={disabled}
         placeholder="Uygulanacak standart (zorunlu)" aria-label="Uygulanacak standart" onChange={e=>setOp(index,{...op,process_standard:e.target.value})}/>}

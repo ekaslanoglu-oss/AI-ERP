@@ -36,7 +36,7 @@ const GROUPS=[
  ['GKK',[
   C('GKK',r=><State cell={r.gkk}/>,r=>stateText(r.gkk),'gkk'),
   C('GKK no',r=><Text value={r.gkk?.number}/>,r=>r.gkk?.number,'gkk')]],
- ['İmalat öncesi dış proses',[
+ ['Talaşlı imalat öncesi dış proses',[
   C('Proses',r=><Text value={list(r.pre_process?.names)}/>,r=>list(r.pre_process?.names),'pre_process'),
   C('Gittiği firma',r=><Text value={r.pre_process?.supplier}/>,r=>r.pre_process?.supplier,'pre_process'),
   C('Gittiği tarih',r=><Text value={day(r.pre_process?.start)}/>,r=>day(r.pre_process?.start),'pre_process'),
@@ -52,7 +52,7 @@ const GROUPS=[
  ['Tesviye',[
   C('Giriş',r=><Text value={day(r.deburring?.start)}/>,r=>day(r.deburring?.start),'deburring'),
   C('Çıkış',r=><Text value={day(r.deburring?.end)}/>,r=>day(r.deburring?.end),'deburring')]],
- ['İmalat sonrası dış proses',[
+ ['Talaşlı imalat sonrası dış proses',[
   C('Proses',r=><Text value={list(r.post_process?.names)}/>,r=>list(r.post_process?.names),'post_process'),
   C('Gittiği firma',r=><Text value={r.post_process?.supplier}/>,r=>r.post_process?.supplier,'post_process'),
   C('Gittiği tarih',r=><Text value={day(r.post_process?.start)}/>,r=>day(r.post_process?.start),'post_process'),
