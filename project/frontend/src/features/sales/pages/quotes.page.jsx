@@ -1,7 +1,9 @@
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Teklif ve müşteri istekleri.
-import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer,copyQuote,convertQuote } from '../api.js';
+import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer,copyQuote,convertQuote,listMaterialPrices } from '../api.js';
+// Çubuk / levha ölçü girişi ve ölçüden ağırlık (siparişle ortak).
+import MaterialSize,{ sizeWeight } from '../components/material-size.jsx';
 // Firma logosu (teklif çıktısının sol üst kutusu).
 import logo from '../../../assets/admasol-logo.png';
 // Komut anahtarı üretici.
@@ -115,13 +117,36 @@ function PasteLines({remaining,onAdd,onCancel}) {
   <div className="flex gap-2"><button type="button" className={button} disabled={!accepted.length} onClick={()=>onAdd(accepted)}>Kalemleri ekle</button><button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
  </div>;
 }
+// Malzeme maliyet satırı (K-098): listeden malzeme + Çubuk/Levha ölçüsü → kg (adet başı) ve kg fiyatı.
+// Seçim satırın açıklamasında "<malzeme> · <ölçü>" olarak saklanır; yeniden açılınca oradan okunur. Liste fiyatları TL'dir.
+const SEP=' · ';
+const materialParts=row=>{const i=row.description.indexOf(SEP);return i<0?[row.description,'']:[row.description.slice(0,i),row.description.slice(i+SEP.length)];};
+const kgText=kg=>String(Math.max(Math.round(kg*10000)/10000,0.0001)).replace('.',',');
+function MaterialCalc({row,materials,currency,disabled,onChange}) {
+ if(currency!=='TRY') return <p className="text-xs text-amber-700">Malzeme listesindeki kg fiyatları TL'dir; teklif TL olmadığı için ağırlık ve birim tutarı elle girin.</p>;
+ if(!materials.length) return <p className="text-xs text-slate-500">Malzeme listesi boş. Tanımlar → Malzeme fiyatları'ndan malzeme, yoğunluk ve kg fiyatı ekleyin.</p>;
+ const [name,size]=materialParts(row), material=materials.find(m=>m.name===name)??null;
+ const kg=material?sizeWeight(size,material.density):null;
+ // Malzeme veya ölçü değişince açıklama, ağırlık ve kg fiyatı yeniden yazılır (ölçü eksikse ağırlık değişmez).
+ const update=(mat,nextSize)=>{const w=mat?sizeWeight(nextSize,mat.density):null;
+  onChange({...row,description:[mat?.name??'',nextSize].filter(Boolean).join(SEP),...(mat?{unit_cost:String(mat.kg_price).replace('.',',')}:{}),...(w!==null?{quantity:kgText(w)}:{})});};
+ return <div className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-white p-2">
+  <Field label="Malzeme (listeden)"><select className={small+' !w-auto'} value={material?.id??''} disabled={disabled} onChange={e=>update(materials.find(m=>m.id===e.target.value)??null,size)}>
+   <option value="">—</option>{materials.map(m=><option key={m.id} value={m.id}>{m.name}{m.standard?` (${m.standard})`:''} — {String(m.density).replace('.',',')} g/cm³ · {String(m.kg_price).replace('.',',')} TL/kg</option>)}</select></Field>
+  <Field label="Ham ölçü"><MaterialSize value={size} disabled={disabled} onChange={next=>update(material,next)}/></Field>
+  <p className="pb-2 text-sm">{kg===null?<span className="text-slate-500">Malzeme ve ölçüyü girin; ağırlık hesaplanır.</span>
+   :<>Ağırlık: <strong>{kg.toLocaleString('tr-TR',{maximumFractionDigits:4})} kg</strong> × {String(material.kg_price).replace('.',',')} TL/kg</>}
+   {name&&!material&&<span className="block text-xs text-amber-700">"{name}" listede yok veya pasif; ağırlık ve birim tutar elle girilen değerde kalır.</span>}</p>
+ </div>;
+}
 // Kalemin fiyat oluşturma bölümü (yalnız maliyet izniyle).
-function Costing({line,currency,disabled,onChange}) {
+function Costing({line,currency,materials=[],disabled,onChange}) {
  const set=(key,value)=>onChange({...line,[key]:value});
  const setRow=(index,key,value)=>set('cost_components',line.cost_components.map((row,i)=>i!==index?row:key==='kind'?{...row,kind:value,basis:KIND_DEFAULTS[value].basis,...(KIND_DEFAULTS[value].basis==='percent'?{unit_cost:''}:{})}:{...row,[key]:value}));
  const {unitCost,suggested}=estimate(line);
  return <div className="space-y-3 rounded-lg bg-stone-50 p-3">
-  {line.cost_components.map((row,index)=>{const labels=KIND_DEFAULTS[row.kind].labels;return <div key={index} className="grid gap-2 sm:grid-cols-12">
+  {line.cost_components.map((row,index)=>{const listed=row.kind==='material'&&materials.some(m=>m.name===materialParts(row)[0]);
+   const labels=listed?['Ağırlık (kg)','Kg fiyatı']:KIND_DEFAULTS[row.kind].labels;return <div key={index} className="grid gap-2 sm:grid-cols-12">
    <Field label="Tür" className="sm:col-span-2"><select className={small} value={row.kind} disabled={disabled} onChange={e=>setRow(index,'kind',e.target.value)}>
     {Object.entries(COST_KINDS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
    <Field label={['external_process','other'].includes(row.kind)?'Açıklama (zorunlu)':'Açıklama'} className="sm:col-span-3"><input className={small} value={row.description} maxLength={200}
@@ -133,6 +158,8 @@ function Costing({line,currency,disabled,onChange}) {
     :<><Field label={labels[0]} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.quantity} required disabled={disabled} onChange={e=>setRow(index,'quantity',e.target.value)}/></Field>
      <Field label={labels[1]+' ('+currency+')'} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.unit_cost} required disabled={disabled} onChange={e=>setRow(index,'unit_cost',e.target.value)}/></Field></>}
    <div className="flex items-end"><button type="button" className={ghost} disabled={disabled} aria-label="Maliyet satırını kaldır" onClick={()=>set('cost_components',line.cost_components.filter((_,i)=>i!==index))}>×</button></div>
+   {row.kind==='material'&&<div className="sm:col-span-12"><MaterialCalc row={row} materials={materials} currency={currency} disabled={disabled}
+    onChange={next=>set('cost_components',line.cost_components.map((r,i)=>i===index?next:r))}/></div>}
   </div>;})}
   <div className="flex flex-wrap items-end gap-3">
    {line.cost_components.length<20&&<select className={small+' !w-auto'} disabled={disabled} value="" onChange={e=>{if(!e.target.value)return;const d=KIND_DEFAULTS[e.target.value];
@@ -183,6 +210,9 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[decision,setDecision]=useState(null),[pasting,setPasting]=useState(false),[converting,setConverting]=useState(false);
  const keys=useRef(commandKeys());
  const costing=can(user,P.quotesCosting);
+ // Fiyat oluşturmada malzeme listesi (K-098; yalnız maliyet izniyle).
+ const [materials,setMaterials]=useState([]);
+ useEffect(()=>{if(costing)listMaterialPrices().then(data=>setMaterials(data.items)).catch(()=>setMaterials([]));},[costing]);
  // Yükleme: ayrıntı ve revizyonlar.
  async function load() {
   try {
@@ -269,7 +299,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
         <button type="button" className={ghost+' ml-1'} disabled={busy} aria-label="Kalemi sil" onClick={()=>set('lines',form.lines.filter((_,i)=>i!==index))}>×</button></>}
       </td>
      </tr>,
-     costing&&line.open&&<tr key={line.key+'-cost'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3"><Costing line={line} currency={form.currency} disabled={disabled} onChange={next=>setLine(index,next)}/></td></tr>,
+     costing&&line.open&&<tr key={line.key+'-cost'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3"><Costing line={line} currency={form.currency} materials={materials} disabled={disabled} onChange={next=>setLine(index,next)}/></td></tr>,
     ])}</tbody>
    </table></div>
    {editable&&form.lines.length<100&&<div className="flex flex-wrap gap-2">

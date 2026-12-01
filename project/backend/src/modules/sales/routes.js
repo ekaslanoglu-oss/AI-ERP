@@ -28,6 +28,8 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  // Henüz uygulanmamış kaynaklar.
  // Teklif (Adım 08). Durum eylemleri her biri kendi izniyle.
  router.get('/quotes',requirePermission(P.quotesRead),controller.listQuotes);
+ // Fiyat oluşturmada malzeme listesi (K-098); /quotes/:id'den önce.
+ router.get('/quotes/material-prices',requirePermission(P.quotesCosting),controller.listMaterialPrices);
  router.get('/quotes/:id',requirePermission(P.quotesRead),controller.getQuote);
  router.get('/quotes/:id/revisions',requirePermission(P.quotesRead),controller.listQuoteRevisions);
  router.get('/quotes/:id/revisions/:revision',requirePermission(P.quotesRead),controller.getQuoteRevision);

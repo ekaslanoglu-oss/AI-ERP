@@ -634,6 +634,12 @@
     "migration": "20261128000300-corrective-actions.js"
   },
   {
+    "name": "sales.material_prices",
+    "file": "./sales-material-prices.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261201000200-material-prices.js"
+  },
+  {
     "name": "quality.reports",
     "file": "./quality-reports.model.js",
     "status": "TASARIM_ADAYI"

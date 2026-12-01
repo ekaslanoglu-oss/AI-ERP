@@ -25,6 +25,8 @@ export const getQuote=id=>api('/sales/quotes/'+encodeURIComponent(id));
 export const listQuoteRevisions=id=>api('/sales/quotes/'+encodeURIComponent(id)+'/revisions');
 export const getQuoteRevision=(id,revision)=>api('/sales/quotes/'+encodeURIComponent(id)+'/revisions/'+encodeURIComponent(revision));
 export const getQuoteDocument=id=>api('/sales/quotes/'+encodeURIComponent(id)+'/document');
+// Fiyat oluşturmada malzeme listesi (yoğunluk, kg fiyatı TL; K-098). sales.quotes.costing ister.
+export const listMaterialPrices=()=>api('/sales/quotes/material-prices');
 export const createQuote=(body,key)=>api('/sales/quotes',{method:'POST',body,idempotencyKey:key});
 // Durum ve düzenleme eylemleri: update, send, revise, accept, reject, cancel.
 export const quoteAction=(id,action,body,key)=>api('/sales/quotes/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});

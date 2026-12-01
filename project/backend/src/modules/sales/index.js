@@ -18,7 +18,7 @@ export { modulePlan } from './events.js';
 // Teklif katmanları ve firma profili okuyucusu (settings).
 import { createQuotesRepository } from './quotes.repository.js';
 import { createQuotesService } from './quotes.service.js';
-import { buildCompanyProfileReader,buildProcessTypeReader } from '../settings/index.js';
+import { buildCompanyProfileReader,buildProcessTypeReader,buildDefinitionReaders } from '../settings/index.js';
 // Sipariş katmanları ve production işlemleri (parça kartı, iş emri).
 import { createOrdersRepository } from './orders.repository.js';
 import { createOrdersService } from './orders.service.js';
@@ -33,7 +33,7 @@ export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
  const service=createSalesService(repository,{parties});
  // Teklif: müşteri okuma sales repository'sinden, firma profili settings'ten (çağıranın transaction'ında).
  const quotes=createQuotesService(createQuotesRepository(db),{parties,companyProfile:buildCompanyProfileReader(db),
-  customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)}});
+  customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)},materialPrices:buildDefinitionReaders(db).materialPrices});
  // Ara katmanlar auth modülünden.
  const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db),
   parties,companyProfile:buildCompanyProfileReader(db)});

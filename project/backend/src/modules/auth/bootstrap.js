@@ -116,6 +116,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['quality.corrective-actions.update','DÖF adımlarını (8D) doldurma ve kanıt ekleme'],
  ['quality.corrective-actions.verify-effectiveness','DÖF etkinlik kararı verme'],
  ['quality.corrective-actions.close','DÖF kapatma ve iptal etme'],
+ // Malzeme fiyat listesi (migration 20261201000200 ile aynı kod ve açıklamalar).
+ ['settings.material-prices.read','Malzeme fiyat listesini görüntüleme'],
+ ['settings.material-prices.update','Malzeme fiyat listesine ekleme ve düzenleme'],
 // İzin listesi sonu.
 ]);
 // Boş sisteme ilk yöneticiyi kurar; sistemde kullanıcı varsa çalışmaz.

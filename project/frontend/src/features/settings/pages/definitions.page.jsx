@@ -97,7 +97,7 @@ export function definitionSections(user) {
  return [
   ['staff','Personel',can('users.staff.read')],['job-titles','Görevler',can('users.staff.read')],['machines','Makine ve ekipman',can('settings.machines.read')],
   ['machine-groups','Tezgâh grupları',can('settings.machines.read')],['operation-types','İşlem türleri',can('settings.operation-types.read')],
-  ['process-types','Dış proses türleri',can('settings.process-types.read')]].filter(([,,visible])=>visible);
+  ['process-types','Dış proses türleri',can('settings.process-types.read')],['material-prices','Malzeme fiyatları',can('settings.material-prices.read')]].filter(([,,visible])=>visible);
 // definitionSections sonu.
 }
 // Tek bir tanım listesi ekranı (section: definitionSections anahtarı); liste seçimi ana menüden yapılır.
@@ -149,6 +149,10 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
     columns={[{key:'name',label:'Ad'},{key:'category',label:'Kategori',type:'select',optional:false,options:Object.entries(CATEGORIES),locked:row=>Boolean(row?.code)},
      {key:'requires_machine_group',label:'Tezgâh grubu zorunlu',type:'checkbox'},{key:'in_house_allowed',label:'İmalat',type:'checkbox'},{key:'subcontract_allowed',label:'Fason',type:'checkbox'},
      {key:'measurable',label:'Ölçü alınır',type:'checkbox'}]}/>}
+   {section==='material-prices'&&<DefinitionList key="mp" title="Malzeme fiyatları" path="/settings/material-prices" canUpdate={can('settings.material-prices.update')} {...props}
+    description="Teklifte 'Fiyat oluştur' → Malzeme satırında seçilir: Çubuk (Ø çap x boy) veya Levha (kalınlık x en x boy) ölçüsünden hacim × yoğunluk = kg, kg × kg fiyatı = adet başı malzeme maliyeti. Kg fiyatı TL'dir. Fiyat değişince eski teklifler değişmez (fiyat teklife kopyalanır). Ondalık için virgül kullanabilirsiniz."
+    blank={{name:'',standard:'',density:'',kg_price:''}}
+    columns={[{key:'name',label:'Malzeme (cinsi)'},{key:'standard',label:'Standart'},{key:'density',label:'Yoğunluk (g/cm³)',max:12},{key:'kg_price',label:'Kg fiyatı (TL)',max:16}]}/>}
    {section==='process-types'&&<ProcessTypesPage canUpdate={can('settings.process-types.update')} onSessionExpired={onSessionExpired}/>}
   </div>
  </section>;

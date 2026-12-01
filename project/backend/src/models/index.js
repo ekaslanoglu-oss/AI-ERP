@@ -85,6 +85,7 @@ import { defineModel as defineCorrectiveAction } from './quality-corrective-acti
 import { defineModel as defineCorrectiveActionStep } from './quality-corrective-action-steps.model.js';
 import { defineModel as defineCapaEvidence } from './quality-capa-evidence.model.js';
 import { defineModel as defineCorrectiveActionReview } from './quality-corrective-action-reviews.model.js';
+import { defineModel as defineMaterialPrice } from './sales-material-prices.model.js';
 import { registerAssociations } from './associations.js';
 // Tüm uygulanmış modelleri verilen bağlantıya kaydeder ve döndürür.
 export function initModels(sequelize) {
@@ -181,6 +182,7 @@ export function initModels(sequelize) {
     CorrectiveActionStep: defineCorrectiveActionStep(sequelize),
     CapaEvidence: defineCapaEvidence(sequelize),
     CorrectiveActionReview: defineCorrectiveActionReview(sequelize),
+    MaterialPrice: defineMaterialPrice(sequelize),
   // Model listesi sonu.
   };
   // Modeller arası ilişkiler kurulur.

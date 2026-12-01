@@ -32,6 +32,7 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
   mountDefinition(router,'/machine-groups',definitions.machineGroups,{read:P.machinesRead,update:P.machinesUpdate},options);
   mountDefinition(router,'/machines',definitions.machines,{read:P.machinesRead,update:P.machinesUpdate},options);
   mountDefinition(router,'/operation-types',definitions.operationTypes,{read:P.operationTypesRead,update:P.operationTypesUpdate},options);
+  mountDefinition(router,'/material-prices',definitions.materialPrices,{read:P.materialPricesRead,update:P.materialPricesUpdate},options);
  }
  // Henüz uygulanmamış kaynaklar: sahte başarı yok.
  for(const path of ['/settings','/definitions','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));

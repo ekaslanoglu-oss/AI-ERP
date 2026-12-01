@@ -1,3 +1,8 @@
+# 1 Aralık 2026 — Malzeme fiyat listesi ve teklifte malzeme hesabı (K-098)
+Tanımlar → Malzeme fiyatları (`settings/material-prices`, tablo `sales.material_prices`, migration `20261201000200-material-prices`, 2 izin).
+Teklif → Fiyat oluştur → Malzeme: listeden malzeme + Çubuk/Levha ham ölçü → kg × kg fiyatı (`GET /sales/quotes/material-prices`, `sales.quotes.costing`).
+Çubuk/Levha ölçü girişi ortak bileşen: `frontend/src/features/sales/components/material-size.jsx` (sipariş ve teklif).
+
 # 1 Aralık 2026 — Sipariş formu ve sipariş ekranı düzenlemeleri (K-097)
 `GET /api/v1/sales/orders/:id/document` (`sales.orders.read`): sipariş formu verisi (sipariş, firma, müşteri cari, form kodu; şahıs müşteride
 `core.access_logs`). Ekran: Siparişler → sipariş → "Sipariş formu" (`order-document.jsx`). Firma bilgileri'ne sipariş formu kodu/yayın/revizyon

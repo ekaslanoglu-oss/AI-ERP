@@ -1,5 +1,5 @@
 {
-  "migration": "20261201000100-order-form-code.js",
+  "migration": "20261201000200-material-prices.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -67,6 +67,7 @@
     "quality.corrective_actions",
     "quality.corrective_action_steps",
     "quality.capa_evidence",
-    "quality.corrective_action_reviews"
+    "quality.corrective_action_reviews",
+    "sales.material_prices"
   ]
 }

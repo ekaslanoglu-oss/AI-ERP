@@ -37,7 +37,7 @@ function defaultDeliveryPlace(party) {
  return text&&[...text].length<=200?text:null;
 }
 // Teklif servisi. parties: accounting taraf okuyucusu; companyProfile: settings firma profili okuyucusu.
-export function createQuotesService(repository,{customers,parties,companyProfile}) {
+export function createQuotesService(repository,{customers,parties,companyProfile,materialPrices=null}) {
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
  const canCost=actor=>Array.isArray(actor?.permissions) && actor.permissions.includes(COSTING_PERMISSION);
  // Kalemleri tam liste olarak eşitler. Maliyet izni yoksa maliyet alanları korunur; hesaplanan fiyat yalnız mevcut hesaplanan kalemde sürer.
@@ -152,6 +152,11 @@ export function createQuotesService(repository,{customers,parties,companyProfile
    });
   },
   // Çıktı belgesi: taslakta canlı ön izleme ("TASLAK"), diğer durumlarda son gönderilen sürüm.
+  // Fiyat oluşturmada seçilen malzemeler (K-098): yalnız etkin kayıtlar; kg fiyatı TL. sales.quotes.costing ister.
+  async listMaterialPrices() {
+   const rows=await repository.transaction(t=>materialPrices.list(t,{activeOnly:true}));
+   return {items:rows.map(row=>({id:row.id,name:row.name,standard:row.standard??null,density:row.density,kg_price:row.kg_price,currency:'TRY'}))};
+  },
   async getDocument(context,id) {
    const value=recordId(id);
    return repository.transaction(async t=>{

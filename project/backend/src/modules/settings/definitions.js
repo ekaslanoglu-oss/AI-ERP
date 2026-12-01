@@ -2,6 +2,16 @@
 import { HttpError } from '../../core/http-error.js';
 // Ortak tanım listesi servisi ve alan ayrıştırıcıları.
 import { createDefinitionService,activeReference,text,optional,choice,flag,reference,pattern } from '../../core/definitions.js';
+// Girdi hatası.
+import { bad } from '../../core/validation.js';
+// Ondalık alan: "2,8" veya "2.8" → "2.8" (NUMERIC olarak yazılır); en çok scale basamak, min/max sınırı.
+const decimal=(scale,code,{min=0,max=null,positive=false}={})=>({cast:'numeric',parse:value=>{
+ const text=typeof value==='number'?String(value):typeof value==='string'?value.trim().replace(',','.'):null;
+ if(text===null || !new RegExp(`^[0-9]{1,10}(\\.[0-9]{1,${scale}})?$`).test(text)) throw bad(code);
+ const n=Number(text);
+ if(n<min || (positive && n<=0) || (max!==null && n>max)) throw bad(code);
+ return text;
+}});
 // Tezgâh grupları (system.machine_groups).
 export const buildMachineGroups=db=>createDefinitionService(db,{name:'settings.machine-groups',action:'settings.machine-group',table:'system.machine_groups',
  entityType:'system.machine_groups',from:'system.machine_groups t',order:'t.active DESC,t.code',
@@ -21,6 +31,13 @@ export const buildMachines=db=>createDefinitionService(db,{name:'settings.machin
   if(values.kind==='machine' && !values.machine_group_id && values.active!==false) throw new HttpError(422,'MACHINE_GROUP_REQUIRED_FOR_MACHINE');
   await activeReference(transaction,'system.machine_groups',values.machine_group_id,'INVALID_MACHINE_GROUP',{allowInactiveId:current?.machine_group_id});
  }});
+// Malzeme fiyat listesi (sales.material_prices, K-098): ad (cinsi), standart, yoğunluk (g/cm³), kg fiyatı (TL). Teklifte malzeme maliyeti ölçüden hesaplanır.
+export const buildMaterialPrices=db=>createDefinitionService(db,{name:'settings.material-prices',action:'settings.material-price',table:'sales.material_prices',
+ entityType:'sales.material_prices',from:'sales.material_prices t',order:'t.active DESC,lower(t.name)',
+ select:`t.id::text AS id,t.name,t.standard,trim_scale(t.density)::text AS density,trim_scale(t.kg_price)::text AS kg_price,t.active,t.version`,
+ fields:{name:text(100,'INVALID_NAME'),standard:optional(100,'INVALID_STANDARD'),density:decimal(4,'INVALID_DENSITY',{positive:true,max:30}),
+  kg_price:decimal(4,'INVALID_PRICE')},
+ conflicts:{material_prices_name_unique:'DUPLICATE_NAME'}});
 // İşlem türleri (production.operation_types). Sistem türlerinin kodu değişmez (şablonlar kodla bulur).
 export const buildOperationTypes=db=>createDefinitionService(db,{name:'settings.operation-types',action:'settings.operation-type',table:'production.operation_types',
  entityType:'production.operation_types',from:'production.operation_types t',
@@ -45,7 +62,7 @@ export const buildOperationTypes=db=>createDefinitionService(db,{name:'settings.
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: settings modülü / tanım listeleri (Adım 10): tezgâh grupları, makine ve ekipman, işlem türleri. Ortak kalıp
+ * Katman: settings modülü / tanım listeleri (Adım 10): tezgâh grupları, makine ve ekipman, işlem türleri, malzeme fiyatları (K-098). Ortak kalıp
  * core/definitions.js: liste, ekle, güncelle (pasife alma dahil), kullanılmamış kaydı silme (K-056), audit. Kodlar büyük harfe çevrilir ve tekildir.
  * Sistem işlem türlerinin (code dolu) kodu ve kategorisi değişmez; ad değiştirilebilir, pasife alınabilir.
  * İşlem türünün yapılış işaretleri (içeride / fason, K-058) iş emri işlem sırasındaki listeyi belirler.

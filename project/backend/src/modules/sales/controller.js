@@ -21,6 +21,7 @@ export function createSalesController(service,quotes,orders,shipments=null) {
   listQuoteRevisions:asyncHandler(async(req,res)=>res.json(await quotes.listRevisions(req.params.id))),
   getQuoteRevision:asyncHandler(async(req,res)=>res.json(await quotes.getRevision(context(req),req.params.id,req.params.revision))),
   getQuoteDocument:asyncHandler(async(req,res)=>res.json(await quotes.getDocument(context(req),req.params.id))),
+  listMaterialPrices:asyncHandler(async(_req,res)=>res.json(await quotes.listMaterialPrices())),
   createQuote:asyncHandler(async(req,res)=>send(res,await quotes.createQuote(context(req),req.body))),
   updateQuote:asyncHandler(async(req,res)=>send(res,await quotes.updateQuote(context(req),req.params.id,req.body))),
   sendQuote:asyncHandler(async(req,res)=>send(res,await quotes.sendQuote(context(req),req.params.id,req.body))),

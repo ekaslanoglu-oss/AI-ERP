@@ -8,6 +8,8 @@ export const SETTINGS_PERMISSIONS=Object.freeze({
  processTypesRead:'settings.process-types.read',processTypesUpdate:'settings.process-types.update',
  // Tezgâh grupları, makineler ve işlem türleri (migration 20261112000100).
  machinesRead:'settings.machines.read',machinesUpdate:'settings.machines.update',operationTypesRead:'settings.operation-types.read',operationTypesUpdate:'settings.operation-types.update',
+ // Malzeme fiyat listesi (migration 20261201000200).
+ materialPricesRead:'settings.material-prices.read',materialPricesUpdate:'settings.material-prices.update',
 // İzin kodları sonu.
 });
 

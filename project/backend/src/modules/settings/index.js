@@ -21,10 +21,10 @@ import { createProcessTypesRepository } from './process-types.repository.js';
 import { createProcessTypesService,createProcessTypeReader } from './process-types.service.js';
 export const buildProcessTypeReader=db=>createProcessTypeReader(createProcessTypesRepository(db));
 // Tanım listeleri (Adım 10): tezgâh grupları, makineler, işlem türleri; production iş emri planı bunları okur.
-import { buildMachineGroups,buildMachines,buildOperationTypes } from './definitions.js';
+import { buildMachineGroups,buildMachines,buildOperationTypes,buildMaterialPrices } from './definitions.js';
 // Firma profilindeki varsayılan sorumlular için personel okuyucusu (users public index).
 import { buildStaffReader } from '../users/index.js';
-export const buildDefinitionReaders=db=>Object.freeze({machineGroups:buildMachineGroups(db),machines:buildMachines(db),operationTypes:buildOperationTypes(db)});
+export const buildDefinitionReaders=db=>Object.freeze({machineGroups:buildMachineGroups(db),machines:buildMachines(db),operationTypes:buildOperationTypes(db),materialPrices:buildMaterialPrices(db)});
 export function buildSettingsRouter({db,guard,authenticate,requirePermission,registry}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir; abone kaydı testlerde değiştirilebilir.
  const companyProfile=createCompanyProfileService(createCompanyProfileRepository(db),db,buildStaffReader(db));

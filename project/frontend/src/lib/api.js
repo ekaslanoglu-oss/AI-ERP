@@ -144,6 +144,10 @@ const messages={
  INVALID_NAME:'Ad en çok 100 karakter olmalı ve boş bırakılamaz (parça adı en çok 500).',
  DUPLICATE_NAME:'Bu adla bir kayıt zaten var. (Dış proses türünde aynı ad yalnız farklı aşamayla ikinci kez eklenebilir.)',
  INVALID_STAGE:'Aşamayı seçin (talaşlı imalat öncesi / sonrası).',
+ // Malzeme fiyat listesi (K-098).
+ INVALID_DENSITY:'Yoğunluk sıfırdan büyük, en çok 30 g/cm³ ve en çok 4 ondalık basamak olmalı (ör. 2,81).',
+ INVALID_PRICE:'Fiyat 0 veya daha büyük bir sayı olmalı (en çok 4 ondalık basamak).',
+ INVALID_STANDARD:'Standart en çok 100 karakter olabilir.',
  INVALID_CUSTOMER_PO:'Müşteri sipariş numarası girilmeli (en çok 100 karakter).',
  DUPLICATE_CUSTOMER_PO:'Bu müşteride aynı sipariş numarası (PO) zaten kayıtlı.',
  QUOTE_NOT_ACCEPTED:'Yalnız müşterinin kabul ettiği teklif siparişe dönüştürülebilir.',

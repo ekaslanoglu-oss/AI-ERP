@@ -322,6 +322,26 @@ test('Quotes and company profile: SQL and HTTP integration',async t=>{
   const next=await command('/sales/quotes',{customer_id:xyz.id});
   assert.equal(next.data.item.number,`XYZ-${String(before+1).padStart(3,'0')}`);
  });
+
+ await t.test('Material price list (K-098): definitions CRUD, validation, unique name; costing users read active items only',async()=>{
+  const created=await command('/settings/material-prices',{name:'Al 7075-T6',standard:'AMS 4078',density:'2,81',kg_price:'450.5'});
+  assert.equal(created.res.status,201,JSON.stringify(created.data));
+  assert.deepEqual([created.data.item.density,created.data.item.kg_price,created.data.item.active],['2.81','450.5',true]);
+  assert.equal((await command('/settings/material-prices',{name:'al 7075-t6',density:'2.8',kg_price:'1'})).data.error,'DUPLICATE_NAME');
+  for(const density of ['0','-1','31','abc','2.12345']) assert.equal((await command('/settings/material-prices',{name:'X'+density,density,kg_price:'1'})).data.error,'INVALID_DENSITY',density);
+  assert.equal((await command('/settings/material-prices',{name:'Y',density:'7.85',kg_price:'-5'})).data.error,'INVALID_PRICE');
+  const steel=(await command('/settings/material-prices',{name:'Çelik 4140',density:'7.85',kg_price:'95'})).data.item;
+  const off=await command(`/settings/material-prices/${steel.id}/actions/update`,{version:steel.version,name:steel.name,standard:null,density:steel.density,kg_price:steel.kg_price,active:false});
+  assert.equal(off.res.status,200,JSON.stringify(off.data));
+  const listed=await get('/sales/quotes/material-prices');
+  assert.equal(listed.res.status,200);
+  assert.deepEqual(listed.data.items.map(x=>[x.name,x.density,x.kg_price,x.currency]),[['Al 7075-T6','2.81','450.5','TRY']]);
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM core.audit_logs WHERE action LIKE 'settings.material-price.%'`))[0].n,3);
+  // Maliyet izni olmayan teklif sorumlusu listeyi okuyamaz; tanım ekranına da erişemez.
+  const clerk=await login('clerk@example.test','Kisisel-parola-2026!');
+  assert.equal((await get('/sales/quotes/material-prices',clerk)).res.status,403);
+  assert.equal((await get('/settings/material-prices',clerk)).res.status,403);
+ });
 });
 
 /*
