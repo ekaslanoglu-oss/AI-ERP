@@ -60,3 +60,21 @@ test('Tracking row: dış proses firması gönderimlerden, alınan firma ve GKK 
  const empty=trackingRow(wo,[op(1,{category:'machining',name:'Frezeleme'})],[]);
  assert.deepEqual([empty.gkk,empty.material_supply,empty.pre_process],[null,null,null]);
 });
+
+test('Tracking row: öncesi / sonrası prosesin aşamasından; bölümdeki her adım kendi durumuyla (1. op tamam, 2. op devam)',()=>{
+ const ops=[
+  // Kaplama "talaşlı imalat sonrası" ama işlem sırasında talaşlıdan önce yazılmış: yine sonrası sütununa gider.
+  op(1,{execution:'external_process',category:null,name:'Kaplama',process_stage:'post'}),
+  op(2,{category:'machining',name:'CNC Freze',status:'completed',started_at:t(1),completed_at:t(2)}),
+  op(3,{category:'machining',name:'CNC Freze',status:'started',started_at:t(3)}),
+  op(4,{category:'machining',name:'CNC Torna'}),
+  op(5,{execution:'external_process',category:null,name:'Isıl işlem',process_stage:'pre'}),
+  // Aşaması olmayan (fason) adım sıradan: talaşlıdan sonra → sonrası.
+  op(6,{execution:'external_process',category:null,name:'Fason taşlama'}),
+ ];
+ const row=trackingRow(wo,ops,[]);
+ assert.deepEqual(row.pre_process.names,['Isıl işlem']);
+ assert.deepEqual(row.post_process.names,['Kaplama','Fason taşlama']);
+ assert.deepEqual(row.machining.steps.map(s=>[s.step_no,s.state]),[[2,'done'],[3,'active'],[4,'pending']]);
+ assert.equal(row.machining.state,'active');
+});

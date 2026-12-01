@@ -14,8 +14,18 @@ const stateText=cell=>!cell?'':cell.state==='done'?(cell.end?day(cell.end):'Tama
 const State=({cell})=>!cell?<Dash/>:<span className={'whitespace-nowrap '+(STATE[cell.state]?.[1]??'')}>{cell.state==='done'?'✓ ':''}{stateText(cell)}</span>;
 const Dash=()=><span className="text-slate-400">—</span>;
 const Text=({value})=>value?<span>{value}</span>:<Dash/>;
+// Bölümdeki adımlar tek tek (ör. 1. op, 2. op): yapılan yeşil, iş emrinin bulunduğu adım sarı (devam eden; yoksa bölüm sıradaysa ilk bekleyen).
+const CHIP={done:'bg-emerald-500/25 text-emerald-800',current:'bg-amber-400/40 text-amber-900',pending:'text-slate-500'};
+function stepMarks(cell,current) {
+ const steps=cell?.steps??[], anyActive=steps.some(s=>s.state==='active'), firstPending=steps.findIndex(s=>s.state==='pending');
+ return steps.map((s,i)=>({...s,mark:s.state==='done'?'done':s.state==='active'||(current&&!anyActive&&i===firstPending)?'current':'pending'}));
+}
+const Steps=({cell,current,label})=>!cell?<Dash/>:<span className="flex flex-nowrap gap-1">{stepMarks(cell,current).map((s,i)=>
+ <span key={i} title={s.name} className={'rounded px-1.5 py-0.5 '+CHIP[s.mark]}>{s.mark==='done'?'✓ ':''}{label?label(s,i):s.name}</span>)}</span>;
+const stepsText=(cell,label)=>(cell?.steps??[]).map((s,i)=>`${label?label(s,i):s.name} (${s.state==='done'?'tamam':s.state==='active'?'devam':'bekliyor'})`).join(', ');
+const opLabel=(_s,i)=>`${i+1}. op`;
 
-// Sütunlar: [grup, başlık, ekran değeri, Excel değeri, adım (renk için)]. Modülü henüz olmayan sütunlar (CMM programlama, fatura) boş gelir.
+// Sütunlar: [grup, başlık, ekran değeri (satır, şu anki adımlar), Excel değeri, adım (renk için)]. Modülü henüz olmayan sütunlar (CMM programlama, fatura) boş gelir.
 const C=(label,show,text,step=null)=>({label,show,text,step});
 const GROUPS=[
  ['İş emri',[
@@ -37,11 +47,12 @@ const GROUPS=[
   C('GKK',r=><State cell={r.gkk}/>,r=>stateText(r.gkk),'gkk'),
   C('GKK no',r=><Text value={r.gkk?.number}/>,r=>r.gkk?.number,'gkk')]],
  ['Talaşlı imalat öncesi dış proses',[
-  C('Proses',r=><Text value={list(r.pre_process?.names)}/>,r=>list(r.pre_process?.names),'pre_process'),
+  C('Proses',(r,cur)=><Steps cell={r.pre_process} current={cur.has('pre_process')}/>,r=>stepsText(r.pre_process),'pre_process'),
   C('Gittiği firma',r=><Text value={r.pre_process?.supplier}/>,r=>r.pre_process?.supplier,'pre_process'),
   C('Gittiği tarih',r=><Text value={day(r.pre_process?.start)}/>,r=>day(r.pre_process?.start),'pre_process'),
   C('Geldiği tarih',r=><Text value={day(r.pre_process?.end)}/>,r=>day(r.pre_process?.end),'pre_process')]],
  ['Tezgâh',[
+  C('İşlem',(r,cur)=><Steps cell={r.machining} current={cur.has('machining')} label={opLabel}/>,r=>stepsText(r.machining,opLabel),'machining'),
   C('Tezgâh',r=><Text value={list(r.machining?.machines)}/>,r=>list(r.machining?.machines),'machining'),
   C('Operatör',r=><Text value={list(r.machining?.by)}/>,r=>list(r.machining?.by),'machining'),
   C('Giriş tarihi',r=><Text value={day(r.machining?.start)}/>,r=>day(r.machining?.start),'machining'),
@@ -53,7 +64,7 @@ const GROUPS=[
   C('Giriş',r=><Text value={day(r.deburring?.start)}/>,r=>day(r.deburring?.start),'deburring'),
   C('Çıkış',r=><Text value={day(r.deburring?.end)}/>,r=>day(r.deburring?.end),'deburring')]],
  ['Talaşlı imalat sonrası dış proses',[
-  C('Proses',r=><Text value={list(r.post_process?.names)}/>,r=>list(r.post_process?.names),'post_process'),
+  C('Proses',(r,cur)=><Steps cell={r.post_process} current={cur.has('post_process')}/>,r=>stepsText(r.post_process),'post_process'),
   C('Gittiği firma',r=><Text value={r.post_process?.supplier}/>,r=>r.post_process?.supplier,'post_process'),
   C('Gittiği tarih',r=><Text value={day(r.post_process?.start)}/>,r=>day(r.post_process?.start),'post_process'),
   C('Geldiği tarih',r=><Text value={day(r.post_process?.end)}/>,r=>day(r.post_process?.end),'post_process')]],
@@ -74,14 +85,15 @@ const COLUMNS=GROUPS.flatMap(([group,cols])=>cols.map(c=>({...c,group})));
 // sıradaki (henüz başlamamış) ilk adım "şu an burada" sayılır. Tamamlanan / iptal iş emrinde sarı yok.
 const FLOW=['material_supply','gkk','pre_process','machining','first_check','mid_check','deburring','post_process','final_check','cmm','inspection','shipping'];
 const DONE_BG='bg-emerald-500/20', CURRENT_BG='bg-amber-400/30';
+// Birden çok adımlı bölüm (ör. 1. op, 2. op) bitmemişse hücre zemini boyanmaz; her adım kendi rengiyle gösterilir.
 function stepColors(r) {
- const colors={};
+ const colors={}, current=new Set();
  for(const key of [...FLOW,'cmm_programming','manual_measurement','invoice']) if(r[key]?.state==='done') colors[key]=DONE_BG;
- if(r.status==='completed'||r.status==='cancelled') return colors;
+ if(r.status==='completed'||r.status==='cancelled') return {colors,current};
  const active=FLOW.filter(key=>['active','partial'].includes(r[key]?.state));
- const current=active.length?active:[FLOW.find(key=>r[key]&&r[key].state==='pending')].filter(Boolean);
- for(const key of current) colors[key]=CURRENT_BG;
- return colors;
+ for(const key of active.length?active:[FLOW.find(key=>r[key]&&r[key].state==='pending')].filter(Boolean)) current.add(key);
+ for(const key of current) if(!((r[key]?.steps?.length??0)>1)) colors[key]=CURRENT_BG;
+ return {colors,current};
 }
 
 // Excel (CSV, noktalı virgül, UTF-8 BOM): ekrandaki süzgeçle gelen satırlar.
@@ -115,6 +127,7 @@ export default function TrackingPage({onSessionExpired}) {
    <div><h2 className="text-xl font-semibold text-slate-900">Üretim / Parça Takip Tablosu</h2>
     <p className="mt-1 text-sm text-slate-600">Her iş emri bir satır. Bilgiler iş emri adımlarından, kalite kayıtlarından ve sevkiyatlardan otomatik dolar.
      <span className="ml-1 inline-block rounded bg-emerald-500/20 px-1.5">yeşil</span> yapılan adım, <span className="inline-block rounded bg-amber-400/30 px-1.5">sarı</span> iş emrinin şu an bulunduğu adım.
+     Bir bölümde birden çok adım varsa (ör. 1. op, 2. op) her adım kendi rengiyle gösterilir.
      CMM programlama ve fatura sütunları ilgili modüller eklenince dolacak.</p></div>
    <button type="button" disabled={!page?.items.length} onClick={()=>exportCsv(page.items)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50 disabled:opacity-50">Excel'e aktar</button>
   </div>
@@ -137,9 +150,9 @@ export default function TrackingPage({onSessionExpired}) {
      </tr>
      <tr className="bg-[var(--surface-2-solid)] text-slate-600">{COLUMNS.map((c,i)=><th key={c.group+c.label} className={head+' font-medium '+(i===0?'sticky left-10 z-30 !bg-[var(--surface-2-solid)]':'')}>{c.label}</th>)}</tr>
     </thead>
-    <tbody>{page.items.map((r,index)=>{const colors=stepColors(r);return <tr key={r.id} className="hover:bg-stone-50">
+    <tbody>{page.items.map((r,index)=>{const {colors,current}=stepColors(r);return <tr key={r.id} className="hover:bg-stone-50">
      <td className={cell+' '+sticky+' left-0 w-10 min-w-10 text-slate-500'}>{index+1}</td>
-     {COLUMNS.map((c,i)=><td key={c.group+c.label} className={cell+(i===0?' '+sticky+' left-10':'')+(c.step&&colors[c.step]?' '+colors[c.step]:'')}>{c.show(r)}</td>)}
+     {COLUMNS.map((c,i)=><td key={c.group+c.label} className={cell+(i===0?' '+sticky+' left-10':'')+(c.step&&colors[c.step]?' '+colors[c.step]:'')}>{c.show(r,current)}</td>)}
     </tr>;})}</tbody>
    </table>
   </div>}

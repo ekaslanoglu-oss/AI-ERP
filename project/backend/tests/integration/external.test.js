@@ -182,9 +182,11 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   assert.equal((await get('/external/dispatches?status=open')).data.items.length,2);
   const ready=(await get('/external/dispatches/ready')).data.items.find(x=>x.operation.id===ops[0].id);
   assert.deepEqual([ready.operation.remaining,ready.operation.open],['0','100']);
-  // Takip tablosu: imalat öncesi dış prosesin gittiği firma gönderimden gelir (iptal edilen gönderim sayılmaz).
+  // Takip tablosu: siparişte "talaşlı imalat sonrası" yazılan Kaplama, işlem sırasında önde olsa da sonrası sütunundadır;
+  // gittiği firma gönderimden gelir (iptal edilen gönderim sayılmaz).
   const tracked=(await get('/production/tracking?status=all')).data.items.find(x=>x.id===wo.id);
-  assert.equal(tracked.pre_process.supplier,'Kaplamacı Metal San. Ltd. Şti.');
+  assert.equal(tracked.pre_process,null);
+  assert.equal(tracked.post_process.supplier,'Kaplamacı Metal San. Ltd. Şti.');
   t.diagnostic('third '+third.number);
  });
 

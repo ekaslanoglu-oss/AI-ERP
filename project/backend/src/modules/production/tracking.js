@@ -18,6 +18,9 @@ const WORK_ORDERS_SQL=where=>`SELECT w.id::text AS id,w.number,w.status,w.is_urg
  WHERE ${where} ORDER BY w.is_urgent DESC,COALESCE(l.due_date,o.due_date) NULLS LAST,w.number LIMIT :limit OFFSET :offset`;
 const OPERATIONS_SQL=`SELECT op.id::text AS id,op.work_order_id::text AS work_order_id,op.step_no,op.status,op.execution,op.started_at,op.completed_at,
  ot.code,ot.category,COALESCE(ot.name,pt.name) AS name,pm.code AS planned_machine,
+ -- Dış proses aşaması: siparişte bu proses için yazılan aşama, yoksa proses türünün varsayılan aşaması.
+ CASE WHEN op.process_type_id IS NOT NULL THEN COALESCE((SELECT x.stage FROM sales.order_line_processes x JOIN production.work_orders w2 ON w2.order_line_id=x.order_line_id
+  WHERE w2.id=op.work_order_id AND x.process_type_id=op.process_type_id ORDER BY x.sort_order LIMIT 1),pt.default_stage) END AS process_stage,
  sts.full_name AS started_by,
  (SELECT json_agg(json_build_object('machine',m.code,'first_piece',s.first_piece_status,'decided_at',s.decided_at) ORDER BY s.setup_no)
   FROM production.operation_setups s LEFT JOIN system.machines m ON m.id=s.machine_id WHERE s.operation_id=op.id) AS setups,
@@ -44,13 +47,16 @@ const unique=list=>[...new Set(list.filter(Boolean))];
 const joined=list=>unique(list).join(', ')||null;
 const GKK=['raw_material_inspection','incoming_inspection'], MATERIAL=['raw_material_order','part_order'];
 const isCmm=op=>/cmm/i.test(op.name??'');
+// Tek adımın durumu.
+const stepState=op=>op.status==='completed'?'done':op.status==='planned'?'pending':'active';
 // Adım kümesinin durumu: yok (null) / bekliyor / devam ediyor / tamamlandı; başlangıç en erken başlama, bitiş hepsi bitince en geç bitiş.
+// steps: kümedeki her adım sırasıyla (ad, durum); bölümde birden çok adım varsa ekranda her biri kendi rengiyle gösterilir (1. op yeşil, 2. op sarı).
 function stepCell(ops,extra={}) {
  if(!ops.length) return null;
  const done=ops.every(op=>op.status==='completed'), started=ops.some(op=>op.status!=='planned');
  return {state:done?'done':started?'active':'pending',start:iso(ops.map(op=>op.started_at).filter(Boolean).sort()[0]),
   end:done?iso(ops.map(op=>op.completed_at).filter(Boolean).sort().at(-1)):null,names:unique(ops.map(op=>op.name)),
-  by:unique(ops.flatMap(op=>[op.started_by,...(op.performers??[])])),...extra};
+  by:unique(ops.flatMap(op=>[op.started_by,...(op.performers??[])])),steps:ops.map(op=>({step_no:op.step_no,name:op.name,state:stepState(op)})),...extra};
 }
 // Bir iş emrinin takip satırı (adımlar step_no sıralı). lots: tahsisli depo lotları ({gkk_number, supplier}).
 export function trackingRow(wo,ops,shipments,lots=[]) {
@@ -69,7 +75,9 @@ export function trackingRow(wo,ops,shipments,lots=[]) {
  // Hücre adımı yoksa ama tahsisli lot varsa (malzeme depodan verildi) hücre lot bilgisiyle tamamlanmış görünür.
  const lotCell=(cell,extra)=>cell?{...cell,...extra}:lots.length?{state:'done',start:null,end:null,names:[],by:[],...extra}:null;
  const viaSuppliers=list=>joined(list.flatMap(op=>op.suppliers??[]));
- const pre=external.filter(op=>op.step_no<firstMachining), post=external.filter(op=>op.step_no>firstMachining);
+ // Öncesi / sonrası prosesin aşamasından (sipariş veya proses türü); aşaması olmayan adımda (ör. fason) ilk talaşlı adıma göre sıradan.
+ const isPre=op=>op.process_stage?op.process_stage==='pre':op.step_no<firstMachining;
+ const pre=external.filter(isPre), post=external.filter(op=>!isPre(op));
  const manual=ops.reduce((sum,op)=>sum+(isCmm(op)?0:Number(op.measurements??0)),0);
  return {id:wo.id,number:wo.number,status:wo.status,is_urgent:wo.is_urgent===true,customer:{code:wo.customer_code,name:wo.customer_name},customer_po:wo.customer_po,
   order_number:wo.work_order_number,part_no:wo.part_no,part_name:wo.part_name??null,revision:wo.drawing_revision??null,quantity:wo.quantity,due_date:wo.due_date??null,
