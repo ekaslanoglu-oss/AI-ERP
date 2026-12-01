@@ -64,7 +64,6 @@ function MaterialSize({value,onChange,disabled,compact=false}) {
 const toInput=value=>value===null||value===undefined?'':(String(value).includes('.')?String(value).replace(/0+$/,'').replace(/\.$/,''):String(value)).replace('.',',');
 const toDecimal=value=>String(value??'').trim().replace(',','.');
 const num=value=>{const n=Number(toDecimal(value));return Number.isFinite(n)?n:0;};
-const money=(value,currency)=>value===null||value===undefined||value===''?'—':new Intl.NumberFormat('tr-TR',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:4}).format(Number(value));
 const quantity=value=>Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const day=value=>value?value.split('-').reverse().join('.'):'—';
 const text=value=>value.trim()?value.trim():null;
@@ -171,7 +170,6 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
    // Teklifteki sipariş toplamından bu siparişin kayıtlı kalemleri düşülür (diğer siparişler; kalemin kendisi ayrıca eklenir).
    ordered_elsewhere:String(Math.max(Number(q.ordered_quantity??0)-item.lines.filter(l=>l.quote_line_id===q.id&&l.status!=='cancelled').reduce((s,l)=>s+Number(l.quantity),0),0)),
    lot_no_reused:false,open:true}]);};
- const subtotal=form.lines.reduce((sum,line)=>sum+Math.round(num(line.quantity)*Number(line.unit_price)*100)/100,0);
  return <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
   <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Siparişler</button>
    <h2 className="mt-2 text-xl font-semibold">{item.work_order_number&&<span className="mr-3 font-mono">{item.work_order_number}</span>}<span>PO {item.customer_po}</span>
@@ -232,7 +230,6 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
    </table></div>
    {editable&&quoteLines.length>0&&form.lines.length<100&&<select className={small+' !w-auto'} value="" disabled={busy} onChange={e=>addQuoteLine(e.target.value)}>
     <option value="">+ Tekliften kalem ekle…</option>{quoteLines.map(l=><option key={l.id} value={l.id}>{l.line_no}. {l.part_no} — {quantity(l.quantity)} adet</option>)}</select>}
-   <p className="text-right text-sm">Ara toplam (KDV hariç): <strong>{money(draft&&dirty?subtotal:item.subtotal,item.currency)}</strong></p>
    {notice&&<p role="status" className="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
    {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
    <div className="flex flex-wrap gap-2">
@@ -283,14 +280,13 @@ export default function OrdersPage({user,onSessionExpired,initialId=null}) {
   {page&&!page.items.length&&!busy&&<p role="status" className="mt-6 text-sm text-slate-500">Süzgeçlere uyan sipariş bulunamadı.</p>}
   {page&&page.items.length>0&&<div className="mt-6 overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-4">İş emri no</th><th className="py-2 pr-4">PO</th><th className="py-2 pr-4">Müşteri</th>
-    <th className="py-2 pr-4">Sipariş tarihi</th><th className="py-2 pr-4">En yakın termin</th><th className="py-2 pr-4">Durum</th><th className="py-2 pr-4 text-right">Tutar (KDV hariç)</th><th className="py-2"><span className="sr-only">Aç</span></th></tr></thead>
+    <th className="py-2 pr-4">Sipariş tarihi</th><th className="py-2 pr-4">En yakın termin</th><th className="py-2 pr-4">Durum</th><th className="py-2"><span className="sr-only">Aç</span></th></tr></thead>
    <tbody>{page.items.map(item=><tr key={item.id} className="border-b border-stone-100">
     <td className="py-3 pr-4 font-mono">{item.work_order_number??'—'}</td>
     <td className="py-3 pr-4">{item.customer_po}<span className="block text-xs text-slate-500">Teklif {item.quote.number} · {item.line_count} kalem</span></td>
     <td className="py-3 pr-4">{item.customer.name}<span className="block text-xs text-slate-500">{item.customer.code}</span></td>
     <td className="py-3 pr-4">{day(item.order_date)}</td><td className="py-3 pr-4">{day(item.nearest_due)}</td>
     <td className="py-3 pr-4"><span className={'rounded-full px-2.5 py-1 text-xs font-medium '+STATUS_STYLE[item.status]}>{STATUS[item.status]}</span></td>
-    <td className="py-3 pr-4 text-right">{money(item.subtotal,item.currency)}</td>
     <td className="py-3"><button type="button" onClick={()=>setOpen(item.id)} className="text-sm font-medium text-teal-800 underline underline-offset-4">Aç</button></td>
    </tr>)}</tbody></table></div>}
   {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
