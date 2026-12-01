@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // İş emri planı istekleri.
 import { getPlanOptions,getWorkOrderPlan,getPlanTemplate,getWorkOrderDocument,updateWorkOrderPlan,releaseWorkOrder,getWorkOrderProgress,cancelOperationEntry } from '../api.js';
 // Komut anahtarı üretici.
-import { commandKeys } from '../../../lib/api.js';
+import { api,commandKeys } from '../../../lib/api.js';
 // Firma logosu (FRM-10 başlığı).
 import logo from '../../../assets/admasol-logo.png';
 // İzinler.
@@ -181,7 +181,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   finally{setBusy(false);}
  }
  const addOperation=()=>set('operations',[...form.operations,{key:crypto.randomUUID(),execution:'in_house',operation_type_id:'',process_type_id:'',
-  machine_group_id:'',machine_id:'',description:'',document_no:plan.line.part_no,planned_quantity:toInput(plan.quantity),notes:'',sheet:null,characteristics:[],first_piece_waived:false,first_articles_join:false,status:'planned',open:true,measures:false}]);
+  machine_group_id:'',machine_id:'',description:'',document_no:plan.line.part_no,planned_quantity:toInput(plan.quantity),notes:'',sheet:null,characteristics:[],first_piece_waived:false,first_articles_join:false,status:'planned',open:false,measures:false}]);
  const isMachining=op=>op.execution==='in_house'&&types.get(op.operation_type_id)?.category==='machining';
  const released=plan.status==='released';
  const staffSelect=(key,label)=><Field label={label}><select className="field" value={form[key]} disabled={disabled} onChange={e=>set(key,e.target.value)}>
@@ -260,7 +260,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
       <td className="py-2 pr-2"><input className={small+' !w-20'} inputMode="decimal" value={op.planned_quantity} disabled={disabled} onChange={e=>setOp(index,{...op,planned_quantity:e.target.value})}/></td>
       <td className="py-2 pr-2"><input className={small} value={op.description} maxLength={200} disabled={disabled} placeholder={type?.code==='other'?'Zorunlu':''} onChange={e=>setOp(index,{...op,description:e.target.value})}/></td>
       <td className="whitespace-nowrap py-2">
-       {isMachining(op)&&<button type="button" className={ghost+' !px-2 !py-1'} onClick={()=>setOp(index,{...op,open:!op.open,sheet:op.sheet??emptySheet()})}>{op.open?'Föyü kapat':'Föy'}{op.sheet&&!op.open?' •':''}</button>}
+       {isMachining(op)&&<button type="button" className={ghost+' !px-2 !py-1'} onClick={()=>setOp(index,{...op,open:!op.open,sheet:op.sheet??emptySheet()})}>{op.open?'Föyü kapat':'Föyü aç'}{op.sheet&&!op.open?' •':''}</button>}
        {isMachining(op)&&(op.machine_group_id||type?.requires_machine_group)&&<label className="ml-1 inline-flex items-center gap-1 align-middle text-xs" title="CNC adımında her ayarda ilk parça kalite onayı istenir. Kutuyu kaldırırsanız bu adımda istenmez; değişiklik denetim kaydına yazılır.">
         <input type="checkbox" checked={!op.first_piece_waived} disabled={disabled} onChange={e=>setOp(index,{...op,first_piece_waived:!e.target.checked})}/>İlk parça onayı</label>}
        {measured&&<button type="button" className={ghost+' ml-1 !px-2 !py-1'} onClick={()=>setOp(index,{...op,measures:!op.measures})}>Ölçüler ({op.characteristics.length})</button>}
@@ -306,13 +306,31 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   </div>}
   {['released','completed'].includes(plan.status)&&<Progress id={id} user={user} onSessionExpired={onSessionExpired}/>}
   {plan.status==='planned'&&can(user,P.workOrdersRelease)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
-   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={material} disabled={busy} onChange={e=>setMaterial(e.target.checked)}/>
-    {form.operations.some(op=>op.execution==='purchase')?'Parça siparişi verildi / malzeme hazır':'Malzeme hazır'} (beyan eden olarak kaydedilirsiniz)</label>
-   <button type="button" className={button} disabled={busy||dirty||!material} title={dirty?'Önce kaydedin':''}
+   <div className="min-w-64 flex-1"><StockCheck grade={plan.line.material_grade} onSessionExpired={onSessionExpired}/></div>
+   <button type="button" className={button} disabled={busy||dirty} title={dirty?'Önce kaydedin':''}
     onClick={()=>{const body={version:plan.version,material_ready:true};run(()=>releaseWorkOrder(id,body,keys.current.keyFor(body)),'İş emri üretime açıldı.');}}>Üretime aç</button>
    <span className="text-xs text-slate-500">İşlem sırası, tezgâh grupları ve kafile no tamam olmalı.</span>
   </div>}
  </section>;
+}
+// Stok durumu (malzeme beyanı yerine): iş emrinin malzeme cinsindeki hammadde stok kartları ve kullanılabilir miktarları (stock.items.read).
+function StockCheck({grade,onSessionExpired}) {
+ const [items,setItems]=useState(null),[error,setError]=useState('');
+ useEffect(()=>{
+  if(!grade){setItems([]);return;}
+  api('/stock/items?'+new URLSearchParams({q:grade,kind:'raw_material',active:'true'}))
+   .then(data=>setItems(data.items.filter(i=>(i.material_grade??'').trim().toLocaleLowerCase('tr-TR')===grade.trim().toLocaleLowerCase('tr-TR'))))
+   .catch(e=>{if(e.status===401)onSessionExpired();else setError(e.status===403?'Stok bilgisi için depo okuma izni gerekir.':e.message);});
+ },[grade]);
+ if(error) return <p className="text-sm text-slate-500">{error}</p>;
+ if(!grade) return <p className="text-sm text-amber-700">Siparişte malzeme cinsi yazılmamış; stok kontrol edilemedi.</p>;
+ if(!items) return <p className="text-sm text-slate-500">Stok kontrol ediliyor…</p>;
+ const available=items.filter(i=>Number(i.stock.available)>0);
+ return <div className="text-sm">
+  <p className={available.length?'font-semibold text-teal-800':'font-semibold text-red-700'}>{available.length?`✓ Stokta ${grade} var`:`✗ Stokta ${grade} yok`}</p>
+  {items.length>0&&<ul className="mt-1 space-y-0.5 text-xs text-slate-600">{items.map(i=><li key={i.id}>{i.code} · {i.name}{i.dimensions?' · '+i.dimensions:''} — kullanılabilir {Number(i.stock.available).toLocaleString('tr-TR')} {i.unit}
+   {Number(i.stock.quarantine)>0&&<span> (GKK bekleyen {Number(i.stock.quarantine).toLocaleString('tr-TR')})</span>}</li>)}</ul>}
+ </div>;
 }
 // Ölçü düzenleyici (balon no, tanım, tür, nominal, alt/üst limit, birim, ölçüm aleti).
 // Balon no karşılaştırma anahtarı (balon listesiyle aynı: büyük/küçük harf ve baş/son boşluk farkı sayılmaz).
