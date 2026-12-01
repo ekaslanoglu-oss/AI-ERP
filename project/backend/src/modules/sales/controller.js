@@ -34,6 +34,7 @@ export function createSalesController(service,quotes,orders,shipments=null) {
   listOrders:asyncHandler(async(req,res)=>res.json(await orders.listOrders(req.query))),
   listOrderProcessTypes:asyncHandler(async(_req,res)=>res.json(await orders.listProcessTypes())),
   getOrder:asyncHandler(async(req,res)=>res.json(await orders.getOrder(req.params.id))),
+  getOrderDocument:asyncHandler(async(req,res)=>res.json(await orders.getDocument(context(req),req.params.id))),
   updateOrder:asyncHandler(async(req,res)=>send(res,await orders.updateOrder(context(req),req.params.id,req.body))),
   confirmOrder:asyncHandler(async(req,res)=>send(res,await orders.confirmOrder(context(req),req.params.id,req.body))),
   changeOrderDue:asyncHandler(async(req,res)=>send(res,await orders.changeOrderDue(context(req),req.params.id,req.body))),

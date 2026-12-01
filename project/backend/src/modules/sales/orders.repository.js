@@ -17,6 +17,7 @@ const ORDER_COLUMNS=`o.id::text AS id,o.customer_po,to_char(o.order_date,'YYYY-M
  o.cancelled_at,o.cancelled_by::text AS cancelled_by,xu.full_name AS cancelled_by_name,o.cancel_reason,o.version,o.created_at,o.updated_at,
  o.customer_id::text AS customer_id,c.code AS customer_code,p.legal_name AS customer_name,p.active AS customer_active,
  o.quote_id::text AS quote_id,q.number AS quote_number,q.revision AS quote_revision,q.status AS quote_status,
+ c.party_id::text AS customer_party_id,q.contact_name AS quote_contact_name,q.contact_email AS quote_contact_email,
  (SELECT count(*)::int FROM sales.order_lines l WHERE l.order_id=o.id AND l.status<>'cancelled') AS line_count,
  (SELECT to_char(min(COALESCE(l.due_date,o.due_date)),'YYYY-MM-DD') FROM sales.order_lines l WHERE l.order_id=o.id AND l.status='open') AS nearest_due,
  ${SUBTOTAL}::text AS subtotal,round(${SUBTOTAL}*o.vat_rate/100,2)::text AS vat_amount,(${SUBTOTAL}+round(${SUBTOTAL}*o.vat_rate/100,2))::text AS total`;

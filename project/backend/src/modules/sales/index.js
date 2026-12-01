@@ -35,7 +35,8 @@ export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
  const quotes=createQuotesService(createQuotesRepository(db),{parties,companyProfile:buildCompanyProfileReader(db),
   customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)}});
  // Ara katmanlar auth modülünden.
- const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db)});
+ const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db),
+  parties,companyProfile:buildCompanyProfileReader(db)});
  const shipments=createShipments(db,{production:buildShippingOperations(db),companyProfile:buildCompanyProfileReader(db)});
  return createSalesRouter(createSalesController(service,quotes,orders,shipments),{guard,authenticate,requirePermission});
 // buildSalesRouter sonu.

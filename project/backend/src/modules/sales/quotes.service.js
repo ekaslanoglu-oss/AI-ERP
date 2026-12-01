@@ -24,7 +24,7 @@ const sameValue=(field,a,b)=>DECIMAL_FIELDS.has(field)?trimDecimal(a??null)===tr
 const sameComponents=(a,b)=>JSON.stringify(a.map(item=>[item.kind,item.description??null,item.basis,trimDecimal(item.quantity),trimDecimal(item.unit_cost)]))
  ===JSON.stringify(b.map(item=>[item.kind,item.description??null,item.basis,trimDecimal(item.quantity),trimDecimal(item.unit_cost)]));
 // Taraf adresinden tek satırlık müşteri adresi: fatura adresi, yoksa ilk adres.
-function partyAddress(party) {
+export function partyAddress(party) {
  const addresses=party?.addresses??[];
  const address=addresses.find(item=>item.kind==='billing')??addresses[0];
  return address?`${address.address} ${address.city}${address.country_code&&address.country_code!=='TR'?' / '+address.country_code:''}`:null;

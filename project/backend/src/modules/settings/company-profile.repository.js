@@ -5,7 +5,7 @@ import { requireTransaction } from '../../core/transaction.js';
 // Profil alanları (sıra sabit; audit karşılaştırması da bunu kullanır).
 export const PROFILE_FIELDS=Object.freeze(['legal_name','short_name','address','tax_office','tax_id','email','phone','form_code','form_published_on',
  'form_revision','default_quote_notes','wo_form_code','wo_form_published_on','wo_form_revision','default_production_manager_id','default_quality_manager_id',
- 'default_planning_engineer_id']);
+ 'default_planning_engineer_id','order_form_code','order_form_published_on','order_form_revision']);
 // Okuma sütunu: tarihler metin (YYYY-MM-DD), kimlikler metin.
 const READ_COLUMN=field=>field.endsWith('_published_on')?`to_char(${field},'YYYY-MM-DD') AS ${field}`:field.endsWith('_id')?`${field}::text AS ${field}`:field;
 // Banka hesabı alanları.

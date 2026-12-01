@@ -10,6 +10,10 @@ import { recordId } from '../../core/validation.js';
 import { orderListQuery,convertInput,orderUpdateInput,lineInfoInput,changeDueInput,confirmInput,cancelInput } from './orders.schemas.js';
 // Yanıt biçimleri.
 import { presentOrder,presentOrderSummary,presentOrderResult } from './orders.presenter.js';
+// Müşteri adresinin tek satırı (teklif çıktısıyla aynı kural).
+import { partyAddress } from './quotes.service.js';
+// Şahıs müşterinin kimlik numarası okunursa "Hassas okumalar"a yazılır.
+import { logSensitiveRead } from '../accounting/index.js';
 // Tekillik ihlali → kod.
 const ORDER_CONFLICTS=Object.freeze({orders_customer_po_unique:'DUPLICATE_CUSTOMER_PO',orders_work_order_number_unique:'VERSION_CONFLICT',
  work_orders_number_unique:'VERSION_CONFLICT',work_orders_open_line_unique:'VERSION_CONFLICT',parts_customer_part_no_unique:'VERSION_CONFLICT'});
@@ -20,7 +24,7 @@ const LINE_FIELDS=['line_no','quantity','due_date','lot_no','material_grade','ma
 const HEADER_FIELDS=['customer_po','order_date','due_date','delivery_place','freight_by','payment_terms','notes'];
 const same=(field,a,b)=>field==='quantity'?trimDecimal(a)===trimDecimal(b):(a??null)===(b??null);
 // Sipariş servisi. production: parça kartı ve iş emri işlemleri; processTypes: dış proses türü okuyucusu (settings).
-export function createOrdersService(repository,{production,processTypes}) {
+export function createOrdersService(repository,{production,processTypes,parties,companyProfile}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
  // Dış proses türleri var olmalı; yeni eklenen tür etkin olmalı (kalemde zaten olan pasif tür kalabilir).
@@ -102,6 +106,26 @@ export function createOrdersService(repository,{production,processTypes}) {
   async getOrder(id) {
    const value=recordId(id);
    return repository.transaction(async t=>({item:presentOrder(found(await repository.getOrder(value,t)),await repository.getLines(value,t))}));
+  },
+  // Sipariş formu çıktısı (müşteriye sipariş onayı): sipariş ayrıntısı + firma (tedarikçi) + müşteri cari bilgisi + form doküman bilgisi.
+  // Dondurulmaz; her istekte güncel kayıttan üretilir. İptal edilen kalemler çıktıya girmez.
+  async getDocument(context,id) {
+   const value=recordId(id);
+   return repository.transaction(async t=>{
+    const row=found(await repository.getOrder(value,t));
+    const order=presentOrder(row,(await repository.getLines(value,t)).filter(line=>line.status!=='cancelled'));
+    const party=await parties.get(t,row.customer_party_id);
+    if(party) await logSensitiveRead(t,context,party,{resourceType:'sales.orders',resourceId:order.id,purpose:'Sipariş formu çıktısı: müşteri vergi / kimlik numarası'});
+    const {profile,bankAccounts}=await companyProfile.get(t);
+    const bank=bankAccounts.find(item=>item.currency===order.currency)??null;
+    return {item:{order,
+     form:profile?{code:profile.order_form_code??null,published_on:profile.order_form_published_on??null,revision:profile.order_form_revision??null}:null,
+     supplier:profile?{legal_name:profile.legal_name,short_name:profile.short_name,address:profile.address,tax_office:profile.tax_office??null,tax_id:profile.tax_id??null,
+      email:profile.email??null,phone:profile.phone??null,contact_name:context.actor.full_name??null,
+      bank:bank?{bank_name:bank.bank_name,branch:bank.branch??null,iban:bank.iban}:null}:null,
+     customer:{code:row.customer_code,legal_name:party?.legal_name??row.customer_name,address:partyAddress(party),tax_office:party?.tax_office??null,tax_id:party?.tax_id??null,
+      contact_name:row.quote_contact_name??null,contact_email:row.quote_contact_email??null}}};
+   });
   },
   // Sipariş formunda seçilebilecek dış proses türleri (etkinler).
   async listProcessTypes() {

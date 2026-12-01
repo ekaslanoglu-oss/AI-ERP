@@ -318,6 +318,33 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.equal((await command(`/sales/orders/${draft.id}/actions/confirm`,{version:draft.version})).data.error,'CUSTOMER_INACTIVE');
   assert.equal((await get('/sales/orders/'+second.id)).res.status,200);
  });
+
+ await t.test('Order form document: supplier, customer, form code from company profile; cancelled lines left out; read permission',async()=>{
+  // Form kodu Firma bilgileri'nden; boşken null.
+  let doc=await get(`/sales/orders/${first.id}/document`);
+  assert.equal(doc.res.status,200,JSON.stringify(doc.data));
+  assert.deepEqual(doc.data.item.form,{code:null,published_on:null,revision:null});
+  const current=(await get('/settings/company-profile')).data.item;
+  const {created_at,updated_at,...body}=current;
+  const saved=await command('/settings/company-profile/actions/update',{...body,order_form_code:'FRM-05',order_form_published_on:'2026-12-01',order_form_revision:'00'});
+  assert.equal(saved.res.status,200,JSON.stringify(saved.data));
+  assert.equal((await command('/settings/company-profile/actions/update',{...body,version:saved.data.item.version,order_form_code:'X'.repeat(31)})).data.error,'INVALID_FORM_CODE');
+  doc=await get(`/sales/orders/${first.id}/document`);
+  const item=doc.data.item, detail=await order(first.id);
+  assert.deepEqual(item.form,{code:'FRM-05',published_on:'2026-12-01',revision:'00'});
+  assert.equal(item.supplier.legal_name,'Örnek Havacılık Ltd. Şti.');
+  assert.equal(item.supplier.bank.bank_name,'Örnek Bank');
+  assert.equal(item.customer.legal_name,'ASE Savunma A.Ş.');assert.equal(item.customer.address,'Örnek Cad. 1 Ankara');assert.equal(item.customer.tax_id,'1111111111');
+  assert.equal(item.order.customer_po,detail.customer_po);
+  assert.deepEqual(item.order.lines.map(l=>l.id),detail.lines.filter(l=>l.status!=='cancelled').map(l=>l.id));
+  assert.ok(item.order.lines.every(l=>l.unit_price!==undefined&&l.line_total!==undefined));
+  // Kurumsal müşteride hassas okuma kaydı yazılmaz.
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM core.access_logs WHERE resource_type='sales.orders'`))[0].n,0);
+  // Yetki: sipariş okuma izni olmayan 403; bilinmeyen sipariş 404.
+  const viewer=await userWith('doc-viewer',['production.work-orders.read']);
+  assert.equal((await get(`/sales/orders/${first.id}/document`,viewer)).res.status,403);
+  assert.equal((await get('/sales/orders/999999/document')).res.status,404);
+ });
 });
 
 /*

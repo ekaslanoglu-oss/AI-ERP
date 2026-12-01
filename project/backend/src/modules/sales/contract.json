@@ -275,6 +275,16 @@
       "status": "UYGULANDI"
     },
     {
+      "method": "GET",
+      "path": "/api/v1/sales/orders/:id/document",
+      "permission": "sales.orders.read",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "Sipariş formu çıktısı (müşteriye sipariş onayı); şahıs müşterinin kimlik numarası okunursa core.access_logs'a yazılır"
+    },
+    {
       "method": "POST",
       "path": "/api/v1/sales/orders",
       "permission": "sales.orders.create",

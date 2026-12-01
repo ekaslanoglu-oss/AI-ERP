@@ -34,6 +34,8 @@ export const convertQuote=(id,body,key)=>api('/sales/quotes/'+encodeURIComponent
 // Sipariş (Adım 09).
 export const listOrders=filters=>api('/sales/orders'+queryString(filters));
 export const getOrder=id=>api('/sales/orders/'+encodeURIComponent(id));
+// Sipariş formu çıktısı (müşteriye sipariş onayı).
+export const getOrderDocument=id=>api('/sales/orders/'+encodeURIComponent(id)+'/document');
 export const listOrderProcessTypes=()=>api('/sales/orders/process-types');
 // Sipariş eylemleri: update, confirm, cancel.
 export const orderAction=(id,action,body,key)=>api('/sales/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});

@@ -46,7 +46,7 @@ function bankAccountValue(item) {
 export function companyProfileInput(body) {
  plainBody(body,['version','legal_name','short_name','address','tax_office','tax_id','email','phone','form_code','form_published_on','form_revision',
   'default_quote_notes','wo_form_code','wo_form_published_on','wo_form_revision','default_production_manager_id','default_quality_manager_id',
-  'default_planning_engineer_id','bank_accounts']);
+  'default_planning_engineer_id','order_form_code','order_form_published_on','order_form_revision','bank_accounts']);
  const email=optionalText(body.email,254,'INVALID_EMAIL'), phone=optionalText(body.phone,30,'INVALID_PHONE');
  if(email && !EMAIL.test(email)) throw bad('INVALID_EMAIL');
  if(phone && !PHONE.test(phone)) throw bad('INVALID_PHONE');
@@ -66,6 +66,9 @@ export function companyProfileInput(body) {
    // İş emri formu (FRM-10) ve varsayılan sorumlular (personel kimliği; Adım 10).
    wo_form_code:optionalText(body.wo_form_code,30,'INVALID_FORM_CODE'),wo_form_published_on:dateValue(body.wo_form_published_on,'INVALID_FORM_DATE'),
    wo_form_revision:optionalText(body.wo_form_revision,30,'INVALID_FORM_REVISION'),
+   // Sipariş formu (müşteriye sipariş onayı) doküman bilgileri.
+   order_form_code:optionalText(body.order_form_code,30,'INVALID_FORM_CODE'),order_form_published_on:dateValue(body.order_form_published_on,'INVALID_FORM_DATE'),
+   order_form_revision:optionalText(body.order_form_revision,30,'INVALID_FORM_REVISION'),
    default_production_manager_id:staffId(body.default_production_manager_id),default_quality_manager_id:staffId(body.default_quality_manager_id),
    default_planning_engineer_id:staffId(body.default_planning_engineer_id),
    form_published_on:dateValue(body.form_published_on,'INVALID_FORM_DATE'),form_revision:optionalText(body.form_revision,30,'INVALID_FORM_REVISION'),

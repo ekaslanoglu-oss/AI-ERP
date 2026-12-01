@@ -12,10 +12,10 @@ const ghost='rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone
 // Boş profil (ilk kayıt).
 const EMPTY={version:0,legal_name:'',short_name:'',address:'',tax_office:'',tax_id:'',email:'',phone:'',form_code:'FRM-04',form_published_on:'',form_revision:'00',
  default_quote_notes:'',wo_form_code:'FRM-10',wo_form_published_on:'',wo_form_revision:'00',default_production_manager_id:'',default_quality_manager_id:'',
- default_planning_engineer_id:'',bank_accounts:[]};
+ default_planning_engineer_id:'',order_form_code:'',order_form_published_on:'',order_form_revision:'',bank_accounts:[]};
 // Metin alanları (null → '') ve varsayılan sorumlu alanları.
 const TEXT_FIELDS=['tax_office','tax_id','email','phone','form_code','form_published_on','form_revision','default_quote_notes','wo_form_code','wo_form_published_on','wo_form_revision',
- 'default_production_manager_id','default_quality_manager_id','default_planning_engineer_id'];
+ 'default_production_manager_id','default_quality_manager_id','default_planning_engineer_id','order_form_code','order_form_published_on','order_form_revision'];
 const DEFAULT_STAFF=[['default_production_manager_id','Üretim müdürü'],['default_quality_manager_id','Kalite müdürü'],['default_planning_engineer_id','Üretim planlama mühendisi']];
 // Etiketli alan.
 function Field({label,children,className=''}) {
@@ -70,6 +70,11 @@ export default function CompanyProfilePage({canUpdate,canReadStaff=false,onSessi
     <Field label="Form kodu"><input className="field" value={form.form_code} maxLength={30} disabled={disabled} onChange={e=>set('form_code',e.target.value)}/></Field>
     <Field label="Yayın tarihi"><input className="field" type="date" value={form.form_published_on} disabled={disabled} onChange={e=>set('form_published_on',e.target.value)}/></Field>
     <Field label="Form revizyonu"><input className="field" value={form.form_revision} maxLength={30} disabled={disabled} onChange={e=>set('form_revision',e.target.value)}/></Field>
+   </fieldset>
+   <fieldset className="grid gap-4 sm:grid-cols-3"><legend className="mb-2 text-sm font-semibold">Sipariş formu (müşteriye sipariş onayı) kontrol bilgisi</legend>
+    <Field label="Form kodu"><input className="field" value={form.order_form_code} maxLength={30} disabled={disabled} onChange={e=>set('order_form_code',e.target.value)}/></Field>
+    <Field label="Yayın tarihi"><input className="field" type="date" value={form.order_form_published_on} disabled={disabled} onChange={e=>set('order_form_published_on',e.target.value)}/></Field>
+    <Field label="Form revizyonu"><input className="field" value={form.order_form_revision} maxLength={30} disabled={disabled} onChange={e=>set('order_form_revision',e.target.value)}/></Field>
    </fieldset>
    <fieldset className="grid gap-4 sm:grid-cols-3"><legend className="mb-2 text-sm font-semibold">İş emri formu (FRM-10) kontrol bilgisi ve varsayılan sorumlular</legend>
     <Field label="Form kodu"><input className="field" value={form.wo_form_code} maxLength={30} disabled={disabled} onChange={e=>set('wo_form_code',e.target.value)}/></Field>

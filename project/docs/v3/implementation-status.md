@@ -1,3 +1,9 @@
+# 1 Aralık 2026 — Sipariş formu ve sipariş ekranı düzenlemeleri (K-097)
+`GET /api/v1/sales/orders/:id/document` (`sales.orders.read`): sipariş formu verisi (sipariş, firma, müşteri cari, form kodu; şahıs müşteride
+`core.access_logs`). Ekran: Siparişler → sipariş → "Sipariş formu" (`order-document.jsx`). Firma bilgileri'ne sipariş formu kodu/yayın/revizyon
+(migration `20261201000100-order-form-code`). Sipariş ekranında fiyat (birim fiyat, ara toplam, liste tutarı) kaldırıldı; malzeme ölçüsü
+Çubuk/Levha/Serbest; dış proses aşaması "Talaşlı imalat öncesi / sonrası".
+
 # 28 Kasım 2026 — Adım 20: DÖF (CAPA, K-094)
 `quality/corrective-actions.js`: UYG raporundan DÖF açma, 8D adımları (içerik + tamamlanma), kanıt notu (dosyasız), etkinlik kararı (etkin değil → D4),
 kapanış/iptal; konu/sorumlu/termin. Tablolar `quality.corrective_actions`, `quality.corrective_action_steps`, `quality.capa_evidence`, `quality.corrective_action_reviews`

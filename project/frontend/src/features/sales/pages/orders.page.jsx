@@ -1,7 +1,9 @@
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Sipariş ve teklif istekleri.
-import { listOrders,getOrder,listOrderProcessTypes,orderAction,orderLineAction,getQuote } from '../api.js';
+import { listOrders,getOrder,getOrderDocument,listOrderProcessTypes,orderAction,orderLineAction,getQuote } from '../api.js';
+// Sipariş formu çıktısı.
+import OrderDocument from './order-document.jsx';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // İzinler.
@@ -9,7 +11,7 @@ import { SALES_PERMISSIONS as P,can } from '../permissions.js';
 // Seçenek adları.
 const STATUS={draft:'Taslak',confirmed:'Onaylandı',completed:'Tamamlandı',cancelled:'İptal'};
 const STATUS_STYLE={draft:'bg-stone-100 text-slate-700',confirmed:'bg-teal-50 text-teal-800',completed:'bg-sky-50 text-sky-800',cancelled:'bg-stone-100 text-slate-500'};
-const STAGES={pre:'İşlem öncesi',post:'İşlem sonrası'};
+const STAGES={pre:'Talaşlı imalat öncesi',post:'Talaşlı imalat sonrası'};
 const FREIGHT={supplier:'Tarafımıza ait',customer:'Müşteriye ait'};
 // Ortak sınıflar.
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
@@ -91,7 +93,7 @@ function Processes({value,types,disabled,onChange}) {
  </div>;
 }
 // Kalem dış proseslerinin kısa gösterimi.
-const processSummary=list=>list.length?list.map(p=>`${p.name}${p.standard?' – '+p.standard:''} (${p.stage==='pre'?'önce':'sonra'})`).join(', '):'—';
+const processSummary=list=>list.length?list.map(p=>`${p.name}${p.standard?' – '+p.standard:''} (${p.stage==='pre'?'talaşlı imalat öncesi':'talaşlı imalat sonrası'})`).join(', '):'—';
 // Ayrıntıyı taslak formuna çevirir.
 const lineForm=line=>({key:line.id,id:line.id,quote_line_id:line.quote_line_id,part_no:line.part_no,description:line.description??'',drawing_revision:line.drawing_revision??'',
  quantity:toInput(line.quantity),unit_price:line.unit_price,due_date:line.due_date??'',lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_standard:line.material_standard??'',material_size:line.material_size??'',
@@ -142,7 +144,7 @@ function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
 function OrderEditor({id,user,onBack,onSessionExpired}) {
  const [item,setItem]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[types,setTypes]=useState([]),[quoteLines,setQuoteLines]=useState([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[lineAction,setLineAction]=useState(null),[cancelling,setCancelling]=useState(false),[reason,setReason]=useState(''),
-  [dueChange,setDueChange]=useState(null);
+  [dueChange,setDueChange]=useState(null),[printing,setPrinting]=useState(null);
  const keys=useRef(commandKeys());
  async function load() {
   try {
@@ -160,6 +162,13 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  }
  const act=(action,body,message)=>run(()=>orderAction(id,action,body,keys.current.keyFor({action,body})),message);
  const lineAct=(lineId,action,body,message)=>run(()=>orderLineAction(id,lineId,action,body,keys.current.keyFor({lineId,action,body})),message);
+ // Sipariş formu: kayıtlı (sunucudaki) bilgilerden üretilir.
+ async function print() {
+  setError('');setNotice('');
+  try {setPrinting((await getOrderDocument(id)).item);}
+  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+ }
+ if(printing) return <OrderDocument doc={printing} onClose={()=>setPrinting(null)}/>;
  if(!item||!form) return <section className="rounded-2xl border border-stone-200 bg-white p-6"><p className="text-sm text-slate-500">{error||'Sipariş getiriliyor…'}</p></section>;
  const draft=item.status==='draft', editable=draft&&can(user,P.ordersUpdate), disabled=busy||!editable, dirty=JSON.stringify(form)!==saved;
  const set=(key,value)=>setForm({...form,[key]:value});
@@ -171,7 +180,8 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
    ordered_elsewhere:String(Math.max(Number(q.ordered_quantity??0)-item.lines.filter(l=>l.quote_line_id===q.id&&l.status!=='cancelled').reduce((s,l)=>s+Number(l.quantity),0),0)),
    lot_no_reused:false,open:true}]);};
  return <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
-  <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Siparişler</button>
+  <div><div className="flex flex-wrap items-center justify-between gap-2"><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Siparişler</button>
+    <button type="button" className={ghost} disabled={busy||dirty} title={dirty?'Önce kaydedin':''} onClick={print}>Sipariş formu</button></div>
    <h2 className="mt-2 text-xl font-semibold">{item.work_order_number&&<span className="mr-3 font-mono">{item.work_order_number}</span>}<span>PO {item.customer_po}</span>
     <span className={'ml-3 rounded-full px-2.5 py-1 align-middle text-xs font-medium '+STATUS_STYLE[item.status]}>{STATUS[item.status]}</span></h2>
    <p className="mt-1 text-sm text-slate-500">{item.customer.code} · {item.customer.name} · Teklif <span className="font-mono">{item.quote.number}</span>{item.quote.revision>0&&`-R${item.quote.revision}`}
@@ -302,7 +312,7 @@ export default function OrdersPage({user,onSessionExpired,initialId=null}) {
  * --------------------------
  * Katman: Frontend / sales özelliği — "Siparişler" ekranı (Adım 09).
  * Liste (PO, iş emri no, müşteri, parça no, kafile araması; durum süzgeci). Sipariş ekranında taslakta başlık ve kalemler (adet,
- * kafile no, malzeme cinsi/ölçüsü, işlem öncesi/sonrası dış prosesler; termin üstte, kalemde isteğe bağlı) düzenlenir, tekliften kalem eklenir ve sipariş
+ * kafile no, malzeme cinsi/ölçüsü, talaşlı imalat öncesi/sonrası dış prosesler; termin üstte, kalemde isteğe bağlı) düzenlenir, tekliften kalem eklenir ve sipariş
  * onaylanır. Onaylıda her kalemin iş emri numarası görünür; kalem bilgileri, termin (gerekçeli; ilk termin saklanır) ve iptal
  * kalem bazlıdır. Teklif adedi aşımı ve kafile no tekrarı uyarıdır, engel değildir. Asıl yetki ve kurallar backend'dedir.
  */

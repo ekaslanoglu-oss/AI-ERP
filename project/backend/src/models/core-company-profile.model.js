@@ -111,6 +111,10 @@ export function defineModel(sequelize) {
   wo_form_code:{type:DataTypes.TEXT,allowNull:true},
   wo_form_published_on:{type:DataTypes.DATEONLY,allowNull:true},
   wo_form_revision:{type:DataTypes.TEXT,allowNull:true},
+  // Sipariş formu (müşteriye sipariş onayı) doküman bilgileri (migration 20261201000100-order-form-code.js).
+  order_form_code:{type:DataTypes.TEXT,allowNull:true},
+  order_form_published_on:{type:DataTypes.DATEONLY,allowNull:true},
+  order_form_revision:{type:DataTypes.TEXT,allowNull:true},
   default_production_manager_id:{...idField('default_production_manager_id'),allowNull:true},
   default_quality_manager_id:{...idField('default_quality_manager_id'),allowNull:true},
   default_planning_engineer_id:{...idField('default_planning_engineer_id'),allowNull:true},
