@@ -198,7 +198,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
    </div>
    <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm">
     <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-2">{draft?'#':'İş emri'}</th><th className="py-2 pr-2">Parça</th>
-     <th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Birim fiyat</th><th className="py-2 pr-2">Termin</th><th className="py-2 pr-2">Kafile no</th><th className="py-2 pr-2">Malzeme</th>
+     <th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Termin</th><th className="py-2 pr-2">Kafile no</th><th className="py-2 pr-2">Malzeme</th>
      <th className="py-2 pr-2">Dış proses</th><th className="py-2"><span className="sr-only">İşlemler</span></th></tr></thead>
     <tbody>{form.lines.map((line,index)=>{const source=item.lines.find(l=>l.id===line.id), cancelled=source?.status==='cancelled', warn=draft?overQuote(line,line.quantity):null;
      return [<tr key={line.key} className={'border-b border-stone-100 align-top '+(cancelled?'text-slate-400 line-through':'')}>
@@ -207,7 +207,6 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
        {line.description&&<span className="block text-xs text-slate-500">{line.description}</span>}</td>
       <td className="py-2 pr-2">{draft?<input className={small+' !w-24'} inputMode="decimal" value={line.quantity} required disabled={disabled} onChange={e=>setLine(index,{...line,quantity:e.target.value})}/>
        :<span className="block pt-1">{quantity(line.quantity)}</span>}{warn&&<span className="mt-1 block max-w-40 text-xs text-amber-700">{warn}</span>}</td>
-      <td className="py-2 pr-2 pt-3">{money(line.unit_price,item.currency)}</td>
       <td className="py-2 pr-2">{draft?<><input type="date" className={small} value={line.due_date} min={today()} disabled={disabled} title="Boş = sipariş termini" onChange={e=>setLine(index,{...line,due_date:e.target.value})}/>
        {!line.due_date&&<span className="mt-1 block text-xs text-slate-500">sipariş: {day(form.due_date||null)}</span>}</>
        :<span className="block pt-1">{day(source?.effective_due_date)}{!source?.due_date&&<span className="block text-xs text-slate-500">sipariş termini</span>}
@@ -227,8 +226,8 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
         {can(user,P.ordersChangeDue)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setLineAction({kind:'change-due',id:line.id})}>Termin</button>}
         {can(user,P.ordersCancel)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setLineAction({kind:'cancel',id:line.id})}>İptal</button>}</span>}
       </td></tr>,
-      draft&&line.open&&<tr key={line.key+'-p'} className="border-b border-stone-100"><td/><td colSpan={8} className="pb-3"><Processes value={line.processes} types={types} disabled={disabled} onChange={processes=>setLine(index,{...line,processes})}/></td></tr>,
-      lineAction&&line.id&&lineAction.id===line.id&&<tr key={line.key+'-a'}><td/><td colSpan={8} className="pb-3"><LineAction kind={lineAction.kind} line={source} orderDue={item.due_date} types={types} busy={busy} onCancel={()=>setLineAction(null)}
+      draft&&line.open&&<tr key={line.key+'-p'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3"><Processes value={line.processes} types={types} disabled={disabled} onChange={processes=>setLine(index,{...line,processes})}/></td></tr>,
+      lineAction&&line.id&&lineAction.id===line.id&&<tr key={line.key+'-a'}><td/><td colSpan={7} className="pb-3"><LineAction kind={lineAction.kind} line={source} orderDue={item.due_date} types={types} busy={busy} onCancel={()=>setLineAction(null)}
        onSubmit={body=>lineAct(line.id,lineAction.kind,{version:item.version,...body},{update:'Kalem bilgileri kaydedildi.','change-due':'Kalem termini kaydedildi; ilk termin saklandı.',cancel:'Kalem ve iş emri iptal edildi.'}[lineAction.kind])}/></td></tr>];})}</tbody>
    </table></div>
    {editable&&quoteLines.length>0&&form.lines.length<100&&<select className={small+' !w-auto'} value="" disabled={busy} onChange={e=>addQuoteLine(e.target.value)}>
