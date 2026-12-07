@@ -10,9 +10,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "vars": {
-    "API_PROXY_TARGET": "https://admasol-erp.onrender.com"
-  },
+  // API_PROXY_TARGET (Render kök adresi) burada yazılmaz: her geliştiricinin Worker'ı kendi Render'ına gider. Değer Worker →
+  // Settings → Variables and Secrets'ta (Text) girilir; keep_vars yayında paneldeki değişkenleri korur. Buraya yazılırsa her yayında
+  // paneldeki değerin üzerine yazar (7 Aralık 2026: bağlı derleme isteği başka geliştiricinin backend'ine gönderdi, 403).
   "keep_vars": true,
   // Render'ı uyanık tutar (K-095): 10 dakikada bir /api/v1/health/live (worker.js scheduled).
   "triggers": {"crons": ["*/10 * * * *"]}

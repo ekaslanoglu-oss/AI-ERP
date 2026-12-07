@@ -18,7 +18,9 @@
 
 ## Cloudflare Workers (`*.workers.dev`, K-092)
 `*.pages.dev` TT Güvenli İnternet'te engelli, `*.workers.dev` açılıyor. Aynı derleme Worker olarak da yayınlanır:
-- `frontend/wrangler.jsonc`: `dist` statik varlık (SPA), `/api/*` önce Worker'a (`run_worker_first`). `API_PROXY_TARGET` burada; `keep_vars` paneldeki değişkenleri korur.
+- `frontend/wrangler.jsonc`: `dist` statik varlık (SPA), `/api/*` önce Worker'a (`run_worker_first`). `API_PROXY_TARGET` burada **yazılmaz**: her geliştiricinin Worker'ı kendi Render'ına gider, değer Worker → Settings → Variables and Secrets'ta (Text) girilir; `keep_vars` yayında paneldeki değişkenleri korur. (7 Aralık 2026'ya kadar dosyada `admasol-erp.onrender.com` vardı; her yayın paneldeki değeri ezdi, Git'e bağlı ikinci Worker isteği başka backend'e iletti ve 403 `PROXY_SIGNATURE_REQUIRED` aldı.)
+- `VITE_API_BASE_URL=/api/v1` `frontend/.env.production`'dan gelir (Git'te); panelde derleme değişkeni gerekmez.
+- Git'e bağlı Worker (Workers Builds; ör. `ai-erp`, repo `ekaslanoglu-oss/AI-ERP`, dal `main`): Root directory `project/frontend`, Build command `npm run build:cloudflare`, Deploy command `npx wrangler deploy`. Worker adı dosyadakinden (`admasol-erp`) farklıysa CI kendi adını kullanır ve dosyadaki adı değiştiren bir PR açabilir: birleştirilmez (diğer Worker'ın adı bozulur).
 - `frontend/cloudflare/worker.js`: `/api/*` → Pages Function'daki `onRequest` (aynı imza), diğerleri `env.ASSETS`. Güvenlik başlıkları yine `dist/_headers`'tan.
 - Kurulum: Workers & Pages → Create → Workers → Import a repository → repo `yarenirem/admasol-erp`, dal `ortak-main`, Root directory `project/frontend`, Build command `npm run build:cloudflare`, Deploy command `npx wrangler deploy`. Build variable `NODE_VERSION=22`.
 - İlk dağıtımdan sonra Worker → Settings → Variables and Secrets: `API_PROXY_SIGNING_SECRET` (Secret) = Render `PROXY_SIGNING_SECRET`. Adres `https://admasol-erp.<hesap>.workers.dev`; Render `CLIENT_URL`'e eklenir.
