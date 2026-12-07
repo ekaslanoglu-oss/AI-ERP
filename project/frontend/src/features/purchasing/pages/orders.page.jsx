@@ -69,7 +69,7 @@ function OrderForm({initial,suppliers,items,requests,busy,onSubmit,onCancel}) {
    <div className="flex flex-wrap gap-2">
     <button type="button" className={ghost} disabled={form.lines.length>=100} onClick={()=>set('lines',[...form.lines,emptyLine()])}>+ Kalem</button>
     {freeRequests.length>0&&<button type="button" className={ghost} onClick={()=>set('lines',[...form.lines.filter(l=>l.item_id||l.request_id),
-     ...freeRequests.map(r=>({...emptyLine(),request_id:r.id,item_id:r.item.id,quantity:r.quantity,expected_on:r.needed_by??''}))].slice(0,100))}>Açık taleplerin tümünü ekle ({freeRequests.length})</button>}
+     ...freeRequests.map(r=>({...emptyLine(),request_id:r.id,item_id:r.item.id,quantity:r.quantity,expected_on:r.needed_by&&r.needed_by>=today()?r.needed_by:''}))].slice(0,100))}>Açık taleplerin tümünü ekle ({freeRequests.length})</button>}
    </div>
    <p className="text-sm">Toplam (yaklaşık): <span className="font-semibold">{money(total,form.currency)}</span></p>
   </div>

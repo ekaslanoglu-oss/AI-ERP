@@ -135,6 +135,8 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
  // Seçilen malzemenin açık / siparişteki satın alma talepleri (K-087; izin yoksa boş).
  const [purchaseRequests,setPurchaseRequests]=useState([]);
  useEffect(()=>{if(form?.item_id) activePurchaseRequests(form.item_id).then(d=>setPurchaseRequests(d.items)).catch(()=>setPurchaseRequests([]));else setPurchaseRequests([]);},[form?.item_id]);// talep listesi
+ // Satın alma siparişine bağlı talepler burada seçilmez; onların kabulü sipariş kalemiyle yapılır (sunucu PURCHASE_ORDER_LINE_REQUIRED döner).
+ const freeRequests=purchaseRequests.filter(pr=>!pr.purchase_order);
  // Seçilen malzemenin gönderilmiş satın alma siparişlerindeki bekleyen kalemleri (K-099; fiyatsız, izin yoksa boş).
  const [orderLines,setOrderLines]=useState([]);
  useEffect(()=>{if(form?.item_id) receivableOrderLines(form.item_id).then(d=>setOrderLines(d.items)).catch(()=>setOrderLines([]));else setOrderLines([]);},[form?.item_id]);// sipariş kalemleri
@@ -159,12 +161,12 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
      {supplierList.map(s=><option key={s.id} value={s.id}>{s.code} · {s.legal_name}</option>)}</select></Field>
     <Field label="İrsaliye no"><input className="field" maxLength={50} value={form.waybill_no} onChange={e=>set('waybill_no',e.target.value)}/></Field>
     {orderLines.length>0&&<Field label="Satın alma siparişi kalemi" className="sm:col-span-2"><select className="field" value={form.purchase_order_line_id} onChange={e=>{const line=orderLines.find(x=>x.id===e.target.value);
-      setForm({...form,purchase_order_line_id:e.target.value,supplier_id:line?line.order.supplier.id:form.supplier_id,purchase_request_id:line?line.request?.id??'':form.purchase_request_id,
+      setForm({...form,purchase_order_line_id:e.target.value,supplier_id:line?line.order.supplier.id:form.supplier_id,purchase_request_id:line?.request?.id??'',
        quantity:line&&!form.quantity?String(Number(line.remaining)).replace('.',','):form.quantity});}}><option value="">— (siparişsiz kabul)</option>
      {orderLines.map(l=><option key={l.id} value={l.id}>{l.order.number} / kalem {l.line_no} · {l.order.supplier.code} · kalan {Number(l.remaining).toLocaleString('tr-TR')} adet{l.request?' · '+l.request.number:''}</option>)}</select></Field>}
-    {purchaseRequests.length>0&&!form.purchase_order_line_id&&<Field label="Satın alma talebi" className="sm:col-span-2"><select className="field" value={form.purchase_request_id} onChange={e=>{const pr=purchaseRequests.find(x=>x.id===e.target.value);
+    {freeRequests.length>0&&!form.purchase_order_line_id&&<Field label="Satın alma talebi" className="sm:col-span-2"><select className="field" value={form.purchase_request_id} onChange={e=>{const pr=freeRequests.find(x=>x.id===e.target.value);
       setForm({...form,purchase_request_id:e.target.value,supplier_id:pr?.order?.supplier.id??form.supplier_id});}}><option value="">—</option>
-     {purchaseRequests.map(pr=><option key={pr.id} value={pr.id}>{pr.number} · {Number(pr.quantity)} adet{pr.order?' · '+pr.order.supplier.code+(pr.order.order_no?' · '+pr.order.order_no:''):' · sipariş bekliyor'}</option>)}</select></Field>}
+     {freeRequests.map(pr=><option key={pr.id} value={pr.id}>{pr.number} · {Number(pr.quantity)} adet{pr.order?' · '+pr.order.supplier.code+(pr.order.order_no?' · '+pr.order.order_no:''):' · sipariş bekliyor'}</option>)}</select></Field>}
     <Field label="Not"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
    <p className="text-xs text-slate-500">Lot karantinaya girer ve GKK numarası alır. Kaydettikten sonra kalite personeli listede lotun satırındaki "GKK kararı" ile Serbest / Ret der; serbest lot iş emrine tahsis edilir. Sertifika no burada veya GKK kararında yazılabilir; sertifikasız lot serbest bırakılamaz.</p>
    <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}

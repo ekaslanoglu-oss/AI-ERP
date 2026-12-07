@@ -321,6 +321,9 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
     }
     // Satın alma talebine bağlı mal kabul (K-087): açık / sipariş verilmiş, aynı malzeme.
     if(input.purchaseRequestId) await purchasing.checkForReceipt(t,input.purchaseRequestId,input.itemId);
+    // Etkin satın alma siparişine bağlı talebe kalemsiz kabul yapılmaz (talep kapanıp sipariş açık kalmasın; K-099).
+    if(input.purchaseRequestId && !input.purchaseOrderLineId && await purchaseOrders.activeOrderForRequest(t,input.purchaseRequestId))
+     throw new HttpError(409,'PURCHASE_ORDER_LINE_REQUIRED');
     const value=await year(t), gkk=formatGkkNumber(value,await nextNumber(t,{kind:'quality.gkk',year:value,actorId:context.actor.id}));
     const [row]=await write(`INSERT INTO stock.lots(created_by,updated_by,item_id,gkk_number,lot_no,heat_no,certificate_no,supplier_id,waybill_no,received_on,received_quantity,location_id,notes,purchase_request_id,purchase_order_line_id)
      VALUES(:actorId,:actorId,CAST(:itemId AS bigint),:gkk,:lotNo,:heatNo,:certificateNo,CAST(:supplierId AS bigint),:waybillNo,CAST(:receivedOn AS date),CAST(:quantity AS numeric),CAST(:locationId AS bigint),:notes,CAST(:purchaseRequestId AS bigint),CAST(:purchaseOrderLineId AS bigint))

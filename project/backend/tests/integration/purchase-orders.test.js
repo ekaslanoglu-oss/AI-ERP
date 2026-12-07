@@ -114,6 +114,9 @@ test('Purchase orders: draft, approval, sending, receipts against lines, cancell
   assert.deepEqual(pr.purchase_order,{id:order.id,number:order.number,status:'draft'});
   fails(await command(`/purchasing/requests/${prBar}/actions/order`,{version:pr.version,supplier_id:supplier.id,ordered_on:'2026-12-07'}),'PURCHASE_REQUEST_ON_ORDER',409);
   fails(await command(`/purchasing/requests/${prBar}/actions/cancel`,{version:pr.version,reason:'Gerek kalmadı'}),'PURCHASE_REQUEST_ON_ORDER',409);
+  // Taslak siparişteki talebe kalemsiz mal kabul yapılmaz (lot açılmaz).
+  fails(await command('/stock/lots',{item_id:bar.id,lot_no:'L-DRAFT',received_on:'2026-12-08',quantity:'1',purchase_request_id:prBar}),'PURCHASE_ORDER_LINE_REQUIRED',409);
+  assert.equal((await rows('SELECT count(*)::int AS n FROM stock.lots'))[0].n,0);
   const audit=await rows(`SELECT action,after FROM core.audit_logs WHERE entity_type='purchasing.orders' AND entity_id=:id`,{id:order.id});
   assert.deepEqual(audit.map(a=>a.action),['purchasing.order.created']);
   assert.equal(audit[0].after.lines.length,2);
@@ -161,6 +164,9 @@ test('Purchase orders: draft, approval, sending, receipts against lines, cancell
   fails(await command('/stock/lots',receipt({item_id:plate.id})),'PURCHASE_ORDER_LINE_MISMATCH',422);
   fails(await command('/stock/lots',receipt({supplier_id:other.id})),'PURCHASE_ORDER_SUPPLIER_MISMATCH',422);
   fails(await command('/stock/lots',receipt({quantity:'40.0001'})),'PURCHASE_ORDER_OVER_RECEIPT',409);
+  // Gönderilmiş siparişteki talebe yalnız talep seçilerek kabul: reddedilir (talep kapanıp sipariş açık kalmaz).
+  fails(await command('/stock/lots',receipt({purchase_order_line_id:null,purchase_request_id:prBar})),'PURCHASE_ORDER_LINE_REQUIRED',409);
+  assert.equal((await requestOf(prBar)).status,'ordered');
   // Tedarikçi ve talep kalemden gelir.
   const lot=ok(await command('/stock/lots',receipt({lot_no:'L-1'})),201).item;
   assert.deepEqual([lot.status,lot.supplier.id,lot.purchase_request.id,lot.purchase_order.number,lot.purchase_order.line_no],['quarantine',supplier.id,prBar,order.number,1]);

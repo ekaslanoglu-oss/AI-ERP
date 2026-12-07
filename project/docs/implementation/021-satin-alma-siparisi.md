@@ -21,6 +21,8 @@ iş kuralları ADMASOL_ERP kurallarıyla (BIGINT kimlik, `runCommand`, sürüm k
    başka bir siparişe eklenebilir.
 
 Talep bir etkin siparişe bağlıyken Satın alma talepleri ekranındaki hızlı "Siparişe çevir" ve "İptal" kapalıdır (`PURCHASE_REQUEST_ON_ORDER`).
+Böyle bir talebe mal kabul de yalnız sipariş kalemi seçilerek yapılır; yalnız talep seçilerek yapılan kabul 409 `PURCHASE_ORDER_LINE_REQUIRED` ile reddedilir
+(aksi hâlde talep teslim alındı olur ama sipariş kalemi boş kalır). Mal kabul ekranı siparişe bağlı talepleri talep listesinde göstermez.
 Hızlı yol (talebi fiyatsız siparişe çevirme, K-087) siparişe bağlanmamış talepler için korunur.
 
 ## Yetki

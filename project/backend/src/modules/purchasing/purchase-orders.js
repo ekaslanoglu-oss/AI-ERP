@@ -184,7 +184,7 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
    return transaction(async t=>{
     const item=await detail(value,t), {profile}=await companyProfile.get(t);
     const [party]=await query(`SELECT p.legal_name,p.tax_id,p.kind,
-     (SELECT a.address||', '||a.city FROM accounting.party_addresses a WHERE a.party_id=p.id ORDER BY (a.kind='billing') DESC,a.id LIMIT 1) AS address
+     (SELECT concat_ws(', ',a.address,a.city) FROM accounting.party_addresses a WHERE a.party_id=p.id ORDER BY (a.kind='billing') DESC,a.id LIMIT 1) AS address
      FROM purchasing.suppliers s JOIN accounting.parties p ON p.id=s.party_id WHERE s.id=CAST(:id AS bigint)`,{id:item.supplier.id},t);
     return {item,supplier:{legal_name:party.legal_name,tax_id:party.kind==='company'?party.tax_id??null:null,address:party.address??null},
      company:profile?{legal_name:profile.legal_name,short_name:profile.short_name,address:profile.address,tax_office:profile.tax_office??null,tax_id:profile.tax_id??null,
@@ -338,6 +338,9 @@ export function createPurchaseOrderOperations(db) {
     before:{status:'sent'},after:{status:'received',number:rows[0].number}});
    return rows.length>0;
   },
+  // Talep etkin bir sipariş kalemine bağlı mı (bağlıysa mal kabul kalem seçilerek yapılır; yoksa talep kapanır ama sipariş açık kalır).
+  // Çağıran talep satırını önceden kilitler (checkForReceipt); sipariş açılışı da talebi kilitlediğinden sonuç kesindir.
+  activeOrderForRequest:(t,requestId)=>activeOrderForRequest(query,t,requestId),
  });
 }
 // purchase-requests.js için: talep etkin bir sipariş kalemine bağlı mı (bağlıysa hızlı sipariş / iptal yapılmaz).

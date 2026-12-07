@@ -268,6 +268,7 @@ const messages={
  PURCHASE_ORDER_LINE_MISMATCH:'Mal kabul, sipariş kalemindeki malzeme ve taleple aynı olmalı.',
  PURCHASE_ORDER_SUPPLIER_MISMATCH:'Tedarikçi, satın alma siparişindeki tedarikçiyle aynı olmalı.',
  INVALID_PURCHASE_ORDER_LINE:'Satın alma siparişi kalemi geçersiz.',
+ PURCHASE_ORDER_LINE_REQUIRED:'Talep bir satın alma siparişine bağlı; mal kabulde "Satın alma siparişi kalemi"ni seçin (sipariş taslak veya onaylıysa önce tedarikçiye gönderilmeli).',
  LINES_REQUIRED:'En az bir kalem girin.',
  TOO_MANY_LINES:'Bir siparişte en çok 100 kalem olabilir.',
  DUPLICATE_PURCHASE_REQUEST:'Aynı talep iki kaleme bağlanamaz.',
