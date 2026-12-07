@@ -60,7 +60,7 @@
       "module": "purchasing",
       "resource": "orders",
       "table": "purchasing.orders",
-      "phase": "V2",
+      "phase": "V1",
       "actions": [
         "create",
         "submit",
@@ -68,7 +68,7 @@
         "send",
         "cancel"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "purchasing",

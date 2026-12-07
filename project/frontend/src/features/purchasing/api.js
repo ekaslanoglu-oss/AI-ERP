@@ -13,6 +13,14 @@ export const createSupplier=(body,key)=>api('/purchasing/suppliers',{method:'POS
 // Satın alma talepleri (K-087).
 export const listPurchaseRequests=filters=>api('/purchasing/requests'+queryString(filters));
 export const purchaseRequestAction=(id,action,body,key)=>api('/purchasing/requests/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Satın alma siparişleri (K-099).
+export const listPurchaseOrders=filters=>api('/purchasing/orders'+queryString(filters));
+export const getPurchaseOrder=id=>api('/purchasing/orders/'+encodeURIComponent(id));
+export const getPurchaseOrderDocument=id=>api('/purchasing/orders/'+encodeURIComponent(id)+'/document');
+export const createPurchaseOrder=(body,key)=>api('/purchasing/orders',{method:'POST',body,idempotencyKey:key});
+export const purchaseOrderAction=(id,action,body,key)=>api('/purchasing/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Sipariş kalemi için malzeme kartları ve açık talepler (izin yoksa boş liste gösterilir).
+export const listStockItems=()=>api('/stock/items?limit=100');
 export const supplierAction=(id,action,body,key)=>api('/purchasing/suppliers/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 
 /*

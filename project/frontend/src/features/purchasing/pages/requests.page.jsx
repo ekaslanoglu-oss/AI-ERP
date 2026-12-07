@@ -42,7 +42,8 @@ export default function PurchaseRequestsPage({user,onSessionExpired}) {
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="pr-title" className="font-semibold">Satın alma talepleri</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Depoda yetmeyen malzeme için açılan talepler. Çıkış isteği açılırken stok yetmiyorsa talep kendiliğinden gelir; depo sonradan "Satın almaya aktar"
-     ile de gönderebilir. Talep onaylı tedarikçiyle siparişe çevrilir; mal kabulde talep seçilince ve gelen adet karşılayınca kapanır.</p></div>
+     ile de gönderebilir. Talep "Satın alma siparişleri" ekranında fiyatlı bir siparişe kalem olarak eklenir veya buradan hızlıca onaylı tedarikçiyle siparişe çevrilir;
+     mal kabulde talep (ya da sipariş kalemi) seçilince ve gelen adet karşılayınca kapanır.</p></div>
    <div className="flex items-end gap-2"><Field label="Göster"><select className="field" value={status} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
     <option value="active">Açık ve siparişte</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>
     <button type="button" className={ghost} disabled={busy} onClick={()=>load()}>Yenile</button></div>
@@ -77,8 +78,9 @@ export default function PurchaseRequestsPage({user,onSessionExpired}) {
       :<Field label="İptal gerekçesi"><input className="field !w-56 !py-2" required maxLength={1000} value={form.reason} onChange={e=>setForm({...form,reason:e.target.value})}/></Field>}
       <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></form>
      :<div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip>
-      {approve&&r.status==='open'&&<button type="button" className={ghost} onClick={()=>setForm({id:r.id,name:'order',supplier_id:'',order_no:'',ordered_on:today(),expected_on:''})}>Siparişe çevir</button>}
-      {approve&&['open','ordered'].includes(r.status)&&Number(r.received_quantity)===0&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setForm({id:r.id,name:'cancel',reason:''})}>İptal</button>}
+      {r.purchase_order&&<span className="text-xs text-slate-500">Satın alma siparişi <span className="font-mono">{r.purchase_order.number}</span></span>}
+      {approve&&r.status==='open'&&!r.purchase_order&&<button type="button" className={ghost} onClick={()=>setForm({id:r.id,name:'order',supplier_id:'',order_no:'',ordered_on:today(),expected_on:''})}>Siparişe çevir</button>}
+      {approve&&['open','ordered'].includes(r.status)&&!r.purchase_order&&Number(r.received_quantity)===0&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setForm({id:r.id,name:'cancel',reason:''})}>İptal</button>}
       {r.cancel_reason&&<span className="w-full text-xs text-slate-500">{r.cancel_reason}</span>}</div>}</td></tr>;})}</tbody></table></div>}
   {approve&&!suppliers.length&&<p className="mt-3 text-xs text-amber-800">Onaylı tedarikçi yok; siparişe çevirmek için Satın alma → Tedarikçiler'de onay durumunu belirleyin.</p>}
  </section>;

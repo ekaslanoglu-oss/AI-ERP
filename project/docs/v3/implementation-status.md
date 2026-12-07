@@ -1,3 +1,9 @@
+# 7 Aralık 2026 — Adım 21: Satın alma siparişi (K-099; admasol-erp-mes aktarımı)
+`purchasing/purchase-orders.js`: `SAS-YYYY-NNNN` sipariş belgesi (kalemler, birim fiyat, para birimi, ödeme / teslim şartı); taslak → onay (onaylı tedarikçi) → gönderim
+(bağlı talepler "sipariş verildi") → mal kabul (Depo'da kalem seçilerek; `stock.lots.purchase_order_line_id`, kalem adedi aşılamaz) → teslim alındı; iptal (mal kabulü yoksa,
+talepler yeniden açılır); yazdırılabilir sipariş formu. Tablolar `purchasing.orders`, `purchasing.order_lines` (migration `20261207000100-purchase-orders`, 3 izin).
+Ekran: Satın alma → Satın alma siparişleri. Aktarım planı: [admasol-erp-mes-aktarim.md](admasol-erp-mes-aktarim.md). Ayrıntı: [Adım 21](../implementation/021-satin-alma-siparisi.md).
+
 # 1 Aralık 2026 — Dış proses: beklenen dönüş tarihi isteğe bağlı
 `external.dispatches.expected_return_on` NULL olabilir (migration `20261201000400-dispatch-return-optional`); boşsa gecikme hesaplanmaz,
 listede "Dönüş tarihi yok", FM-036'da basılmaz. Tanımlar: Müşteriler ve Tedarikçiler Tanımlar altında; "Görevler (Atölye)".

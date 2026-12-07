@@ -84,6 +84,10 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['stock.requests.create','Malzeme çıkış isteği açma ve iptal (planlama)'],
  ['purchasing.requests.read','Satın alma taleplerini görüntüleme'],
  ['purchasing.requests.approve','Satın alma talebini siparişe çevirme ve iptal'],
+ // Satın alma siparişi (migration 20261207000100 ile aynı kod ve açıklamalar; K-099).
+ ['purchasing.orders.read','Satın alma siparişlerini görüntüleme (fiyatlar dahil)'],
+ ['purchasing.orders.create','Satın alma siparişi taslağı açma ve düzenleme'],
+ ['purchasing.orders.approve','Satın alma siparişini onaylama, gönderme ve iptal'],
  ['production.parts.read','Parça kartlarını görüntüleme'],
  ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
  ['production.work-orders.read','İş emirlerini görüntüleme'],

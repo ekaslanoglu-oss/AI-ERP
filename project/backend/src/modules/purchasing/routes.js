@@ -22,8 +22,19 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  router.get('/requests/:id',requirePermission(P.requestsRead),controller.getRequest);
  router.post('/requests/:id/actions/order',requirePermission(P.requestsApprove),controller.orderRequest);
  router.post('/requests/:id/actions/cancel',requirePermission(P.requestsApprove),controller.cancelRequest);
- // Planlanan kaynaklar 501 (sahte başarı yok).
- for(const path of ['/supplier-approvals','/evaluations','/supplier-quotes','/orders','/goods-receipts'])
+ // Satın alma siparişleri (K-099). receivable-lines ve :id/document, :id'den önce tanımlanır.
+ router.get('/orders',requirePermission(P.ordersRead),controller.listOrders);
+ router.get('/orders/receivable-lines',(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.ordersRead)?P.ordersRead:P.lotsReceive)(req,res,next),controller.receivableOrderLines);
+ router.get('/orders/:id/document',requirePermission(P.ordersRead),controller.orderDocument);
+ router.get('/orders/:id',requirePermission(P.ordersRead),controller.getOrder);
+ router.post('/orders',requirePermission(P.ordersCreate),controller.createOrder);
+ router.post('/orders/:id/actions/update',requirePermission(P.ordersCreate),controller.updateOrder);
+ router.post('/orders/:id/actions/approve',requirePermission(P.ordersApprove),controller.approveOrder);
+ router.post('/orders/:id/actions/return-to-draft',requirePermission(P.ordersApprove),controller.returnOrderToDraft);
+ router.post('/orders/:id/actions/send',requirePermission(P.ordersApprove),controller.sendOrder);
+ router.post('/orders/:id/actions/cancel',requirePermission(P.ordersApprove),controller.cancelOrder);
+ // Planlanan kaynaklar 501 (sahte başarı yok). Mal kabul stock modülündedir (/stock/lots/receive, sipariş kalemiyle).
+ for(const path of ['/supplier-approvals','/evaluations','/supplier-quotes','/goods-receipts'])
   router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her şey 404 (tedarikçi silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
@@ -35,5 +46,6 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  * --------------------------
  * Katman: purchasing modülü / route tanımları. app.js bunu /api/v1/purchasing altına bağlar.
  * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
- * Onay durumu ayrı izinle değişir (purchasing.supplier-approvals.approve; contract.json'daki onay eylemi). Diğer purchasing kaynakları 501.
+ * Onay durumu ayrı izinle değişir (purchasing.supplier-approvals.approve; contract.json'daki onay eylemi). Satın alma siparişi: okuma / taslak / onay-gönderim-iptal
+ * ayrı izinler; bekleyen kalemler (fiyatsız) depo mal kabul izniyle de okunur. Diğer purchasing kaynakları 501.
  */

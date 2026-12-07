@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // Depo istekleri.
-import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listRequests,createRequest,cancelRequest,toPurchasing,activePurchaseRequests,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,listSemiFinished,storeSemiFinished,issueSemiFinished,openWorkOrders,suppliers as listSuppliers } from '../api.js';
+import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listRequests,createRequest,cancelRequest,toPurchasing,activePurchaseRequests,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,listSemiFinished,storeSemiFinished,issueSemiFinished,openWorkOrders,suppliers as listSuppliers,receivableOrderLines } from '../api.js';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
@@ -135,15 +135,18 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
  // Seçilen malzemenin açık / siparişteki satın alma talepleri (K-087; izin yoksa boş).
  const [purchaseRequests,setPurchaseRequests]=useState([]);
  useEffect(()=>{if(form?.item_id) activePurchaseRequests(form.item_id).then(d=>setPurchaseRequests(d.items)).catch(()=>setPurchaseRequests([]));else setPurchaseRequests([]);},[form?.item_id]);// talep listesi
+ // Seçilen malzemenin gönderilmiş satın alma siparişlerindeki bekleyen kalemleri (K-099; fiyatsız, izin yoksa boş).
+ const [orderLines,setOrderLines]=useState([]);
+ useEffect(()=>{if(form?.item_id) receivableOrderLines(form.item_id).then(d=>setOrderLines(d.items)).catch(()=>setOrderLines([]));else setOrderLines([]);},[form?.item_id]);// sipariş kalemleri
  return <div className="mt-4">
-  {can('stock.lots.receive')&&!form&&<button type="button" className={button} onClick={()=>setForm({item_id:'',lot_no:'',heat_no:'',certificate_no:'',supplier_id:'',waybill_no:'',received_on:today(),quantity:'',location_id:'',purchase_request_id:'',notes:''})}>+ Mal kabul</button>}
+  {can('stock.lots.receive')&&!form&&<button type="button" className={button} onClick={()=>setForm({item_id:'',lot_no:'',heat_no:'',certificate_no:'',supplier_id:'',waybill_no:'',received_on:today(),quantity:'',location_id:'',purchase_request_id:'',purchase_order_line_id:'',notes:''})}>+ Mal kabul</button>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
     const body={item_id:form.item_id,lot_no:form.lot_no.trim(),heat_no:text(form.heat_no),certificate_no:text(form.certificate_no),supplier_id:form.supplier_id||null,waybill_no:text(form.waybill_no),
-     received_on:form.received_on,quantity:decimal(form.quantity),location_id:form.location_id||null,purchase_request_id:form.purchase_request_id||null,notes:text(form.notes)};
+     received_on:form.received_on,quantity:decimal(form.quantity),location_id:form.location_id||null,purchase_request_id:form.purchase_request_id||null,purchase_order_line_id:form.purchase_order_line_id||null,notes:text(form.notes)};
     run(()=>receiveLot(body,keys.current.keyFor({receive:body})),'Mal kabul kaydedildi; lot karantinada. Kullanılabilmesi için aşağıdaki listede lotun satırındaki "GKK kararı" ile serbest bırakılmalı (kalite personeli).').then(done=>{if(done)setForm(null);});}}>
    <h3 className="font-semibold">Mal kabul</h3>
    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    <Field label="Malzeme" className="sm:col-span-2"><select className="field" required value={form.item_id} onChange={e=>set('item_id',e.target.value)}><option value="">Seçin…</option>
+    <Field label="Malzeme" className="sm:col-span-2"><select className="field" required value={form.item_id} onChange={e=>setForm({...form,item_id:e.target.value,purchase_order_line_id:'',purchase_request_id:''})}><option value="">Seçin…</option>
      {(items??[]).filter(i=>i.active).map(i=><option key={i.id} value={i.id}>{i.code} · {i.name}{i.dimensions?' · '+i.dimensions:''}</option>)}</select></Field>
     <Field label="Adet"><input className="field" inputMode="decimal" required value={form.quantity} onChange={e=>set('quantity',e.target.value)}/></Field>
     <Field label="Kabul tarihi"><input type="date" className="field" required value={form.received_on} onChange={e=>set('received_on',e.target.value)}/></Field>
@@ -155,7 +158,11 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
     <Field label="Tedarikçi" className="sm:col-span-2"><select className="field" value={form.supplier_id} onChange={e=>set('supplier_id',e.target.value)}><option value="">—</option>
      {supplierList.map(s=><option key={s.id} value={s.id}>{s.code} · {s.legal_name}</option>)}</select></Field>
     <Field label="İrsaliye no"><input className="field" maxLength={50} value={form.waybill_no} onChange={e=>set('waybill_no',e.target.value)}/></Field>
-    {purchaseRequests.length>0&&<Field label="Satın alma talebi" className="sm:col-span-2"><select className="field" value={form.purchase_request_id} onChange={e=>{const pr=purchaseRequests.find(x=>x.id===e.target.value);
+    {orderLines.length>0&&<Field label="Satın alma siparişi kalemi" className="sm:col-span-2"><select className="field" value={form.purchase_order_line_id} onChange={e=>{const line=orderLines.find(x=>x.id===e.target.value);
+      setForm({...form,purchase_order_line_id:e.target.value,supplier_id:line?line.order.supplier.id:form.supplier_id,purchase_request_id:line?line.request?.id??'':form.purchase_request_id,
+       quantity:line&&!form.quantity?String(Number(line.remaining)).replace('.',','):form.quantity});}}><option value="">— (siparişsiz kabul)</option>
+     {orderLines.map(l=><option key={l.id} value={l.id}>{l.order.number} / kalem {l.line_no} · {l.order.supplier.code} · kalan {Number(l.remaining).toLocaleString('tr-TR')} adet{l.request?' · '+l.request.number:''}</option>)}</select></Field>}
+    {purchaseRequests.length>0&&!form.purchase_order_line_id&&<Field label="Satın alma talebi" className="sm:col-span-2"><select className="field" value={form.purchase_request_id} onChange={e=>{const pr=purchaseRequests.find(x=>x.id===e.target.value);
       setForm({...form,purchase_request_id:e.target.value,supplier_id:pr?.order?.supplier.id??form.supplier_id});}}><option value="">—</option>
      {purchaseRequests.map(pr=><option key={pr.id} value={pr.id}>{pr.number} · {Number(pr.quantity)} adet{pr.order?' · '+pr.order.supplier.code+(pr.order.order_no?' · '+pr.order.order_no:''):' · sipariş bekliyor'}</option>)}</select></Field>}
     <Field label="Not"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
@@ -170,7 +177,7 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
     <td className="py-3 pr-3"><span className="font-mono">{l.item.code}</span><span className="block text-xs text-slate-500">{[l.item.material_grade,l.item.dimensions].filter(Boolean).join(' · ')}</span></td>
     <td className="py-3 pr-3">{l.lot_no}<span className="block text-xs text-slate-500">{l.heat_no?'Heat '+l.heat_no:''}{l.location?' · raf '+l.location.code:''}</span></td>
     <td className="py-3 pr-3">{l.certificate_no??<span className="text-amber-400">Yok</span>}</td>
-    <td className="py-3 pr-3">{day(l.received_on)}<span className="block text-xs text-slate-500">{l.supplier?l.supplier.code:''}{l.waybill_no?' · İrs. '+l.waybill_no:''}{l.purchase_request?' · '+l.purchase_request.number:''}</span></td>
+    <td className="py-3 pr-3">{day(l.received_on)}<span className="block text-xs text-slate-500">{l.supplier?l.supplier.code:''}{l.waybill_no?' · İrs. '+l.waybill_no:''}{l.purchase_order?' · '+l.purchase_order.number:''}{l.purchase_request?' · '+l.purchase_request.number:''}</span></td>
     <td className="py-3 pr-3">{qty(l.balance)} / <span className="font-semibold">{qty(l.available)}</span>{Number(l.reserved)>0&&<span className="block text-xs text-slate-500">{qty(l.reserved)} tahsisli</span>}</td>
     <td className="py-3">{action?.id===l.id?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
       if(action.name==='decide'){const body={version:l.version,result:action.result,certificate_no:text(action.certificate_no),note:text(action.note)};

@@ -16,6 +16,8 @@ import { nextNumber } from '../../core/numbering/index.js';
 import { appendAudit } from '../../core/audit/append.js';
 // Tedarikçi onay kuralı (K-075).
 import { canReceiveWork } from './suppliers.js';
+// Satın alma siparişine bağlı talep (K-099): hızlı sipariş ve iptal yapılmaz, sipariş üzerinden yürür.
+import { activeOrderForRequest } from './purchase-orders.js';
 // ST-YYYY-NNNN (satın alma talebi; K-087).
 export const formatPurchaseRequestNumber=(year,value)=>`ST-${year}-${String(value).padStart(4,'0')}`;
 export const PURCHASE_REQUEST_STATUSES=Object.freeze(['open','ordered','received','cancelled']);
@@ -41,7 +43,9 @@ const COLUMNS=`r.id::text AS id,r.number,r.status,r.source,r.quantity::text AS q
  r.order_no,to_char(r.ordered_on,'YYYY-MM-DD') AS ordered_on,to_char(r.expected_on,'YYYY-MM-DD') AS expected_on,ou.full_name AS ordered_by_name,r.received_at,r.cancelled_at,r.cancel_reason,
  r.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,r.stock_request_id::text AS stock_request_id,
  r.work_order_id::text AS work_order_id,w.number AS work_order_number,i.id::text AS item_id,i.code AS item_code,i.name AS item_name,i.kind AS item_kind,i.material_grade,i.dimensions,
- COALESCE((SELECT sum(l.received_quantity) FROM stock.lots l WHERE l.purchase_request_id=r.id),0)::text AS received_quantity`;
+ COALESCE((SELECT sum(l.received_quantity) FROM stock.lots l WHERE l.purchase_request_id=r.id),0)::text AS received_quantity,
+ (SELECT jsonb_build_object('id',o.id::text,'number',o.number,'status',o.status) FROM purchasing.order_lines pl JOIN purchasing.orders o ON o.id=pl.order_id
+  WHERE pl.request_id=r.id AND pl.request_link_active LIMIT 1) AS purchase_order`;
 const FROM=`purchasing.requests r JOIN stock.items i ON i.id=r.item_id LEFT JOIN production.work_orders w ON w.id=r.work_order_id
  LEFT JOIN purchasing.suppliers s ON s.id=r.supplier_id LEFT JOIN accounting.parties sp ON sp.id=s.party_id
  LEFT JOIN system.users cu ON cu.id=r.created_by LEFT JOIN system.users ou ON ou.id=r.ordered_by`;
@@ -53,7 +57,7 @@ export const presentPurchaseRequest=row=>({id:row.id,number:row.number,status:ro
   ordered_by:row.ordered_by_name??null,late:row.status==='ordered'&&Boolean(row.expected_on)&&row.expected_on<today()}:null,
  received_at:iso(row.received_at),cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
  item:{id:row.item_id,code:row.item_code,name:row.item_name,kind:row.item_kind,material_grade:row.material_grade??null,dimensions:row.dimensions??null},
- work_order:row.work_order_id?{id:row.work_order_id,number:row.work_order_number}:null,stock_request_id:row.stock_request_id??null});
+ work_order:row.work_order_id?{id:row.work_order_id,number:row.work_order_number}:null,stock_request_id:row.stock_request_id??null,purchase_order:row.purchase_order??null});
 // Satın alma talebi servisi (HTTP) ve stok modülünün çağıranın transaction'ında kullandığı işlemler.
 export function createPurchaseRequests(db,{suppliers}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
@@ -88,6 +92,7 @@ export function createPurchaseRequests(db,{suppliers}) {
    const targetId=recordId(id), input=orderInput(body);
    return runCommand(transaction,context,{name:'purchasing.requests.order',parts:{id:targetId,body:input}},async t=>{
     const row=await locked(t,targetId,input.version,['open']);
+    if(await activeOrderForRequest(query,t,targetId)) throw new HttpError(409,'PURCHASE_REQUEST_ON_ORDER');
     const supplier=await suppliers.getForWork(t,input.supplierId);
     if(!supplier) throw new HttpError(422,'INVALID_SUPPLIER');
     if(!canReceiveWork(supplier)) throw new HttpError(422,supplier.active?'SUPPLIER_NOT_APPROVED':'SUPPLIER_INACTIVE');
@@ -104,6 +109,7 @@ export function createPurchaseRequests(db,{suppliers}) {
    return runCommand(transaction,context,{name:'purchasing.requests.cancel',parts:{id:targetId,body:input}},async t=>{
     const row=await locked(t,targetId,input.version,['open','ordered']);
     if(units(row.received_quantity)>0n) throw new HttpError(409,'PURCHASE_REQUEST_HAS_RECEIPTS');
+    if(await activeOrderForRequest(query,t,targetId)) throw new HttpError(409,'PURCHASE_REQUEST_ON_ORDER');
     await write(`UPDATE purchasing.requests SET status='cancelled',cancelled_at=now(),cancel_reason=:reason,version=version+1,updated_at=now(),updated_by=:actorId
      WHERE id=CAST(:id AS bigint) RETURNING id`,{reason:input.reason,id:targetId,actorId:context.actor.id},t);
     await audit(t,context,{action:'purchasing.request.cancelled',entityId:targetId,reason:input.reason,before:{status:row.status},after:{status:'cancelled',number:row.number}});
@@ -159,5 +165,5 @@ export function createPurchaseRequestOperations(db) {
  * Katman: purchasing modülü / satın alma talebi (K-087; firma mimari belgesi Bölüm 08–09). Tablo purchasing.requests.
  * Eksik malzeme talebi depo çıkış isteğinden kendiliğinden (stok yetmiyorsa) veya "Satın almaya aktar" ile açılır; satın alma onaylı tedarikçiyle
  * siparişe çevirir (sipariş no, beklenen teslim); mal kabul talebe bağlanır ve gelen toplam talebi karşılayınca talep teslim alındı olur.
- * Satın alma siparişi belgesi, fiyat ve tedarikçi teklifi PLANLANDI. Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir.
+ * Talep satın alma siparişine (purchase-orders.js, K-099) kalem olarak da bağlanabilir; bağlıyken hızlı sipariş ve iptal sipariş üzerinden yürür. Tedarikçi teklifi PLANLANDI. Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir.
  */

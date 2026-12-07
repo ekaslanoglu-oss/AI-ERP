@@ -1,5 +1,5 @@
 {
-  "migration": "20261201000400-dispatch-return-optional.js",
+  "migration": "20261207000100-purchase-orders.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -68,6 +68,8 @@
     "quality.corrective_action_steps",
     "quality.capa_evidence",
     "quality.corrective_action_reviews",
-    "sales.material_prices"
+    "sales.material_prices",
+    "purchasing.orders",
+    "purchasing.order_lines"
   ]
 }

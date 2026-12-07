@@ -100,7 +100,7 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   fails(await command(`/purchasing/suppliers/${plating.id}/actions/set-approval`,{version:plating.version,status:'approved'},{as:reader.cookie}),'FORBIDDEN',403);
   assert.equal((await get('/purchasing/suppliers',reader.cookie)).data.total,2);
   fails(await get('/purchasing/suppliers',(await userWith('no_supplier',['sales.customers.read'])).cookie),'FORBIDDEN',403);
-  fails(await get('/purchasing/orders'),'NOT_IMPLEMENTED',501);
+  fails(await get('/purchasing/evaluations'),'NOT_IMPLEMENTED',501);
   // Güncelleme: tür listesi değişir, sürüm artar; eski sürüm 409.
   const updated=ok(await command(`/purchasing/suppliers/${painter.id}/actions/update`,{version:painter.version,process_type_ids:[heat.id,coating.id]})).item;
   assert.equal(updated.process_types.length,2);

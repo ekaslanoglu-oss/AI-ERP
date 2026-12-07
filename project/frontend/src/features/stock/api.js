@@ -41,6 +41,8 @@ export const issueSemiFinished=(id,body,key)=>post('/stock/semi-finished/'+encod
 // Tahsis için açık iş emirleri ve mal kabul için tedarikçiler (izin yoksa boş).
 export const openWorkOrders=()=>api('/production/work-orders?status=open&limit=100');
 export const suppliers=()=>api('/purchasing/suppliers?limit=100');
+// Seçilen malzemenin gönderilmiş satın alma siparişlerindeki bekleyen kalemleri (fiyatsız; K-099).
+export const receivableOrderLines=itemId=>api('/purchasing/orders/receivable-lines?item_id='+encodeURIComponent(itemId));
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

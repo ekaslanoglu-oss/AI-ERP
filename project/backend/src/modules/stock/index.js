@@ -13,7 +13,7 @@ import { createStockRouter } from './routes.js';
 import { buildWorkOrderLock,buildSemiFinishedOperations } from '../production/index.js';
 import { buildStaffAccountReader } from '../users/index.js';
 // Satın alma talebi (K-087).
-import { buildPurchaseRequestOperations } from '../purchasing/index.js';
+import { buildPurchaseRequestOperations,buildPurchaseOrderOperations } from '../purchasing/index.js';
 // Uç izinleri.
 export { STOCK_PERMISSIONS } from './policies.js';
 // Numara biçimleri ve doğrulayıcılar (ekran ve testler).
@@ -24,7 +24,7 @@ export { executeCommand } from './service.js';
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildStockRouter({db,guard,authenticate,requirePermission}) {
- const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db),purchasing:buildPurchaseRequestOperations(db)});
+ const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db),purchasing:buildPurchaseRequestOperations(db),purchaseOrders:buildPurchaseOrderOperations(db)});
  return createStockRouter(createStockController(stock,createInstruments(db),createSemiFinished(db,{production:buildSemiFinishedOperations(db)})),{guard,authenticate,requirePermission});
 }
 

@@ -837,12 +837,14 @@
   {
     "name": "purchasing.orders",
     "file": "./purchasing-orders.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261207000100-purchase-orders.js"
   },
   {
     "name": "purchasing.order_lines",
     "file": "./purchasing-order-lines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261207000100-purchase-orders.js"
   },
   {
     "name": "purchasing.goods_receipts",
