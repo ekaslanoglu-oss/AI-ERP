@@ -192,13 +192,19 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
    });
   },
   // Mal kabul ekranı için: gönderilmiş siparişlerin bekleyen kalemleri (fiyatsız; depo izniyle de okunur).
+  // Mal kabul bekleyen kalemler (gönderilmiş siparişte kalanı olan). item_id verilmezse bütün malzemeler (Depo → Lotlar / GKK → Mal kabul bekleyenler).
   async receivableLines(rawQuery) {
    onlyQuery(rawQuery,['item_id']);
-   const itemId=bodyId(rawQuery.item_id,'INVALID_FILTER');
-   const rows=await transaction(t=>query(`SELECT ${LINE_COLUMNS},o.number AS order_number,o.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name
+   const itemId=rawQuery.item_id===undefined?null:bodyId(rawQuery.item_id,'INVALID_FILTER');
+   const rows=await transaction(t=>query(`SELECT ${LINE_COLUMNS},o.number AS order_number,o.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,
+    to_char(o.expected_on,'YYYY-MM-DD') AS order_expected_on,to_char(o.ordered_on,'YYYY-MM-DD') AS ordered_on
     FROM ${LINE_FROM} JOIN purchasing.orders o ON o.id=l.order_id JOIN purchasing.suppliers s ON s.id=o.supplier_id JOIN accounting.parties sp ON sp.id=s.party_id
-    WHERE l.item_id=CAST(:itemId AS bigint) AND o.status='sent' AND ${RECEIVED}<l.quantity ORDER BY COALESCE(l.expected_on,o.expected_on) NULLS LAST,o.id,l.line_no LIMIT 100`,{itemId},t));
-   return {items:rows.map(row=>({...presentOrderLine(row,{prices:false}),order:{id:row.order_id,number:row.order_number,supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name}}}))};
+    WHERE (CAST(:itemId AS bigint) IS NULL OR l.item_id=CAST(:itemId AS bigint)) AND o.status='sent' AND ${RECEIVED}<l.quantity
+    ORDER BY COALESCE(l.expected_on,o.expected_on) NULLS LAST,o.id,l.line_no LIMIT 200`,{itemId},t));
+   const now=today();
+   return {items:rows.map(row=>{const due=row.expected_on??row.order_expected_on??null;
+    return {...presentOrderLine(row,{prices:false}),due_on:due,late:Boolean(due)&&due<now,
+     order:{id:row.order_id,number:row.order_number,ordered_on:row.ordered_on??null,expected_on:row.order_expected_on??null,supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name}}};})};
   },
   async create(context,body) {
    const input=orderInput(body);

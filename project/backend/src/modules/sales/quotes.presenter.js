@@ -12,7 +12,7 @@ export function presentQuoteSummary(row) {
 // Kalem; maliyet alanları yalnız costing izniyle.
 function presentLine(row,costing) {
  const line={id:String(row.id),line_no:row.line_no,part_no:row.part_no,description:row.description??null,drawing_revision:row.drawing_revision??null,
-  quantity:row.quantity,unit_price:row.unit_price,line_total:row.line_total,price_source:row.price_source,ordered_quantity:row.ordered_quantity??'0'};
+  material_grade:row.material_grade??null,material_size:row.material_size??null,quantity:row.quantity,unit_price:row.unit_price,line_total:row.line_total,price_source:row.price_source,ordered_quantity:row.ordered_quantity??'0'};
  if(costing) Object.assign(line,{margin_percent:row.margin_percent??null,unit_cost:row.unit_cost??null,suggested_unit_price:row.suggested_unit_price??null,
   cost_components:row.cost_components??[]});
  return line;

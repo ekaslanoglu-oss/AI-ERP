@@ -43,6 +43,16 @@ export const modelPlan = Object.freeze({
       "nullable": true
     },
     {
+      "name": "material_grade",
+      "type": "text",
+      "nullable": true
+    },
+    {
+      "name": "material_size",
+      "type": "text",
+      "nullable": true
+    },
+    {
       "name": "quantity",
       "type": "decimal",
       "nullable": false
@@ -94,6 +104,9 @@ export function defineModel(sequelize) {
   part_no:{type:DataTypes.TEXT,allowNull:false},
   description:{type:DataTypes.TEXT,allowNull:true},
   drawing_revision:{type:DataTypes.TEXT,allowNull:true},
+  // Malzeme cinsi ve ham ölçü (migration 20261208000200, K-102).
+  material_grade:{type:DataTypes.TEXT,allowNull:true},
+  material_size:{type:DataTypes.TEXT,allowNull:true},
   quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   unit_price:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   price_source:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['manual','calculated']]}},

@@ -192,7 +192,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
    <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← İş emirleri</button>
     <h2 className="mt-2 text-xl font-semibold"><span className="font-mono">{plan.number}</span>{plan.first_article_required&&<span className="ml-2 text-sm text-slate-500">(FAI)</span>}
      <span className="ml-3 rounded-full bg-stone-100 px-2.5 py-1 align-middle text-xs font-medium">{STATUS[plan.status]}</span></h2>
-    <p className="mt-1 text-sm text-slate-500">{plan.customer.code} · {plan.customer.name} · PO {plan.order.customer_po} · <span className="font-mono">{plan.line.part_no}</span>
+    <p className="mt-1 text-sm text-slate-500">{plan.customer.code} · {plan.customer.name} · PO {plan.order.customer_po??'bekleniyor'} · <span className="font-mono">{plan.line.part_no}</span>
      {plan.line.drawing_revision&&<> rev. {plan.line.drawing_revision}</>} · {quantity(plan.quantity)} adet · kafile {plan.line.lot_no||<span className="text-amber-700">girilmedi</span>} · termin {day(plan.line.due_date)}</p>
     {released&&<p className="mt-1 text-xs text-slate-500">Üretime açan: {plan.released_by_name}, {new Date(plan.released_at).toLocaleString('tr-TR')} · malzeme hazır beyanı alındı</p>}</div>
    <button type="button" className={ghost} disabled={busy||dirty} title={dirty?'Önce kaydedin':''} onClick={async()=>{try{setPrinting((await getWorkOrderDocument(id)).item);}catch(e){setError(e.message);}}}>Yazdır (FRM-10)</button>
@@ -437,7 +437,7 @@ function WorkOrderDocument({doc,onClose}) {
   <article className={page}><FormHeader form={doc.form} title="KAPAK SAYFASI"/>
    <table className="mt-3 w-full border-collapse text-center text-[10px]"><thead><tr>{['İş emri numarası','Üretici firma','Sözleşme/sipariş no','Sözleşme termin tarihi','Toplam sipariş miktarı','Kalem no','İş emri risk seviyesi']
     .map(h=><th key={h} className={head}>{h}</th>)}</tr></thead>
-    <tbody><tr>{[c.work_order_number.split('-').slice(0,3).join('-'),c.producer,c.customer_po,day(c.due_date),quantity(c.order_quantity),item,''].map((v,i)=><td key={i} className={cell}>{v}</td>)}</tr></tbody></table>
+    <tbody><tr>{[c.work_order_number.split('-').slice(0,3).join('-'),c.producer,c.customer_po??'PO bekleniyor',day(c.due_date),quantity(c.order_quantity),item,''].map((v,i)=><td key={i} className={cell}>{v}</td>)}</tr></tbody></table>
    <div className="mt-3 flex justify-between gap-3">
     <div className="space-y-2"><Box label="Parça tanımı" value={c.part_name}/><Box label="Parça numarası" value={c.part_no}/><Box label="Kafile no" value={c.lot_no}/>
      <Box label="Kafile miktarı" value={quantity(c.lot_quantity)}/><Box label="Ölçüm aralığı" value={c.measurement_ratio?Number(c.measurement_ratio)+'%':''}/></div>

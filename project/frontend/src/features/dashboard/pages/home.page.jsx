@@ -229,7 +229,7 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
      right={access.shipments&&<button type="button" onClick={()=>onNavigate('shipments')} className="text-xs text-[var(--link)] hover:underline">Sevkiyat</button>}>
      {!access.ready||state.ready?.error?<Unavailable state={state.ready}/>:state.ready?.loading?<Empty>Yükleniyor…</Empty>:ready.length?<div className="flex flex-col gap-3">{ready.slice(0,4).map(w=><div key={w.id} className="flex items-center gap-3 text-xs text-[var(--muted)]">
       <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--line-2)] bg-[var(--surface-2)]">{w.due_date?<><b className="text-base text-[var(--text)]">{Number(w.due_date.slice(8,10))}</b><small className="text-[10px] text-[var(--muted)]">{MONTHS[Number(w.due_date.slice(5,7))-1]}</small></>:<small>—</small>}</div>
-      <div><strong className="block text-[13px] text-[var(--text)]">{w.part_name||w.part_no} · {qty(w.available_quantity)} adet hazır</strong>{w.number} · {w.customer_code} · PO {w.customer_po}</div>
+      <div><strong className="block text-[13px] text-[var(--text)]">{w.part_name||w.part_no} · {qty(w.available_quantity)} adet hazır</strong>{w.number} · {w.customer_code} · PO {w.customer_po??'bekleniyor'}</div>
      </div>)}</div>:<Empty>Sevke hazır iş emri yok.</Empty>}
     </Card>
     {quick.length>0&&<Card id="home-quick" title="Hızlı işlemler">

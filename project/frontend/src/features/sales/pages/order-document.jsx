@@ -43,7 +43,7 @@ export default function OrderDocument({doc,onClose}) {
     <div className="text-center"><p className="text-[17px] font-bold text-[#16263a]">{upper(s.short_name)}</p><p className="text-[12px] font-bold text-[#2c9ad6]">SİPARİŞ FORMU</p></div>
    </header>
    <section className="mt-3 grid grid-cols-4 gap-1">
-    {[['Sipariş no (iş emri)',o.work_order_number],['Müşteri sipariş no (PO)',o.customer_po],['Sipariş tarihi',day(o.order_date)],['Teklif no',o.quote.number+(o.quote.revision>0?`-R${o.quote.revision}`:'')]].map(([label,value])=>
+    {[['Sipariş no (iş emri)',o.work_order_number],['Müşteri sipariş no (PO)',o.customer_po??'Bekleniyor'],['Sipariş tarihi',day(o.order_date)],['Teklif no',o.quote.number+(o.quote.revision>0?`-R${o.quote.revision}`:'')]].map(([label,value])=>
      <div key={label} className={`${SOFT} border-t-[3px] border-[#2c9ad6] px-3 py-1.5`}><p className={LABEL}>{label}</p><p className="mt-1 text-[11px] font-bold text-[#16263a]">{value||''}</p></div>)}
    </section>
    <section className="mt-3 grid grid-cols-2 gap-3 break-inside-avoid">
@@ -90,7 +90,7 @@ export default function OrderDocument({doc,onClose}) {
     <div className={`${SOFT} border-l-[3px] border-[#2c9ad6] px-3 py-2`}>
      <p className="text-[7.5px] font-bold text-[#2c9ad6]">EK BİLGİ</p>
      <ul className="mt-1 space-y-0.5 text-[7.5px] leading-snug">
-      <li className="flex gap-1.5"><span>•</span><span>{o.customer_po} nolu siparişinize istinaden düzenlenmiştir.</span></li>
+      <li className="flex gap-1.5"><span>•</span><span>{o.customer_po?`${o.customer_po} nolu siparişinize istinaden düzenlenmiştir.`:'Siparişinize istinaden düzenlenmiştir; sipariş numaranızı (PO) iletmenizi rica ederiz.'}</span></li>
       {notes.map((line,i)=><li key={i} className="flex gap-1.5"><span>•</span><span>{line}</span></li>)}</ul>
     </div>
    </section>

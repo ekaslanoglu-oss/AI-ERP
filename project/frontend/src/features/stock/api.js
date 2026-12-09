@@ -8,6 +8,7 @@ const queryString=values=>{
 const post=(path,body,key)=>api(path,{method:'POST',body,idempotencyKey:key});
 // Depo (K-079…K-082).
 export const listItems=filters=>api('/stock/items'+queryString(filters));
+export const itemCodePreview=kind=>api('/stock/items/code-preview'+queryString({kind}));
 export const getItem=id=>api('/stock/items/'+encodeURIComponent(id));
 export const createItem=(body,key)=>post('/stock/items',body,key);
 export const updateItem=(id,body,key)=>post('/stock/items/'+encodeURIComponent(id)+'/actions/update',body,key);
@@ -34,6 +35,9 @@ export const getInstrument=id=>api('/stock/instruments/'+encodeURIComponent(id))
 export const createInstrument=(body,key)=>post('/stock/instruments',body,key);
 export const instrumentAction=(id,action,body,key)=>post('/stock/instruments/'+encodeURIComponent(id)+'/actions/'+action,body,key);
 export const listMovements=filters=>api('/stock/movements'+queryString(filters));
+// Hareket defteri (bütün depo olayları) ve teslim alabilecek personel (K-103).
+export const listLedger=filters=>api('/stock/ledger'+queryString(filters));
+export const listReceivers=()=>api('/stock/receivers');
 // Yarı mamul depo (K-078, K-088): dış proses / fason dönüşünün GKK kabulü → depo girişi → üretime ver.
 export const listSemiFinished=filters=>api('/stock/semi-finished'+queryString(filters??{}));
 export const storeSemiFinished=(receiptId,body,key)=>post('/stock/semi-finished/receipts/'+encodeURIComponent(receiptId)+'/actions/store',body,key);
@@ -43,6 +47,9 @@ export const openWorkOrders=()=>api('/production/work-orders?status=open&limit=1
 export const suppliers=()=>api('/purchasing/suppliers?limit=100');
 // Seçilen malzemenin gönderilmiş satın alma siparişlerindeki bekleyen kalemleri (fiyatsız; K-099).
 export const receivableOrderLines=itemId=>api('/purchasing/orders/receivable-lines?item_id='+encodeURIComponent(itemId));
+// Mal kabul bekleyenler: bütün malzemelerin gönderilmiş sipariş kalemleri ve sipariş verilmiş talepler (izin yoksa boş gösterilir).
+export const allReceivableOrderLines=()=>api('/purchasing/orders/receivable-lines');
+export const orderedPurchaseRequests=()=>api('/purchasing/requests?status=ordered&limit=100');
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

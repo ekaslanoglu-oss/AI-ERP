@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
+// Hammadde biçimi ve ölçüsü (Çubuk / Levha; teklif ve siparişle ortak bileşen).
+import MaterialSize from '../../../shared/components/material-size.jsx';
 // Depo istekleri.
-import { listItems,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listRequests,createRequest,cancelRequest,toPurchasing,activePurchaseRequests,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,listSemiFinished,storeSemiFinished,issueSemiFinished,openWorkOrders,suppliers as listSuppliers,receivableOrderLines } from '../api.js';
+import { listItems,itemCodePreview,createItem,updateItem,listLocations,createLocation,updateLocation,listLots,receiveLot,lotAction,listRequests,createRequest,cancelRequest,toPurchasing,activePurchaseRequests,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,listSemiFinished,storeSemiFinished,issueSemiFinished,openWorkOrders,listLedger,listReceivers,suppliers as listSuppliers,receivableOrderLines,allReceivableOrderLines,orderedPurchaseRequests } from '../api.js';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
@@ -14,7 +16,24 @@ const decimal=value=>String(value??'').trim().replace(',','.');
 const text=value=>value.trim()||null;
 const KINDS={raw_material:'Hammadde',cutting_tool:'Kesici takım',holder:'Tutucu',consumable:'Sarf'};
 const LOT={quarantine:['Karantina (GKK bekliyor)','bg-amber-400/15 text-amber-300'],released:['Serbest','bg-emerald-400/15 text-emerald-300'],rejected:['Ret','bg-orange-400/15 text-orange-300']};
-const MOVE={receipt:'Mal kabul',issue:'Çıkış',return:'İade',adjustment:'Düzeltme'};
+// Hareket defteri olayları (K-103).
+const LEDGER={item_created:['Stok kartı açıldı','bg-slate-400/15 text-slate-300'],receipt:['Mal kabul','bg-emerald-400/15 text-emerald-300'],
+ gkk_released:['GKK serbest','bg-emerald-400/15 text-emerald-300'],gkk_rejected:['GKK ret','bg-red-400/15 text-red-300'],reserved:['Tahsis','bg-sky-400/15 text-sky-300'],
+ reservation_released:['Tahsis iptali','bg-slate-400/15 text-slate-300'],issue:['Çıkış (teslim)','bg-orange-400/15 text-orange-300'],return:['İade','bg-emerald-400/15 text-emerald-300'],
+ adjustment:['Sayım düzeltmesi','bg-amber-400/15 text-amber-300'],semi_stored:['Yarı mamul depoya girdi','bg-emerald-400/15 text-emerald-300'],
+ semi_issued:['Yarı mamul üretime verildi','bg-orange-400/15 text-orange-300'],calibration:['Kalibrasyon','bg-sky-400/15 text-sky-300']};
+// Teslim alan (K-103): personel listeden seçilir, kişi kendi PIN'ini girer (atölye PIN'i). PIN ekranda gizlidir, kaydedilmez.
+function ReceiverFields({value,onChange}) {
+ const [people,setPeople]=useState(null);
+ useEffect(()=>{listReceivers().then(d=>setPeople(d.items)).catch(()=>setPeople([]));},[]);// bir kez
+ const person=(people??[]).find(p=>p.id===value.received_by_staff_id);
+ return <><Field label="Teslim alan"><select className="field !w-52 !py-2" required value={value.received_by_staff_id} onChange={e=>onChange({...value,received_by_staff_id:e.target.value,pin:''})}>
+   <option value="">{people?'Personel seçin…':'Yükleniyor…'}</option>{(people??[]).map(p=><option key={p.id} value={p.id}>{p.full_name}{p.job_title?' · '+p.job_title:''}{p.pin_locked?' (kilitli)':''}</option>)}</select></Field>
+  <Field label="Teslim alanın PIN'i"><input className="field !w-28 !py-2" type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={6} pattern="[0-9]{4,6}"
+   value={value.pin} onChange={e=>onChange({...value,pin:e.target.value.replace(/[^0-9]/g,'')})}/></Field>
+  {person?.pin_temporary&&<p className="w-full text-xs text-amber-300">{person.full_name} geçici PIN'le kayıtlı; önce Atölye ekranından kendi 6 haneli PIN'ini belirlemeli.</p>}
+  {people&&!people.length&&<p className="w-full text-xs text-amber-300">PIN'i belirlenmiş personel yok. Tanımlar → Personel'den PIN verin.</p>}</>;
+}
 const Chip=({tone,children})=><span className={'inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold '+tone}>{children}</span>;
 function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
@@ -30,7 +49,7 @@ export default function StockPage({user,onSessionExpired}) {
  async function load(status=lotStatus) {
   setBusy(true);setError('');
   try {
-   if(can('stock.items.read')){setItems((await listItems({q,limit:100})).items);setMoves((await listMovements({limit:100})).items);}
+   if(can('stock.items.read')){setItems((await listItems({q,limit:100})).items);}
    setLots((await listLots({status,q,limit:100})).items);
    setLocations((await listLocations()).items);
    setSemi((await listSemiFinished({status:'open',limit:100})).items);
@@ -85,28 +104,35 @@ export default function StockPage({user,onSessionExpired}) {
   {active==='requests'&&<RequestsTab requests={requests} items={items} {...props}/>}
   {active==='instruments'&&<InstrumentsTab instruments={instruments} {...props}/>}
   {active==='materials'&&<MaterialsTab reservations={reservations} {...props}/>}
-  {active==='ledger'&&<Ledger moves={moves}/>}
+  {active==='ledger'&&<Ledger items={items}/>}
  </section>;
 }
 // Stok kartları: yeni kart, kritik stok, düzenleme.
 function ItemsTab({items,busy,keys,run,can}) {
- const [form,setForm]=useState(null), [edit,setEdit]=useState(null);
+ const [form,setForm]=useState(null), [edit,setEdit]=useState(null), [preview,setPreview]=useState(null);
  const set=(key,value)=>setForm({...form,[key]:value});
+ // Tür seçilince sıradaki otomatik kod gösterilir (HM-0001); kesin kod kayıtta verilir.
+ useEffect(()=>{setPreview(null);if(!form?.kind)return;itemCodePreview(form.kind).then(d=>setPreview(d.code)).catch(()=>setPreview(null));},[form?.kind,items]);// tür veya liste değişince
+ // Tür değişince ölçü biçimi değişebilir (hammadde çubuk / levha); eski ölçü temizlenir.
+ const setKind=kind=>setForm({...form,kind,dimensions:''});
  return <div className="mt-4">
-  {can('stock.items.manage')&&!form&&<button type="button" className={button} onClick={()=>setForm({code:'',name:'',kind:'raw_material',material_grade:'',dimensions:'',min_quantity:'',notes:''})}>+ Yeni stok kartı</button>}
+  {can('stock.items.manage')&&!form&&<button type="button" className={button} onClick={()=>setForm({name:'',kind:'raw_material',material_grade:'',dimensions:'',min_quantity:'',notes:''})}>+ Yeni stok kartı</button>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
-    const body={code:form.code.trim(),name:form.name.trim(),kind:form.kind,material_grade:text(form.material_grade),dimensions:text(form.dimensions),min_quantity:text(decimal(form.min_quantity)),notes:text(form.notes)};
+    const body={name:form.name.trim(),kind:form.kind,material_grade:text(form.material_grade),dimensions:text(form.dimensions),min_quantity:text(decimal(form.min_quantity)),notes:text(form.notes)};
     run(()=>createItem(body,keys.current.keyFor({create:body})),'Stok kartı açıldı.').then(done=>{if(done)setForm(null);});}}>
    <h3 className="font-semibold">Yeni stok kartı</h3>
    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    <Field label="Kod"><input className="field uppercase" required maxLength={40} placeholder="HM-AL7075-30" value={form.code} onChange={e=>set('code',e.target.value)}/></Field>
+    <Field label="Tür"><select className="field" value={form.kind} onChange={e=>setKind(e.target.value)}>{Object.entries(KINDS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>
+    <Field label="Kod (otomatik)"><input className="field font-mono" readOnly tabIndex={-1} value={preview??'…'} aria-describedby="item-code-note"/></Field>
     <Field label="Ad" className="lg:col-span-2"><input className="field" required maxLength={160} value={form.name} onChange={e=>set('name',e.target.value)}/></Field>
-    <Field label="Tür"><select className="field" value={form.kind} onChange={e=>set('kind',e.target.value)}>{Object.entries(KINDS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></Field>
     <Field label="Malzeme cinsi"><input className="field" maxLength={100} placeholder="AL 7075-T6" value={form.material_grade} onChange={e=>set('material_grade',e.target.value)}/></Field>
-    <Field label="Boyut"><input className="field" maxLength={100} placeholder="Ø30 x 3000 mm" value={form.dimensions} onChange={e=>set('dimensions',e.target.value)}/></Field>
+    {form.kind==='raw_material'
+     ?<Field label="Biçim ve ölçü" className="lg:col-span-2"><MaterialSize value={form.dimensions} disabled={busy} onChange={v=>set('dimensions',v)}/></Field>
+     :<Field label="Boyut"><input className="field" maxLength={100} placeholder="Ø10 x 72 mm" value={form.dimensions} onChange={e=>set('dimensions',e.target.value)}/></Field>}
     <Field label="Kritik stok (adet)"><input className="field" inputMode="decimal" value={form.min_quantity} onChange={e=>set('min_quantity',e.target.value)}/></Field>
     <Field label="Not"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
-   <p className="text-xs text-slate-500">Birim adettir; boyut kartta yazılır (ör. 5 adet Ø30 x 3000 mm çubuk).</p>
+   <p id="item-code-note" className="text-xs text-slate-500">Kod türün baş harfleri ve sıra numarasıyla kayıtta verilir (Hammadde HM, Kesici takım KT, Tutucu TT, Sarf SM).
+    Birim adettir; boyut kartta yazılır (ör. 5 adet Ø30 x 3000 mm çubuk).</p>
    <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}
   {!items?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!items.length?<Empty>Stok kartı yok.</Empty>:
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[960px] text-left text-sm">
@@ -130,6 +156,14 @@ function ItemsTab({items,busy,keys,run,can}) {
 // Lotlar: mal kabul, GKK kararı, sayım düzeltmesi.
 function LotsTab({lots,items,locations,busy,keys,run,can}) {
  const [form,setForm]=useState(null), [action,setAction]=useState(null), [supplierList,setSupplierList]=useState([]);
+ // Mal kabul bekleyenler: gönderilmiş sipariş kalemleri, sipariş verilmiş talepler (siparişe bağlı olmayan) ve hiç mal kabulü olmayan yeni stok kartları.
+ const [pendingLines,setPendingLines]=useState([]), [pendingRequests,setPendingRequests]=useState([]);
+ useEffect(()=>{allReceivableOrderLines().then(d=>setPendingLines(d.items)).catch(()=>setPendingLines([]));
+  orderedPurchaseRequests().then(d=>setPendingRequests(d.items.filter(pr=>!pr.purchase_order))).catch(()=>setPendingRequests([]));},[lots]);// mal kabulden sonra yenilenir
+ const expected=new Set([...pendingLines.map(l=>l.item.id),...pendingRequests.map(pr=>pr.item.id)]);
+ const newCards=(items??[]).filter(i=>i.active&&!i.has_receipts&&!expected.has(i.id));
+ const emptyForm={item_id:'',lot_no:'',heat_no:'',certificate_no:'',supplier_id:'',waybill_no:'',received_on:today(),quantity:'',location_id:'',purchase_request_id:'',purchase_order_line_id:'',notes:''};
+ const startReceipt=values=>{setForm({...emptyForm,...values});window.scrollTo?.({top:0,behavior:'smooth'});};
  useEffect(()=>{if(form&&!supplierList.length) listSuppliers().then(d=>setSupplierList(d.items)).catch(()=>{});},[form]);// tedarikçi listesi (izin yoksa boş)
  const set=(key,value)=>setForm({...form,[key]:value});
  // Seçilen malzemenin açık / siparişteki satın alma talepleri (K-087; izin yoksa boş).
@@ -141,7 +175,7 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
  const [orderLines,setOrderLines]=useState([]);
  useEffect(()=>{if(form?.item_id) receivableOrderLines(form.item_id).then(d=>setOrderLines(d.items)).catch(()=>setOrderLines([]));else setOrderLines([]);},[form?.item_id]);// sipariş kalemleri
  return <div className="mt-4">
-  {can('stock.lots.receive')&&!form&&<button type="button" className={button} onClick={()=>setForm({item_id:'',lot_no:'',heat_no:'',certificate_no:'',supplier_id:'',waybill_no:'',received_on:today(),quantity:'',location_id:'',purchase_request_id:'',purchase_order_line_id:'',notes:''})}>+ Mal kabul</button>}
+  {can('stock.lots.receive')&&!form&&<button type="button" className={button} onClick={()=>setForm({...emptyForm})}>+ Mal kabul</button>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
     const body={item_id:form.item_id,lot_no:form.lot_no.trim(),heat_no:text(form.heat_no),certificate_no:text(form.certificate_no),supplier_id:form.supplier_id||null,waybill_no:text(form.waybill_no),
      received_on:form.received_on,quantity:decimal(form.quantity),location_id:form.location_id||null,purchase_request_id:form.purchase_request_id||null,purchase_order_line_id:form.purchase_order_line_id||null,notes:text(form.notes)};
@@ -170,6 +204,35 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
     <Field label="Not"><input className="field" maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field></div>
    <p className="text-xs text-slate-500">Lot karantinaya girer ve GKK numarası alır. Kaydettikten sonra kalite personeli listede lotun satırındaki "GKK kararı" ile Serbest / Ret der; serbest lot iş emrine tahsis edilir. Sertifika no burada veya GKK kararında yazılabilir; sertifikasız lot serbest bırakılamaz.</p>
    <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div></form>}
+  {(pendingLines.length+pendingRequests.length+newCards.length)>0&&<div className="mt-4 rounded-2xl border border-stone-200 p-4">
+   <h3 className="font-semibold">Mal kabul bekleyenler <span className="ml-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-300">{pendingLines.length+pendingRequests.length+newCards.length}</span></h3>
+   <p className="mt-1 text-xs text-slate-500">Tedarikçiye gönderilmiş satın alma siparişleri, sipariş verilmiş satın alma talepleri ve henüz hiç mal kabulü yapılmamış stok kartları. "Mal kabul yap" formu doldurur; mal kabulden sonra satır listeden düşer.</p>
+   <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
+    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-3">Kaynak</th><th className="py-2 pr-3">Malzeme</th><th className="py-2 pr-3">Tedarikçi</th>
+     <th className="py-2 pr-3">Bekleyen</th><th className="py-2 pr-3">Beklenen tarih</th><th className="py-2"><span className="sr-only">İşlem</span></th></tr></thead>
+    <tbody>
+     {pendingLines.map(l=><tr key={'po-'+l.id} className="border-b border-stone-100 align-top">
+      <td className="py-2.5 pr-3"><span className="font-mono">{l.order.number}</span><span className="block text-xs text-slate-500">kalem {l.line_no}{l.request?' · '+l.request.number:''}</span></td>
+      <td className="py-2.5 pr-3"><span className="font-mono">{l.item.code}</span><span className="block text-xs text-slate-500">{[l.item.name,l.item.dimensions].filter(Boolean).join(' · ')}</span></td>
+      <td className="py-2.5 pr-3">{l.order.supplier.code}<span className="block text-xs text-slate-500">{l.order.supplier.name}</span></td>
+      <td className="py-2.5 pr-3">{qty(l.remaining)} / {qty(l.quantity)} adet</td>
+      <td className="py-2.5 pr-3">{l.due_on?day(l.due_on):'—'}{l.late&&<span className="ml-2 rounded-full bg-red-400/15 px-2 py-0.5 text-xs font-semibold text-red-300">Gecikti</span>}</td>
+      <td className="py-2.5 text-right">{can('stock.lots.receive')&&!form&&<button type="button" className={ghost} onClick={()=>startReceipt({item_id:l.item.id,purchase_order_line_id:l.id,
+       supplier_id:l.order.supplier.id,purchase_request_id:l.request?.id??'',quantity:String(Number(l.remaining)).replace('.',',')})}>Mal kabul yap</button>}</td></tr>)}
+     {pendingRequests.map(pr=>{const left=Math.max(Number(pr.quantity)-Number(pr.received_quantity??0),0);return <tr key={'pr-'+pr.id} className="border-b border-stone-100 align-top">
+      <td className="py-2.5 pr-3"><span className="font-mono">{pr.number}</span><span className="block text-xs text-slate-500">satın alma talebi{pr.order?.order_no?' · '+pr.order.order_no:''}</span></td>
+      <td className="py-2.5 pr-3"><span className="font-mono">{pr.item.code}</span><span className="block text-xs text-slate-500">{[pr.item.name,pr.item.dimensions].filter(Boolean).join(' · ')}</span></td>
+      <td className="py-2.5 pr-3">{pr.order?.supplier.code??'—'}<span className="block text-xs text-slate-500">{pr.order?.supplier.name??''}</span></td>
+      <td className="py-2.5 pr-3">{qty(left)} / {qty(pr.quantity)} adet</td>
+      <td className="py-2.5 pr-3">{pr.order?.expected_on?day(pr.order.expected_on):'—'}{pr.order?.late&&<span className="ml-2 rounded-full bg-red-400/15 px-2 py-0.5 text-xs font-semibold text-red-300">Gecikti</span>}</td>
+      <td className="py-2.5 text-right">{can('stock.lots.receive')&&!form&&<button type="button" className={ghost} onClick={()=>startReceipt({item_id:pr.item.id,purchase_request_id:pr.id,
+       supplier_id:pr.order?.supplier.id??'',quantity:left?String(left).replace('.',','):''})}>Mal kabul yap</button>}</td></tr>;})}
+     {newCards.map(i=><tr key={'item-'+i.id} className="border-b border-stone-100 align-top">
+      <td className="py-2.5 pr-3"><span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800">Yeni stok kartı</span></td>
+      <td className="py-2.5 pr-3"><span className="font-mono">{i.code}</span><span className="block text-xs text-slate-500">{[i.name,i.material_grade,i.dimensions].filter(Boolean).join(' · ')}</span></td>
+      <td className="py-2.5 pr-3">—</td><td className="py-2.5 pr-3">Henüz mal kabul yok</td><td className="py-2.5 pr-3">—</td>
+      <td className="py-2.5 text-right">{can('stock.lots.receive')&&!form&&<button type="button" className={ghost} onClick={()=>startReceipt({item_id:i.id})}>Mal kabul yap</button>}</td></tr>)}
+    </tbody></table></div></div>}
   {!lots?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!lots.length?<Empty>Bu durumda lot yok.</Empty>:
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">GKK no</th><th className="py-2.5 pr-3">Malzeme</th><th className="py-2.5 pr-3">Lot / heat</th>
@@ -227,18 +290,18 @@ function SemiFinishedTab({items,locations,busy,keys,run,can}) {
     <td className="py-3">{action?.key===key?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
       if(action.name==='store'){const body={location_id:action.location_id,stored_on:action.date,notes:text(action.notes)};
        run(()=>storeSemiFinished(key,body,keys.current.keyFor({store:key,body})),'Yarı mamul rafa alındı. Sonraki adımın kullanabilmesi için "Üretime ver" ile verilmeli.').then(done=>{if(done)setAction(null);});}
-      else {const body={version:x.version,quantity:decimal(action.quantity),issued_on:action.date,received_by:text(action.received_by),notes:text(action.notes)};
+      else {const body={version:x.version,quantity:decimal(action.quantity),issued_on:action.date,received_by_staff_id:action.received_by_staff_id,pin:action.pin,notes:text(action.notes)};
        run(()=>issueSemiFinished(x.id,body,keys.current.keyFor({issue:x.id,body})),'Üretime verildi; sonraki adım bu adedi kullanabilir.').then(done=>{if(done)setAction(null);});}}}>
       {action.name==='store'?<Field label="Raf"><select className="field !py-2" required value={action.location_id} onChange={e=>setAction({...action,location_id:e.target.value})}><option value="">Seçin…</option>
         {(locations??[]).map(l=><option key={l.id} value={l.id}>{l.code} · %{l.percent.toLocaleString('tr-TR')} dolu ({l.free} boş)</option>)}</select></Field>
        :<><Field label="Adet"><input className="field !w-24 !py-2" inputMode="decimal" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>
-        <Field label="Teslim alan"><input className="field !w-36 !py-2" maxLength={120} value={action.received_by} onChange={e=>setAction({...action,received_by:e.target.value})}/></Field></>}
+        <ReceiverFields value={action} onChange={setAction}/></>}
       <Field label="Tarih"><input type="date" className="field !py-2" required value={action.date} onChange={e=>setAction({...action,date:e.target.value})}/></Field>
       <Field label="Not"><input className="field !w-40 !py-2" maxLength={1000} value={action.notes} onChange={e=>setAction({...action,notes:e.target.value})}/></Field>
       <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
      :<div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip>
       {x.status==='awaiting'&&can('stock.lots.receive')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'store',location_id:'',date:today(),notes:''})}>Depoya al</button>}
-      {x.status==='stored'&&can('stock.issues.issue')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'issue',quantity:x.remaining,received_by:'',date:today(),notes:''})}>Üretime ver</button>}
+      {x.status==='stored'&&can('stock.issues.issue')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'issue',quantity:x.remaining,received_by_staff_id:'',pin:'',date:today(),notes:''})}>Üretime ver</button>}
       {x.legacy&&<span className="w-full text-xs text-slate-500">Depo köprüsünden önce doğrudan sonraki adıma geçti.</span>}</div>}</td></tr>;})}</tbody></table></div>}
  </div>;
 }
@@ -443,7 +506,7 @@ function MaterialsTab({reservations,busy,keys,run,can}) {
     <span className="font-mono">{x.number}</span> · {day(x.issued_on)} · {qty(x.quantity)} adet{x.received_by?' · '+x.received_by:''}{Number(x.returned)?<span className="text-slate-500"> · {qty(x.returned)} iade</span>:''}
     {can('stock.issues.issue')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setAction({id:r.id,issue:x.id,name:'return',quantity:'',reason:''})}>İade</button>}</li>)}</ul>}
    {action?.id===r.id?<form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
-     if(action.name==='issue'){const body={version:r.version,quantity:decimal(action.quantity),issued_on:action.issued_on,received_by:text(action.received_by),notes:null};
+     if(action.name==='issue'){const body={version:r.version,quantity:decimal(action.quantity),issued_on:action.issued_on,received_by_staff_id:action.received_by_staff_id,pin:action.pin,notes:null};
       run(()=>reservationAction(r.id,'issue',body,keys.current.keyFor({id:r.id,body})),'Çıkış fişi kesildi; stok düştü.').then(done=>{if(done)setAction(null);});}
      if(action.name==='return'){const body={quantity:decimal(action.quantity),reason:action.reason.trim()};
       run(()=>returnIssue(action.issue,body,keys.current.keyFor({issue:action.issue,body})),'İade kaydedildi; malzeme lota geri girdi.').then(done=>{if(done)setAction(null);});}
@@ -451,29 +514,53 @@ function MaterialsTab({reservations,busy,keys,run,can}) {
       run(()=>reservationAction(r.id,'release',body,keys.current.keyFor({id:r.id,body})),'Tahsis iptal edildi; kalan adet serbest.').then(done=>{if(done)setAction(null);});}}}>
      {action.name==='issue'&&<><Field label="Adet"><input className="field !w-24 !py-2" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>
       <Field label="Tarih"><input type="date" className="field !py-2" required value={action.issued_on} onChange={e=>setAction({...action,issued_on:e.target.value})}/></Field>
-      <Field label="Teslim alan"><input className="field !w-44 !py-2" maxLength={120} value={action.received_by} onChange={e=>setAction({...action,received_by:e.target.value})}/></Field></>}
+      <ReceiverFields value={action} onChange={setAction}/></>}
      {action.name==='return'&&<Field label="İade adedi"><input className="field !w-24 !py-2" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>}
      {action.name!=='issue'&&<Field label="Gerekçe"><input className="field !w-56 !py-2" required maxLength={1000} value={action.reason} onChange={e=>setAction({...action,reason:e.target.value})}/></Field>}
      <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
    :<div className="mt-3 flex flex-wrap gap-2">
-     {can('stock.issues.issue')&&<button type="button" className={button} disabled={busy} onClick={()=>setAction({id:r.id,name:'issue',quantity:String(Number(r.remaining)).replace('.',','),issued_on:today(),received_by:''})}>Çıkış fişi kes</button>}
+     {can('stock.issues.issue')&&<button type="button" className={button} disabled={busy} onClick={()=>setAction({id:r.id,name:'issue',quantity:String(Number(r.remaining)).replace('.',','),issued_on:today(),received_by_staff_id:'',pin:''})}>Çıkış fişi kes</button>}
      {can('stock.reservations.reserve')&&<button type="button" className={ghost} disabled={busy} onClick={()=>setAction({id:r.id,name:'release',reason:''})}>Tahsisi iptal et</button>}</div>}
   </div>)}</div>}
   <p className="mt-4 text-xs text-slate-500">Bir iş emrine malzeme tahsis edildiyse ilk talaşlı adım, tahsisin tamamı çıkış fişiyle verilmeden atölyede başlatılamaz.</p>
  </div>;
 }
-// Hareket defteri (salt ekleme).
-function Ledger({moves}) {
- if(!moves) return <p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>;
- if(!moves.length) return <Empty>Henüz hareket yok.</Empty>;
- return <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
-  <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Tarih</th><th className="py-2.5 pr-3">Hareket</th><th className="py-2.5 pr-3">Malzeme / lot</th>
-   <th className="py-2.5 pr-3">Adet</th><th className="py-2.5 pr-3">İş emri / fiş</th><th className="py-2.5">Kaydeden · gerekçe</th></tr></thead>
-  <tbody>{moves.map(m=><tr key={m.id} className="border-b border-stone-100 align-top">
-   <td className="py-2.5 pr-3">{time(m.created_at)}</td><td className="py-2.5 pr-3">{MOVE[m.kind]}</td>
-   <td className="py-2.5 pr-3"><span className="font-mono">{m.item.code}</span><span className="block text-xs text-slate-500">{m.lot.gkk_number} · lot {m.lot.lot_no}</span></td>
-   <td className={'py-2.5 pr-3 font-semibold '+(Number(m.quantity)<0?'text-orange-400':'text-emerald-300')}>{Number(m.quantity)>0?'+':''}{qty(m.quantity)}</td>
-   <td className="py-2.5 pr-3 font-mono">{[m.work_order,m.issue].filter(Boolean).join(' · ')||'—'}</td><td className="py-2.5">{m.created_by??'—'}{m.reason?<span className="block text-xs text-slate-500">{m.reason}</span>:null}</td></tr>)}</tbody></table></div>;
+// Hareket defteri (K-103): depodaki bütün olaylar — kim (işlemi yapan hesap), ne zaman, ne, ne kadar, kime (teslim alan / tedarikçi / karar veren).
+function Ledger({items}) {
+ const [filters,setFilters]=useState({kind:'',item_id:'',from:'',to:''}),[page,setPage]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(false);
+ async function load(current=filters,offset=0) {
+  setLoading(true);setError('');
+  try {const data=await listLedger({...current,limit:100,offset});setPage(offset?{...data,items:[...(page?.items??[]),...data.items]}:data);}
+  catch(e){setError(e.message);}
+  finally{setLoading(false);}
+ }
+ useEffect(()=>{load();},[]);// ilk yükleme
+ return <div className="mt-4">
+  <form onSubmit={e=>{e.preventDefault();load(filters);}} className="grid gap-3 sm:grid-cols-5">
+   <Field label="Olay"><select className="field !py-2" value={filters.kind} onChange={e=>setFilters({...filters,kind:e.target.value})}><option value="">Tümü</option>
+    {Object.entries(LEDGER).map(([k,[l]])=><option key={k} value={k}>{l}</option>)}</select></Field>
+   <Field label="Malzeme"><select className="field !py-2" value={filters.item_id} onChange={e=>setFilters({...filters,item_id:e.target.value})}><option value="">Tümü</option>
+    {(items??[]).map(i=><option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}</select></Field>
+   <Field label="Başlangıç"><input type="date" className="field !py-2" value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/></Field>
+   <Field label="Bitiş"><input type="date" className="field !py-2" value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/></Field>
+   <div className="flex items-end"><button className={button} disabled={loading}>Listele</button></div>
+  </form>
+  {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+  {!page?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!page.items.length?<Empty>Süzgeçlere uyan hareket yok.</Empty>:<>
+  <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-sm">
+   <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Zaman</th><th className="py-2.5 pr-3">Olay</th>
+    <th className="py-2.5 pr-3">Malzeme</th><th className="py-2.5 pr-3">GKK / fiş / lot</th><th className="py-2.5 pr-3">Adet</th><th className="py-2.5 pr-3">İş emri</th>
+    <th className="py-2.5 pr-3">İşlemi yapan</th><th className="py-2.5 pr-3">Teslim alan / ilgili</th><th className="py-2.5">Açıklama</th></tr></thead>
+   <tbody>{page.items.map(e=>{const [label,tone]=LEDGER[e.kind]??[e.kind,''];const n=e.quantity===null?null:Number(e.quantity);
+    return <tr key={e.id} className="border-b border-stone-100 align-top">
+    <td className="whitespace-nowrap py-2.5 pr-3">{time(e.at)}</td><td className="py-2.5 pr-3"><Chip tone={tone}>{label}</Chip></td>
+    <td className="py-2.5 pr-3">{e.item?<><span className="font-mono">{e.item.code}</span><span className="block text-xs text-slate-500">{e.item.name}</span></>:'—'}</td>
+    <td className="py-2.5 pr-3 font-mono text-xs">{e.reference??'—'}</td>
+    <td className={'py-2.5 pr-3 font-semibold '+(n===null?'':n<0?'text-orange-400':'text-emerald-300')}>{n===null?'—':(n>0&&['receipt','return','adjustment','semi_stored'].includes(e.kind)?'+':'')+qty(e.quantity)}</td>
+    <td className="py-2.5 pr-3 font-mono">{e.work_order?.number??'—'}</td><td className="py-2.5 pr-3">{e.actor??'—'}</td>
+    <td className="py-2.5 pr-3">{e.counterpart??'—'}</td><td className="py-2.5 text-xs text-slate-500">{e.detail??''}</td></tr>;})}</tbody></table></div>
+  {page.has_more&&<button type="button" className={ghost+' mt-3'} disabled={loading} onClick={()=>load(filters,page.items.length)}>Daha fazla göster</button>}</>}
+ </div>;
 }
 
 /*

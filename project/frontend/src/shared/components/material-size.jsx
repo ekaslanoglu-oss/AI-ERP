@@ -55,7 +55,7 @@ export function sizeWeight(value,density) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: sales özelliği / ortak bileşen. Malzeme ölçüsü Çubuk (Ø_ x _ mm) / Levha (_ x _ x _) / Serbest seçilerek girilir;
+ * Katman: ortak bileşen (shared). Malzeme ölçüsü Çubuk (Ø_ x _ mm) / Levha (_ x _ x _) / Serbest seçilerek girilir;
  * değer tek metin olarak saklanır ve biçim metinden okunur. Sipariş kaleminde (malzeme ölçüsü) ve teklifin malzeme maliyet satırında
- * (K-098: ölçü + yoğunluk → kg) kullanılır.
+ * (K-098: ölçü + yoğunluk → kg) ve depoda hammadde stok kartının boyutunda kullanılır.
  */

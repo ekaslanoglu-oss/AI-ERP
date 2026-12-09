@@ -33,6 +33,11 @@ test('Quote inputs: defaults on create, full document on update, lead time pair,
  const created=quoteCreateInput({customer_id:'5',lines:[{part_no:'P-1',quantity:'280',unit_price:'16.5'}]});
  assert.deepEqual(created.header,{});assert.equal(created.lines[0].price_source,'manual');assert.equal(created.lines[0].hasCosting,false);
  assert.equal(created.lines[0].margin_percent,undefined);
+ // Malzeme cinsi ve ham ölçü (K-102): isteğe bağlı, kırpılır, en çok 100 karakter.
+ assert.deepEqual([created.lines[0].material_grade,created.lines[0].material_size],[null,null]);
+ const withMaterial=quoteCreateInput({customer_id:'5',lines:[{part_no:'P-1',quantity:'1',unit_price:'1',material_grade:' AL 7075-T6 ',material_size:'Ø30 x 120 mm'}]});
+ assert.deepEqual([withMaterial.lines[0].material_grade,withMaterial.lines[0].material_size],['AL 7075-T6','Ø30 x 120 mm']);
+ assert.equal(code(()=>quoteCreateInput({customer_id:'5',lines:[{part_no:'P-1',quantity:'1',unit_price:'1',material_size:'x'.repeat(101)}]})),'INVALID_MATERIAL');
  assert.equal(code(()=>quoteCreateInput({lines:[]})),'INVALID_CUSTOMER_ID');
  assert.equal(code(()=>quoteCreateInput({customer_id:'5',status:'sent'})),'UNKNOWN_FIELD');
  // Güncelleme tam belgedir: eksik zorunlu başlık reddedilir.

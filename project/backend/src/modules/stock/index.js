@@ -11,21 +11,24 @@ import { createStockController } from './controller.js';
 import { createStockRouter } from './routes.js';
 // Modüller arası: iş emri kilidi (production), hesaba bağlı personel (users).
 import { buildWorkOrderLock,buildSemiFinishedOperations } from '../production/index.js';
-import { buildStaffAccountReader } from '../users/index.js';
+import { buildStaffAccountReader,buildStaffPins,buildStaffReader } from '../users/index.js';
 // Satın alma talebi (K-087).
 import { buildPurchaseRequestOperations,buildPurchaseOrderOperations } from '../purchasing/index.js';
 // Uç izinleri.
 export { STOCK_PERMISSIONS } from './policies.js';
 // Numara biçimleri ve doğrulayıcılar (ekran ve testler).
-export { ITEM_KINDS,LOT_STATUSES,formatGkkNumber,formatIssueNumber,itemInput,receiveInput,adjustInput,locationInput } from './stock.js';
+export { ITEM_KINDS,ITEM_CODE_PREFIXES,formatItemCode,LEDGER_KINDS,LOT_STATUSES,formatGkkNumber,formatIssueNumber,itemInput,receiveInput,adjustInput,locationInput } from './stock.js';
 // Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.
-export function buildStockRouter({db,guard,authenticate,requirePermission}) {
- const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db),purchasing:buildPurchaseRequestOperations(db),purchaseOrders:buildPurchaseOrderOperations(db)});
- return createStockRouter(createStockController(stock,createInstruments(db),createSemiFinished(db,{production:buildSemiFinishedOperations(db)})),{guard,authenticate,requirePermission});
+// secret: teslim alan PIN'inin deneme sınırı anahtarı (atölyeyle aynı; K-103).
+export function buildStockRouter({db,guard,authenticate,requirePermission,secret=null}) {
+ const pins=buildStaffPins(db,{secret});
+ const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db),purchasing:buildPurchaseRequestOperations(db),purchaseOrders:buildPurchaseOrderOperations(db),
+  pins,staff:buildStaffReader(db)});
+ return createStockRouter(createStockController(stock,createInstruments(db),createSemiFinished(db,{production:buildSemiFinishedOperations(db),pins})),{guard,authenticate,requirePermission});
 }
 
 /*

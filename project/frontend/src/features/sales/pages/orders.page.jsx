@@ -5,7 +5,9 @@ import { listOrders,getOrder,getOrderDocument,listOrderProcessTypes,orderAction,
 // Sipariş formu çıktısı.
 import OrderDocument from './order-document.jsx';
 // Çubuk / levha ölçü girişi (teklifle ortak).
-import MaterialSize from '../components/material-size.jsx';
+import MaterialSize from '../../../shared/components/material-size.jsx';
+// Kaydedilmemiş değişiklikler başka ekrana geçince kaybolmasın (bellekte, oturum boyunca).
+import { rememberDraft,forgetDraft,restoreDraft } from '../../../shared/unsaved-drafts.js';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // İzinler.
@@ -60,10 +62,10 @@ const lineForm=line=>({key:line.id,id:line.id,quote_line_id:line.quote_line_id,p
  quantity:toInput(line.quantity),unit_price:line.unit_price,due_date:line.due_date??'',lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_standard:line.material_standard??'',material_size:line.material_size??'',
  processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''})),quote_quantity:line.quote_quantity,
  ordered_elsewhere:line.ordered_elsewhere,lot_no_reused:line.lot_no_reused,open:false});
-const toForm=item=>({customer_po:item.customer_po,order_date:item.order_date,due_date:item.due_date??'',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',
+const toForm=item=>({customer_po:item.customer_po??'',order_date:item.order_date,due_date:item.due_date??'',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',
  payment_terms:item.payment_terms??'',notes:item.notes??'',lines:item.lines.map(lineForm)});
 const processBody=list=>list.map(p=>({process_type_id:p.process_type_id,stage:p.stage,standard:text(p.standard??''),notes:text(p.notes)}));
-const toBody=(form,version)=>({version,customer_po:form.customer_po,order_date:form.order_date,due_date:form.due_date||null,delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,
+const toBody=(form,version)=>({version,customer_po:text(form.customer_po),order_date:form.order_date,due_date:form.due_date||null,delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,
  payment_terms:text(form.payment_terms),notes:text(form.notes),lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),quote_line_id:line.quote_line_id,
   quantity:toDecimal(line.quantity),due_date:line.due_date||null,lot_no:text(line.lot_no),material_grade:text(line.material_grade),material_standard:text(line.material_standard),material_size:text(line.material_size),
   processes:processBody(line.processes)}))});
@@ -107,17 +109,22 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[lineAction,setLineAction]=useState(null),[cancelling,setCancelling]=useState(false),[reason,setReason]=useState(''),
   [dueChange,setDueChange]=useState(null),[printing,setPrinting]=useState(null);
  const keys=useRef(commandKeys());
+ const [poEntry,setPoEntry]=useState('');
  async function load() {
   try {
-   const detail=(await getOrder(id)).item, next=toForm(detail);
-   setItem(detail);setForm(next);setSaved(JSON.stringify(next));
+   const detail=(await getOrder(id)).item, next=toForm(detail), base=JSON.stringify(next), draft=restoreDraft('order:'+id,{version:detail.version,base});
+   setItem(detail);setForm(draft?.form??next);setSaved(base);
+   if(draft?.form) setNotice('Kaydedilmemiş değişiklikleriniz geri yüklendi. Kaydetmeyi unutmayın.');
+   if(draft?.stale) setNotice('Sipariş siz başka ekrandayken değişti; kaydedilmemiş değişiklikleriniz uygulanamadı, son hâli gösteriliyor.');
    if(detail.status==='draft'&&can(user,P.quotesRead)) setQuoteLines((await getQuote(detail.quote.id)).item.lines);
   } catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
  }
  useEffect(()=>{load();listOrderProcessTypes().then(data=>setTypes(data.items)).catch(()=>setTypes([]));},[id]);// id değişince yeniden yükle
+ // Form her değiştiğinde kaydedilmemiş hâli bellekte tutulur (kaydedilince / geri alınınca silinir).
+ useEffect(()=>{if(item&&form) rememberDraft('order:'+id,{version:item.version,base:saved,form});},[form,saved,item?.version]);// form değişince
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
-  try {await work();keys.current.reset();setLineAction(null);setCancelling(false);setReason('');setDueChange(null);setNotice(message);await load();}
+  try {await work();keys.current.reset();forgetDraft('order:'+id);setLineAction(null);setCancelling(false);setReason('');setDueChange(null);setNotice(message);await load();}
   catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(['VERSION_CONFLICT','INVALID_ORDER_STATUS'].includes(e.code))load();}}
   finally{setBusy(false);}
  }
@@ -143,17 +150,23 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  return <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
   <div><div className="flex flex-wrap items-center justify-between gap-2"><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Siparişler</button>
     <button type="button" className={ghost} disabled={busy||dirty} title={dirty?'Önce kaydedin':''} onClick={print}>Sipariş formu</button></div>
-   <h2 className="mt-2 text-xl font-semibold">{item.work_order_number&&<span className="mr-3 font-mono">{item.work_order_number}</span>}<span>PO {item.customer_po}</span>
+   <h2 className="mt-2 text-xl font-semibold">{item.work_order_number&&<span className="mr-3 font-mono">{item.work_order_number}</span>}{item.customer_po?<span>PO {item.customer_po}</span>:<span className="rounded-full bg-amber-400/15 px-2.5 py-1 align-middle text-xs font-semibold text-amber-300">PO bekleniyor</span>}
     <span className={'ml-3 rounded-full px-2.5 py-1 align-middle text-xs font-medium '+STATUS_STYLE[item.status]}>{STATUS[item.status]}</span></h2>
    <p className="mt-1 text-sm text-slate-500">{item.customer.code} · {item.customer.name} · Teklif <span className="font-mono">{item.quote.number}</span>{item.quote.revision>0&&`-R${item.quote.revision}`}
     {item.confirmation&&<> · Onay: {new Date(item.confirmation.at).toLocaleString('tr-TR')}, {item.confirmation.by.name}</>}</p></div>
+  {/* K-105: PO sonradan gelir; onaylı siparişe bir kez girilir. Girilene kadar sevk edilemez. */}
+  {!item.customer_po&&['confirmed','completed'].includes(item.status)&&<form className="flex flex-wrap items-end gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+   onSubmit={e=>{e.preventDefault();act('set-po',{version:item.version,customer_po:poEntry.trim()},'Müşteri PO numarası kaydedildi.');}}>
+   <p className="w-full">Müşteri sipariş numarası (PO) henüz gelmedi. Üretim sürer; <strong>PO girilmeden sevk edilemez.</strong></p>
+   {can(user,P.ordersUpdate)&&<><Field label="Gelen PO"><input className="field" value={poEntry} maxLength={100} required disabled={busy} onChange={e=>setPoEntry(e.target.value)}/></Field>
+    <button className={button} disabled={busy||!poEntry.trim()}>PO'yu kaydet</button></>}</form>}
   {item.cancellation&&<p className="rounded-lg bg-stone-50 p-3 text-sm">İptal: {new Date(item.cancellation.at).toLocaleString('tr-TR')} · {item.cancellation.by.name} · {item.cancellation.reason}</p>}
   {draft&&<p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900">Taslak: sipariş terminini ve kalemlerin kafile no, malzeme ve dış proses bilgilerini girin, kaydedin ve onaylayın. Farklı termini olan kalemin tarihini ayrıca yazın; boş kalem sipariş terminine uyar. Onayda parça kartları açılır,
    siparişe iş emri numarası verilir (IE-{new Date().getFullYear()}-…) ve her kalem kendi iş emrini alır. Onaydan sonra adet ve fiyat değişmez.</p>}
   {/* Ana form yalnız taslak siparişi kaydeder; onaylı siparişte kalem işlemleri kendi bölümünden gönderilir. */}
   <form onSubmit={e=>{e.preventDefault();if(!editable||busy||!dirty)return;act('update',toBody(form,item.version),'Sipariş kaydedildi.');}} className="space-y-6">
    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    <Field label="Müşteri sipariş no (PO)"><input className="field" value={form.customer_po} maxLength={100} required disabled={disabled} onChange={e=>set('customer_po',e.target.value)}/></Field>
+    <Field label="Müşteri sipariş no (PO)"><input className="field" value={form.customer_po} maxLength={100} placeholder="Boşsa: PO bekleniyor" disabled={disabled} onChange={e=>set('customer_po',e.target.value)}/></Field>
     <Field label="Sipariş tarihi"><input type="date" className="field" value={form.order_date} required disabled={disabled} onChange={e=>set('order_date',e.target.value)}/></Field>
     <Field label={draft?'Sipariş termini (onayda zorunlu)':'Sipariş termini'}>{draft
      ?<input type="date" className="field" value={form.due_date} min={today()} disabled={disabled} onChange={e=>set('due_date',e.target.value)}/>
@@ -205,6 +218,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
    {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
    <div className="flex flex-wrap gap-2">
     {editable&&<button className={button} disabled={busy||!dirty}>{busy?'Kaydediliyor…':'Kaydet'}</button>}
+    {editable&&dirty&&<button type="button" className={ghost} disabled={busy} onClick={()=>{if(window.confirm('Kaydedilmemiş değişiklikler geri alınsın mı?')){setForm(JSON.parse(saved));setNotice('');}}}>Değişiklikleri geri al</button>}
     {draft&&can(user,P.ordersConfirm)&&<button type="button" className={button} disabled={busy||dirty} title={dirty?'Önce kaydedin':''}
      onClick={()=>act('confirm',{version:item.version},'Sipariş onaylandı; iş emirleri açıldı.')}>Siparişi onayla</button>}
     {['draft','confirmed'].includes(item.status)&&can(user,P.ordersCancel)&&!cancelling&&<button type="button" className={ghost} disabled={busy} onClick={()=>setCancelling(true)}>Siparişi iptal et</button>}
@@ -254,7 +268,7 @@ export default function OrdersPage({user,onSessionExpired,initialId=null}) {
     <th className="py-2 pr-4">Sipariş tarihi</th><th className="py-2 pr-4">En yakın termin</th><th className="py-2 pr-4">Durum</th><th className="py-2"><span className="sr-only">Aç</span></th></tr></thead>
    <tbody>{page.items.map(item=><tr key={item.id} className="border-b border-stone-100">
     <td className="py-3 pr-4 font-mono">{item.work_order_number??'—'}</td>
-    <td className="py-3 pr-4">{item.customer_po}<span className="block text-xs text-slate-500">Teklif {item.quote.number} · {item.line_count} kalem</span></td>
+    <td className="py-3 pr-4">{item.customer_po??<span className="font-semibold text-amber-300">PO bekleniyor</span>}<span className="block text-xs text-slate-500">Teklif {item.quote.number} · {item.line_count} kalem</span></td>
     <td className="py-3 pr-4">{item.customer.name}<span className="block text-xs text-slate-500">{item.customer.code}</span></td>
     <td className="py-3 pr-4">{day(item.order_date)}</td><td className="py-3 pr-4">{day(item.nearest_due)}</td>
     <td className="py-3 pr-4"><span className={'rounded-full px-2.5 py-1 text-xs font-medium '+STATUS_STYLE[item.status]}>{STATUS[item.status]}</span></td>

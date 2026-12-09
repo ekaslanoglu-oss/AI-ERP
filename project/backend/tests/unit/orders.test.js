@@ -3,7 +3,7 @@ import test from 'node:test';
 // Katı karşılaştırmalı doğrulama fonksiyonları.
 import assert from 'node:assert/strict';
 // Sipariş girdi şemaları.
-import { dateValue,convertInput,orderUpdateInput,lineInfoInput,changeDueInput,cancelInput } from '../../src/modules/sales/orders.schemas.js';
+import { dateValue,convertInput,orderUpdateInput,lineInfoInput,setPoInput,changeDueInput,cancelInput } from '../../src/modules/sales/orders.schemas.js';
 // Teklif kopyalama girdisi.
 import { quoteCopyInput } from '../../src/modules/sales/quotes.schemas.js';
 // İş emri numaraları ve production şemaları.
@@ -25,8 +25,14 @@ test('Dates are real calendar days',()=>{
  for(const value of ['2026-02-30','2026-13-01','26-01-01','1999-01-01',20261231,null]) assert.equal(code(()=>dateValue(value,'X')),'X',String(value));
 });
 
-test('Conversion input: PO required, quote line ids unique',()=>{
- assert.equal(code(()=>convertInput({})),'INVALID_CUSTOMER_PO');
+test('Conversion input: PO optional (K-105), quote line ids unique',()=>{
+ // PO sonradan gelebilir: boş veya verilmemiş → null ("PO bekleniyor"); doluysa en çok 100 karakter.
+ assert.deepEqual(convertInput({}),{customer_po:null,order_date:null,quoteLineIds:null});
+ assert.equal(convertInput({customer_po:'  '}).customer_po,null);
+ assert.equal(code(()=>convertInput({customer_po:'x'.repeat(101)})),'INVALID_CUSTOMER_PO');
+ // Sonradan PO girme: zorunlu.
+ assert.equal(code(()=>setPoInput({version:1})),'INVALID_CUSTOMER_PO');
+ assert.deepEqual(setPoInput({version:1,customer_po:' PO-9 '}),{version:1,customer_po:'PO-9'});
  assert.equal(code(()=>convertInput({customer_po:'P',quote_line_ids:['1','1']})),'INVALID_LINES');
  assert.equal(code(()=>convertInput({customer_po:'P',quote_line_ids:[]})),'INVALID_LINES');
  assert.equal(code(()=>convertInput({customer_po:'P',unit_price:'1'})),'UNKNOWN_FIELD');

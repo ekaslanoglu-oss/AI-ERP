@@ -10,7 +10,8 @@ const danger='rounded-xl bg-red-700 px-5 py-3 text-base font-semibold text-white
 const ghost='rounded-xl border border-stone-300 bg-white px-4 py-3 text-base hover:bg-stone-50 disabled:opacity-50';
 const input='field !py-3 text-base';
 const STATUS={planned:'Bekliyor',started:'Devam ediyor',completed:'Bitti'};
-const STATUS_STYLE={planned:'border-stone-300 bg-white',started:'border-amber-400 bg-amber-50',completed:'border-teal-600 bg-teal-50'};
+// Adım renkleri (index.css): yumuşak yeşil = bitti, yumuşak sarı = devam ediyor, sade = bekliyor; sıradaki adım sarı halkayla.
+const STATUS_STYLE={planned:'border-stone-300 step-waiting',started:'step-active',completed:'step-done'};
 const FIRST_PIECE={pending:'İlk parça bekleniyor',approved:'İlk parça onaylı',rejected:'İlk parça reddedildi',not_required:''};
 const DISPOSITIONS={scrap:'Hurda',rework:'Yeniden işlem',use_as_is:'Olduğu gibi kullan',return:'İade'};
 const NC_STATUS={open:'Karar bekliyor',rework:'Yeniden işlemde',closed:'Kapandı'};
@@ -107,10 +108,11 @@ function Board({openOperation,fail}) {
     <p className="text-sm text-slate-600">termin {day(wo.due_date)}</p></div>
    <p className="text-base"><span className="font-mono">{wo.part_no}</span>{wo.drawing_revision&&<> rev. {wo.drawing_revision}</>} · {wo.part_name} · {qty(wo.quantity)} adet · kafile {wo.lot_no??'—'}</p>
    <div className="mt-3 flex flex-wrap gap-2">{wo.operations.map(op=><button key={op.id} type="button" onClick={()=>openOperation(op.id)}
-    className={'min-w-36 rounded-xl border-2 px-3 py-2 text-left text-sm '+STATUS_STYLE[op.status]+(op.id===wo.current_step_id?' ring-2 ring-teal-700':'')}>
+    className={'min-w-36 rounded-xl border-2 px-3 py-2 text-left text-sm '+STATUS_STYLE[op.status]+(op.id===wo.current_step_id?' step-current':'')}>
     <span className="block font-semibold">{op.step_no}. {op.name}</span>
     <span className="block text-xs text-slate-600">{STATUS[op.status]}{op.quantity_step&&op.status!=='planned'?` · ${qty(op.good)}/${qty(op.available)}`:''}{op.machine_code?` · ${op.machine_code}`:''}</span>
     {op.first_piece_status&&FIRST_PIECE[op.first_piece_status]&&op.status==='started'&&<span className={'block text-xs '+(op.first_piece_status==='approved'?'text-teal-800':'text-amber-800')}>{FIRST_PIECE[op.first_piece_status]}</span>}
+    {Number(op.held_in_stock??0)>0&&op.status!=='completed'&&<span className="block text-xs font-semibold text-amber-800">{qty(op.held_in_stock)} adet yarı mamul depoda</span>}
     {(op.pending_entries>0||op.open_nonconformances>0)&&<span className="block text-xs text-red-700">{op.pending_entries?`${op.pending_entries} kontrol bekliyor `:''}{op.open_nonconformances?`${op.open_nonconformances} UYG açık`:''}</span>}
    </button>)}</div>
   </article>)}
@@ -130,6 +132,8 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
  const plannedId=op.machines?.find(m=>m.code===op.planned_machine_code)?.id, deviates=machineId=>Boolean(op.requires_machine&&op.planned_machine_code&&machineId&&op.machines.find(m=>m.id===machineId)?.code!==op.planned_machine_code);
  // Bu hesap bu adımda başlat / ayar / kayıt / bitir yapabilir mi (K-063)? Kontrol adımı her iki hesaptan, diğerleri yalnız atölye terminalinden.
  const shipping=op.type_code==='shipping', office=op.office_external===true;
+ // Kullanılabilir adet yok ama önceki dış prosesin parçaları depoda (K-104).
+ const waitingStock=op.quantity_step&&Number(op.held_in_stock??0)>0&&Number(op.remaining??0)<=0;
  const mayWork=!shipping&&!office&&(terminal||(internal(op.execution)&&op.category==='inspection'));
  const fp=op.last_setup?.first_piece_status, canRecord=mayWork&&op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved')&&(op.category!=='inspection'||quality);
  const open=name=>setForm({name,person:blankPerson,values:{}});
@@ -160,9 +164,12 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
   {shipping&&op.status!=='completed'&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">Sevkiyat adımı ofisteki Sevkiyat ekranından yürür: sevk kaydı girildikçe ilerler, bütün adet sevk edilince kendiliğinden biter.</p>}
   {office&&op.status!=='completed'&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">Bu adım ofisteki Üretim → Dış proses ekranından yürür: firmaya gönderim kaydıyla başlar, dönen bütün partilere GKK kararı verilince kendiliğinden biter. Tabletten işlem yapılmaz.</p>}
   {!shipping&&!office&&!mayWork&&op.status!=='completed'&&!form&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">Üretim adımı: başlatma, adet kaydı ve bitirme atölye tabletinden yapılır. Bu hesaptan yalnız kalite işlemleri yapılır.</p>}
+  {/* K-104: önceki dış prosesin parçaları yarı mamul depodaysa (GKK kabul etti, üretime verilmedi) adım başlatılamaz; parça depodan üretime verilmeli. */}
+  {waitingStock&&op.status!=='completed'&&<p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Önceki dış prosesten dönen <strong>{qty(op.held_in_stock)} adet</strong> yarı mamul
+   depoda bekliyor. Depo → Yarı mamul ekranından "Üretime ver" yapılmadan bu adım {op.status==='planned'?'başlatılamaz':'bu parçaları işleyemez'}.</p>}
   {/* Eylem düğmeleri. */}
   {!form&&<div className="flex flex-wrap gap-3">
-   {op.status==='planned'&&mayWork&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}
+   {op.status==='planned'&&mayWork&&!waitingStock&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}
    {op.status==='started'&&fp==='pending'&&quality&&op.characteristics.length>0&&<button type="button" className={big} onClick={()=>open('measure')}>İlk parça ölçümü</button>}
    {op.status==='started'&&fp==='pending'&&quality&&<button type="button" className={big} onClick={()=>open('decide')}>İlk parça kararı (kalite)</button>}
    {op.status==='started'&&mayWork&&op.quantity_step&&op.last_setup&&fp!=='pending'&&<button type="button" className={ghost} onClick={()=>open('setup')}>Yeni ayar</button>}

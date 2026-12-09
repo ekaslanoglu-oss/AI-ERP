@@ -1,3 +1,57 @@
+# 8 Aralık 2026 — Müşteri PO'su sonradan gelebilir (K-105)
+`sales.orders.customer_po` boş olabilir (migration `20261208000400-order-po-optional`). Teklif → sipariş dönüşümünde ve taslakta PO boş bırakılabilir
+("PO bekleniyor"); sipariş PO'suz onaylanır, iş emri açılır, üretim yürür. PO gelince onaylı (veya tamamlanmış) siparişe bir kez girilir:
+`POST /sales/orders/:id/actions/set-po` (`sales.orders.update`; müşteri başına tekil, audit `sales.order.customer-po-set`; dolu PO değişmez →
+`CUSTOMER_PO_ALREADY_SET`). PO girilmeden sevk edilemez (`CUSTOMER_PO_REQUIRED`); kalite onayı, COC ve ana yüklenici denetimi yapılabilir.
+Ekranlarda boş PO "PO bekleniyor" olarak görünür; sipariş formunda "sipariş numaranızı (PO) iletmenizi rica ederiz" yazar.
+
+# 8 Aralık 2026 — Teklif / sipariş taslağında kaydedilmemiş değişiklikler korunur
+Teklif ve sipariş ayrıntısında kaydedilmemiş form, başka ekrana geçip dönünce kaybolmaz: kayıt kimliği ve sürümüyle oturum boyunca bellekte tutulur
+(`frontend/src/shared/unsaved-drafts.js`; tarayıcı deposuna yazılmaz). Aynı kayıt yeniden açılınca sunucudaki sürüm değişmemişse geri yüklenir ve ekran
+"Kaydedilmemiş değişiklikleriniz geri yüklendi" der; kayıt bu arada başka yerden değiştiyse değişiklikler uygulanmaz ve bu söylenir. "Değişiklikleri geri al"
+düğmesi kayıtlı hâle döner. Çıkışta / oturum bitince silinir; değişiklik varken sayfa yenilenir veya kapatılırsa tarayıcı onay ister.
+
+# 8 Aralık 2026 — Dış proses adımı depodan üretime verilmeden bitmez (K-104)
+Dış proses / fason adımı, GKK kararları bitse de kabul edilen parçaların tamamı yarı mamul depodan üretime verilene kadar "başladı"da kalır
+(`externalChanged`: `waiting>0` iken tamamlanmaz; depodan son parti verilince kendiliğinden biter). Önceden GKK kararlarıyla adım tamamlanıyor, atölye
+iş listesi sıradaki adımı güncel adım gösteriyordu (sunucu başlatmayı yine `STOCK_ISSUE_PENDING` ile reddediyordu). Atölyede: parça depodayken sıradaki
+adımda "Başlat" yerine "X adet yarı mamul depoda; Üretime ver yapılmadan başlatılamaz" uyarısı, iş listesindeki adım kartında "X adet yarı mamul depoda".
+
+# 8 Aralık 2026 — Depo: tam hareket defteri ve PIN'li teslim (K-103)
+Hareket defteri (`GET /stock/ledger`, `stock.items.read`) depodaki bütün olayları tek listede gösterir: stok kartı açılışı, mal kabul, GKK serbest / ret (karar veren
+personel), tahsis ve tahsis iptali, çıkış fişi (teslim alan), iade, sayım düzeltmesi, yarı mamul depo girişi ve üretime verme, kalibrasyon. Her satırda zaman,
+işlemi yapan hesap, malzeme, GKK / fiş / lot, işaretli adet, iş emri, teslim alan / ilgili ve açıklama; olay, malzeme ve tarih aralığı süzgeci.
+Depodan çıkışta (malzeme çıkış fişi ve yarı mamul üretime verme) teslim alan serbest isim değil: personel listeden seçilir (`GET /stock/receivers`, PIN'i
+belirlenmiş etkin personel) ve kişi kendi atölye PIN'ini girer; doğrulama atölyeyle aynı deneme sınırı ve kilitle (users `buildStaffPins`), komut
+transaction'ından önce yapılır. `stock.issues` / `stock.wip_issues.received_by_staff_id` (migration `20261208000300-stock-issue-receiver`); `received_by`
+metni personelin adıyla doldurulur. Eski kayıtlar değişmez.
+
+# 8 Aralık 2026 — Depo: Mal kabul bekleyenler
+Depo → Lotlar / GKK sekmesinin üstünde "Mal kabul bekleyenler" listesi: gönderilmiş satın alma siparişlerinin kalanı olan kalemleri (SAS no, tedarikçi, kalan,
+beklenen tarih = kalem veya sipariş tarihi, gecikme), sipariş verilmiş ama siparişe bağlı olmayan satın alma talepleri ve hiç mal kabulü olmayan etkin stok kartları
+(`stock.items` yanıtında `has_receipts`). "Mal kabul yap" formu malzeme, sipariş kalemi / talep, tedarikçi ve kalan adetle doldurur; ilk kabulden sonra satır düşer.
+`GET /purchasing/orders/receivable-lines` artık `item_id` olmadan da çalışır (fiyatsız; `due_on`, `late`, `order.expected_on`).
+
+# 8 Aralık 2026 — Teklif kaleminde malzeme cinsi ve ölçü (K-102)
+`sales.quote_lines.material_grade`, `material_size` (migration `20261208000200-quote-line-material`). Teklif ekranında her kalemin altında "Malzeme cinsi"
+(Tanımlar → Malzeme fiyatları adlarından öneri, serbest de yazılır) ve "Biçim ve ölçü" (Çubuk / Levha / Serbest; ortak ölçü bileşeni). Fiyat oluşturmadaki
+malzeme satırı kalemin cins ve ölçüsünden, fiyat listesindeki yoğunluk ve kg fiyatıyla ağırlığı (kg, adet başı) ve tutarı kendisi yazar; cins listede yoksa,
+ölçü serbestse veya teklif TL değilse elle girilir. Teklif siparişe dönüşünce sipariş kaleminin malzeme cinsi ve ölçüsü teklif kaleminden, boşsa parça kartından
+gelir. Teklif formunda kalem açıklamasının altında malzeme yazılır.
+
+# 8 Aralık 2026 — Stok kartı: otomatik kod ve hammadde biçimi (K-101)
+Yeni stok kartında kod türden otomatik verilir: Hammadde `HM-0001`, Kesici takım `KT-0001`, Tutucu `TT-0001`, Sarf `SM-0001` (tür başına ayrı sıra; `PREFIX-NNNN`
+biçimindeki en büyük numara + 1, aynı anda açılan kartlar sıraya girer). Ekran türe göre kod önizlemesi gösterir (`GET /stock/items/code-preview?kind=`,
+`stock.items.manage`). Hammaddede boyut teklif / siparişteki ölçü bileşeniyle girilir (Çubuk Ø çap x boy mm / Levha kalınlık x en x boy / Serbest); bileşen
+`frontend/src/shared/components/material-size.jsx`'e taşındı. API'de elle kod verilmesi hâlâ kabul edilir. Migration yok.
+
+# 8 Aralık 2026 — Adım 22: Tedarikçi değerlendirme ve sertifikalar (K-100; admasol-erp-mes aktarımı)
+`purchasing/supplier-evaluations.js`: yıllık değerlendirme (tedarikçi + yıl tekil); zamanında teslim ve kalite kabul oranı mal kabul / dış proses dönüşlerinden,
+fiyat ve iletişim 1–5 elle; ağırlık 40/30/15/15, puan 0–100, sınıf A/B/C (onayı değiştirmez); taslak → tamamlandı. `purchasing/supplier-certificates.js`: tedarikçi
+belgeleri (AS9100, ISO 9001, NADCAP, ISO 14001, diğer; belge no, veren, geçerlilik; süresi geçen / 30 gün içinde biten uyarısı). Tablolar
+`purchasing.supplier_evaluations`, `purchasing.supplier_certificates` (migration `20261208000100-supplier-evaluations`, 2 izin). Ekran: Satın alma → Tedarikçi
+değerlendirme; Tanımlar → Tedarikçiler → kart → Sertifikalar. Ayrıntı: [Adım 22](../implementation/022-tedarikci-degerlendirme.md).
+
 # 7 Aralık 2026 — Adım 21: Satın alma siparişi (K-099; admasol-erp-mes aktarımı)
 `purchasing/purchase-orders.js`: `SAS-YYYY-NNNN` sipariş belgesi (kalemler, birim fiyat, para birimi, ödeme / teslim şartı); taslak → onay (onaylı tedarikçi) → gönderim
 (bağlı talepler "sipariş verildi") → mal kabul (Depo'da kalem seçilerek; `stock.lots.purchase_order_line_id`, kalem adedi aşılamaz) → teslim alındı; iptal (mal kabulü yoksa,

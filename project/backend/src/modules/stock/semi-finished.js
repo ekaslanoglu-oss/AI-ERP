@@ -14,6 +14,8 @@ import { requireTransaction } from '../../core/transaction.js';
 import { appendAudit } from '../../core/audit/append.js';
 // Adet ve tarih doğrulayıcıları (depo çekirdeğiyle aynı).
 import { quantityValue,dateValue } from './stock.js';
+// Teslim alan personel + PIN (K-103).
+import { receiverInput,verifyReceiver } from './receiver.js';
 // Yarı mamul durumları: depo girişi bekliyor (GKK kabul etti, rafa alınmadı), rafta (kalanı var), verildi (tamamı üretime verildi).
 export const SEMI_FINISHED_STATUSES=Object.freeze(['awaiting','stored','issued']);
 // --- Girdi doğrulayıcıları ---
@@ -21,10 +23,11 @@ export function storeInput(body) {
  plainBody(body,['location_id','stored_on','notes']);
  return {locationId:bodyId(body.location_id,'INVALID_LOCATION'),storedOn:dateValue(body.stored_on,'INVALID_DATE'),notes:optionalText(body.notes,1000,'INVALID_NOTES')};
 }
+// Üretime verme: teslim alan personel listeden seçilir ve kendi PIN'iyle onaylar (K-103).
 export function semiIssueInput(body) {
- plainBody(body,['version','quantity','issued_on','received_by','notes']);
+ plainBody(body,['version','quantity','issued_on','received_by_staff_id','pin','notes']);
  return {version:versionValue(body.version),quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),issuedOn:dateValue(body.issued_on,'INVALID_DATE'),
-  receivedBy:optionalText(body.received_by,120,'INVALID_NAME'),notes:optionalText(body.notes,1000,'INVALID_NOTES')};
+  ...receiverInput(body),notes:optionalText(body.notes,1000,'INVALID_NOTES')};
 }
 // --- Sorgu parçaları ---
 // Kaynak GKK kaydıdır (kabul adedi > 0); yarı mamul lotu depo girişiyle açılır. Sonraki adım: dış proses adımından sonraki ilk miktarlı ana adım (gösterim için).
@@ -61,7 +64,7 @@ export const presentSemiFinished=row=>{
   issues:(row.issues??[]).map(x=>({...x,quantity:n(x.quantity),received_by:x.received_by??null,notes:x.notes??null,created_by:x.created_by??null}))};
 };
 // Yarı mamul depo (K-078, K-088). production: iş emri kilidi, dış proses adımının sonraki adımı ve adımların yeniden değerlendirilmesi.
-export function createSemiFinished(db,{production}) {
+export function createSemiFinished(db,{production,pins}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const transaction=work=>db.transaction(work);
@@ -109,7 +112,8 @@ export function createSemiFinished(db,{production}) {
   // Üretime ver: raftaki kalandan parça parça. Verilen adet dış proses adımından sonraki adımın kullanılabilir adedi olur; sonraki adım yoksa
   // (iş emrinin son adımı) sevk edilebilir adede eklenir. Sonraki adım bitmişse verilemez. Adımlar ve iş emri aynı transaction'da yeniden değerlendirilir.
   async issue(context,id,body) {
-   const targetId=recordId(id), input=semiIssueInput(body);
+   const targetId=recordId(id), {pin:_pin,...input}=semiIssueInput(body);
+   const receiver=await verifyReceiver(pins,context,{receivedByStaffId:input.receivedByStaffId,pin:_pin});
    return runCommand(transaction,context,{name:'stock.semi-finished.issue',parts:{id:targetId,body:input}},async t=>{
     const [head]=await query('SELECT work_order_id::text AS work_order_id FROM stock.wip_lots WHERE id=CAST(:id AS bigint)',{id:targetId},t);
     if(!head) throw new HttpError(404,'NOT_FOUND');
@@ -125,13 +129,14 @@ export function createSemiFinished(db,{production}) {
     const target=await production.semiFinishedTarget(t,workOrder,row.operation_id);
     if(!target) throw new HttpError(409,'INVALID_OPERATION');
     if(target.next?.status==='completed') throw new HttpError(409,'NEXT_STEP_COMPLETED');
-    await write(`INSERT INTO stock.wip_issues(created_by,wip_lot_id,work_order_id,quantity,issued_on,received_by,notes) VALUES(:actorId,CAST(:id AS bigint),CAST(:workOrderId AS bigint),
-     CAST(:quantity AS numeric),CAST(:issuedOn AS date),:receivedBy,:notes) RETURNING id`,{actorId:context.actor.id,id:targetId,workOrderId:workOrder.id,...input},t);
+    await write(`INSERT INTO stock.wip_issues(created_by,wip_lot_id,work_order_id,quantity,issued_on,received_by,received_by_staff_id,notes) VALUES(:actorId,CAST(:id AS bigint),CAST(:workOrderId AS bigint),
+     CAST(:quantity AS numeric),CAST(:issuedOn AS date),:receivedBy,CAST(:receivedByStaffId AS bigint),:notes) RETURNING id`,
+     {actorId:context.actor.id,id:targetId,workOrderId:workOrder.id,...input,receivedBy:receiver.full_name,receivedByStaffId:receiver.id},t);
     await write(`UPDATE stock.wip_lots SET issued_quantity=issued_quantity+CAST(:quantity AS numeric),version=version+1,updated_at=now(),updated_by=:actorId
      WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId,quantity:input.quantity,actorId:context.actor.id},t);
     const after=remaining-units(input.quantity);
     await audit(t,context,{action:'stock.semi-finished.issued',entityId:targetId,before:{remaining:unitsText(remaining)},after:{gkk_number:row.gkk_number,work_order:workOrder.number,
-     quantity:input.quantity,remaining:unitsText(after),issued_on:input.issuedOn,received_by:input.receivedBy,next_step_no:target.next?.step_no??null}});
+     quantity:input.quantity,remaining:unitsText(after),issued_on:input.issuedOn,received_by:receiver.full_name,received_by_staff_id:receiver.id,next_step_no:target.next?.step_no??null}});
     await production.externalChanged(t,{actorId:context.actor.id,requestId:context.requestId},workOrder.id);
     return {status:200,body:{item:presentSemiFinished(await byReceipt(t,locked.receipt_id))}};
    });

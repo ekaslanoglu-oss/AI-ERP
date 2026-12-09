@@ -27,7 +27,7 @@ yeni migration (mevcut migration değişmez), `runCommand` (Idempotency-Key + i�
 | nonconformance | UYG + DÖF (8D) uygulandı | Alınmaz; UYG'den yeniden işleme iş emri ileride değerlendirilir |
 | inspections | balon listesi, ölçüm, ilk parça | Alınmaz |
 | shipping, audit-release | sevkiyat, kalite onayı, COC, ana yüklenici denetimi | Alınmaz |
-| **purchasing** | tedarikçi kartı + satın alma talebi + **satın alma siparişi (Adım 21, uygulandı)** | Adım 22: tedarikçi değerlendirme |
+| **purchasing** | tedarikçi kartı + satın alma talebi + **satın alma siparişi (Adım 21)** + **tedarikçi değerlendirme ve sertifikalar (Adım 22)** uygulandı | Tedarikçi teklifi sonra |
 | **maintenance** | yok | **Adım 23: alınır** |
 | **fai** | yok (yalnız atölyede ilk parça ölçümü) | **Adım 24: alınır** (Q05 kararıyla) |
 | **planning** (kapasite, çizelge) | yalnız `machine-board` tahmini (sabit 8 saat) | **Adım 25: alınır** |
@@ -45,8 +45,8 @@ yeni migration (mevcut migration değişmez), `runCommand` (Idempotency-Key + i�
 | `purchasing.purchase_orders`, `purchase_order_lines` | `purchasing.orders`, `purchasing.order_lines` | 21 ✔ |
 | `purchasing.goods_receipts`, `goods_receipt_lines` | mevcut mal kabul (`stock.lots.purchase_order_line_id`); ayrı tablo açılmadı | 21 ✔ |
 | `purchasing.purchase_requests`, `purchase_request_lines` | mevcut `purchasing.requests` | — |
-| `purchasing.supplier_evaluations` | `purchasing.supplier_evaluations` (katalog V2) | 22 |
-| `purchasing.supplier_approvals` | mevcut `purchasing.supplier_process_types` + onay durumu; süre/kanıt eklenir | 22 |
+| `purchasing.supplier_evaluations` | `purchasing.supplier_evaluations` (yıllık, `period_year`) | 22 ✔ |
+| `purchasing.supplier_approvals` | onay durumu + geçerlilik `purchasing.suppliers`'ta (K-075); kanıt `purchasing.supplier_certificates` | 22 ✔ |
 | `system.maintenance_plans`, `maintenance_orders` | aynı adlar (katalog V2) | 23 |
 | `quality.fai_reports`, `quality.signatures` | aynı adlar (katalog V1) | 24 |
 | `planning.schedule_slots`, `order_line_plans`, `material_requests` | `production.schedule_slots`; malzeme ihtiyacı mevcut `stock.requests` | 25 |

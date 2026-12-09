@@ -65,6 +65,8 @@ import { defineModel as defineSupplierProcessType } from './purchasing-supplier-
 import { defineModel as definePurchaseRequest } from './purchasing-requests.model.js';
 import { defineModel as definePurchaseOrder } from './purchasing-orders.model.js';
 import { defineModel as definePurchaseOrderLine } from './purchasing-order-lines.model.js';
+import { defineModel as defineSupplierEvaluation } from './purchasing-supplier-evaluations.model.js';
+import { defineModel as defineSupplierCertificate } from './purchasing-supplier-certificates.model.js';
 import { defineModel as defineDispatch } from './external-dispatches.model.js';
 import { defineModel as defineReceipt } from './external-receipts.model.js';
 // Depo çekirdeği (migration 20261125000100).
@@ -164,6 +166,9 @@ export function initModels(sequelize) {
     // Satın alma siparişi (migration 20261207000100).
     PurchaseOrder: definePurchaseOrder(sequelize),
     PurchaseOrderLine: definePurchaseOrderLine(sequelize),
+    // Tedarikçi değerlendirme ve sertifikaları (migration 20261208000100).
+    SupplierEvaluation: defineSupplierEvaluation(sequelize),
+    SupplierCertificate: defineSupplierCertificate(sequelize),
     Dispatch: defineDispatch(sequelize),
     Receipt: defineReceipt(sequelize),
     // Depo çekirdeği (migration 20261125000100).

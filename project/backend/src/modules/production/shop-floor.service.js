@@ -215,7 +215,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   return {completed:true};
  }
  // Dış proses / fason adımları (K-077): gönderim kaydı adımı başlatır; önceki adımlar bitmiş, gönderilen her parti dönmüş ve GKK kararı verilmiş,
- // kullanılabilir adedin tamamı işlenmiş ve açık UYG yoksa adım biter. Bütün adımlar bittiyse iş emri tamamlanır.
+ // kullanılabilir adedin tamamı işlenmiş, açık UYG yoksa ve GKK'nın kabul ettiği parçaların tamamı yarı mamul depodan üretime verilmişse (K-104) adım biter.
+// Parça depoda (depo girişi bekliyor veya rafta) iken adım "başladı"da kalır; atölye sıradaki adıma geçmiş gibi görünmez. Bütün adımlar bittiyse iş emri tamamlanır.
  async function externalChanged(t,meta,workOrderId) {
   const workOrder=await repository.workOrderHead(workOrderId,t);
   if(workOrder.status!=='released') return {completed:workOrder.status==='completed'};
@@ -231,7 +232,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    }
    const current=flow[index];
    if(current.status!=='started' || flow.slice(0,index).some(row=>row.status!=='completed')) continue;
-   if(units(current.external_open)>0n || current.consumed<current.available || current.open_nonconformances || current.held>0n) continue;
+   if(units(current.external_open)>0n || current.consumed<current.available || current.open_nonconformances || current.held>0n || current.waiting>0n) continue;
    await repository.completeOperation(op.id,{staffId:null,reason:null,actorId:meta.actorId},t);
    await repository.audit({...entry,action:'production.operation.completed',before:{status:'started'},after:{status:'completed',work_order:workOrder.number,step_no:op.step_no,
     good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),source:'external'}},t);
@@ -489,6 +490,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     const {op,index}=operationIn(flow,targetId);
     forbidShipping(op);
     if(op.status!=='started') throw new HttpError(409,'OPERATION_NOT_STARTED');
+    // Önceki dış proses adımının parçaları yarı mamul depodaysa (K-088, K-104) önce bu söylenir: o adım da depo boşalınca biter.
+    if(op.quantity_step && op.held>0n) throw new HttpError(409,'STOCK_ISSUE_PENDING');
     if(flow.operations.slice(0,index).some(row=>row.status!=='completed')) throw new HttpError(409,'PREVIOUS_STEP_NOT_COMPLETED');
     requireTerminal(context,op);
     requireStepRole(person,op,'work');

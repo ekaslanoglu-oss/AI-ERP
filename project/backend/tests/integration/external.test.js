@@ -39,7 +39,7 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
  server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),
   usersRouter:buildUsersRouter({...deps,secret}),settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps),
   productionRouter:buildProductionRouter({...deps,secret}),qualityRouter:buildQualityRouter(deps),purchasingRouter:buildPurchasingRouter(deps),
-  externalRouter:buildExternalRouter(deps),stockRouter:buildStockRouter(deps)}).listen(0,'127.0.0.1');
+  externalRouter:buildExternalRouter(deps),stockRouter:buildStockRouter({...deps,secret})}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  const base='http://127.0.0.1:'+server.address().port+'/api/v1';
  async function request(path,{method='GET',body,cookie,key}={}){
@@ -100,7 +100,7 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   fails(await command(`/purchasing/suppliers/${plating.id}/actions/set-approval`,{version:plating.version,status:'approved'},{as:reader.cookie}),'FORBIDDEN',403);
   assert.equal((await get('/purchasing/suppliers',reader.cookie)).data.total,2);
   fails(await get('/purchasing/suppliers',(await userWith('no_supplier',['sales.customers.read'])).cookie),'FORBIDDEN',403);
-  fails(await get('/purchasing/evaluations'),'NOT_IMPLEMENTED',501);
+  fails(await get('/purchasing/supplier-quotes'),'NOT_IMPLEMENTED',501);
   // Güncelleme: tür listesi değişir, sürüm artar; eski sürüm 409.
   const updated=ok(await command(`/purchasing/suppliers/${painter.id}/actions/update`,{version:painter.version,process_type_ids:[heat.id,coating.id]})).item;
   assert.equal(updated.process_types.length,2);
@@ -239,7 +239,10 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   assert.equal((await operation(ops[1].id)).available,'0');
   assert.equal((await get('/stock/locations')).data.items.find(x=>x.id===shelf.id).used,'35');
   // Üretime ver: kalanı aşamaz; aynı sürümle eşzamanlı iki çıkıştan biri geçer.
-  const issue=(changes={})=>({version:lot.version,quantity:'10',issued_on:'2026-11-28',received_by:'Kalite',notes:null,...changes});
+  // Teslim alan personel + PIN (K-103).
+  const receiver={received_by_staff_id:qualityStaff.id,pin:'593718'};
+  const issue=(changes={})=>({version:lot.version,quantity:'10',issued_on:'2026-11-28',...receiver,notes:null,...changes});
+  fails(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({pin:'000000'})),'PIN_INVALID',422);
   fails(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({quantity:'36'})),'QUANTITY_EXCEEDS_STOCK',409);
   fails(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({issued_on:'2026-11-27'})),'INVALID_DATE',422);
   const [x1,x2]=await Promise.all([command(`/stock/semi-finished/${lot.id}/actions/issue`,issue()),command(`/stock/semi-finished/${lot.id}/actions/issue`,issue())]);
@@ -272,7 +275,7 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   const lots=[];
   for(const item of waiting) lots.push(ok(await command(`/stock/semi-finished/receipts/${item.receipt.id}/actions/store`,{location_id:shelf.id,stored_on:'2026-11-29'}),201).item);
   const small=lots.find(x=>x.quantity==='20'), big=lots.find(x=>x.quantity==='40');
-  ok(await command(`/stock/semi-finished/${small.id}/actions/issue`,{version:small.version,quantity:'20',issued_on:'2026-11-29'}));
+  ok(await command(`/stock/semi-finished/${small.id}/actions/issue`,{version:small.version,quantity:'20',issued_on:'2026-11-29',...receiver}));
   assert.equal((await operation(ops[1].id)).available,'55');
   // Son kontrol başlar ve verilen 55'i işler.
   ok(await command(`/production/shop-floor/operations/${ops[1].id}/actions/start`,inspector));
@@ -282,11 +285,15 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   // Tablet bu adımda düğme göstermez; sonraki talaşlı adım tabletten yürür.
   assert.deepEqual([(await operation(ops[0].id)).office_external,(await operation(ops[1].id)).office_external],[true,false]);
   ok(await command(`/production/shop-floor/nonconformances/${report.id}/actions/disposition`,{...inspector,disposition:'scrap',note:'Hurda'}));
-  const finished=await operation(ops[0].id);
-  assert.deepEqual([finished.status,finished.good,finished.nonconforming],['completed','95','5']);
+  // K-104: GKK kararları bitti ama 40 parça hâlâ yarı mamul depoda; dış proses adımı tamamlanmaz (atölye sıradaki adıma geçmiş görünmez).
+  let finished=await operation(ops[0].id);
+  assert.deepEqual([finished.status,finished.good,finished.nonconforming],['started','95','5']);
   // Rafta 40 parça varken son kontrol kapanmaz (eksik kapatma gerekçesiyle de); iş emri tamamlanmaz.
   fails(await command(`/production/shop-floor/operations/${ops[1].id}/actions/complete`,{...inspector,short_close_reason:'Kalan yok sanıldı'}),'STOCK_ISSUE_PENDING',409);
-  ok(await command(`/stock/semi-finished/${big.id}/actions/issue`,{version:big.version,quantity:'40',issued_on:'2026-11-30',received_by:'Kalite'}));
+  ok(await command(`/stock/semi-finished/${big.id}/actions/issue`,{version:big.version,quantity:'40',issued_on:'2026-11-30',...receiver}));
+  // Depodaki son parti üretime verilince dış proses adımı kendiliğinden biter.
+  finished=await operation(ops[0].id);
+  assert.deepEqual([finished.status,finished.good],['completed','95']);
   ok(await command(`/production/shop-floor/operations/${ops[1].id}/actions/record`,{...inspector,good_quantity:'40'}));
   ok(await command(`/production/shop-floor/operations/${ops[1].id}/actions/complete`,inspector));
   const done=(await get(`/production/work-orders/${wo.id}`)).data.item;
@@ -296,5 +303,13 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   const audit=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type IN ('external.dispatches','external.receipts','production.work_order_operations','stock.wip_lots') ORDER BY id`)).map(a=>a.action);
   for(const action of ['external.dispatch.created','external.dispatch.cancelled','external.receipt.received','external.dispatch.closed','external.receipt.quality-decided',
    'production.operation.started','production.operation.completed','stock.semi-finished.stored','stock.semi-finished.issued']) assert.ok(audit.includes(action),action);
+ });
+
+ // Modüller arası etki (K-100): dış proses dönüşleri ve GKK kararları tedarikçi değerlendirme ölçütlerine girer.
+ await t.test('Supplier evaluation metrics: external returns count for delivery (expected return date) and quality (GKK accepted / decided)',async()=>{
+  const m=(await get(`/purchasing/evaluations/metrics?supplier_id=${plating.id}&year=2026`)).data;
+  // 3 dönüş (60'lık partiden 40 + 20, 40'lık partiden 40), hepsi beklenen dönüş tarihinden (4 Aralık) önce. Kabul 35 + 20 + 40 = 95 / 100.
+  assert.deepEqual([m.receipts,m.delivery,m.quality],[{material:0,external:3,pending_quality:0},{deliveries:3,on_time:3,late:0,rate:'100.00'},
+   {decided_quantity:'100',accepted_quantity:'95',rejected_quantity:'5',rate:'95.00'}]);
  });
 });

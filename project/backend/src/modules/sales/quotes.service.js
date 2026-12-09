@@ -17,7 +17,7 @@ export const COSTING_PERMISSION='sales.quotes.costing';
 // Tekillik ihlali → kod.
 const QUOTE_CONFLICTS=Object.freeze({quotes_number_unique:'DUPLICATE_VALUE',quote_revisions_quote_revision_unique:'VERSION_CONFLICT'});
 // Kalem karşılaştırmasında kullanılan alanlar.
-const LINE_FIELDS=['line_no','part_no','description','drawing_revision','quantity','unit_price','price_source','margin_percent'];
+const LINE_FIELDS=['line_no','part_no','description','drawing_revision','material_grade','material_size','quantity','unit_price','price_source','margin_percent'];
 const DECIMAL_FIELDS=new Set(['quantity','unit_price','margin_percent','vat_rate']);
 const sameValue=(field,a,b)=>DECIMAL_FIELDS.has(field)?trimDecimal(a??null)===trimDecimal(b??null):(a??null)===(b??null);
 // Maliyet satırı listelerinin eşitliği.
@@ -58,7 +58,8 @@ export function createQuotesService(repository,{customers,parties,companyProfile
     if(priceSource==='calculated' && before?.price_source!=='calculated') throw new HttpError(403,'COSTING_FORBIDDEN');
     margin=before?before.margin_percent:null; components=before?before.cost_components:[];
    } else if(priceSource==='calculated' && (margin===null || !components.length)) throw new HttpError(422,'COSTING_INCOMPLETE');
-   const values={line_no:lineNo,part_no:item.part_no,description:item.description,drawing_revision:item.drawing_revision,quantity:item.quantity,
+   const values={line_no:lineNo,part_no:item.part_no,description:item.description,drawing_revision:item.drawing_revision,
+    material_grade:item.material_grade??null,material_size:item.material_size??null,quantity:item.quantity,
     price_source:priceSource,margin_percent:margin,unit_price:priceSource==='manual'?item.unit_price:(before?.unit_price??'0')};
    if(!before) {
     const id=await repository.insertLine(quoteId,values,context.actor.id,transaction);
@@ -91,7 +92,8 @@ export function createQuotesService(repository,{customers,parties,companyProfile
     bank:bank?{bank_name:bank.bank_name,branch:bank.branch??null,iban:bank.iban}:null}:null,
    customer:{code:customer.code,legal_name:party.legal_name,address:partyAddress(party),tax_office:party.tax_office??null,tax_id:party.tax_id??null,
     contact_name:quote.contact_name,contact_email:quote.contact_email},
-   lines:lines.map(line=>({line_no:line.line_no,part_no:line.part_no,description:line.description,drawing_revision:line.drawing_revision,quantity:line.quantity,
+   lines:lines.map(line=>({line_no:line.line_no,part_no:line.part_no,description:line.description,drawing_revision:line.drawing_revision,
+    material_grade:line.material_grade??null,material_size:line.material_size??null,quantity:line.quantity,
     unit_price:line.unit_price,line_total:line.line_total})),
    line_count:lines.length,totals:{subtotal:quote.subtotal,vat_amount:quote.vat_amount,total:quote.total},
    costing:lines.map(line=>({line_no:line.line_no,price_source:line.price_source,margin_percent:line.margin_percent,unit_cost:line.unit_cost,
@@ -205,6 +207,7 @@ export function createQuotesService(repository,{customers,parties,companyProfile
     const {id:newId,number}=await insertDraft(transaction,context,{...customer,id:source.customer_id},{...header,customer_rfq_no:null});
     const costing=canCost(context.actor);
     const lines=(await repository.getLines(targetId,transaction)).map(line=>({id:null,part_no:line.part_no,description:line.description,drawing_revision:line.drawing_revision,
+     material_grade:line.material_grade??null,material_size:line.material_size??null,
      quantity:line.quantity,hasCosting:costing,
      ...(costing?{price_source:line.price_source,margin_percent:line.margin_percent,unit_price:line.price_source==='manual'?line.unit_price:null,
       cost_components:line.cost_components.map(({kind,description,basis,quantity,unit_cost})=>({kind,description,basis,quantity,unit_cost}))}

@@ -16,6 +16,8 @@ import { appendAudit } from '../../core/audit/append.js';
 import { partyCreateInput,partyUpdateInput,presentParty,PARTY_CONFLICTS,logSensitiveRead } from '../accounting/index.js';
 // Kod adayları müşteri koduyla aynı kural (K-074): unvanın ilk üç harfi, doluysa unvandan başka üç harf (sales public index).
 import { customerCodeCandidates } from '../sales/index.js';
+// Onay kanıtı belgeleri (K-100): ayrıntıda liste, listede uyarı özeti.
+import { listCertificates,CERTIFICATE_SUMMARY_SQL } from './supplier-certificates.js';
 // Onay durumları (K-075): onaylı ve şartlı onaylı tedarikçiye gönderim yapılır; onaysız veya geçerlilik tarihi geçmiş tedarikçiye yapılmaz.
 export const APPROVAL_STATUSES=Object.freeze(['approved','conditional','not_approved']);
 const CODE=/^[A-Z]{3}$/, DATE=/^\d{4}-\d{2}-\d{2}$/;
@@ -34,14 +36,17 @@ const COLUMNS=`s.id::text AS id,s.party_id::text AS party_id,s.code,s.active,s.p
  to_char(s.approval_valid_until,'YYYY-MM-DD') AS approval_valid_until,s.approval_note,s.approval_changed_at,au.full_name AS approval_changed_by_name,s.version,s.created_at,s.updated_at,
  p.legal_name,p.kind AS party_kind,p.country_code,p.tax_id,
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',pt.id::text,'name',pt.name,'stage',pt.default_stage,'active',pt.active) ORDER BY lower(pt.name))
-  FROM purchasing.supplier_process_types x JOIN external.process_types pt ON pt.id=x.process_type_id WHERE x.supplier_id=s.id),'[]'::jsonb) AS process_types`;
+  FROM purchasing.supplier_process_types x JOIN external.process_types pt ON pt.id=x.process_type_id WHERE x.supplier_id=s.id),'[]'::jsonb) AS process_types,
+ ${CERTIFICATE_SUMMARY_SQL}`;
 const FROM=`purchasing.suppliers s JOIN accounting.parties p ON p.id=s.party_id LEFT JOIN system.users au ON au.id=s.approval_changed_by`;
 // Yanıt biçimi (liste ve ayrıntı ortak alanları).
 export const presentSupplier=(row,today=todayIso())=>({id:row.id,code:row.code,legal_name:row.legal_name,active:row.active===true,performs_subcontract:row.performs_subcontract===true,
  notes:row.notes??null,process_types:row.process_types??[],
  approval:{status:row.approval_status,effective:effectiveApproval(row,today),valid_until:row.approval_valid_until??null,note:row.approval_note??null,
   changed_at:iso(row.approval_changed_at),changed_by:row.approval_changed_by_name??null},
- can_receive_work:canReceiveWork(row,today),version:row.version,created_at:iso(row.created_at),updated_at:iso(row.updated_at)});
+ can_receive_work:canReceiveWork(row,today),
+ certificate_summary:{count:Number(row.certificate_summary?.count??0),expired:Number(row.certificate_summary?.expired??0),expiring:Number(row.certificate_summary?.expiring??0)},
+ version:row.version,created_at:iso(row.created_at),updated_at:iso(row.updated_at)});
 // --- Girdi şemaları ---
 function codeValue(value) {
  const text=typeof value==='string'?value.trim().toLocaleUpperCase('tr-TR'):value;
@@ -106,7 +111,7 @@ export function createSuppliers(db,{parties,processTypes}) {
  }
  async function detail(t,id) {
   const row=found(await get(id,t)), party=await parties.get(t,row.party_id);
-  return {...presentSupplier(row),party:presentParty(party,{detail:true})};
+  return {...presentSupplier(row),party:presentParty(party,{detail:true}),certificates:await listCertificates(db,t,row.id)};
  }
  // Seçilen türler var olmalı; yeni seçilen pasif tür eklenmez (mevcut bağ korunur).
  async function checkProcessTypes(t,ids,current=[]) {
@@ -248,5 +253,5 @@ export function createSupplierReader(db) {
  * Tedarikçi cari tarafa bağlıdır (accounting kurallarıyla açılır/güncellenir); kod üç harf ve tekildir (müşteri koduyla aynı aday kuralı, ayrı ad alanı).
  * Onay durumu ayrı izinle (purchasing.supplier-approvals.approve) belirlenir: onaylı / şartlı onaylı / onaysız + isteğe bağlı geçerlilik tarihi.
  * Onaysız, süresi geçmiş veya pasif tedarikçiye dış proses gönderilemez (external modülü createSupplierReader ile denetler).
- * Tedarikçi değerlendirme formu, satın alma siparişi ve mal kabul PLANLANDI. Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir.
+ * Onay kanıtı belgeleri (K-100) ayrıntıda listelenir, listede süresi geçen / yaklaşan özeti görünür (supplier-certificates.js). Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir.
  */

@@ -60,11 +60,12 @@ function componentValue(item) {
 const decimal=value=>typeof value==='string'&&/^[0-9]+(\.[0-9]+)?$/.test(value.trim())?String(Number(value)):String(value);
 // Teklif kalemi. Maliyet alanları (margin_percent, cost_components) yalnız "costing" izniyle kabul edilir (serviste denetlenir).
 function lineValue(item) {
- plainBody(item,['id','part_no','description','drawing_revision','quantity','unit_price','price_source','margin_percent','cost_components']);
+ plainBody(item,['id','part_no','description','drawing_revision','material_grade','material_size','quantity','unit_price','price_source','margin_percent','cost_components']);
  if(item.id!==undefined && (typeof item.id!=='string' || !ID.test(item.id))) throw bad('INVALID_LINE');
  const priceSource=item.price_source===undefined?'manual':choice(item.price_source,PRICE_SOURCES,'INVALID_PRICE_SOURCE');
  const line={id:item.id??null,part_no:requiredText(item.part_no,100,'INVALID_PART_NO'),description:optionalText(item.description,500,'INVALID_LINE_DESCRIPTION'),
-  drawing_revision:optionalText(item.drawing_revision,30,'INVALID_DRAWING_REVISION'),quantity:decimalValue(item.quantity,{scale:4,positive:true},'INVALID_QUANTITY'),
+  drawing_revision:optionalText(item.drawing_revision,30,'INVALID_DRAWING_REVISION'),
+  material_grade:optionalText(item.material_grade,100,'INVALID_MATERIAL'),material_size:optionalText(item.material_size,100,'INVALID_MATERIAL'),quantity:decimalValue(item.quantity,{scale:4,positive:true},'INVALID_QUANTITY'),
   price_source:priceSource,hasCosting:item.margin_percent!==undefined||item.cost_components!==undefined,
   // undefined = alan gönderilmedi (mevcut değer korunur); null = boşalt.
   margin_percent:item.margin_percent===undefined?undefined:item.margin_percent===null||item.margin_percent===''?null:decimalValue(item.margin_percent,{scale:2,max:1000},'INVALID_MARGIN'),

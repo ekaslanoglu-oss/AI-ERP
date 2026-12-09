@@ -63,7 +63,7 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
     <th className="py-2 pr-3">Kafile no</th><th className="py-2 pr-3">Termin</th><th className="py-2 pr-3">Malzeme</th><th className="py-2 pr-3">Dış proses</th><th className="py-2 pr-3">Durum</th><th className="py-2"><span className="sr-only">İşlemler</span></th></tr></thead>
    {page.items.map(group=><tbody key={group.order.id} className="border-b-2 border-stone-200">
     <tr className={group.has_urgent?'bg-red-50/60':'bg-stone-50'}><th colSpan={9} className="px-2 py-2 text-left font-normal">
-     <span className="font-mono font-semibold">{group.order.work_order_number}</span> · {group.order.customer.code} {group.order.customer.name} · PO {group.order.customer_po}
+     <span className="font-mono font-semibold">{group.order.work_order_number}</span> · {group.order.customer.code} {group.order.customer.name} · PO {group.order.customer_po??'bekleniyor'}
      {group.has_urgent&&<span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-800">ACİL</span>}
      {group.order.status==='cancelled'&&<span className="ml-2 text-xs text-slate-500">(sipariş iptal)</span>}</th></tr>
     {group.work_orders.map(wo=>{const cancelled=wo.status==='cancelled';return [<tr key={wo.id} className={'border-t border-stone-100 align-top '+(cancelled?'text-slate-400 line-through':'')}>

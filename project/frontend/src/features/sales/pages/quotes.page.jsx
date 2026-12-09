@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 // Teklif ve müşteri istekleri.
 import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer,copyQuote,convertQuote,listMaterialPrices } from '../api.js';
 // Çubuk / levha ölçü girişi ve ölçüden ağırlık (siparişle ortak).
-import MaterialSize,{ sizeWeight } from '../components/material-size.jsx';
+import MaterialSize,{ sizeWeight } from '../../../shared/components/material-size.jsx';
+// Kaydedilmemiş değişiklikler başka ekrana geçince kaybolmasın (bellekte, oturum boyunca).
+import { rememberDraft,forgetDraft,restoreDraft } from '../../../shared/unsaved-drafts.js';
 // Firma logosu (teklif çıktısının sol üst kutusu).
 import logo from '../../../assets/admasol-logo.png';
 // Komut anahtarı üretici.
@@ -61,6 +63,7 @@ function toForm(item) {
   lead_time_unit:item.lead_time_unit??'business_day',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',payment_terms:item.payment_terms??'',
   customer_rfq_no:item.customer_rfq_no??'',contact_name:item.contact_name??'',contact_email:item.contact_email??'',notes:item.notes??'',
   lines:item.lines.map(line=>({key:line.id,id:line.id,part_no:line.part_no,description:line.description??'',drawing_revision:line.drawing_revision??'',
+   material_grade:line.material_grade??'',material_size:line.material_size??'',
    quantity:toInput(line.quantity),unit_price:toInput(line.unit_price),price_source:line.price_source,margin_percent:toInput(line.margin_percent),
    cost_components:(line.cost_components??[]).map(c=>({kind:c.kind,description:c.description??'',basis:c.basis,quantity:toInput(c.quantity),unit_cost:toInput(c.unit_cost)})),
    open:false}))};
@@ -73,7 +76,7 @@ function toBody(form,version,costing) {
   delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,payment_terms:text(form.payment_terms),customer_rfq_no:text(form.customer_rfq_no),
   contact_name:text(form.contact_name),contact_email:text(form.contact_email),notes:text(form.notes),
   lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),part_no:line.part_no,description:text(line.description),drawing_revision:text(line.drawing_revision),
-   quantity:toDecimal(line.quantity),price_source:line.price_source,...(line.price_source==='manual'?{unit_price:toDecimal(line.unit_price)||'0'}:{}),
+   material_grade:text(line.material_grade??''),material_size:text(line.material_size??''),quantity:toDecimal(line.quantity),price_source:line.price_source,...(line.price_source==='manual'?{unit_price:toDecimal(line.unit_price)||'0'}:{}),
    ...(costing?{margin_percent:line.margin_percent===''?null:toDecimal(line.margin_percent),
     cost_components:line.cost_components.map(c=>({kind:c.kind,...(c.description.trim()?{description:c.description.trim()}:{}),basis:c.basis,quantity:toDecimal(c.quantity),
      unit_cost:c.basis==='percent'?'0':toDecimal(c.unit_cost)}))}:{})}))};
@@ -117,26 +120,43 @@ function PasteLines({remaining,onAdd,onCancel}) {
   <div className="flex gap-2"><button type="button" className={button} disabled={!accepted.length} onClick={()=>onAdd(accepted)}>Kalemleri ekle</button><button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
  </div>;
 }
-// Malzeme maliyet satırı (K-098): listeden malzeme + Çubuk/Levha ölçüsü → kg (adet başı) ve kg fiyatı.
-// Seçim satırın açıklamasında "<malzeme> · <ölçü>" olarak saklanır; yeniden açılınca oradan okunur. Liste fiyatları TL'dir.
-const SEP=' · ';
-const materialParts=row=>{const i=row.description.indexOf(SEP);return i<0?[row.description,'']:[row.description.slice(0,i),row.description.slice(i+SEP.length)];};
+// Malzeme maliyet satırı (K-098, K-102): kalemdeki malzeme cinsi ve ham ölçü + Tanımlar → Malzeme fiyatları (yoğunluk, kg fiyatı) → ağırlık (kg, adet başı) ve tutar.
+// Cins fiyat listesinde adıyla aranır (büyük/küçük harf duyarsız). Satırın açıklaması "<cins> · <ölçü>" olarak yazılır. Liste fiyatları TL'dir.
 const kgText=kg=>String(Math.max(Math.round(kg*10000)/10000,0.0001)).replace('.',',');
-function MaterialCalc({row,materials,currency,disabled,onChange}) {
- if(currency!=='TRY') return <p className="text-xs text-amber-700">Malzeme listesindeki kg fiyatları TL'dir; teklif TL olmadığı için ağırlık ve birim tutarı elle girin.</p>;
- if(!materials.length) return <p className="text-xs text-slate-500">Malzeme listesi boş. Tanımlar → Malzeme fiyatları'ndan malzeme, yoğunluk ve kg fiyatı ekleyin.</p>;
- const [name,size]=materialParts(row), material=materials.find(m=>m.name===name)??null;
- const kg=material?sizeWeight(size,material.density):null;
- // Malzeme veya ölçü değişince açıklama, ağırlık ve kg fiyatı yeniden yazılır (ölçü eksikse ağırlık değişmez).
- const update=(mat,nextSize)=>{const w=mat?sizeWeight(nextSize,mat.density):null;
-  onChange({...row,description:[mat?.name??'',nextSize].filter(Boolean).join(SEP),...(mat?{unit_cost:String(mat.kg_price).replace('.',',')}:{}),...(w!==null?{quantity:kgText(w)}:{})});};
+const findMaterial=(materials,name)=>{const key=(name??'').trim().toLocaleLowerCase('tr-TR');return key?materials.find(m=>m.name.trim().toLocaleLowerCase('tr-TR')===key)??null:null;};
+// Kalemin malzemesinden maliyet satırının hesaplanan değerleri (hesaplanamıyorsa null).
+function materialCost(line,materials,currency) {
+ const material=findMaterial(materials,line.material_grade), size=(line.material_size??'').trim();
+ if(currency!=='TRY' || !material || !size) return null;
+ const kg=sizeWeight(size,material.density);
+ return kg===null?null:{material,kg,description:[material.name,size].join(' · ').slice(0,200),quantity:kgText(kg),unit_cost:String(material.kg_price).replace('.',',')};
+}
+// Kalem değişince (cins, ölçü, yeni malzeme satırı) malzeme maliyet satırları yeniden yazılır; hesaplanamıyorsa elle girilen değer kalır.
+export function syncMaterialRows(line,materials,currency) {
+ const cost=materialCost(line,materials,currency);
+ if(!cost) return line;
+ return {...line,cost_components:line.cost_components.map(c=>c.kind==='material'?{...c,description:cost.description,quantity:cost.quantity,unit_cost:cost.unit_cost}:c)};
+}
+// Fiyat oluştur → Malzeme satırı: malzeme Tanımlar → Malzeme fiyatları listesinden seçilir, biçim ve ölçü (Çubuk / Levha) girilir;
+// seçim kalemin malzeme cinsi ve ölçüsü olarak saklanır (siparişe geçer). Ağırlık, kg fiyatı ve tutar listeden hesaplanır.
+function MaterialCalc({line,materials,currency,disabled,onChange}) {
+ const cost=materialCost(line,materials,currency);
+ const grade=(line.material_grade??'').trim(), size=(line.material_size??'').trim(), listed=findMaterial(materials,grade);
+ let message;
+ if(!grade||!size) message=<span className="text-slate-500">Malzemeyi ve ölçüyü seçin; ağırlık ve tutar Malzeme fiyatları listesinden hesaplanır.</span>;
+ else if(currency!=='TRY') message=<span className="text-amber-700">Malzeme fiyatları TL'dir; teklif TL olmadığı için ağırlık ve birim tutarı elle girin.</span>;
+ else if(!listed) message=<span className="text-amber-700">"{grade}" Tanımlar → Malzeme fiyatları listesinde yok veya pasif; ağırlık ve kg fiyatını elle girin.</span>;
+ else if(!cost) message=<span className="text-amber-700">Ölçü çubuk (Ø çap x boy) veya levha (kalınlık x en x boy) biçiminde olmalı; serbest ölçüde ağırlığı elle girin.</span>;
+ else message=<>Ağırlık: <strong>{cost.kg.toLocaleString('tr-TR',{maximumFractionDigits:4})} kg</strong> × {String(cost.material.kg_price).replace('.',',')} TL/kg
+  <span className="text-slate-500"> ({String(cost.material.density).replace('.',',')} g/cm³)</span></>;
  return <div className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-white p-2">
-  <Field label="Malzeme (listeden)"><select className={small+' !w-auto'} value={material?.id??''} disabled={disabled} onChange={e=>update(materials.find(m=>m.id===e.target.value)??null,size)}>
-   <option value="">—</option>{materials.map(m=><option key={m.id} value={m.id}>{m.name}{m.standard?` (${m.standard})`:''} — {String(m.density).replace('.',',')} g/cm³ · {String(m.kg_price).replace('.',',')} TL/kg</option>)}</select></Field>
-  <Field label="Ham ölçü"><MaterialSize value={size} disabled={disabled} onChange={next=>update(material,next)}/></Field>
-  <p className="pb-2 text-sm">{kg===null?<span className="text-slate-500">Malzeme ve ölçüyü girin; ağırlık hesaplanır.</span>
-   :<>Ağırlık: <strong>{kg.toLocaleString('tr-TR',{maximumFractionDigits:4})} kg</strong> × {String(material.kg_price).replace('.',',')} TL/kg</>}
-   {name&&!material&&<span className="block text-xs text-amber-700">"{name}" listede yok veya pasif; ağırlık ve birim tutar elle girilen değerde kalır.</span>}</p>
+  <Field label="Malzeme (Malzeme fiyatları listesinden)"><select className={small+' !w-auto'} value={listed?.name??grade} disabled={disabled}
+   onChange={e=>onChange({...line,material_grade:e.target.value})}>
+   <option value="">Seçin…</option>
+   {grade&&!listed&&<option value={grade}>{grade} (listede yok)</option>}
+   {materials.map(m=><option key={m.id} value={m.name}>{m.name}{m.standard?` (${m.standard})`:''} — {String(m.density).replace('.',',')} g/cm³ · {String(m.kg_price).replace('.',',')} TL/kg</option>)}</select></Field>
+  <Field label="Biçim ve ölçü"><MaterialSize value={line.material_size??''} disabled={disabled} onChange={material_size=>onChange({...line,material_size})}/></Field>
+  <p className="pb-2 text-sm">{message}</p>
  </div>;
 }
 // Kalemin fiyat oluşturma bölümü (yalnız maliyet izniyle).
@@ -145,7 +165,7 @@ function Costing({line,currency,materials=[],disabled,onChange}) {
  const setRow=(index,key,value)=>set('cost_components',line.cost_components.map((row,i)=>i!==index?row:key==='kind'?{...row,kind:value,basis:KIND_DEFAULTS[value].basis,...(KIND_DEFAULTS[value].basis==='percent'?{unit_cost:''}:{})}:{...row,[key]:value}));
  const {unitCost,suggested}=estimate(line);
  return <div className="space-y-3 rounded-lg bg-stone-50 p-3">
-  {line.cost_components.map((row,index)=>{const listed=row.kind==='material'&&materials.some(m=>m.name===materialParts(row)[0]);
+  {line.cost_components.map((row,index)=>{const listed=row.kind==='material'&&materialCost(line,materials,currency)!==null;
    const labels=listed?['Ağırlık (kg)','Kg fiyatı']:KIND_DEFAULTS[row.kind].labels;return <div key={index} className="grid gap-2 sm:grid-cols-12">
    <Field label="Tür" className="sm:col-span-2"><select className={small} value={row.kind} disabled={disabled} onChange={e=>setRow(index,'kind',e.target.value)}>
     {Object.entries(COST_KINDS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
@@ -158,8 +178,7 @@ function Costing({line,currency,materials=[],disabled,onChange}) {
     :<><Field label={labels[0]} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.quantity} required disabled={disabled} onChange={e=>setRow(index,'quantity',e.target.value)}/></Field>
      <Field label={labels[1]+' ('+currency+')'} className="sm:col-span-2"><input className={small} inputMode="decimal" value={row.unit_cost} required disabled={disabled} onChange={e=>setRow(index,'unit_cost',e.target.value)}/></Field></>}
    <div className="flex items-end"><button type="button" className={ghost} disabled={disabled} aria-label="Maliyet satırını kaldır" onClick={()=>set('cost_components',line.cost_components.filter((_,i)=>i!==index))}>×</button></div>
-   {row.kind==='material'&&<div className="sm:col-span-12"><MaterialCalc row={row} materials={materials} currency={currency} disabled={disabled}
-    onChange={next=>set('cost_components',line.cost_components.map((r,i)=>i===index?next:r))}/></div>}
+   {row.kind==='material'&&<div className="sm:col-span-12"><MaterialCalc line={line} materials={materials} currency={currency} disabled={disabled} onChange={onChange}/></div>}
   </div>;})}
   <div className="flex flex-wrap items-end gap-3">
    {line.cost_components.length<20&&<select className={small+' !w-auto'} disabled={disabled} value="" onChange={e=>{if(!e.target.value)return;const d=KIND_DEFAULTS[e.target.value];
@@ -196,7 +215,8 @@ function ConvertForm({quote,busy,onSubmit,onCancel}) {
  return <form onSubmit={e=>{e.preventDefault();onSubmit({customer_po:po.trim(),...(selected.length<quote.lines.length?{quote_line_ids:quote.lines.filter(l=>selected.includes(l.id)).map(l=>l.id)}:{})});}}
   className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
   <h4 className="text-sm font-semibold">Siparişe dönüştür</h4>
-  <Field label="Müşteri sipariş no (PO)" className="block max-w-sm"><input className="field" value={po} maxLength={100} required disabled={busy} onChange={e=>setPo(e.target.value)}/></Field>
+  <Field label="Müşteri sipariş no (PO) — henüz gelmediyse boş bırakın" className="block max-w-sm"><input className="field" value={po} maxLength={100} placeholder="PO bekleniyor" disabled={busy} onChange={e=>setPo(e.target.value)}/></Field>
+  {!po.trim()&&<p className="text-xs text-amber-700">PO'suz sipariş onaylanıp üretime alınabilir; PO sonradan sipariş ekranından girilir, girilene kadar sevk edilemez.</p>}
   <fieldset className="space-y-1 text-sm"><legend className="mb-1 font-medium">Siparişe girecek kalemler</legend>
    {quote.lines.map(line=><label key={line.id} className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(line.id)} disabled={busy} onChange={()=>toggle(line.id)}/>
     <span>{line.line_no}. <span className="font-mono">{line.part_no}</span> — {quantity(line.quantity)} adet{Number(line.ordered_quantity)>0&&<span className="text-amber-700"> (daha önce sipariş edilen: {quantity(line.ordered_quantity)})</span>}</span></label>)}</fieldset>
@@ -212,21 +232,26 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
  const costing=can(user,P.quotesCosting);
  // Fiyat oluşturmada malzeme listesi (K-098; yalnız maliyet izniyle).
  const [materials,setMaterials]=useState([]);
- useEffect(()=>{if(costing)listMaterialPrices().then(data=>setMaterials(data.items)).catch(()=>setMaterials([]));},[costing]);
+ useEffect(()=>{if(costing)listMaterialPrices().then(data=>setMaterials(data.items.filter(m=>m.active!==false))).catch(()=>setMaterials([]));},[costing]);// maliyet izniyle
  // Yükleme: ayrıntı ve revizyonlar.
  async function load() {
   try {
    const [detail,history]=await Promise.all([getQuote(id),listQuoteRevisions(id)]);
-   const next=toForm(detail.item);setItem(detail.item);setForm(next);setSaved(JSON.stringify(next));setRevisions(history.items);
+   const next=toForm(detail.item), base=JSON.stringify(next), draft=restoreDraft('quote:'+id,{version:detail.item.version,base});
+   setItem(detail.item);setForm(draft?.form??next);setSaved(base);setRevisions(history.items);
+   if(draft?.form) setNotice('Kaydedilmemiş değişiklikleriniz geri yüklendi. Kaydetmeyi unutmayın.');
+   if(draft?.stale) setNotice('Teklif siz başka ekrandayken değişti; kaydedilmemiş değişiklikleriniz uygulanamadı, son hâli gösteriliyor.');
   } catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
  }
  useEffect(()=>{load();},[id]);// id değişince yeniden yükle
+ // Form her değiştiğinde kaydedilmemiş hâli bellekte tutulur (kaydedilince / geri alınınca silinir).
+ useEffect(()=>{if(item&&form) rememberDraft('quote:'+id,{version:item.version,base:saved,form});},[form,saved,item?.version]);// form değişince
  // Müşterinin yetkilileri (müşteri okuma izni varsa; seçim kolaylığı).
  useEffect(()=>{if(!item||!can(user,P.customersRead))return;getCustomer(item.customer.id).then(data=>setContacts(data.item.party.contacts)).catch(()=>setContacts([]));},[item?.customer.id]);
  // Komut çalıştırır; başarıda yeniden yükler.
  async function run(action,body,message) {
   setBusy(true);setError('');setNotice('');
-  try {await quoteAction(id,action,body,keys.current.keyFor({action,body}));keys.current.reset();setDecision(null);setNotice(message);await load();}
+  try {await quoteAction(id,action,body,keys.current.keyFor({action,body}));keys.current.reset();forgetDraft('quote:'+id);setDecision(null);setNotice(message);await load();}
   catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')load();}}
   finally{setBusy(false);}
  }
@@ -242,7 +267,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
  const dirty=JSON.stringify(form)!==saved;
  const disabled=busy||!editable;
  const set=(key,value)=>setForm({...form,[key]:value});
- const setLine=(index,line)=>set('lines',form.lines.map((row,i)=>i===index?line:row));
+ const setLine=(index,line)=>set('lines',form.lines.map((row,i)=>i===index?syncMaterialRows(line,materials,form.currency):row));
  const moveLine=(index,delta)=>{const lines=[...form.lines];const [row]=lines.splice(index,1);lines.splice(index+delta,0,row);set('lines',lines);};
  // Ekrandaki tahmini toplamlar (kayıtta sunucu hesaplar).
  const linePrice=line=>line.price_source==='calculated'?(estimate(line).suggested??num(line.unit_price)):num(line.unit_price);
@@ -299,11 +324,14 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
         <button type="button" className={ghost+' ml-1'} disabled={busy} aria-label="Kalemi sil" onClick={()=>set('lines',form.lines.filter((_,i)=>i!==index))}>×</button></>}
       </td>
      </tr>,
+     // Malzeme "Fiyat oluştur → Malzeme" satırında seçilir; kalemde yalnız özeti görünür.
+     (line.material_grade||line.material_size)?<tr key={line.key+'-material'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-2 text-xs text-slate-500">
+       Malzeme: {[line.material_grade,line.material_size].filter(Boolean).join(' · ')}</td></tr>:null,
      costing&&line.open&&<tr key={line.key+'-cost'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3"><Costing line={line} currency={form.currency} materials={materials} disabled={disabled} onChange={next=>setLine(index,next)}/></td></tr>,
     ])}</tbody>
    </table></div>
    {editable&&form.lines.length<100&&<div className="flex flex-wrap gap-2">
-    <button type="button" className={ghost} disabled={busy} onClick={()=>set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),part_no:'',description:'',drawing_revision:'',quantity:'',unit_price:'',price_source:'manual',margin_percent:'',cost_components:[],open:false}])}>+ Kalem ekle</button>
+    <button type="button" className={ghost} disabled={busy} onClick={()=>set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),part_no:'',description:'',drawing_revision:'',material_grade:'',material_size:'',quantity:'',unit_price:'',price_source:'manual',margin_percent:'',cost_components:[],open:false}])}>+ Kalem ekle</button>
     {!pasting&&<button type="button" className={ghost} disabled={busy} onClick={()=>setPasting(true)}>Excel'den yapıştır</button>}</div>}
    {editable&&pasting&&<PasteLines remaining={100-form.lines.length} onCancel={()=>setPasting(false)}
     onAdd={lines=>{set('lines',[...form.lines,...lines.map(line=>({...line,key:'new-'+crypto.randomUUID(),price_source:'manual',margin_percent:'',cost_components:[],open:false}))]);setPasting(false);
@@ -322,6 +350,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
    {/* Eylemler. */}
    <div className="flex flex-wrap gap-2">
     {editable&&<button className={button} disabled={busy||!dirty}>{busy?'Kaydediliyor…':'Kaydet'}</button>}
+    {editable&&dirty&&<button type="button" className={ghost} disabled={busy} onClick={()=>{if(window.confirm('Kaydedilmemiş değişiklikler geri alınsın mı?')){setForm(JSON.parse(saved));setNotice('');}}}>Değişiklikleri geri al</button>}
     {item.status==='draft'&&can(user,P.quotesSend)&&<button type="button" className={button} disabled={busy||dirty} title={dirty?'Önce kaydedin':''}
      onClick={()=>run('send',{version:item.version},'Teklif gönderildi olarak işaretlendi; bu sürüm donduruldu.')}>Gönder</button>}
     {['sent','rejected'].includes(item.status)&&can(user,P.quotesRevise)&&<button type="button" className={ghost} disabled={busy}
@@ -342,7 +371,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
   {/* Bu tekliften doğan siparişler. */}
   {item.orders?.length>0&&<div><h3 className="text-sm font-semibold">Siparişler</h3>
    <ul className="mt-2 divide-y divide-stone-100 text-sm">{item.orders.map(order=><li key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-    <span>{order.work_order_number&&<span className="mr-2 font-mono">{order.work_order_number}</span>}PO {order.customer_po} · {{draft:'Taslak',confirmed:'Onaylandı',completed:'Tamamlandı',cancelled:'İptal'}[order.status]}</span>
+    <span>{order.work_order_number&&<span className="mr-2 font-mono">{order.work_order_number}</span>}PO {order.customer_po??'bekleniyor'} · {{draft:'Taslak',confirmed:'Onaylandı',completed:'Tamamlandı',cancelled:'İptal'}[order.status]}</span>
     {onOpenOrder&&<button type="button" className={ghost} onClick={()=>onOpenOrder(order.id)}>Aç</button>}</li>)}</ul></div>}
   {/* Revizyon geçmişi. */}
   {revisions.length>0&&<div><h3 className="text-sm font-semibold">Gönderilen sürümler</h3>
@@ -445,7 +474,7 @@ function QuoteDocument({result,onClose}) {
     <tbody>{doc.lines.map(line=><tr key={line.line_no} className="break-inside-avoid">
      <td className="p-[2px]"><div className={`${pill} text-center text-[#3e5a78]`}>{line.line_no}</div></td>
      <td className="p-[2px]"><div className={`${pill} text-center`}>{line.part_no}{line.drawing_revision&&<span className="text-[#3e5a78]"> (Rev. {line.drawing_revision})</span>}</div></td>
-     <td className="p-[2px]"><div className={pill}>{line.description}</div></td>
+     <td className="p-[2px]"><div className={pill}>{line.description}{(line.material_grade||line.material_size)&&<span className="block text-[#3e5a78]">Malzeme: {[line.material_grade,line.material_size].filter(Boolean).join(' · ')}</span>}</div></td>
      <td className="p-[2px]"><div className={`${pill} text-center`}>{quantity(line.quantity)}</div></td>
      <td className="p-[2px]"><div className={`${pill} text-right`}>{money(line.unit_price,cur)}</div></td>
      <td className="p-[2px]"><div className={`${pill} text-right font-bold`}>{money(line.line_total,cur)}</div></td>

@@ -12,6 +12,7 @@ export function createStockRouter(controller,{guard,authenticate,requirePermissi
  // Okuma: stok okuma izni; GKK yetkilisi (kalite) de kendi izniyle lotları görür.
  const readLots=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.lotsDecide)?P.lotsDecide:P.itemsRead)(req,res,next);
  router.get('/items',requirePermission(P.itemsRead),controller.listItems);
+ router.get('/items/code-preview',requirePermission(P.itemsManage),controller.itemCodePreview);
  router.get('/items/:id',requirePermission(P.itemsRead),controller.getItem);
  router.post('/items',requirePermission(P.itemsManage),controller.createItem);
  router.post('/items/:id/actions/update',requirePermission(P.itemsManage),controller.updateItem);
@@ -25,6 +26,9 @@ export function createStockRouter(controller,{guard,authenticate,requirePermissi
  router.post('/lots/:id/actions/decide-quality',requirePermission(P.lotsDecide),controller.decideLot);
  router.post('/lots/:id/actions/adjust',requirePermission(P.adjust),controller.adjustLot);
  router.get('/movements',requirePermission(P.itemsRead),controller.listMovements);
+ // Depo hareket defteri (bütün olaylar) ve teslim alabilecek personel (K-103).
+ router.get('/ledger',requirePermission(P.itemsRead),controller.ledger);
+ router.get('/receivers',requirePermission(P.issue),controller.receivers);
  // Yarı mamul depo (K-078, K-088): dış proses / fason dönüşünün GKK kabulü → depo girişi (mal kabul yetkisi) → üretime ver (çıkış yetkisi).
  router.get('/semi-finished',readLots,controller.listSemiFinished);
  router.post('/semi-finished/receipts/:receiptId/actions/store',requirePermission(P.lotsReceive),controller.storeSemiFinished);

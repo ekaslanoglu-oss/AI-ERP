@@ -28,7 +28,7 @@ const QUOTE_COLUMNS=`q.id::text AS id,q.number,q.year,q.sequence,q.revision,q.st
 const QUOTE_FROM=`sales.quotes q JOIN sales.customers c ON c.id=q.customer_id JOIN accounting.parties p ON p.id=c.party_id
  JOIN system.users pu ON pu.id=q.prepared_by LEFT JOIN system.users du ON du.id=q.decided_by`;
 // Kalem sütunları: hesaplanan satır toplamı, birim maliyet, önerilen fiyat ve maliyet satırları.
-const LINE_COLUMNS=`l.id::text AS id,l.line_no,l.part_no,l.description,l.drawing_revision,l.quantity::text AS quantity,l.unit_price::text AS unit_price,
+const LINE_COLUMNS=`l.id::text AS id,l.line_no,l.part_no,l.description,l.drawing_revision,l.material_grade,l.material_size,l.quantity::text AS quantity,l.unit_price::text AS unit_price,
  l.price_source,l.margin_percent::text AS margin_percent,round(l.quantity*l.unit_price,2)::text AS line_total,
  round(${UNIT_COST},4)::text AS unit_cost,
  (SELECT COALESCE(sum(ol.quantity),0)::text FROM sales.order_lines ol JOIN sales.orders o ON o.id=ol.order_id
@@ -69,7 +69,7 @@ export function createQuotesRepository(db) {
   // Kalemler (sıra numarasına göre).
   getLines:(quoteId,transaction)=>query(`SELECT ${LINE_COLUMNS} FROM sales.quote_lines l WHERE l.quote_id=CAST(:quoteId AS bigint) ORDER BY l.line_no`,{quoteId},transaction),
   // Güncelleme için kalemleri kilitleyerek okur (ham değerler).
-  lockLines:(quoteId,transaction)=>write(`SELECT id::text AS id,line_no,part_no,description,drawing_revision,quantity::text AS quantity,unit_price::text AS unit_price,
+  lockLines:(quoteId,transaction)=>write(`SELECT id::text AS id,line_no,part_no,description,drawing_revision,material_grade,material_size,quantity::text AS quantity,unit_price::text AS unit_price,
    price_source,margin_percent::text AS margin_percent,
    COALESCE((SELECT json_agg(json_build_object('kind',c.kind,'description',c.description,'basis',c.basis,'quantity',c.quantity::text,'unit_cost',c.unit_cost::text)
     ORDER BY c.sort_order) FROM sales.quote_cost_components c WHERE c.quote_line_id=l.id),'[]'::json) AS cost_components
@@ -104,14 +104,14 @@ export function createQuotesRepository(db) {
   },
   // Kalem ekler.
   async insertLine(quoteId,line,actorId,transaction) {
-   const [row]=await write(`INSERT INTO sales.quote_lines(created_by,updated_by,quote_id,line_no,part_no,description,drawing_revision,quantity,unit_price,price_source,margin_percent)
-    VALUES(:actorId,:actorId,CAST(:quoteId AS bigint),:line_no,:part_no,:description,:drawing_revision,CAST(:quantity AS numeric),CAST(:unit_price AS numeric),:price_source,
+   const [row]=await write(`INSERT INTO sales.quote_lines(created_by,updated_by,quote_id,line_no,part_no,description,drawing_revision,material_grade,material_size,quantity,unit_price,price_source,margin_percent)
+    VALUES(:actorId,:actorId,CAST(:quoteId AS bigint),:line_no,:part_no,:description,:drawing_revision,:material_grade,:material_size,CAST(:quantity AS numeric),CAST(:unit_price AS numeric),:price_source,
     CAST(:margin_percent AS numeric)) RETURNING id::text AS id`,{...line,unit_price:line.unit_price??'0',quoteId,actorId},transaction);
    return row.id;
   },
   // Kalemi günceller.
   async updateLine(line,actorId,transaction) {
-   await write(`UPDATE sales.quote_lines SET line_no=:line_no,part_no=:part_no,description=:description,drawing_revision=:drawing_revision,quantity=CAST(:quantity AS numeric),
+   await write(`UPDATE sales.quote_lines SET line_no=:line_no,part_no=:part_no,description=:description,drawing_revision=:drawing_revision,material_grade=:material_grade,material_size=:material_size,quantity=CAST(:quantity AS numeric),
     unit_price=CAST(:unit_price AS numeric),price_source=:price_source,margin_percent=CAST(:margin_percent AS numeric),version=version+1,updated_at=now(),updated_by=:actorId
     WHERE id=CAST(:id AS bigint) RETURNING id`,{...line,actorId},transaction);
   },

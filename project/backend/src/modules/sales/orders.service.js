@@ -7,7 +7,7 @@ import { runCommand,found } from '../../core/command.js';
 // Kimlik doğrulaması.
 import { recordId } from '../../core/validation.js';
 // Girdi şemaları.
-import { orderListQuery,convertInput,orderUpdateInput,lineInfoInput,changeDueInput,confirmInput,cancelInput } from './orders.schemas.js';
+import { orderListQuery,convertInput,orderUpdateInput,lineInfoInput,setPoInput,changeDueInput,confirmInput,cancelInput } from './orders.schemas.js';
 // Yanıt biçimleri.
 import { presentOrder,presentOrderSummary,presentOrderResult } from './orders.presenter.js';
 // Müşteri adresinin tek satırı (teklif çıktısıyla aynı kural).
@@ -153,7 +153,8 @@ export function createOrdersService(repository,{production,processTypes,parties,
     for(const [index,line] of selected.entries()) {
      const part=parts.get(line.part_no);
      const lineId=await repository.insertLine(id,{line_no:index+1,quote_line_id:line.id,part_no:line.part_no,description:line.description,drawing_revision:line.drawing_revision,
-      quantity:line.quantity,unit_price:line.unit_price,due_date:null,lot_no:null,material_grade:part?.material_grade??null,material_standard:null,material_size:part?.material_size??null},context.actor.id,transaction);
+      quantity:line.quantity,unit_price:line.unit_price,due_date:null,lot_no:null,// Malzeme cinsi ve ölçü teklif kaleminden (K-102); boşsa parça kartından.
+      material_grade:line.material_grade??part?.material_grade??null,material_standard:null,material_size:line.material_size??part?.material_size??null},context.actor.id,transaction);
      const suggested=processes.get(line.part_no)??[];
      if(suggested.length) await repository.replaceProcesses(lineId,suggested,context.actor.id,transaction);
     }
@@ -243,6 +244,18 @@ export function createOrdersService(repository,{production,processTypes,parties,
     }
     await bump(transaction,context,order);
     await audit(transaction,context,{action:'sales.order-line.updated',entityType:'sales.order_lines',entityId:targetLine,before,after:{...after,line_no:line.line_no}});
+    return result(transaction,targetId);
+   });
+  },
+  // Sonradan gelen müşteri PO'su (K-105): onaylı (veya tamamlanmış) siparişe bir kez girilir; müşteri başına tekil, audit'e yazılır.
+  async setCustomerPo(context,id,body) {
+   const targetId=recordId(id), input=setPoInput(body);
+   return runCommand(repository.transaction,context,{name:'sales.orders.set-po',parts:{id:targetId,body:input},conflicts:ORDER_CONFLICTS},async transaction=>{
+    const order=await lockOrder(transaction,targetId,input.version,['confirmed','completed']);
+    if(order.customer_po) throw new HttpError(409,'CUSTOMER_PO_ALREADY_SET');
+    if(!await repository.setCustomerPo(targetId,input.version,input.customer_po,context.actor.id,transaction)) throw new HttpError(409,'VERSION_CONFLICT');
+    await audit(transaction,context,{action:'sales.order.customer-po-set',entityType:'sales.orders',entityId:targetId,before:{customer_po:null},
+     after:{customer_po:input.customer_po,work_order_number:order.work_order_number??null}});
     return result(transaction,targetId);
    });
   },

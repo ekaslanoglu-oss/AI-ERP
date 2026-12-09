@@ -18,7 +18,8 @@ export function dateValue(value,code) {
 // İsteğe bağlı tarih (null/boş = yok).
 const optionalDate=(value,code)=>value===undefined||value===null||value===''?null:dateValue(value,code);
 // Müşteri sipariş numarası (PO): 1–100 karakter, kontrol karakteri yok.
-const poValue=value=>requiredText(value,100,'INVALID_CUSTOMER_PO');
+// PO isteğe bağlıdır (K-105): müşteri numarayı sonradan gönderebilir; boş → null ("PO bekleniyor").
+const poValue=value=>optionalText(value,100,'INVALID_CUSTOMER_PO');
 // Gerekçe (iptal, termin değişikliği).
 function reasonValue(value) {
  if(value===undefined || value===null || (typeof value==='string' && !value.trim())) throw bad('REASON_REQUIRED');
@@ -85,6 +86,11 @@ export function lineInfoInput(body) {
  return {version:versionValue(body.version),...productionInfo(body)};
 }
 // Termin değişikliği: yeni tarih + gerekçe. Sipariş termini zorunlu; kalemde null = kendi terminini kaldır (sipariş terminine uyar).
+// Onaylı siparişe sonradan gelen PO (K-105): bir kez girilir, zorunlu.
+export function setPoInput(body) {
+ plainBody(body,['version','customer_po']);
+ return {version:versionValue(body.version),customer_po:requiredText(body.customer_po,100,'INVALID_CUSTOMER_PO')};
+}
 export function changeDueInput(body,{nullable=false}={}) {
  plainBody(body,['version','due_date','reason']);
  const due=nullable?optionalDate(body.due_date,'INVALID_DUE_DATE'):dateValue(body.due_date,'INVALID_DUE_DATE');

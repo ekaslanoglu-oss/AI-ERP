@@ -25,7 +25,7 @@ export const modelPlan = Object.freeze({
     {
       "name": "customer_po",
       "type": "text",
-      "nullable": false
+      "nullable": true
     },
     {
       "name": "order_date",
@@ -143,7 +143,8 @@ export function defineModel(sequelize) {
  return sequelize.define('Order',{...commonAttributes(),
   customer_id:{...idField('customer_id')},
   quote_id:{...idField('quote_id')},
-  customer_po:{type:DataTypes.TEXT,allowNull:false},
+  // PO sonradan gelebilir (migration 20261208000400, K-105).
+  customer_po:{type:DataTypes.TEXT,allowNull:true},
   order_date:{type:DataTypes.DATEONLY,allowNull:false},
   // Sipariş termini (migration 20261110000100); kalem termini boşsa bu geçerlidir.
   due_date:{type:DataTypes.DATEONLY,allowNull:true},

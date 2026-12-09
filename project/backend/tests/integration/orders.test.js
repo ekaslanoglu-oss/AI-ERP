@@ -120,14 +120,16 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   const created=await command('/sales/customers',{code_prefix:'ASE',party:{legal_name:'ASE Savunma A.Ş.',tax_id:'1111111111',addresses:[{kind:'billing',address:'Örnek Cad. 1',city:'Ankara'}]}});
   assert.equal(created.res.status,201,JSON.stringify(created.data));customer=created.data.item;
   quote=await acceptedQuote(customer.id,[{part_no:'PRC-100',description:'Burç',drawing_revision:'C',quantity:'280',unit_price:'16.50'},
-   {part_no:'PRC-200',description:'Gövde',quantity:'40',unit_price:'204'}]);
+   {part_no:'PRC-200',description:'Gövde',material_grade:'Ti-6Al-4V',material_size:'Ø50 x 120 mm',quantity:'40',unit_price:'204'}]);
   assert.equal(quote.status,'accepted');
+  // Teklif kaleminde malzeme cinsi ve ölçü (K-102).
+  assert.deepEqual(quote.lines.map(l=>[l.material_grade,l.material_size]),[[null,null],['Ti-6Al-4V','Ø50 x 120 mm']]);
  });
 
  await t.test('Only accepted quotes convert; PO is required and unique per customer (case-insensitive)',async()=>{
   const draft=(await command('/sales/quotes',{customer_id:customer.id})).data.item;
   assert.equal((await command(`/sales/quotes/${draft.id}/actions/convert-to-order`,{customer_po:'PO-X'})).data.error,'QUOTE_NOT_ACCEPTED');
-  assert.equal((await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{})).data.error,'INVALID_CUSTOMER_PO');
+  assert.equal((await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'x'.repeat(101)})).data.error,'INVALID_CUSTOMER_PO');
   assert.equal((await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'PO-1',quote_line_ids:['999999']})).data.error,'UNKNOWN_QUOTE_LINE');
   const converted=await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'PO-1001'});
   assert.equal(converted.res.status,201,JSON.stringify(converted.data));
@@ -135,6 +137,8 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   first=await order(converted.data.item.id);
   assert.deepEqual(first.lines.map(l=>[l.line_no,l.part_no,l.drawing_revision,l.quantity,l.unit_price,l.due_date]),
    [[1,'PRC-100','C','280.0000','16.5000',null],[2,'PRC-200',null,'40.0000','204.0000',null]]);
+  // Malzeme cinsi ve ölçü teklif kaleminden gelir (parça kartı henüz yok).
+  assert.deepEqual(first.lines.map(l=>[l.material_grade,l.material_size]),[[null,null],['Ti-6Al-4V','Ø50 x 120 mm']]);
   assert.equal(first.order_date,today);assert.equal(first.subtotal,'12780.00');assert.equal(first.quote.number,quote.number);
   assert.equal((await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'po-1001'})).data.error,'DUPLICATE_CUSTOMER_PO');
  });
@@ -177,7 +181,7 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.deepEqual(first.lines.map(l=>[l.due_date,l.effective_due_date,l.effective_original_due_date]),[['2030-12-15','2030-12-15','2030-12-15'],[null,'2030-12-20','2030-12-20']]);
   assert.equal((await rows('SELECT count(*)::int AS n FROM production.work_orders'))[0].n,2);
   const parts=await rows(`SELECT part_no,name,material_grade,material_size FROM production.parts ORDER BY part_no`);
-  assert.deepEqual(parts.map(p=>[p.part_no,p.name,p.material_grade]),[['PRC-100','Burç','AL 7075-T6'],['PRC-200','Gövde',null]]);
+  assert.deepEqual(parts.map(p=>[p.part_no,p.name,p.material_grade]),[['PRC-100','Burç','AL 7075-T6'],['PRC-200','Gövde','Ti-6Al-4V']]);
   assert.deepEqual((await rows(`SELECT r.revision FROM production.part_revisions r JOIN production.parts p ON p.id=r.part_id ORDER BY p.part_no`)).map(r=>r.revision),['C',null]);
   // Onaylı siparişte taslak güncellemesi ve ikinci onay reddedilir.
   assert.equal((await command(`/sales/orders/${first.id}/actions/update`,draftBody(first))).data.error,'ORDER_NOT_EDITABLE');
@@ -345,6 +349,39 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   const viewer=await userWith('doc-viewer',['production.work-orders.read']);
   assert.equal((await get(`/sales/orders/${first.id}/document`,viewer)).res.status,403);
   assert.equal((await get('/sales/orders/999999/document')).res.status,404);
+ });
+
+ // K-105: müşteri siparişi onaylar ama PO'yu sonra gönderir; sipariş PO'suz açılır, onaylanır, iş emri açılır; PO sonradan bir kez girilir.
+ await t.test('Order without PO: convert, confirm and work orders; PO set once later, unique per customer, audited; update permission',async()=>{
+  // Önceki testte pasife alınan müşteri yeniden etkin.
+  await db.query(`UPDATE accounting.parties SET active=true WHERE id=(SELECT party_id FROM sales.customers WHERE id=:id)`,{replacements:{id:customer.id}});
+  const converted=await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'',quote_line_ids:[quote.lines[1].id]});
+  assert.equal(converted.res.status,201,JSON.stringify(converted.data));
+  let pending=await order(converted.data.item.id);
+  assert.equal(pending.customer_po,null);
+  // Taslakta PO boş kaydedilebilir; onay PO istemez.
+  const dated=await command(`/sales/orders/${pending.id}/actions/update`,{...draftBody(pending),customer_po:null,due_date:'2031-02-01'});
+  assert.equal(dated.res.status,200,JSON.stringify(dated.data));pending=await order(pending.id);
+  // Taslakta "set-po" yok (taslak güncellemesiyle girilir).
+  assert.equal((await command(`/sales/orders/${pending.id}/actions/set-po`,{version:pending.version,customer_po:'PO-LATE'})).data.error,'INVALID_ORDER_STATUS');
+  const confirmed=await command(`/sales/orders/${pending.id}/actions/confirm`,{version:pending.version});
+  assert.equal(confirmed.res.status,200,JSON.stringify(confirmed.data));pending=await order(pending.id);
+  assert.deepEqual([pending.status,pending.customer_po,Boolean(pending.lines[0].work_order?.number)],['confirmed',null,true]);
+  // Sonradan PO: zorunlu, müşteri başına tekil (büyük/küçük harf), eski sürüm 409; bir kez girilir.
+  assert.equal((await command(`/sales/orders/${pending.id}/actions/set-po`,{version:pending.version,customer_po:' '})).data.error,'INVALID_CUSTOMER_PO');
+  const taken=(await rows(`SELECT customer_po FROM sales.orders WHERE customer_po IS NOT NULL AND status<>'cancelled' LIMIT 1`))[0].customer_po;
+  assert.equal((await command(`/sales/orders/${pending.id}/actions/set-po`,{version:pending.version,customer_po:taken.toLowerCase()})).data.error,'DUPLICATE_CUSTOMER_PO');
+  assert.equal((await command(`/sales/orders/${pending.id}/actions/set-po`,{version:pending.version+1,customer_po:'PO-LATE'})).data.error,'VERSION_CONFLICT');
+  const noRights=await userWith('po-reader',['sales.orders.read']);
+  assert.equal((await command(`/sales/orders/${pending.id}/actions/set-po`,{version:pending.version,customer_po:'PO-LATE'},{as:noRights})).res.status,403);
+  const key=randomUUID(), body={version:pending.version,customer_po:'PO-LATE'};
+  const set=await command(`/sales/orders/${pending.id}/actions/set-po`,body,{key});
+  assert.equal(set.res.status,200,JSON.stringify(set.data));
+  assert.deepEqual(await command(`/sales/orders/${pending.id}/actions/set-po`,body,{key}).then(r=>r.data),set.data);
+  pending=await order(pending.id);assert.equal(pending.customer_po,'PO-LATE');
+  assert.equal((await command(`/sales/orders/${pending.id}/actions/set-po`,{version:pending.version,customer_po:'PO-OTHER'})).data.error,'CUSTOMER_PO_ALREADY_SET');
+  const audit=await rows(`SELECT after FROM core.audit_logs WHERE action='sales.order.customer-po-set' AND entity_id=:id`,{id:pending.id});
+  assert.deepEqual(audit.map(a=>a.after.customer_po),['PO-LATE']);
  });
 });
 

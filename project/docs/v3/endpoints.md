@@ -269,6 +269,12 @@ Aşağıdaki yollar hedef sözleşmedir, çalışan API değildir. Create işlem
 | GET | /api/v1/purchasing/evaluations | purchasing.evaluations.read | user |
 | GET | /api/v1/purchasing/evaluations/:id | purchasing.evaluations.read | user |
 | POST | /api/v1/purchasing/evaluations | purchasing.evaluations.record | user |
+| GET | /api/v1/purchasing/evaluations/metrics | purchasing.evaluations.read | user |
+| POST | /api/v1/purchasing/evaluations/:id/actions/update | purchasing.evaluations.record | user |
+| POST | /api/v1/purchasing/evaluations/:id/actions/complete | purchasing.evaluations.record | user |
+| POST | /api/v1/purchasing/suppliers/:id/certificates | purchasing.suppliers.update | user |
+| POST | /api/v1/purchasing/suppliers/:id/certificates/:certificateId/actions/update | purchasing.suppliers.update | user |
+| POST | /api/v1/purchasing/suppliers/:id/certificates/:certificateId/actions/remove | purchasing.suppliers.update | user |
 | GET | /api/v1/purchasing/requests | purchasing.requests.read | user |
 | GET | /api/v1/purchasing/requests/:id | purchasing.requests.read | user |
 | POST | /api/v1/purchasing/requests | purchasing.requests.create | user |

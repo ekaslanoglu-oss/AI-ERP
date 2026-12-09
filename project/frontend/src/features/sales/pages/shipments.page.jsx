@@ -57,7 +57,7 @@ export default function ShipmentsPage({user,onSessionExpired}) {
      <tbody>{ready.map(w=><tr key={w.id} className="border-b border-stone-100 align-top">
       <td className="py-2 pr-3 font-mono">{w.number}</td>
       <td className="py-2 pr-3"><span className="font-mono">{w.part_no}</span><span className="block text-xs text-slate-500">{w.part_name} · kafile {w.lot_no??'—'}</span></td>
-      <td className="py-2 pr-3">{w.customer_code}<span className="block text-xs text-slate-500">PO {w.customer_po}</span></td>
+      <td className="py-2 pr-3">{w.customer_code}<span className="block text-xs text-slate-500">PO {w.customer_po??'bekleniyor'}</span></td>
       <td className="py-2 pr-3">{day(w.due_date)}</td>
       <td className="py-2 pr-3">{qty(w.available_quantity)} / {qty(w.quantity)}</td>
       <td className="py-2">{draft?.id===w.id?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
@@ -85,7 +85,7 @@ export default function ShipmentsPage({user,onSessionExpired}) {
     <tbody>{page.items.map(s=><tr key={s.id} className="border-b border-stone-100 align-top">
      <td className="py-2 pr-3"><button type="button" className="font-mono text-teal-800 underline underline-offset-4" onClick={()=>open(s.id)}>{s.number}</button></td>
      <td className="py-2 pr-3"><span className="font-mono">{s.work_order.number}</span><span className="block text-xs text-slate-500"><span className="font-mono">{s.line.part_no}</span> · kafile {s.line.lot_no??'—'}</span></td>
-     <td className="py-2 pr-3">{s.customer.code}<span className="block text-xs text-slate-500">PO {s.order.customer_po}</span></td>
+     <td className="py-2 pr-3">{s.customer.code}<span className="block text-xs text-slate-500">PO {s.order.customer_po??'bekleniyor'}</span></td>
      <td className="py-2 pr-3">{qty(s.quantity)}</td><td className="py-2 pr-3 font-mono">{s.coc_number??'—'}</td><td className="py-2 pr-3">{STATUS[s.status]}</td><td className="py-2">{day(s.shipped_on)}</td></tr>)}</tbody></table></div>}
    {page&&(page.offset>0||page.has_more)&&<div className="mt-5 flex items-center gap-3 text-sm">
     <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
@@ -108,7 +108,7 @@ function Detail({item,busy,manage,quality,keys,run,onBack,onPrint}) {
   </div>
   <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
    {row('İş emri',<span className="font-mono">{s.work_order.number}</span>)}{row('Parça',<><span className="font-mono">{s.line.part_no}</span>{s.line.drawing_revision?' rev. '+s.line.drawing_revision:''}</>)}
-   {row('Parça adı',s.line.part_name)}{row('Kafile no',s.line.lot_no)}{row('Müşteri',s.customer.code+' · '+s.customer.name)}{row('Müşteri PO',s.order.customer_po)}
+   {row('Parça adı',s.line.part_name)}{row('Kafile no',s.line.lot_no)}{row('Müşteri',s.customer.code+' · '+s.customer.name)}{row('Müşteri PO',s.order.customer_po??'Bekleniyor (sevk edilemez)')}
    {row('Sevk adedi',qty(s.quantity)+' / sipariş '+qty(s.line.quantity))}{row('Hazırlayan',[s.created_by,time(s.created_at)].filter(Boolean).join(' · '))}
    {row('COC no',s.coc_number&&<span className="font-mono">{s.coc_number}</span>)}{row('Kalite onayı',s.quality_approved_by&&s.quality_approved_by+' · '+time(s.quality_approved_at))}
    {row('Denetim',s.inspection&&(s.inspection.result==='accepted'?'Kabul':'Ret')+' · '+day(s.inspection.inspected_on)+(s.inspection.inspector_name?' · '+s.inspection.inspector_name:''))}
@@ -122,7 +122,9 @@ function Detail({item,busy,manage,quality,keys,run,onBack,onPrint}) {
     :<p className="text-sm text-slate-500">Kalite onayını kalite izni olan hesap verir.</p>)}
    {s.status==='approved'&&(quality?<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'inspect',result:'accepted',inspected_on:today(),inspector_name:'',note:''})}>Denetim sonucunu gir</button>
     :<p className="text-sm text-slate-500">Denetim sonucunu kalite izni olan hesap girer.</p>)}
-   {s.status==='accepted'&&manage&&<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'ship',shipped_on:today(),waybill_no:'',carrier:''})}>Sevk et</button>}
+   {s.status==='accepted'&&manage&&(s.order.customer_po
+    ?<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'ship',shipped_on:today(),waybill_no:'',carrier:''})}>Sevk et</button>
+    :<span className="self-center rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Müşteri PO'su gelmedi: Siparişler ekranından PO girilmeden sevk edilemez.</span>)}
    {open&&manage&&<button type="button" className={ghost+' !border-red-300 text-red-700'} disabled={busy} onClick={()=>setForm({name:'cancel',reason:''})}>Sevkiyatı iptal et</button>}
   </div>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();const v=s.version, text=value=>value.trim()||null;
@@ -168,7 +170,7 @@ function Certificate({item,onClose}) {
     <td className="w-1/4 border border-stone-600 p-2 text-center font-mono text-sm font-bold">{c.coc_number}</td></tr></tbody></table>
    <table className="mt-4 w-full border-collapse"><tbody>
     {row('Üretici',[c.company.legal_name??c.company.short_name,c.company.address].filter(Boolean).join(' — '))}
-    {row('Müşteri',s.customer.name)}{row('Teslimat adresi',s.delivery_address)}{row('Müşteri sipariş no (PO)',s.order.customer_po)}{row('Parça no',s.line.part_no)}{row('Parça adı',s.line.part_name)}
+    {row('Müşteri',s.customer.name)}{row('Teslimat adresi',s.delivery_address)}{row('Müşteri sipariş no (PO)',s.order.customer_po??'—')}{row('Parça no',s.line.part_no)}{row('Parça adı',s.line.part_name)}
     {row('Resim revizyonu',s.line.drawing_revision)}{row('Malzeme',s.line.material_grade)}{row('Kafile no',s.line.lot_no)}{row('İş emri no',s.work_order.number)}
     {row('Sevk no',s.number)}{row('Sevk adedi',qty(s.quantity))}{row('Belge tarihi',time(c.issued_at))}
    </tbody></table>

@@ -78,7 +78,7 @@ export function createOrdersRepository(db) {
     FROM sales.order_line_processes x WHERE x.order_line_id=l.id),'[]'::json) AS processes
    FROM sales.order_lines l WHERE l.order_id=CAST(:orderId AS bigint) ORDER BY l.line_no FOR UPDATE`,{orderId},transaction),
   // Teklifin kalemleri (sipariş kalemine kopyalanacak alanlar).
-  quoteLines:(quoteId,transaction)=>query(`SELECT id::text AS id,line_no,part_no,description,drawing_revision,quantity::text AS quantity,unit_price::text AS unit_price
+  quoteLines:(quoteId,transaction)=>query(`SELECT id::text AS id,line_no,part_no,description,drawing_revision,material_grade,material_size,quantity::text AS quantity,unit_price::text AS unit_price
    FROM sales.quote_lines WHERE quote_id=CAST(:quoteId AS bigint) ORDER BY line_no`,{quoteId},transaction),
   // Teklif başlığı (dönüşüm için; satır paylaşımlı kilitlenir: eşzamanlı revizyon/iptal beklenir).
   async lockQuote(quoteId,transaction) {
@@ -156,6 +156,12 @@ export function createOrdersRepository(db) {
     updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{id,partId,partRevisionId,actorId},transaction);
   },
   // Sipariş termini değişikliği (sürüm koşuluyla; ilk termin korunur).
+  // Sonradan gelen PO (K-105): yalnız boşken yazılır.
+  async setCustomerPo(id,version,customerPo,actorId,transaction) {
+   const [row]=await write(`UPDATE sales.orders SET customer_po=:customerPo,version=version+1,updated_at=now(),updated_by=:actorId
+    WHERE id=CAST(:id AS bigint) AND version=:version AND customer_po IS NULL RETURNING version`,{id,version,customerPo,actorId},transaction);
+   return row??null;
+  },
   async changeOrderDue(id,version,dueDate,actorId,transaction) {
    const [row]=await write(`UPDATE sales.orders SET due_date=CAST(:dueDate AS date),version=version+1,updated_at=now(),updated_by=:actorId
     WHERE id=CAST(:id AS bigint) AND version=:version AND status='confirmed' RETURNING version`,{id,version,dueDate,actorId},transaction);

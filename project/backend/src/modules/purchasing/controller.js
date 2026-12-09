@@ -1,8 +1,17 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Tedarikçi uçlarının işleyicileri.
-export function createPurchasingController(suppliers,requests,orders) {
+export function createPurchasingController(suppliers,requests,orders,evaluations,certificates) {
  return {
+  listEvaluations:asyncHandler(async(req,res)=>res.json(await evaluations.list(req.query))),
+  evaluationMetrics:asyncHandler(async(req,res)=>res.json(await evaluations.metrics(req.query))),
+  getEvaluation:asyncHandler(async(req,res)=>res.json(await evaluations.detail(req.params.id))),
+  createEvaluation:asyncHandler(async(req,res)=>send(res,await evaluations.create(context(req),req.body))),
+  updateEvaluation:asyncHandler(async(req,res)=>send(res,await evaluations.update(context(req),req.params.id,req.body))),
+  completeEvaluation:asyncHandler(async(req,res)=>send(res,await evaluations.complete(context(req),req.params.id,req.body))),
+  addCertificate:asyncHandler(async(req,res)=>send(res,await certificates.add(context(req),req.params.id,req.body))),
+  updateCertificate:asyncHandler(async(req,res)=>send(res,await certificates.update(context(req),req.params.id,req.params.certificateId,req.body))),
+  removeCertificate:asyncHandler(async(req,res)=>send(res,await certificates.remove(context(req),req.params.id,req.params.certificateId,req.body))),
   listOrders:asyncHandler(async(req,res)=>res.json(await orders.list(req.query))),
   receivableOrderLines:asyncHandler(async(req,res)=>res.json(await orders.receivableLines(req.query))),
   getOrder:asyncHandler(async(req,res)=>res.json(await orders.detail(req.params.id))),
@@ -29,5 +38,6 @@ export function createPurchasingController(suppliers,requests,orders) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: purchasing modülü / controller. req/res dönüşümü; iş kuralları suppliers.js'te.
+ * Katman: purchasing modülü / controller. req/res dönüşümü; iş kuralları suppliers.js, supplier-certificates.js, supplier-evaluations.js,
+ * purchase-requests.js ve purchase-orders.js'te.
  */

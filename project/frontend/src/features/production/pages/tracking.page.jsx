@@ -31,7 +31,7 @@ const GROUPS=[
  ['İş emri',[
   C('İş emri no',r=><span className="font-semibold text-teal-800">{r.number}{r.is_urgent&&<span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">ACİL</span>}</span>,r=>r.number+(r.is_urgent?' (ACİL)':'')),
   C('Firma / yüklenici',r=><Text value={r.customer?.name}/>,r=>r.customer?.name),
-  C('Sipariş no',r=><Text value={r.customer_po}/>,r=>r.customer_po),
+  C('Sipariş no',r=><Text value={r.customer_po??'PO bekleniyor'}/>,r=>r.customer_po??''),
   C('Parça no',r=><Text value={r.part_no}/>,r=>r.part_no),
   C('Parça adı',r=><Text value={r.part_name}/>,r=>r.part_name),
   C('Revizyon no',r=><Text value={r.revision}/>,r=>r.revision),

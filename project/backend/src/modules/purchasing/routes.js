@@ -17,6 +17,17 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  router.post('/suppliers',requirePermission(P.suppliersCreate),controller.createSupplier);
  router.post('/suppliers/:id/actions/update',requirePermission(P.suppliersUpdate),controller.updateSupplier);
  router.post('/suppliers/:id/actions/set-approval',requirePermission(P.approvalsApprove),controller.setSupplierApproval);
+ // Onay kanıtı belgeleri (K-100): tedarikçi kartı güncelleme izniyle.
+ router.post('/suppliers/:id/certificates',requirePermission(P.suppliersUpdate),controller.addCertificate);
+ router.post('/suppliers/:id/certificates/:certificateId/actions/update',requirePermission(P.suppliersUpdate),controller.updateCertificate);
+ router.post('/suppliers/:id/certificates/:certificateId/actions/remove',requirePermission(P.suppliersUpdate),controller.removeCertificate);
+ // Tedarikçi değerlendirme (K-100). metrics, :id'den önce tanımlanır.
+ router.get('/evaluations',requirePermission(P.evaluationsRead),controller.listEvaluations);
+ router.get('/evaluations/metrics',requirePermission(P.evaluationsRead),controller.evaluationMetrics);
+ router.get('/evaluations/:id',requirePermission(P.evaluationsRead),controller.getEvaluation);
+ router.post('/evaluations',requirePermission(P.evaluationsRecord),controller.createEvaluation);
+ router.post('/evaluations/:id/actions/update',requirePermission(P.evaluationsRecord),controller.updateEvaluation);
+ router.post('/evaluations/:id/actions/complete',requirePermission(P.evaluationsRecord),controller.completeEvaluation);
  // Satın alma talepleri (K-087).
  router.get('/requests',requirePermission(P.requestsRead),controller.listRequests);
  router.get('/requests/:id',requirePermission(P.requestsRead),controller.getRequest);
@@ -34,7 +45,7 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  router.post('/orders/:id/actions/send',requirePermission(P.ordersApprove),controller.sendOrder);
  router.post('/orders/:id/actions/cancel',requirePermission(P.ordersApprove),controller.cancelOrder);
  // Planlanan kaynaklar 501 (sahte başarı yok). Mal kabul stock modülündedir (/stock/lots/receive, sipariş kalemiyle).
- for(const path of ['/supplier-approvals','/evaluations','/supplier-quotes','/goods-receipts'])
+ for(const path of ['/supplier-approvals','/supplier-quotes','/goods-receipts'])
   router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her şey 404 (tedarikçi silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
@@ -46,6 +57,7 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  * --------------------------
  * Katman: purchasing modülü / route tanımları. app.js bunu /api/v1/purchasing altına bağlar.
  * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
+ * Tedarikçi değerlendirme: okuma / kayıt ayrı izin (purchasing.evaluations.*); sertifikalar tedarikçi kartı güncelleme izniyle.
  * Onay durumu ayrı izinle değişir (purchasing.supplier-approvals.approve; contract.json'daki onay eylemi). Satın alma siparişi: okuma / taslak / onay-gönderim-iptal
  * ayrı izinler; bekleyen kalemler (fiyatsız) depo mal kabul izniyle de okunur. Diğer purchasing kaynakları 501.
  */

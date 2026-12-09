@@ -37,7 +37,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
  server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),
   usersRouter:buildUsersRouter({...deps,secret}),settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps),
   productionRouter:buildProductionRouter({...deps,secret}),qualityRouter:buildQualityRouter(deps),purchasingRouter:buildPurchasingRouter(deps),
-  externalRouter:buildExternalRouter(deps),stockRouter:buildStockRouter(deps)}).listen(0,'127.0.0.1');
+  externalRouter:buildExternalRouter(deps),stockRouter:buildStockRouter({...deps,secret})}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  const base='http://127.0.0.1:'+server.address().port+'/api/v1';
  async function request(path,{method='GET',body,cookie,key}={}){
@@ -50,7 +50,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
  const get=(path,as=cookie)=>request(path,{cookie:as});
  const ok=(result,status=200)=>{assert.equal(result.res.status,status,JSON.stringify(result.data));return result.data;};
  const fails=(result,error,status)=>{assert.equal(result.data.error,error,JSON.stringify(result.data));if(status) assert.equal(result.res.status,status);};
- let bar, tool, lot, wo, ops, staff, reservation;
+ let viewer, bar, tool, lot, wo, ops, staff, reservation;
  const lotOf=async id=>(await get('/stock/lots/'+id)).data.item;
 
  await t.test('Migration: tables, permissions, append-only ledger',async()=>{
@@ -182,10 +182,21 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
  });
 
  await t.test('Issue and return: MCF number, partial issue, limits, ledger equals balance, lot traced to the work order',async()=>{
-  const first=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:reservation.version,quantity:'4',issued_on:'2026-11-26',received_by:'Atölye',notes:null}),201).item;
+  // K-103: teslim alan personel listeden seçilir ve kendi PIN'iyle onaylar; serbest isim kabul edilmez.
+  const receiver={received_by_staff_id:staff.id,pin:'593718'};
+  assert.deepEqual((await get('/stock/receivers')).data.items.map(x=>[x.id,x.full_name,x.pin_temporary]),[[staff.id,'Depo GKK',false]]);
+  const issueBody={version:reservation.version,quantity:'4',issued_on:'2026-11-26',notes:null};
+  fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{...issueBody,received_by:'Atölye'}),'UNKNOWN_FIELD',400);
+  fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,issueBody),'RECEIVER_REQUIRED',400);
+  fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{...issueBody,received_by_staff_id:staff.id,pin:'12'}),'INVALID_PIN',400);
+  fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{...issueBody,received_by_staff_id:staff.id,pin:'111111'}),'PIN_INVALID',422);
+  assert.equal((await rows('SELECT count(*)::int AS n FROM stock.issues'))[0].n,0);
+  const first=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{...issueBody,...receiver}),201).item;
   assert.match(first.issues[0].number,/^MCF-\d{4}-0001$/);
-  fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'3',issued_on:'2026-11-26'}),'ISSUE_QUANTITY_EXCEEDS',409);
-  const done=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'2',issued_on:'2026-11-26'}),201).item;
+  assert.equal(first.issues[0].received_by,'Depo GKK');
+  assert.equal((await rows('SELECT received_by_staff_id::text AS id FROM stock.issues'))[0].id,staff.id);
+  fails(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'3',issued_on:'2026-11-26',...receiver}),'ISSUE_QUANTITY_EXCEEDS',409);
+  const done=ok(await command(`/stock/reservations/${reservation.id}/actions/issue`,{version:first.version,quantity:'2',issued_on:'2026-11-26',...receiver}),201).item;
   assert.deepEqual([done.status,done.issued_quantity,done.remaining],['issued','6','0']);
   // Takip tablosu: tahsis edilen lotun GKK no'su iş emrinin satırında görünür.
   const tracked=(await get('/production/tracking?status=all')).data.items.find(x=>x.id===wo.id);
@@ -235,5 +246,62 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   await assert.rejects(db.query(`DELETE FROM stock.calibrations`),/salt eklemedir/);
   mic=ok(await command(`/stock/instruments/${mic.id}/actions/update`,{version:mic.version,status:'out_of_service',name:mic.name,serial_no:mic.serial_no})).item;
   assert.equal(mic.calibration_state,'out_of_service');
+ });
+
+ // Otomatik stok kartı kodu: türün baş harfleri + sıra (HM-0001, KT-0001, TT-0001, SM-0001); elle verilen farklı biçimli kodlar sırayı etkilemez.
+ await t.test('Items: automatic code from kind prefix, preview, sequence per kind, concurrent creates, manual code still allowed',async()=>{
+  assert.deepEqual((await get('/stock/items/code-preview?kind=raw_material')).data,{kind:'raw_material',code:'HM-0001'});
+  fails(await get('/stock/items/code-preview?kind=x'),'INVALID_ITEM_KIND',400);
+  const key=randomUUID(), body={name:'Al 6061 levha',kind:'raw_material',material_grade:'AL 6061-T6',dimensions:'10 x 1000 x 2000'};
+  const first=ok(await command('/stock/items',body,{key}),201).item;
+  assert.equal(first.code,'HM-0001');
+  // Mal kabul bekleyenler: hiç lotu olmayan kart has_receipts=false; lotu olan kart true.
+  assert.equal(first.has_receipts,false);
+  assert.equal((await get('/stock/items/'+bar.id)).data.item.has_receipts,true);
+  // Aynı anahtarla tekrar: aynı kart, yeni kod açılmaz.
+  assert.equal(ok(await command('/stock/items',body,{key}),201).item.id,first.id);
+  assert.equal(ok(await command('/stock/items',{...body,code:''}),201).item.code,'HM-0002');
+  // Eşzamanlı iki kart: farklı kodlar.
+  const pair=await Promise.all([command('/stock/items',{...body,name:'A'}),command('/stock/items',{...body,name:'B'})]);
+  assert.deepEqual(pair.map(r=>ok(r,201).item.code).sort(),['HM-0003','HM-0004']);
+  // Elle verilen kod sıradaki numarayı ileri alır; tür başına ayrı sıra.
+  ok(await command('/stock/items',{...body,code:'HM-0010'}),201);
+  assert.equal((await get('/stock/items/code-preview?kind=raw_material')).data.code,'HM-0011');
+  assert.deepEqual(await Promise.all(['cutting_tool','holder','consumable'].map(async kind=>ok(await command('/stock/items',{name:'Kart '+kind,kind}),201).item.code)),['KT-0001','TT-0001','SM-0001']);
+  fails(await command('/stock/items',{...body,code:'HM-0001'}),'ITEM_CODE_TAKEN',409);
+  // Yalnız okuma izni olan kod önerisi alamaz.
+  const role=ok(await command('/users/roles',{code:'item_viewer',name:'item_viewer'}),201).item;
+  ok(await command(`/users/roles/${role.id}/actions/assign-permissions`,{version:role.version,permission_codes:['stock.items.read']}));
+  ok(await command('/users/users',{email:'item-viewer@example.test',full_name:'Okuyucu',role_codes:['item_viewer'],temporary_password:'Gecici-parola-2026!'}),201);
+  const temporaryLogin=await login('item-viewer@example.test','Gecici-parola-2026!');
+  ok(await request('/auth/password/change',{method:'POST',body:{current_password:'Gecici-parola-2026!',new_password:'Kisisel-parola-2026!'},cookie:temporaryLogin}));
+  viewer=await login('item-viewer@example.test','Kisisel-parola-2026!');
+  fails(await get('/stock/items/code-preview?kind=raw_material',viewer),'FORBIDDEN',403);
+  fails(await command('/stock/items',body,{as:viewer}),'FORBIDDEN',403);
+ });
+
+ // K-103: hareket defteri depodaki bütün olayları tek listede gösterir (kim, ne, ne kadar, kime).
+ await t.test('Ledger: every warehouse event with actor and receiver; filters; read permission',async()=>{
+  const all=ok(await get('/stock/ledger?limit=100'));
+  const kinds=new Set(all.items.map(e=>e.kind));
+  for(const kind of ['item_created','receipt','gkk_released','reserved','issue','return','adjustment','calibration']) assert.ok(kinds.has(kind),kind);
+  // Yeniden eskiye; işlemi yapan hesap adıyla.
+  assert.ok(all.items.every((e,i)=>i===0||all.items[i-1].at>=e.at));
+  assert.ok(all.items.every(e=>e.actor),JSON.stringify(all.items.find(e=>!e.actor)));
+  assert.equal(all.items.find(e=>e.kind==='issue').actor,'Depo Yöneticisi');
+  // Çıkış: teslim alan personel ve fiş no; işaretli adet.
+  const issues=ok(await get('/stock/ledger?kind=issue')).items;
+  assert.deepEqual(issues.map(e=>[e.counterpart,e.quantity,e.work_order?.number===wo.number]).sort(),[['Depo GKK','-2',true],['Depo GKK','-4',true]]);
+  assert.match(issues[0].reference,/^MCF-/);
+  // GKK kararını veren personel.
+  assert.ok(ok(await get('/stock/ledger?kind=gkk_released')).items.every(e=>e.counterpart==='Depo GKK'));
+  // Malzeme ve tarih süzgeci.
+  assert.ok(ok(await get('/stock/ledger?item_id='+bar.id)).items.every(e=>e.item?.code===bar.code));
+  assert.equal(ok(await get('/stock/ledger?to=2000-01-01')).items.length,0);
+  fails(await get('/stock/ledger?kind=x'),'INVALID_FILTER',400);
+  fails(await get('/stock/ledger?from=2026-13-01'),'INVALID_FILTER',400);
+  // Stok okuma izni defteri görür; teslim alan listesi çıkış izni ister.
+  assert.equal(ok(await get('/stock/ledger?limit=5',viewer)).items.length,5);
+  fails(await get('/stock/receivers',viewer),'FORBIDDEN',403);
  });
 });

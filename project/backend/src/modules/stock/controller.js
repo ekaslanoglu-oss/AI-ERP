@@ -14,6 +14,7 @@ export function createStockController(stock,instruments,semiFinished) {
   calibrateInstrument:asyncHandler(async(req,res)=>send(res,await instruments.calibrate(context(req),req.params.id,req.body))),
   listItems:asyncHandler(async(req,res)=>res.json(await stock.items(req.query))),
   getItem:asyncHandler(async(req,res)=>res.json(await stock.itemDetail(req.params.id))),
+  itemCodePreview:asyncHandler(async(req,res)=>res.json(await stock.itemCodePreview(req.query))),
   createItem:asyncHandler(async(req,res)=>send(res,await stock.createItem(context(req),req.body))),
   updateItem:asyncHandler(async(req,res)=>send(res,await stock.updateItem(context(req),req.params.id,req.body))),
   listLocations:asyncHandler(async(req,res)=>res.json(await stock.locations(req.query))),
@@ -35,6 +36,8 @@ export function createStockController(stock,instruments,semiFinished) {
   issue:asyncHandler(async(req,res)=>send(res,await stock.issue(context(req),req.params.id,req.body))),
   returnIssue:asyncHandler(async(req,res)=>send(res,await stock.returnIssue(context(req),req.params.id,req.body))),
   listMovements:asyncHandler(async(req,res)=>res.json(await stock.movements(req.query))),
+  ledger:asyncHandler(async(req,res)=>res.json(await stock.ledger(req.query))),
+  receivers:asyncHandler(async(req,res)=>res.json(await stock.receivers())),
  };
 }
 

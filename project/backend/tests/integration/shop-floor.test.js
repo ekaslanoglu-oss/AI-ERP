@@ -397,6 +397,12 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'rejected',inspected_on:'2026-11-20',inspector_name:null,note:null}),'REASON_REQUIRED',400);
   fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version+1,result:'accepted',inspected_on:'2026-11-20',inspector_name:null,note:null}),'VERSION_CONFLICT',409);
   first=ok(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'accepted',inspected_on:'2026-11-20',inspector_name:'Denetçi Örnek',note:null})).item;
+  // K-105: müşteri PO'su gelmeden sevk edilmez (onay ve denetim yapılabilir). PO sonradan girilince sevk açılır.
+  const poRow=(await rows(`SELECT o.id::text AS id,o.customer_po FROM sales.shipments s JOIN sales.order_lines l ON l.id=s.order_line_id JOIN sales.orders o ON o.id=l.order_id WHERE s.id=CAST(:id AS bigint)`,{id:first.id}))[0];
+  await db.query(`UPDATE sales.orders SET customer_po=NULL WHERE id=CAST(:id AS bigint)`,{replacements:{id:poRow.id}});
+  fails(await command(`/sales/shipments/${first.id}/actions/ship`,{version:first.version,shipped_on:'2026-11-21',waybill_no:'IRS-0001',carrier:null}),'CUSTOMER_PO_REQUIRED',409);
+  const poOrder=(await get('/sales/orders/'+poRow.id)).data.item;
+  ok(await command(`/sales/orders/${poRow.id}/actions/set-po`,{version:poOrder.version,customer_po:poRow.customer_po}));
   const shipKey=randomUUID(), shipBody={version:first.version,shipped_on:'2026-11-21',waybill_no:'IRS-0001',carrier:'Örnek Kargo'};
   first=ok(await command(`/sales/shipments/${first.id}/actions/ship`,shipBody,{key:shipKey})).item;
   assert.equal((await command(`/sales/shipments/${first.id}/actions/ship`,shipBody,{key:shipKey})).res.headers.get('idempotency-replayed'),'true');

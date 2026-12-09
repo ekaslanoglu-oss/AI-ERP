@@ -28,11 +28,12 @@
       "module": "purchasing",
       "resource": "evaluations",
       "table": "purchasing.supplier_evaluations",
-      "phase": "V2",
+      "phase": "V1",
       "actions": [
-        "record"
+        "record",
+        "complete"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "purchasing",
@@ -181,7 +182,7 @@
       "module": "purchasing",
       "resource": "evaluations",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -190,7 +191,7 @@
       "module": "purchasing",
       "resource": "evaluations",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -200,7 +201,7 @@
       "resource": "evaluations",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {

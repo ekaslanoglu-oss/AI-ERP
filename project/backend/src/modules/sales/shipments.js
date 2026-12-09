@@ -198,6 +198,8 @@ export function createShipments(db,{production,companyProfile}) {
     // Kilit sırası atölye komutlarıyla aynı: önce iş emri, sonra sevkiyat.
     await production.lockForShipment(t,current.work_order_id);
     const row=await locked(t,targetId,input.version,['accepted']);
+    // K-105: müşteri PO'su gelmeden sevk edilmez (kalite onayı ve COC hazırlığı yapılabilir).
+    if(!row.customer_po) throw new HttpError(409,'CUSTOMER_PO_REQUIRED');
     await write(`UPDATE sales.shipments SET status='shipped',shipped_on=CAST(:shippedOn AS date),waybill_no=:waybillNo,carrier=:carrier,shipped_at=now(),shipped_by=:actorId,
      version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
      {id:targetId,shippedOn:input.shippedOn,waybillNo:input.waybillNo,carrier:input.carrier,actorId:context.actor.id},t);

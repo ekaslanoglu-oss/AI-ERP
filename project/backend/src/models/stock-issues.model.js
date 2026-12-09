@@ -53,6 +53,11 @@ export const modelPlan = Object.freeze({
       "nullable": true
     },
     {
+      "name": "received_by_staff_id",
+      "type": "bigint",
+      "nullable": true
+    },
+    {
       "name": "notes",
       "type": "text",
       "nullable": true
@@ -90,6 +95,6 @@ export function defineModel(sequelize) {
  if(sequelize.models.StockIssue) return sequelize.models.StockIssue;
  const t=allowNull=>({type:DataTypes.TEXT,allowNull}), i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
  return sequelize.define('StockIssue',{id:{type:DataTypes.BIGINT,primaryKey:true,autoIncrement:true},created_by:i(true),
-  number:t(false),reservation_id:i(false),work_order_id:i(false),lot_id:i(false),quantity:d(false),issued_on:{type:DataTypes.DATEONLY,allowNull:false},received_by:t(true),notes:t(true),
+  number:t(false),reservation_id:i(false),work_order_id:i(false),lot_id:i(false),quantity:d(false),issued_on:{type:DataTypes.DATEONLY,allowNull:false},received_by:t(true),received_by_staff_id:i(true),notes:t(true),
  },{sequelize,schema:'stock',tableName:'issues',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:false});
 }

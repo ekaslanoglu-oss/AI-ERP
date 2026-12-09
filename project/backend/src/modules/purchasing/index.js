@@ -6,6 +6,11 @@ export { formatPurchaseRequestNumber,PURCHASE_REQUEST_STATUSES } from './purchas
 // Satın alma siparişi (K-099).
 import { createPurchaseOrders,createPurchaseOrderOperations } from './purchase-orders.js';
 export { formatPurchaseOrderNumber,PURCHASE_ORDER_STATUSES,PURCHASE_ORDER_CURRENCIES,orderInput as purchaseOrderInput,sendInput as purchaseOrderSendInput } from './purchase-orders.js';
+// Tedarikçi değerlendirme ve sertifikaları (K-100).
+import { createSupplierEvaluations } from './supplier-evaluations.js';
+import { createSupplierCertificates } from './supplier-certificates.js';
+export { EVALUATION_WEIGHTS,scoreEvaluation,evaluationCreateInput } from './supplier-evaluations.js';
+export { CERTIFICATE_KINDS,certificateState,certificateInput } from './supplier-certificates.js';
 // HTTP işleyicileri ve route'lar.
 import { createPurchasingController } from './controller.js';
 import { createPurchasingRouter } from './routes.js';
@@ -30,13 +35,14 @@ export const buildPurchaseOrderOperations=db=>createPurchaseOrderOperations(db);
 export function buildPurchasingRouter({db,guard,authenticate,requirePermission}) {
  const suppliers=createSuppliers(db,{parties:buildPartyOperations(db),processTypes:buildProcessTypeReader(db)});
  const orders=createPurchaseOrders(db,{suppliers:createSupplierReader(db),companyProfile:buildCompanyProfileReader(db)});
- return createPurchasingRouter(createPurchasingController(suppliers,createPurchaseRequests(db,{suppliers:createSupplierReader(db)}),orders),{guard,authenticate,requirePermission});
+ return createPurchasingRouter(createPurchasingController(suppliers,createPurchaseRequests(db,{suppliers:createSupplierReader(db)}),orders,
+  createSupplierEvaluations(db),createSupplierCertificates(db)),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: purchasing modülü / public arayüz (modülün tek giriş kapısı). Durum: tedarikçi kartı ve onay durumu UYGULANDI (K-038, K-075);
- * satın alma talebi (K-087) ve satın alma siparişi (K-099) UYGULANDI; tedarikçi değerlendirme ve tedarikçi teklifi PLANLANDI (501).
+ * satın alma talebi (K-087), satın alma siparişi (K-099), tedarikçi değerlendirme ve sertifikaları (K-100) UYGULANDI; tedarikçi teklifi PLANLANDI (501).
  * Diğer modüller tedarikçiye yalnız buradan erişir: external modülü gönderimde buildSupplierReader ile onay ve yapabildiği türleri denetler.
  */

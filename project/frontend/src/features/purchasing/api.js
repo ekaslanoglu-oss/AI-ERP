@@ -21,6 +21,15 @@ export const createPurchaseOrder=(body,key)=>api('/purchasing/orders',{method:'P
 export const purchaseOrderAction=(id,action,body,key)=>api('/purchasing/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 // Sipariş kalemi için malzeme kartları ve açık talepler (izin yoksa boş liste gösterilir).
 export const listStockItems=()=>api('/stock/items?limit=100');
+// Tedarikçi sertifikaları (K-100).
+export const addCertificate=(supplierId,body,key)=>api('/purchasing/suppliers/'+encodeURIComponent(supplierId)+'/certificates',{method:'POST',body,idempotencyKey:key});
+export const certificateAction=(supplierId,id,action,body,key)=>api('/purchasing/suppliers/'+encodeURIComponent(supplierId)+'/certificates/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Tedarikçi değerlendirme (K-100).
+export const listEvaluations=filters=>api('/purchasing/evaluations'+queryString(filters));
+export const getEvaluation=id=>api('/purchasing/evaluations/'+encodeURIComponent(id));
+export const evaluationMetrics=(supplierId,year)=>api('/purchasing/evaluations/metrics'+queryString({supplier_id:supplierId,year}));
+export const createEvaluation=(body,key)=>api('/purchasing/evaluations',{method:'POST',body,idempotencyKey:key});
+export const evaluationAction=(id,action,body,key)=>api('/purchasing/evaluations/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 export const supplierAction=(id,action,body,key)=>api('/purchasing/suppliers/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 
 /*

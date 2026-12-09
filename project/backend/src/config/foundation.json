@@ -1,5 +1,5 @@
 {
-  "migration": "20261207000100-purchase-orders.js",
+  "migration": "20261208000400-order-po-optional.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -70,6 +70,8 @@
     "quality.corrective_action_reviews",
     "sales.material_prices",
     "purchasing.orders",
-    "purchasing.order_lines"
+    "purchasing.order_lines",
+    "purchasing.supplier_evaluations",
+    "purchasing.supplier_certificates"
   ]
 }

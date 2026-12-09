@@ -88,6 +88,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['purchasing.orders.read','Satın alma siparişlerini görüntüleme (fiyatlar dahil)'],
  ['purchasing.orders.create','Satın alma siparişi taslağı açma ve düzenleme'],
  ['purchasing.orders.approve','Satın alma siparişini onaylama, gönderme ve iptal'],
+ // Tedarikçi değerlendirme (migration 20261208000100 ile aynı kod ve açıklamalar; K-100).
+ ['purchasing.evaluations.read','Tedarikçi değerlendirmelerini görüntüleme'],
+ ['purchasing.evaluations.record','Tedarikçi değerlendirmesi yapma ve tamamlama'],
  ['production.parts.read','Parça kartlarını görüntüleme'],
  ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
  ['production.work-orders.read','İş emirlerini görüntüleme'],

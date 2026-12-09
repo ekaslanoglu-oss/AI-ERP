@@ -74,7 +74,7 @@ test('Purchase orders: draft, approval, sending, receipts against lines, cancell
   const me=(await get('/auth/me')).data.user;
   for(const code of ['purchasing.orders.read','purchasing.orders.create','purchasing.orders.approve']) assert.ok(me.permissions.includes(code),code);
   const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='purchasing'`)).map(r=>r.name).sort();
-  assert.deepEqual(tables,['order_lines','orders','requests','supplier_process_types','suppliers']);
+  for(const name of ['order_lines','orders','requests','supplier_process_types','suppliers']) assert.ok(tables.includes(name),name);
   assert.equal((await rows(`SELECT 1 FROM information_schema.columns WHERE table_schema='stock' AND table_name='lots' AND column_name='purchase_order_line_id'`)).length,1);
   fails(await get('/purchasing/goods-receipts'),'NOT_IMPLEMENTED',501);
   // foundation.json en son migration'ı ve yeni tabloları gösterir (health/ready eksik migration'ı fark eder).
@@ -160,6 +160,12 @@ test('Purchase orders: draft, approval, sending, receipts against lines, cancell
   const receivable=(await get('/purchasing/orders/receivable-lines?item_id='+bar.id)).data.items;
   assert.deepEqual(receivable.map(l=>[l.id,l.order.number,l.remaining]),[[barLine.id,order.number,'40']]);
   assert.equal(receivable[0].unit_price,undefined);
+  // Malzeme verilmezse bütün bekleyen kalemler (Depo → Mal kabul bekleyenler); kalem tarihi yoksa siparişin beklenen tarihi.
+  const all=(await get('/purchasing/orders/receivable-lines')).data.items;
+  assert.deepEqual(all.map(l=>[l.item.code,l.due_on,l.order.supplier.code,l.order.number]).sort(),
+   [['HM-AL6061-L10','2026-12-18',supplier.code,order.number],['HM-AL7075-30','2026-12-20',supplier.code,order.number]]);
+  assert.equal(all.find(l=>l.id===barLine.id).remaining,'40');
+  assert.ok(all.every(l=>l.unit_price===undefined));
   const receipt=(extra)=>({item_id:bar.id,lot_no:'L-'+randomUUID().slice(0,8),received_on:'2026-12-08',quantity:'15',purchase_order_line_id:barLine.id,...extra});
   fails(await command('/stock/lots',receipt({item_id:plate.id})),'PURCHASE_ORDER_LINE_MISMATCH',422);
   fails(await command('/stock/lots',receipt({supplier_id:other.id})),'PURCHASE_ORDER_SUPPLIER_MISMATCH',422);
