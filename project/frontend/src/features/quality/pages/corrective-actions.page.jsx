@@ -1,3 +1,4 @@
+import {allAt,filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Backend'e istek atan ortak yardımcı ve tekrar koruması anahtarları.
@@ -19,11 +20,15 @@ const can=(user,code)=>user.permissions.includes('quality.corrective-actions.'+c
 // Kalite → DÖF (CAPA): liste ve 8D çalışma ekranı (K-094). DÖF Uygunsuzluklar ekranındaki UYG raporundan açılır.
 export default function CorrectiveActionsPage({user,initialId=null,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',status:'open',owner:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(initialId);
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await api('/quality/corrective-actions'+query({...current,offset})));}
-  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
-  finally{setBusy(false);}
+  try {const response=await api('/quality/corrective-actions'+query({...current,offset}));if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{if(!open)load();},[open]);// liste görünürken yükle
  if(open) return <Detail id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>setOpen(null)}/>;
@@ -56,9 +61,10 @@ export default function CorrectiveActionsPage({user,initialId=null,onSessionExpi
     <td className="py-2">{CAPA_STATUS[a.status]}{a.status==='open'&&a.effectiveness&&<span className={'block text-xs '+(a.effectiveness.result==='effective'?'text-teal-800':'text-amber-800')}>
      {a.effectiveness.result==='effective'?'Etkin — kapanışa hazır':'Etkin değil — D4\'e dönüldü'}</span>}</td></tr>)}</tbody></table></div>}
   {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
-   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
    <span>{page.offset+1}–{Math.min(page.offset+page.limit,page.total)} / {page.total}</span>
-   <button className={ghost} disabled={busy||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+   <button className={ghost} disabled={busy||pendingFilters||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
  </section>;
 }
 
@@ -93,7 +99,7 @@ function Detail({id,user,onBack,onSessionExpired}) {
  const back=()=>{if(item.steps.some(dirty)&&!window.confirm('Kaydedilmemiş adım değişiklikleri var. Çıkılsın mı?'))return;onBack();};
  async function startAssign() {
   setEditing({title:item.title,owner_user_id:item.owner.id,due_date:item.due_date??''});
-  if(!owners) try {setOwners((await api('/quality/corrective-actions/owners')).items);} catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+  if(!owners) try {setOwners((await allAt(api,'/quality/corrective-actions/owners?limit=100')).items);} catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
  }
  const nc=item.nonconformance;
  return <section aria-labelledby="capa-detail-title" className="rounded-2xl border border-stone-200 bg-white p-6">
@@ -242,7 +248,7 @@ function Report({item,onClose}) {
 export function OpenCapaForm({nonconformance,onCreated,onCancel,onSessionExpired}) {
  const [form,setForm]=useState({title:nonconformance.description.slice(0,200),owner_user_id:'',due_date:''}),[owners,setOwners]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const keys=useRef(commandKeys());
- useEffect(()=>{api('/quality/corrective-actions/owners').then(r=>setOwners(r.items)).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});},[]);// sorumlu seçenekleri
+ useEffect(()=>{allAt(api,'/quality/corrective-actions/owners?limit=100').then(r=>setOwners(r.items)).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});},[]);// sorumlu seçenekleri
  async function submit(event) {
   event.preventDefault();setBusy(true);setError('');
   const body={nonconformance_id:nonconformance.id,title:form.title.trim(),owner_user_id:form.owner_user_id,due_date:form.due_date||null};

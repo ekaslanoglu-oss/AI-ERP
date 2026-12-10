@@ -1,6 +1,7 @@
 // Auth route'larını kuran fonksiyon ve diğer modüllere açılan oturum/CSRF/izin ara katmanları.
 import { buildAuthRouter, buildAuthenticator, requestGuard, requirePermission } from './modules/auth/index.js';
 // Denetim izi okuma route'larını kuran fonksiyon.
+import {buildBackupRouter} from './modules/backups/index.js';
 import { buildAuditRouter } from './modules/audit/index.js';
 // Kullanıcı, rol ve izin yönetimi route'larını kuran fonksiyon.
 import { buildUsersRouter } from './modules/users/index.js';
@@ -74,7 +75,21 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   // Her isteğe UUID verilir ve yanıt başlığına yazılır (hata takibi için).
   app.use((req, res, next) => { req.requestId = randomUUID(); res.set('X-Request-ID', req.requestId); next(); });
   // Yalnız izinli frontend kökenleri; çerez gönderimine izin; yalnız üç istek başlığına izin; tekrar yanıtı başlığı okunabilir.
-  app.use(cors({ origin: env.clientOrigins, credentials:true, allowedHeaders:['Content-Type','X-ERP-Request','Idempotency-Key'], exposedHeaders:['Idempotency-Replayed'] }));
+ 
+app.use(cors({
+  origin: env.clientOrigins,
+  credentials: true,
+  allowedHeaders: [
+    'Content-Type',
+    'X-ERP-Request',
+    'Idempotency-Key'
+  ],
+  exposedHeaders: [
+    'Idempotency-Replayed',
+    'Content-Disposition'
+  ]
+}));
+
   // Canlılık yanıtı: süreç ayakta mı (DB'ye bakmaz); önbelleğe alınmaz.
   const live = (_req, res) => { res.set('Cache-Control', 'no-store'); res.json({ status: 'ok', service: 'erp-mes-backend' }); };
   // Eski canlılık adresi.
@@ -130,7 +145,7 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
     ['/api/v1/settings',settingsRouter,buildSettingsRouter],['/api/v1/accounting',accountingRouter,buildAccountingRouter],['/api/v1/sales',salesRouter,buildSalesRouter],
     ['/api/v1/production',productionRouter,buildProductionRouter],['/api/v1/quality',qualityRouter,buildQualityRouter],
     ['/api/v1/purchasing',purchasingRouter,buildPurchasingRouter],['/api/v1/external',externalRouter,buildExternalRouter],
-    ['/api/v1/stock',stockRouter,buildStockRouter]]) {
+    ['/api/v1/backups',null,buildBackupRouter],['/api/v1/stock',stockRouter,buildStockRouter]]) {
     // Router (auth ara katmanlarıyla).
     const router = given || (deps ? build(deps) : null);
     // Bağlanır veya 503.

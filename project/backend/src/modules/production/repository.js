@@ -54,11 +54,36 @@ export function createProductionRepository(db) {
    const [row]=await query(`SELECT ${PART_COLUMNS} FROM ${PART_FROM} WHERE p.id=CAST(:id AS bigint)`,{id},transaction);
    return row??null;
   },
-  // Parçanın sipariş geçmişi (son 100 kalem; fiyatsız).
-  partOrders:(partId,transaction)=>query(`SELECT l.id::text AS id,o.id::text AS order_id,o.customer_po,o.work_order_number,o.status AS order_status,l.status,l.drawing_revision,
+  async productionRows(type,filter,t){
+   const rev=type==='part-revisions';
+   const clauses=[],args={limit:filter.limit+1,offset:filter.offset};
+   if(filter.id){clauses.push('x.id=:id');args.id=filter.id;}
+   if(filter.part){clauses.push('x.part_id=:part');args.part=filter.part;}
+   if(filter.work){clauses.push('x.work_order_id=:work');args.work=filter.work;}
+   if(filter.status){clauses.push('x.status=:status');args.status=filter.status;}
+   if(filter.q){
+    clauses.push(rev?'(p.part_no ILIKE :q OR rtrim(x.revision) ILIKE :q OR c.code ILIKE :q)':
+     '(w.number ILIKE :q OR l.part_no ILIKE :q OR ot.name ILIKE :q OR pt.name ILIKE :q OR x.description ILIKE :q OR m.code ILIKE :q)');
+    args.q=likePattern(filter.q);
+   }
+   const selection=rev?`SELECT x.id::text AS id,x.revision,x.created_at,p.id::text AS part_id,p.part_no,c.code AS customer_code,
+    (SELECT count(*)::int FROM sales.order_lines sl WHERE sl.part_revision_id=x.id) AS lines
+    FROM production.part_revisions x JOIN production.parts p ON p.id=x.part_id JOIN sales.customers c ON c.id=p.customer_id`:
+    `SELECT x.id::text AS id,x.work_order_id::text AS work_order_id,w.number,w.status AS work_status,l.part_no,l.drawing_revision,
+     x.step_no,x.execution,x.status,coalesce(ot.name,pt.name,x.description) AS name,m.code AS machine,x.description,
+     x.planned_quantity::text AS planned_quantity,x.started_at,x.completed_at,x.document_no
+     FROM production.work_order_operations x JOIN production.work_orders w ON w.id=x.work_order_id
+     JOIN sales.order_lines l ON l.id=w.order_line_id LEFT JOIN production.operation_types ot ON ot.id=x.operation_type_id
+     LEFT JOIN external.process_types pt ON pt.id=x.process_type_id LEFT JOIN system.machines m ON m.id=x.machine_id`;
+   const order=rev?'x.id DESC':'x.work_order_id DESC,x.step_no,x.id';
+   return query(selection+(clauses.length?' WHERE '+clauses.join(' AND '):'')+' ORDER BY '+order+' LIMIT :limit OFFSET :offset',args,t);
+  },
+  // Fiyatsız geçmiş. Eski ayrıntı çağrısı ilk 100 satırı almaya devam eder.
+  partOrders:(partId,transaction,{limit=100,offset=0,revision=null}={})=>query(`SELECT l.id::text AS id,o.id::text AS order_id,o.customer_po,o.work_order_number,o.status AS order_status,l.status,l.drawing_revision,
    l.quantity::text AS quantity,to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,l.lot_no,
    (SELECT w.number FROM production.work_orders w WHERE w.order_line_id=l.id ORDER BY w.id DESC LIMIT 1) AS work_order
-   FROM sales.order_lines l JOIN sales.orders o ON o.id=l.order_id WHERE l.part_id=CAST(:partId AS bigint) ORDER BY o.confirmed_at DESC NULLS LAST,l.id DESC LIMIT 100`,{partId},transaction),
+   FROM sales.order_lines l JOIN sales.orders o ON o.id=l.order_id WHERE l.part_id=CAST(:partId AS bigint) AND (CAST(:revision AS bigint) IS NULL OR l.part_revision_id=CAST(:revision AS bigint))
+   ORDER BY o.confirmed_at DESC NULLS LAST,l.id DESC LIMIT :limit OFFSET :offset`,{partId,revision,limit,offset},transaction),
   // Parça kartını sürüm koşuluyla günceller.
   async updatePart(id,version,values,actorId,transaction) {
    const [row]=await write(`UPDATE production.parts SET name=:name,material_grade=:material_grade,material_size=:material_size,active=:active,version=version+1,
@@ -137,11 +162,16 @@ export function createProductionRepository(db) {
     JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id
     GROUP BY o.id,c.code,pa.legal_name ORDER BY has_urgent DESC,min(COALESCE(l.due_date,o.due_date)) FILTER (WHERE w.status<>'cancelled') ASC NULLS LAST,o.work_order_number
     LIMIT :limit OFFSET :offset`,replacements,transaction);
-   const [{total}]=await query(`SELECT count(*)::int AS total FROM (${matched}) m`,replacements,transaction);
+   const [{total,active_count,overdue_count}]=await query(`SELECT count(DISTINCT w.order_id)::int AS total,
+    count(*) FILTER (WHERE w.status IN ('planned','released'))::int AS active_count,
+    count(*) FILTER (WHERE w.status IN ('planned','released') AND COALESCE(l.due_date,o.due_date) <
+      (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul')::date)::int AS overdue_count
+    FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id
+    JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id ${sql}`,replacements,transaction);
    const ids=groups.map(group=>group.order_id);
    const rows=ids.length?await query(`SELECT ${WORK_ORDER_COLUMNS} FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id
     WHERE w.order_id IN (:ids) ORDER BY w.number`,{ids},transaction):[];
-   return {groups,rows,total};
+   return {groups,rows,total,active_count,overdue_count};
   },
   // Tek iş emri (sipariş ve müşteri bilgisiyle; lock ile satır kilitlenir).
   async getWorkOrder(id,transaction,{lock=false}={}) {

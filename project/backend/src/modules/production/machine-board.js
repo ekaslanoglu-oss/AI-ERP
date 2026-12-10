@@ -22,6 +22,29 @@ const OPERATIONS_SQL=`SELECT op.id::text AS operation_id,w.id::text AS work_orde
   FROM production.operation_entries x WHERE x.operation_id=op.id) e ON true
  WHERE w.status='released' AND op.status IN ('planned','started') AND op.execution='in_house'
   AND (op.machine_id IS NOT NULL OR ls.machine_id IS NOT NULL OR op.machine_group_id IS NOT NULL)`;
+// Son iç operasyonu seçerek aynı parçanın önceki adımlarını tekrar sayma.
+export const WEEK_SQL=`WITH days AS (
+ SELECT date_trunc('week',now() AT TIME ZONE 'Europe/Istanbul')::date + n AS day FROM generate_series(0,6) n
+), deadlines AS (
+ SELECT COALESCE(l.due_date,o.due_date) AS day,sum(w.quantity) AS total
+ FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id
+ JOIN sales.orders o ON o.id=w.order_id
+ WHERE w.status<>'cancelled' AND COALESCE(l.due_date,o.due_date) IN (SELECT day FROM days)
+ GROUP BY 1
+), outputs AS (
+ SELECT (e.recorded_at AT TIME ZONE 'Europe/Istanbul')::date AS day,sum(e.good_quantity) AS total
+ FROM production.operation_entries e JOIN production.work_order_operations op ON op.id=e.operation_id
+ JOIN production.work_orders w ON w.id=op.work_order_id
+ WHERE e.check_status='approved' AND w.status<>'cancelled' AND op.execution='in_house'
+ AND e.recorded_at >= ((SELECT min(day) FROM days)::timestamp AT TIME ZONE 'Europe/Istanbul')
+ AND e.recorded_at < (((SELECT max(day) FROM days)+1)::timestamp AT TIME ZONE 'Europe/Istanbul')
+ AND NOT EXISTS(SELECT 1 FROM production.work_order_operations later
+  WHERE later.work_order_id=w.id AND later.execution='in_house' AND later.step_no>op.step_no)
+ GROUP BY 1
+)
+SELECT to_char(d.day,'YYYY-MM-DD') AS day,COALESCE(a.total,0)::text AS due,
+ COALESCE(b.total,0)::text AS produced FROM days d LEFT JOIN deadlines a USING(day)
+ LEFT JOIN outputs b USING(day) ORDER BY d.day`;
 const MACHINES_SQL=`SELECT m.id::text AS id,m.code,m.name,m.machine_group_id::text AS machine_group_id,g.name AS machine_group_name
  FROM system.machines m LEFT JOIN system.machine_groups g ON g.id=m.machine_group_id WHERE m.active AND m.kind='machine' ORDER BY g.name NULLS LAST,m.code`;
 
@@ -96,7 +119,7 @@ export function createMachineBoard(db,{clock=()=>new Date()}={}) {
   async board() {
    return db.transaction(async t=>{
     const [machines,rows]=await Promise.all([query(MACHINES_SQL,t),query(OPERATIONS_SQL,t)]);
-    return buildBoard(machines,rows,clock());
+    return {...buildBoard(machines,rows,clock()),weekly:await query(WEEK_SQL,t)};
    });
   },
  };

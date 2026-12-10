@@ -1,52 +1,34 @@
-/** TASARIM_ADAYI: Temel ölçü birimleri.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import {DataTypes} from 'sequelize';
+import {commonAttributes} from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "stock",
   "table": "units",
-  "model": "Units",
-  "purpose": "Temel ölçü birimleri",
+  "model": "StockUnit",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
-  "immutable": false,
-  "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by",
-    "version"
-  ],
+  "status": "MODEL_UYGULANDI",
+  "migration": "20261214000300-stock-tools.js",
   "fields": [
     {
       "name": "code",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     },
     {
       "name": "name",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     },
     {
       "name": "dimension",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     }
-  ],
-  "relations": [],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
-  "modelPath": "backend/src/models/stock-units.model.js",
-  "ownerModules": [
-    "stock"
   ]
 });
-export function defineModel() { throw new PlannedFeatureError("stock.units Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize){
+ return sequelize.models.StockUnit??sequelize.define('StockUnit',{...commonAttributes(),
+  code:{type:DataTypes.TEXT,allowNull:false},
+  name:{type:DataTypes.TEXT,allowNull:false},
+  dimension:{type:DataTypes.TEXT,allowNull:false}
+ },{schema:'stock',tableName:'units',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

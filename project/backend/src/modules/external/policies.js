@@ -1,5 +1,6 @@
 // external uç izinleri (contract.json ile aynı kodlar). Uygulanan: dış proses gönderimi, dönüş ve GKK kararı (K-076, K-077).
 export const EXTERNAL_PERMISSIONS=Object.freeze({
+ closeLoss:'external.dispatches.close-loss',
  dispatchesRead:'external.dispatches.read',dispatchesCreate:'external.dispatches.create',
  receiptsReceive:'external.receipts.receive',receiptsDecide:'external.receipts.decide-quality',
 });

@@ -4,6 +4,9 @@ const configured=import.meta.env.VITE_API_BASE_URL?.trim();
 const base=(configured||(import.meta.env.DEV?'http://localhost:3000/api/v1':'')).replace(/\/$/,'');
 // Backend hata kodlarının kullanıcıya gösterilecek Türkçe karşılıkları.
 const messages={
+ BACKUP_CONFIG:'Yedekleme için kalıcı dizin ve anahtar dosyası tanımlanmalı.',
+ BACKUP_FAILED:'İşlem başarısız. Yedekleme ayarlarını, araçları ve olay kaydını kontrol edin.',
+ BACKUP_BUSY:'Başka bir yedek işlemi devam ediyor.',
  QUOTE_MAIL_NOT_CONFIGURED:'E-posta servisi yapılandırılmamış. Sistem yöneticinize bildirin.',
  QUOTE_MAIL_RECIPIENT_REQUIRED:'Dondurulmuş teklifin geçerli bir müşteri e-posta adresi yok. Yeni revizyonda iletişim adresini kaydedin.',
  QUOTE_MAIL_REVISION_UNAVAILABLE:'Yalnız güncel ve süresi dolmamış dondurulmuş teklif sürümü gönderilebilir.',
@@ -269,6 +272,7 @@ const messages={
  NOT_EXTERNAL_STEP:'Bu adım dış proses / fason adımı değil veya tabletten işlenmiş eski bir adım.',
  DISPATCH_QUANTITY_EXCEEDS:'Gönderilebilir adetten fazlası gönderilemez. Dışarıdaki ve GKK bekleyen parçalar tekrar gönderilemez.',
  INVALID_RETURN_DATE:'Beklenen dönüş tarihi gidiş tarihinden önce olamaz.',
+ LOSS_BALANCE_CHANGED:'Kayıp miktarı kalan miktarla eşleşmiyor. Gönderimi yenileyin.',
  DISPATCH_STATUS_INVALID:'Gönderim bu işlem için uygun durumda değil (kapanmış veya iptal).',
  DISPATCH_HAS_RECEIPTS:'Dönüşü kaydedilmiş gönderim iptal edilemez.',
  RECEIPT_QUANTITY_EXCEEDS:'Gelen adet, dönmesi beklenen adetten fazla olamaz.',
@@ -336,6 +340,17 @@ const messages={
  CERTIFICATE_REQUIRED:'Sertifika numarası olmadan lot serbest bırakılamaz.',
  LOT_NOT_RELEASED:'Lot serbest değil (karantinada veya reddedilmiş); tahsis / çıkış yapılamaz.',
  STOCK_NOT_AVAILABLE:'Kullanılabilir adetten fazlası tahsis edilemez.',
+ SHELF_NOT_ASSIGNED:'Etkin bir raf seçin ve rafı Depolar sekmesinden bir depoya bağlayın.',
+ SHELF_ALREADY_ASSIGNED:'Bu raf pasif veya zaten bir depoya bağlı. Listeyi yenileyin.',
+ WAREHOUSE_CODE_TAKEN:'Depo kodu kullanımda.',
+ COUNT_CHANGED:'Sayım sonrası lot hareketi var veya raf değişti. Lotu yeniden kontrol edin.',
+ WHOLE_LOT_REQUIRED:'Transfer için güncel lot bakiyesinin tamamı gerekli. Listeyi yenileyin.',
+ DOCUMENT_STATE:'Fiş bu işlem için uygun durumda değil. Listeyi yenileyin.',
+ UNIT_EXISTS:'Birim kodu zaten kayıtlı.',
+ INVALID_TOOL:'Etkin bir kesici takım veya tutucu seçin.',
+ INVALID_RECIPIENT:'Etkin kullanıcı hesabı olan bir personel seçin.',
+ LOT_IN_TRANSIT:'Lot yolda. Önce transferi teslim alın.',
+ SHELF_IN_TRANSIT:'Bu rafa gelen transfer var. Teslim alınmadan raf pasife alınamaz.',
  STOCK_RESERVED:'Bakiye, tahsis edilmiş adedin altına düşürülemez.',
  NEGATIVE_STOCK:'Stok eksiye düşemez.',
  WORK_ORDER_CLOSED:'İş emri iptal edilmiş veya tamamlanmış.',
@@ -430,7 +445,7 @@ const messages={
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.
 // idempotencyKey: veri değiştiren komutlarda tekrar koruması anahtarı (aynı işlem tekrar gönderilirse aynı anahtar).
-export async function api(path,{method='GET',body,idempotencyKey}={}) {
+export async function api(path,{method='GET',body,idempotencyKey,binary=false}={}) {
  // API adresi yoksa istek atılmaz.
  if(!base)throw new Error('Uygulamanın API adresi ayarlanmamış. Sistem yöneticinize bildirin.');
  // Sunucu yanıtı.
@@ -447,7 +462,7 @@ export async function api(path,{method='GET',body,idempotencyKey}={}) {
     // Tekrar koruması başlığı.
     ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},
     // Gövde JSON'a çevrilir; 30 sn'de yanıt gelmezse istek iptal edilir.
-    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)});
+    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(path.startsWith('/backups')?3600000:30000)});
   // Sunucuya ulaşılamadı veya zaman aşımı.
   }catch{throw new Error('Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');}
   if(!edgeRejected(response)||attempt>=waits.length) break;
@@ -457,6 +472,10 @@ export async function api(path,{method='GET',body,idempotencyKey}={}) {
  if(edgeRejected(response)) throw new Error('Sunucu bağlantısı şu an kurulamıyor (ara katman engeli). Bir iki dakika sonra tekrar deneyin; veriniz kaybolmadı.');
  // 204 İçerik Yok (ör. çıkış) → null.
  if(response.status===204)return null;
+ if(binary&&response.ok){
+  if(!response.headers.get('content-disposition')?.startsWith('attachment'))throw Error('Geçersiz dosya yanıtı.');
+  return response.blob();
+ }
  // Yanıt gövdesi.
  let data;
  // JSON olmayan yanıt (ör. proxy hata sayfası) anlaşılır mesaja çevrilir.

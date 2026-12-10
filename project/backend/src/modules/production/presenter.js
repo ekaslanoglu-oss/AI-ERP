@@ -1,5 +1,12 @@
 // Ortak biçim yardımcıları (core/format.js).
 import { iso } from '../../core/format.js';
+export function productionRow(type,r){
+ if(type==='part-revisions')return {id:String(r.id),part_id:String(r.part_id),part_no:r.part_no,customer_code:r.customer_code,
+  revision:r.revision??null,created_at:iso(r.created_at),lines:r.lines};
+ return {id:String(r.id),work_order_id:String(r.work_order_id),number:r.number,work_status:r.work_status,part_no:r.part_no,
+  drawing_revision:r.drawing_revision,step_no:r.step_no,execution:r.execution,status:r.status,name:r.name,machine:r.machine,
+  description:r.description,planned_quantity:r.planned_quantity,started_at:iso(r.started_at),completed_at:iso(r.completed_at),document_no:r.document_no};
+}
 // Parça kartı (liste ve ayrıntı).
 export function presentPart(row) {
  return {id:String(row.id),customer:{id:String(row.customer_id),code:row.customer_code,name:row.customer_name},part_no:row.part_no,name:row.name??null,

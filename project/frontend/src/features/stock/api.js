@@ -1,3 +1,5 @@
+import {allAt} from '../../lib/page-data.js';
+import { collectPages } from '../../lib/collect-pages.js';
 // Backend'e istek atan ortak yardımcı.
 import { api } from '../../lib/api.js';
 // Sorgu metni: boş alanlar gönderilmez.
@@ -23,7 +25,7 @@ export const lotAction=(id,action,body,key)=>post('/stock/lots/'+encodeURICompon
 export const listRequests=filters=>api('/stock/requests'+queryString(filters??{}));
 export const createRequest=(body,key)=>post('/stock/requests',body,key);
 export const toPurchasing=(id,key)=>post('/stock/requests/'+encodeURIComponent(id)+'/actions/to-purchasing',{},key);
-export const activePurchaseRequests=itemId=>api('/purchasing/requests?status=active&limit=100&item_id='+encodeURIComponent(itemId));
+export const activePurchaseRequests=itemId=>allAt(api,'/purchasing/requests?status=active&limit=100&item_id='+encodeURIComponent(itemId));
 export const cancelRequest=(id,body,key)=>post('/stock/requests/'+encodeURIComponent(id)+'/actions/cancel',body,key);
 export const listReservations=filters=>api('/stock/reservations'+queryString(filters));
 export const reserve=(body,key)=>post('/stock/reservations',body,key);
@@ -43,13 +45,13 @@ export const listSemiFinished=filters=>api('/stock/semi-finished'+queryString(fi
 export const storeSemiFinished=(receiptId,body,key)=>post('/stock/semi-finished/receipts/'+encodeURIComponent(receiptId)+'/actions/store',body,key);
 export const issueSemiFinished=(id,body,key)=>post('/stock/semi-finished/'+encodeURIComponent(id)+'/actions/issue',body,key);
 // Tahsis için açık iş emirleri ve mal kabul için tedarikçiler (izin yoksa boş).
-export const openWorkOrders=()=>api('/production/work-orders?status=open&limit=100');
-export const suppliers=()=>api('/purchasing/suppliers?limit=100');
+export const openWorkOrders=()=>allAt(api,'/production/work-orders?status=open&limit=100',group=>group.order.id);
+export const suppliers=()=>allAt(api,'/purchasing/suppliers?limit=100');
 // Seçilen malzemenin gönderilmiş satın alma siparişlerindeki bekleyen kalemleri (fiyatsız; K-099).
-export const receivableOrderLines=itemId=>api('/purchasing/orders/receivable-lines?item_id='+encodeURIComponent(itemId));
+export const receivableOrderLines=itemId=>collectPages(offset=>api('/purchasing/orders/receivable-lines?item_id='+encodeURIComponent(itemId)+'&offset='+offset));
 // Mal kabul bekleyenler: bütün malzemelerin gönderilmiş sipariş kalemleri ve sipariş verilmiş talepler (izin yoksa boş gösterilir).
-export const allReceivableOrderLines=()=>api('/purchasing/orders/receivable-lines');
-export const orderedPurchaseRequests=()=>api('/purchasing/requests?status=ordered&limit=100');
+export const allReceivableOrderLines=()=>collectPages(offset=>api('/purchasing/orders/receivable-lines?offset='+offset));
+export const orderedPurchaseRequests=()=>allAt(api,'/purchasing/requests?status=ordered&limit=100');
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

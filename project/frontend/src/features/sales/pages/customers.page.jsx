@@ -1,3 +1,5 @@
+import {taxProps} from '../../../lib/tax-input.js';
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Müşteri istekleri.
@@ -35,7 +37,7 @@ function PartyFields({party,onChange,disabled}) {
    <Field label="Unvan / ad soyad" className="lg:col-span-2"><input className="field" value={party.legal_name} maxLength={200} required disabled={disabled} onChange={e=>set('legal_name',e.target.value)}/></Field>
    <Field label="Tür"><select className="field" value={party.kind} disabled={disabled} onChange={e=>set('kind',e.target.value)}>{Object.entries(KINDS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
    <Field label="Ülke (ISO kodu)"><input className="field" value={party.country_code} maxLength={2} required disabled={disabled} onChange={e=>set('country_code',e.target.value.toUpperCase())}/></Field>
-   <Field label={party.country_code==='TR'?(party.kind==='company'?'Vergi no (10 hane)':'T.C. kimlik no (11 hane)'):'Vergi no'}><input className="field" value={party.tax_id} maxLength={40} disabled={disabled} onChange={e=>set('tax_id',e.target.value)}/></Field>
+   <Field label={party.country_code==='TR'?(party.kind==='company'?'Vergi no (10 hane)':'T.C. kimlik no (11 hane)'):'Vergi no'}><input className="field" disabled={disabled} {...taxProps(party,{value:party.tax_id,onChange:e=>set('tax_id',e.target.value)},40)}/></Field>
    <Field label="Vergi dairesi"><input className="field" value={party.tax_office||''} maxLength={100} disabled={disabled} onChange={e=>set('tax_office',e.target.value)}/></Field>
   </div>
   {/* Adresler. */}
@@ -199,13 +201,17 @@ export default function CustomersPage({user,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',active:'true'}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  // Liste yükler (offset ile).
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   // Kilit.
   setBusy(true);setError('');
   // İstek.
-  try {setPage(await listCustomers({...current,offset}));}
-  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
-  finally{setBusy(false);}
+  try {const response=await listCustomers({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  // load sonu.
  }
  // İlk açılışta liste.
@@ -242,9 +248,10 @@ export default function CustomersPage({user,onSessionExpired}) {
   </table></div>}
   {/* Sayfalama. */}
   {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
-   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
    <span>{page.offset+1}–{Math.min(page.offset+page.limit,page.total)} / {page.total}</span>
-   <button className={ghost} disabled={busy||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+   <button className={ghost} disabled={busy||pendingFilters||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
   {busy&&<p role="status" className="mt-5 text-sm text-slate-500">Müşteriler getiriliyor…</p>}
  </section>;
 // CustomersPage sonu.

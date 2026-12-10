@@ -1,3 +1,4 @@
+import {allChoices} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
@@ -24,13 +25,18 @@ export default function PurchaseRequestsPage({user,onSessionExpired}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
- async function load(value=status) {
-  setBusy(true);setError('');
-  try {setItems((await listPurchaseRequests({status:value,limit:100})).items);}
-  catch(e){fail(e);}
-  finally{setBusy(false);}
+ const listSequence=useRef(0);
+ useEffect(()=>()=>{listSequence.current++;},[]);
+ async function load(value=status){
+  const ticket=++listSequence.current;
+  setBusy(true);setError('');setItems(null);
+  try{
+   const result=await allChoices(listPurchaseRequests,{status:value});
+   if(ticket===listSequence.current)setItems(result.items);
+  }catch(e){if(ticket===listSequence.current)fail(e);}
+  finally{if(ticket===listSequence.current)setBusy(false);}
  }
- useEffect(()=>{load();if(approve) listSuppliers({usable:'true',limit:100}).then(d=>setSuppliers(d.items)).catch(()=>setSuppliers([]));},[]);// ilk yükleme
+ useEffect(()=>{load();if(approve) allChoices(listSuppliers,{usable:'true'}).then(d=>setSuppliers(d.items)).catch(fail);},[]);// ilk yükleme
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
   try {await work();keys.current.reset();setNotice(message);setForm(null);await load();}
@@ -44,7 +50,7 @@ export default function PurchaseRequestsPage({user,onSessionExpired}) {
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Depoda yetmeyen malzeme için açılan talepler. Çıkış isteği açılırken stok yetmiyorsa talep kendiliğinden gelir; depo sonradan "Satın almaya aktar"
      ile de gönderebilir. Talep "Satın alma siparişleri" ekranında fiyatlı bir siparişe kalem olarak eklenir veya buradan hızlıca onaylı tedarikçiyle siparişe çevrilir;
      mal kabulde talep (ya da sipariş kalemi) seçilince ve gelen adet karşılayınca kapanır.</p></div>
-   <div className="flex items-end gap-2"><Field label="Göster"><select className="field" value={status} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
+   <div className="flex items-end gap-2"><Field label="Göster"><select className="field" value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
     <option value="active">Açık ve siparişte</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>
     <button type="button" className={ghost} disabled={busy} onClick={()=>load()}>Yenile</button></div>
   </div>
@@ -54,7 +60,7 @@ export default function PurchaseRequestsPage({user,onSessionExpired}) {
    {[['Listelenen talep',items?.length??'…'],['Sipariş bekleyen',items?open:'…',open?'text-amber-400':''],['Geciken',items?late:'…',late?'text-orange-400':'']].map(([label,value,tone])=>
     <div key={label} className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3"><p className="text-xs text-slate-500">{label}</p><p className={'font-display mt-1 text-2xl font-semibold '+(tone??'')}>{value}</p></div>)}
   </div>
-  {!items?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!items.length?<p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Talep yok.</p>:
+  {!items?(busy?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:null):!items.length?<p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Talep yok.</p>:
   <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[1080px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Talep</th><th className="py-2.5 pr-3">Malzeme</th><th className="py-2.5 pr-3">Adet</th>
     <th className="py-2.5 pr-3">İhtiyaç</th><th className="py-2.5 pr-3">Sipariş</th><th className="py-2.5">Durum</th></tr></thead>

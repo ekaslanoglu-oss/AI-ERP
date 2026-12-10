@@ -1,2 +1,2 @@
-/** Cari kimliği ve genel muhasebe; sayfalar tek tek tamamlanınca router’a bağlanacak. */
-export const featureStatus = "PLANLANDI";
+export {default as PartiesPage} from './pages/parties.page.jsx';
+export const featureStatus='KISMEN_UYGULANDI';

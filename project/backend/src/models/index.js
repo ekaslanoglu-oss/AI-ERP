@@ -72,6 +72,15 @@ import { defineModel as defineDispatch } from './external-dispatches.model.js';
 import { defineModel as defineReceipt } from './external-receipts.model.js';
 // Depo çekirdeği (migration 20261125000100).
 import { defineModel as defineStockItem } from './stock-items.model.js';
+import {defineModel as defineStockUnit} from './stock-units.model.js';
+import {defineModel as defineToolLoan} from './stock-tool-loans.model.js';
+import {defineModel as defineToolLoanLine} from './stock-tool-loan-lines.model.js';
+import {defineModel as defineToolLifeEvent} from './stock-tool-life-events.model.js';
+import {defineModel as defineStockWarehouse} from './stock-warehouses.model.js';
+import {defineModel as defineStocktake} from './stock-stocktakes.model.js';
+import {defineModel as defineStocktakeLine} from './stock-stocktake-lines.model.js';
+import {defineModel as defineStockTransfer} from './stock-transfers.model.js';
+import {defineModel as defineStockTransferLine} from './stock-transfer-lines.model.js';
 import { defineModel as defineStockLocation } from './stock-locations.model.js';
 import { defineModel as defineLot } from './stock-lots.model.js';
 import { defineModel as defineStockRequest } from './stock-requests.model.js';
@@ -175,6 +184,15 @@ export function initModels(sequelize) {
     Receipt: defineReceipt(sequelize),
     // Depo çekirdeği (migration 20261125000100).
     StockItem: defineStockItem(sequelize),
+    StockUnit: defineStockUnit(sequelize),
+    ToolLoan: defineToolLoan(sequelize),
+    ToolLoanLine: defineToolLoanLine(sequelize),
+    ToolLifeEvent: defineToolLifeEvent(sequelize),
+    StockWarehouse: defineStockWarehouse(sequelize),
+    Stocktake: defineStocktake(sequelize),
+    StocktakeLine: defineStocktakeLine(sequelize),
+    StockTransfer: defineStockTransfer(sequelize),
+    StockTransferLine: defineStockTransferLine(sequelize),
     StockLocation: defineStockLocation(sequelize),
     Lot: defineLot(sequelize),
     StockRequest: defineStockRequest(sequelize),

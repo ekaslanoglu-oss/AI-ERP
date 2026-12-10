@@ -7,7 +7,7 @@ import { PRODUCTION_PERMISSIONS } from './policies.js';
 // Ortak komut çatısı.
 import { runCommand,found } from '../../core/command.js';
 // Kimlik doğrulaması.
-import { recordId } from '../../core/validation.js';
+import { recordId,onlyQuery,paging } from '../../core/validation.js';
 // Girdi şemaları.
 import { startInput,newSetupInput,firstPieceMeasureInput,firstPieceDecisionInput,recordInput,personInput,completeInput,dispositionInput,closeReworkInput,cancelEntryInput,
  boardQuery } from './shop-floor.schemas.js';
@@ -40,7 +40,7 @@ export function computeFlow(workOrderQuantity,operations,nonconformances) {
   const list=byOperation.get(op.id)??[], quantityStep=!NON_QUANTITY_CODES.includes(op.type_code), side=FIRST_ARTICLE_CODES.includes(op.type_code);
   const recovered=sum(list.map(n=>units(n.recovered_quantity))), firstPiece=sum(list.filter(n=>n.source==='first_piece').map(n=>units(n.quantity)));
   // Dış proses / fason adımında gönderilip GKK kararı bekleyen (yolda veya karantinada) adet de tüketilmiş sayılır (K-077): yeniden gönderilemez, sonraki adıma geçmez.
-  const good=units(op.good_entries)+recovered, nonconforming=units(op.nc_entries)+firstPiece, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece+units(op.external_open??'0');
+  const good=units(op.good_entries)+recovered, nonconforming=units(op.nc_entries)+firstPiece, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece+units(op.external_open??'0')+units(op.external_lost??'0');
   const lot=previousGood??units(workOrderQuantity), planned=op.planned_quantity===null||op.planned_quantity===undefined?lot:units(op.planned_quantity);
   let available=null, held=0n;
   if(op.type_code==='first_article_production') {
@@ -98,6 +98,30 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   if(allowed!==true) throw new HttpError(422,'STAFF_NOT_AUTHORIZED_FOR_STEP');
  };
  // İş emrinin adım durumları + akış + uygunsuzluklar.
+ function externalRows(flow) {
+   return flow.map((op,index)=>({op,index})).filter(({op})=>isOfficeExternal(op)).map(({op,index})=>({id:op.id,step_no:op.step_no,name:nameOf(op),execution:op.execution,
+    status:op.status,process_type_id:op.process_type_id??null,process_standard:op.process_standard??null,available:op.available,remaining:op.available-op.consumed,
+    sent:units(op.external_sent),open:units(op.external_open),accepted:units(op.external_accepted),rejected:units(op.external_rejected),waiting:op.waiting,
+    blocked:flow.slice(0,index).some(row=>(!row.quantity_step||row.side_step)&&row.status!=='completed')}));
+ }
+ // Tek sayfa için operasyon ve uygunsuzlukları iki toplu okumayla getir.
+ async function flowsForOrders(t,orders) {
+  const states=await repository.operationStates(orders.map(w=>w.id),t);
+  const reports=await nonconformances.forOperations(states.map(op=>op.id),t);
+  const group=(rows,key)=>{
+   const groups=new Map();
+   for(const row of rows){
+    if(!groups.has(row[key])) groups.set(row[key],[]);
+    groups.get(row[key]).push(row);
+   }
+   return groups;
+  };
+  const ops=group(states,'work_order_id'), byOperation=group(reports,'operation_id');
+  return new Map(orders.map(w=>{
+   const list=ops.get(w.id)??[];
+   return [w.id,computeFlow(w.quantity,list,list.flatMap(op=>byOperation.get(op.id)??[]))];
+  }));
+ }
  async function state(t,workOrder) {
   const operations=await repository.operationStates([workOrder.id],t);
   const reports=await nonconformances.forOperations(operations.map(op=>op.id),t);
@@ -122,7 +146,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     machine_group_id:op.machine_group_id??null,machine_group_name:op.machine_group_name??null,planned_machine_code:op.planned_machine_code??null,document_no:op.document_no??null,
     planned_quantity:op.planned_quantity??null,notes:op.notes??null,started_at:op.started_at,started_by_name:op.started_by_name??null,completed_at:op.completed_at,
     completed_by_name:op.completed_by_name??null,
-    available:op.available===null?null:unitsText(op.available),good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),recovered:unitsText(op.recovered),
+    available:op.available===null?null:unitsText(op.available),good:unitsText(op.good),lost_quantity:unitsText(units(op.external_lost??'0')),nonconforming:unitsText(op.nonconforming),recovered:unitsText(op.recovered),
     consumed:unitsText(op.consumed),remaining:op.available===null?null:unitsText(op.available-op.consumed),pending_entries:op.pending_entries,held_in_stock:unitsText(op.held??0n),
     open_nonconformances:op.open_nonconformances,pending_setups:op.pending_setups,
     last_setup:op.last_setup_id?{id:op.last_setup_id,setup_no:op.last_setup_no,first_piece_status:op.last_first_piece,machine_code:op.last_machine_code??null}:null,
@@ -235,7 +259,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    if(units(current.external_open)>0n || current.consumed<current.available || current.open_nonconformances || current.held>0n || current.waiting>0n) continue;
    await repository.completeOperation(op.id,{staffId:null,reason:null,actorId:meta.actorId},t);
    await repository.audit({...entry,action:'production.operation.completed',before:{status:'started'},after:{status:'completed',work_order:workOrder.number,step_no:op.step_no,
-    good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),source:'external'}},t);
+    good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),lost_quantity:unitsText(units(op.external_lost??'0')),source:'external'}},t);
    flow[index]={...current,status:'completed'};
   }
   // Son adım dış prosesse ve kabul edilen parça hâlâ depodaysa iş emri tamamlanmaz; depodan verilince (K-088) yeniden denenir.
@@ -258,11 +282,10 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   // Sevk edilebilir toplam adet (iş emri → BigInt 1/10000): sevkiyat adımı varsa ondan önceki miktarlı adımın sağlamı (tabletten eski usul girilmiş
   // kayıtlar düşülür), yoksa son seri adımın sağlamı. Sevke ayrılan ve sevk edilen adedi çağıran düşer.
   async shippableTotals(t,workOrders) {
-   const states=await repository.operationStates(workOrders.map(w=>w.id),t);
-   const reports=await nonconformances.forOperations(states.map(op=>op.id),t);
+   const flows=await flowsForOrders(t,workOrders);
    const result=new Map();
    for(const workOrder of workOrders) {
-    const flow=computeFlow(workOrder.quantity,states.filter(op=>op.work_order_id===workOrder.id),reports);
+    const flow=flows.get(workOrder.id);
     const shipping=flow.find(op=>op.type_code==='shipping'), last=[...flow].reverse().find(op=>op.quantity_step&&!op.side_step);
     result.set(workOrder.id,shipping?shipping.available-(shipping.consumed-units(shipping.shipped_quantity)):(last?last.passed:0n));
    }
@@ -274,10 +297,11 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   // İş emrinin ofisten yürüyen dış proses / fason adımları: kalan gönderilebilir adet (BigInt) ve engel (önceki miktarsız / ilk ürün adımı bitmemiş).
   async externalSteps(t,workOrder) {
    const flow=(await state(t,workOrder)).operations;
-   return flow.map((op,index)=>({op,index})).filter(({op})=>isOfficeExternal(op)).map(({op,index})=>({id:op.id,step_no:op.step_no,name:nameOf(op),execution:op.execution,
-    status:op.status,process_type_id:op.process_type_id??null,process_standard:op.process_standard??null,available:op.available,remaining:op.available-op.consumed,
-    sent:units(op.external_sent),open:units(op.external_open),accepted:units(op.external_accepted),rejected:units(op.external_rejected),waiting:op.waiting,
-    blocked:flow.slice(0,index).some(row=>(!row.quantity_step||row.side_step)&&row.status!=='completed')}));
+   return externalRows(flow);
+  },
+  async externalStepsForOrders(t,orders) {
+   const flows=await flowsForOrders(t,orders);
+   return new Map(orders.map(w=>[w.id,externalRows(flows.get(w.id))]));
   },
   externalChanged:officeStepsChanged,
   // Yarı mamul çıkışı (K-088): dış proses adımından sonraki miktarlı adım (yoksa null: iş emrinin son adımı, parça sevkiyata gider) ve adımın depoda bekleyen adedi.
@@ -298,26 +322,35 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   async board(query) {
    const filter=boardQuery(query);
    return repository.transaction(async t=>{
-    const workOrders=await repository.board(filter,t), states=await repository.operationStates(workOrders.map(w=>w.id),t);
-    const reports=await nonconformances.forOperations(states.map(op=>op.id),t);
-    return {items:workOrders.map(wo=>{
-     const operations=computeFlow(wo.quantity,states.filter(op=>op.work_order_id===wo.id),reports);
+    const workOrders=await repository.board(filter,t);
+    const next_offset=workOrders.length>100?filter.offset+100:null;
+    if(next_offset!==null) workOrders.pop();
+    const flows=await flowsForOrders(t,workOrders);
+    return {next_offset,items:workOrders.map(wo=>{
+     const operations=flows.get(wo.id);
      const current=operations.find(op=>op.status!=='completed')??null;
      return {...head(wo),current_step_id:current?.id??null,operations:operations.map(op=>({id:op.id,step_no:op.step_no,name:nameOf(op),status:op.status,
       quantity_step:op.quantity_step,machine_group_id:op.machine_group_id??null,machine_group_name:op.machine_group_name??null,first_piece_required:op.first_piece_required===true,
       available:op.available===null?null:unitsText(op.available),good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),
       remaining:op.available===null?null:unitsText(op.available-op.consumed),pending_entries:op.pending_entries,held_in_stock:unitsText(op.held??0n),open_nonconformances:op.open_nonconformances,
-      first_piece_status:op.last_first_piece??null,machine_code:op.last_machine_code??null}))};
+      lost_quantity:unitsText(units(op.external_lost??'0')),first_piece_status:op.last_first_piece??null,machine_code:op.last_machine_code??null}))};
     })};
    });
   },
   // Adım ayrıntısı.
   operation:id=>repository.transaction(t=>operationDetail(t,recordId(id))),
   // Kalite kutusu: kontrol bekleyen kayıtlar, ilk parça kararları, açık uygunsuzluklar.
-  async inbox() {
+  async inbox(query={}) {
+   onlyQuery(query,['offset']);
+   const {offset}=paging(query);
    return repository.transaction(async t=>{
-    const entries=await repository.pendingEntries(t), setups=await repository.pendingSetups(t), reports=await nonconformances.openList(t);
-    return {entries,setups,nonconformances:reports.map(row=>({id:row.id,number:row.number,status:row.status,source:row.source,quantity:row.quantity,description:row.description,
+    const entries=await repository.pendingEntries(t,offset), setups=await repository.pendingSetups(t,offset);
+    // Uygunsuzlukların tamamı yalnızca ilk sayfada gelir.
+    const reports=offset===0?await nonconformances.openList(t):[];
+    const next_offset=entries.length>200||setups.length>200?offset+200:null;
+    if(entries.length>200) entries.pop();
+    if(setups.length>200) setups.pop();
+    return {next_offset,entries,setups,nonconformances:reports.map(row=>({id:row.id,number:row.number,status:row.status,source:row.source,quantity:row.quantity,description:row.description,
      work_order_id:row.work_order_id,work_order_number:row.work_order_number,part_no:row.part_no,operation_id:row.operation_id,step_no:row.step_no,
      operation_name:[row.operation_name,row.operation_description].filter(Boolean).join(' / '),detected_by_name:row.detected_by_name,
      detected_at:row.detected_at instanceof Date?row.detected_at.toISOString():row.detected_at}))};

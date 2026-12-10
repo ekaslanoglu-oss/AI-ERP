@@ -125,14 +125,19 @@ export function createShipments(db,{production,companyProfile}) {
    return {items:rows.slice(0,filter.limit).map(present),has_more:rows.length>filter.limit,limit:filter.limit,offset:filter.offset};
   },
   // Sevke hazır iş emirleri: üretimde veya tamamlanmış, kalan sevk edilebilir adedi olanlar.
-  async ready() {
+  async ready(filter={}) {
+   onlyQuery(filter,['offset']);
+   const {offset}=paging(filter);
    return transaction(async t=>{
     const rows=await query(`SELECT w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,
      to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,o.customer_po,c.code AS customer_code,${DEFAULT_DELIVERY} AS default_delivery_address
      FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
-     WHERE w.status IN ('released','completed') AND l.status='open' ORDER BY COALESCE(l.due_date,o.due_date),w.id LIMIT 300`,{},t);
+     WHERE w.status IN ('released','completed') AND l.status='open' ORDER BY COALESCE(l.due_date,o.due_date),w.id LIMIT 301 OFFSET :offset`,{offset},t);
+    // Uygunluk filtresinden önce taranan aday sayısına göre ilerle.
+    const next_offset=rows.length>300?offset+300:null;
+    if(next_offset!==null) rows.pop();
     const left=await remaining(t,rows);
-    return {items:rows.filter(row=>(left.get(row.id)??0n)>0n).map(row=>({...row,default_delivery_address:row.default_delivery_address??null,available_quantity:unitsText(left.get(row.id))}))};
+    return {next_offset,items:rows.filter(row=>(left.get(row.id)??0n)>0n).map(row=>({...row,default_delivery_address:row.default_delivery_address??null,available_quantity:unitsText(left.get(row.id))}))};
    });
   },
   // Ayrıntı ve COC çıktısı verisi (kalite onayından sonra).

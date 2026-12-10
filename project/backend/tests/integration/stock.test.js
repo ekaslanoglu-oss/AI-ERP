@@ -58,8 +58,8 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   for(const code of ['purchasing.requests.read','purchasing.requests.approve','stock.requests.create','stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
    'stock.movements.adjust','stock.reservations.read']) assert.ok(me.permissions.includes(code),code);
   const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='stock'`)).map(r=>r.name).sort();
-  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','requests','reservations','wip_issues','wip_lots']);
-  fails(await get('/stock/tool-loans'),'NOT_IMPLEMENTED',501);
+  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','requests','reservations','stocktake_lines','stocktakes','tool_life_events','tool_loan_lines','tool_loans','transfer_lines','transfers','units','warehouses','wip_issues','wip_lots']);
+  assert.deepEqual(ok(await get('/stock/tool-loans')).items,[]);
  });
 
  await t.test('Items: code is unique, kind is required, list and low stock flag',async()=>{
@@ -304,4 +304,55 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   assert.equal(ok(await get('/stock/ledger?limit=5',viewer)).items.length,5);
   fails(await get('/stock/receivers',viewer),'FORBIDDEN',403);
  });
+ await t.test('Warehouse count and transfer preserve lot identity and prevent double receipt',async()=>{
+  fails(await get('/stock/transfers',viewer),'FORBIDDEN',403);
+  const create=async(type,body)=>ok(await command('/stock/'+type,body),201).item;
+  const dest=await create('locations',{code:'B-04',name:'Hedef',capacity:'40'});
+  for(const [code,location_id] of [['WA',lot.location.id],['WB',dest.id]]){
+   const w=await create('warehouses',{code,name:'Depo '+code});
+   ok(await command('/stock/warehouses/'+w.id+'/actions/update',{name:w.name,version:w.version,location_id}));
+  }
+  const d=await create('stocktakes',{lot_id:lot.id});
+  const path='/stock/stocktakes/'+d.id+'/actions/';
+  const counted=ok(await command(path+'count',{version:d.version,quantity:'3',reason:'Fiili sayım'})).item;
+  assert.equal((await lotOf(lot.id)).balance,'1');
+  const key=randomUUID();
+  for(let i=0;i<2;i++)ok(await command(path+'approve',{version:counted.version},{key}));
+  assert.equal((await lotOf(lot.id)).balance,'3');
+  const tr=await create('transfers',{lot_id:lot.id,quantity:'3',destination_id:dest.id});
+  const route='/stock/transfers/'+tr.id+'/actions/';
+  const sent=ok(await command(route+'dispatch',{version:tr.version})).item;
+  const moving=await lotOf(lot.id);
+  assert.equal(moving.in_transit,true);
+  fails(await command('/stock/lots/'+lot.id+'/actions/adjust',{version:moving.version,quantity:'1',reason:'Sayım'}),'LOT_IN_TRANSIT',409);
+  const results=await Promise.all([1,2].map(()=>command(route+'receive',{version:sent.version})));
+  assert.deepEqual(results.map(r=>r.res.status).sort(),[200,409]);
+  const arrived=await lotOf(lot.id);
+  assert.deepEqual([arrived.location.id,arrived.balance,arrived.gkk_number,arrived.in_transit],[dest.id,'3',lot.gkk_number,false]);
+  assert.deepEqual(arrived.movements.slice(-2).map(m=>m.kind),['transfer_out','transfer_in']);
+ });
+
+ await t.test('Tool register, loans, units and calibration history',async()=>{
+  fails(await get('/stock/tool-loans',viewer),'FORBIDDEN',403);
+  assert.equal(ok(await get('/stock/calibrations')).items.length,4);
+  const u=ok(await command('/stock/units',{code:'mm',name:'Milimetre',dimension:'Uzunluk'}),201).item;
+  ok(await command('/stock/units/'+u.id+'/actions/update',{version:u.version,name:'Milimetre',dimension:'Boy'}));
+  const recipient=ok(await get('/stock/tool-loans/recipients')).items[0];
+  let x=ok(await command('/stock/lots',{item_id:tool.id,lot_no:'KT-05',waybill_no:'IRS-05',received_on:'2026-11-25',quantity:'2',location_id:lot.location.id}),201).item;
+  x=ok(await command('/stock/lots/'+x.id+'/actions/decide-quality',{version:x.version,result:'released',certificate_no:'CERT-05'})).item;
+  const post=()=>command('/stock/tool-loans/'+x.id+'/actions/issue',{user_id:recipient.id,quantity:'2',version:x.version});
+  const rr=await Promise.all([post(),post()]);
+  assert.deepEqual(rr.map(r=>r.res.status).sort(),[201,409]);
+  const loan=rr.find(r=>r.res.status===201).data.item;
+  assert.equal((await lotOf(x.id)).available,'0');
+  const ret='/stock/tool-loans/'+loan.id+'/actions/return',body={version:loan.version,return_condition:'Sağlam'};
+  ok(await command(ret,body));
+  fails(await command(ret,body),'VERSION_CONFLICT',409);
+  assert.equal((await lotOf(x.id)).available,'2');
+  const key=randomUUID();
+  for(let i=0;i<2;i++)ok(await command('/stock/tool-life',{item_id:tool.id,kind:'usage',minutes:'32.5'},{key}),201);
+  assert.equal(ok(await get('/stock/tool-life')).items.length,1);
+  await assert.rejects(db.query('DELETE FROM stock.tool_life_events'),/salt eklemedir/);
+ });
+
 });

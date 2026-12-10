@@ -1,3 +1,4 @@
+import {allChoices} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
@@ -85,11 +86,16 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
- async function load(value=status) {
-  setBusy(true);setError('');
-  try {setItems((await listPurchaseOrders({status:value,limit:100})).items);}
-  catch(e){fail(e);}
-  finally{setBusy(false);}
+ const listSequence=useRef(0);
+ useEffect(()=>()=>{listSequence.current++;},[]);
+ async function load(value=status){
+  const ticket=++listSequence.current;
+  setBusy(true);setError('');setItems(null);
+  try{
+   const result=await allChoices(listPurchaseOrders,{status:value});
+   if(ticket===listSequence.current)setItems(result.items);
+  }catch(e){if(ticket===listSequence.current)fail(e);}
+  finally{if(ticket===listSequence.current)setBusy(false);}
  }
  async function openOrder(id) {
   setBusy(true);setError('');setAction(null);
@@ -99,8 +105,9 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
  }
  // Form listeleri: tedarikçiler, malzeme kartları, siparişe bağlanmamış açık talepler (izin yoksa boş).
  async function loadFormLists() {
-  const [s,i,r]=await Promise.all([listSuppliers({limit:100}).catch(()=>({items:[]})),listStockItems().catch(()=>({items:[]})),
-   listPurchaseRequests({status:'open',limit:100}).catch(()=>({items:[]}))]);
+  const optional=promise=>promise.catch(e=>{if(e.status===403)return {items:[]};throw e;});
+  const [s,i,r]=await Promise.all([optional(allChoices(listSuppliers)),optional(allChoices(listStockItems)),
+   optional(allChoices(listPurchaseRequests,{status:'open'}))]);
   setSuppliers(s.items);setStockItems(i.items);setRequests(r.items.filter(x=>!x.purchase_order));
  }
  useEffect(()=>{load();},[]);// ilk yükleme
@@ -111,8 +118,9 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
   catch(e){fail(e);}
   finally{setBusy(false);}
  }
- function startEdit(order) {
-  loadFormLists();setNotice('');setError('');
+ async function startEdit(order) {
+  setBusy(true);setNotice('');setError('');
+  try{await loadFormLists();}catch(e){fail(e);return;}finally{setBusy(false);}
   setEditing(order?{id:order.id,version:order.version,supplier_id:order.supplier.id,currency:order.currency,supplier_reference:order.supplier_reference??'',expected_on:order.expected_on??'',
    payment_terms:order.payment_terms??'',delivery_terms:order.delivery_terms??'',notes:order.notes??'',
    lines:order.lines.map(l=>({item_id:l.item.id,item_label:l.item.code+' · '+l.item.name,request_id:l.request?.id??'',request:l.request,quantity:l.quantity,unit_price:l.unit_price,expected_on:l.expected_on??'',notes:l.notes??''}))}
@@ -143,7 +151,7 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
    <div><h2 id="po-title" className="font-semibold">Satın alma siparişleri</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Tedarikçiye verilen sipariş belgesi: kalemler, birim fiyat ve para birimi. Taslak onaylanır (tedarikçi onaylı olmalı), sipariş tarihiyle gönderilir;
      bağlı satın alma talepleri "sipariş verildi" olur. Mal kabul Depo ekranında sipariş kalemi seçilerek yapılır; tüm kalemler gelince sipariş kapanır.</p></div>
-   <div className="flex items-end gap-2"><Field label="Göster"><select className="field" value={status} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
+   <div className="flex items-end gap-2"><Field label="Göster"><select className="field" value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
     <option value="active">Açık (taslak, onaylı, gönderilmiş)</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>
     <button type="button" className={ghost} disabled={busy} onClick={()=>load()}>Yenile</button>
     {canCreate&&!editing&&<button type="button" className={button} onClick={()=>{setSelected(null);startEdit(null);}}>+ Yeni sipariş</button>}</div>
@@ -201,7 +209,7 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
     Kalem {r.line_no} · <span className="font-mono">{r.gkk_number}</span> · Lot {r.lot_no}{r.heat_no?' / Heat '+r.heat_no:''} · {qty(r.quantity)} adet · {day(r.received_on)}{r.waybill_no?' · İrs. '+r.waybill_no:''}
     {' · '}{({quarantine:'karantinada (GKK bekliyor)',released:'serbest',rejected:'ret'})[r.status]}</li>)}</ul></div>}
   </article>}
-  {!items?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!items.length?<p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Sipariş yok.</p>:
+  {!items?(busy?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:null):!items.length?<p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Sipariş yok.</p>:
   <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Sipariş</th><th className="py-2.5 pr-3">Tedarikçi</th><th className="py-2.5 pr-3">Kalem</th>
     <th className="py-2.5 pr-3">Toplam</th><th className="py-2.5 pr-3">Beklenen teslim</th><th className="py-2.5 pr-3">Mal kabul</th><th className="py-2.5">Durum</th></tr></thead>

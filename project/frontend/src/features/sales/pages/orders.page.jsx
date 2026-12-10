@@ -1,3 +1,4 @@
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Sipariş ve teklif istekleri.
@@ -243,11 +244,15 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
 // Siparişler sekmesi: liste ve süzgeçler. Yeni sipariş teklif ekranından ("Siparişe dönüştür") açılır.
 export default function OrdersPage({user,onSessionExpired,initialId=null}) {
  const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(initialId),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await listOrders({...current,offset}));}
-  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
-  finally{setBusy(false);}
+  try {const response=await listOrders({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
  useEffect(()=>{if(initialId)setOpen(initialId);},[initialId]);
@@ -275,9 +280,10 @@ export default function OrdersPage({user,onSessionExpired,initialId=null}) {
     <td className="py-3"><button type="button" onClick={()=>setOpen(item.id)} className="text-sm font-medium text-teal-800 underline underline-offset-4">Aç</button></td>
    </tr>)}</tbody></table></div>}
   {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
-   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
    <span>{page.offset+1}–{Math.min(page.offset+page.limit,page.total)} / {page.total}</span>
-   <button className={ghost} disabled={busy||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+   <button className={ghost} disabled={busy||pendingFilters||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
   {busy&&<p role="status" className="mt-5 text-sm text-slate-500">Siparişler getiriliyor…</p>}
  </section>;
 }

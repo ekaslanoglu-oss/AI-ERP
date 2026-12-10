@@ -1,3 +1,4 @@
+import {allAt} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Tanım listesi istekleri.
@@ -112,7 +113,7 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
    try {
     if(can('users.staff.read')) next.job_title_id=(await definitionApi('/users/job-titles').list()).items.filter(x=>x.active).map(x=>[x.id,x.name]);
     if(can('settings.machines.read')) next.machine_group_id=(await definitionApi('/settings/machine-groups').list()).items.filter(x=>x.active).map(x=>[x.id,x.name]);
-    if(can('users.users.read')) next.user_id=(await api('/users/users?limit=100')).items.map(x=>[x.id,x.email]);
+    if(can('users.users.read')) next.user_id=(await allAt(api,'/users/users?limit=100')).items.map(x=>[x.id,x.email]);
    } catch(e){if(e.status===401)onSessionExpired();}
    setLists(next);
   };

@@ -24,6 +24,7 @@ const TONE={ok:'bg-emerald-400/15 text-emerald-300',warn:'bg-amber-400/15 text-a
 // Gönderimin dönüş durumu (dışarıdaki parçalar tablosu).
 function returnState(d) {
  if(d.status==='cancelled') return ['İptal',TONE.idle];
+ if(d.status==='closed'&&Number(d.lost_quantity)>0) return [qty(d.lost_quantity)+' kayıp · Kapalı',TONE.risk];
  if(d.status==='closed') return ['Hepsi döndü',TONE.ok];
  if(!d.expected_return_on) return [Number(d.received_quantity)>0?'Kısmi döndü':'Dönüş tarihi yok',Number(d.received_quantity)>0?TONE.info:TONE.idle];
  const left=daysBetween(today(),d.expected_return_on);
@@ -71,7 +72,7 @@ export default function ExternalPage({user,onSessionExpired}) {
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
-  {item?<Detail item={item} busy={busy} keys={keys} run={run} send={send} receive={receive} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
+  {item?<Detail key={item.id+':'+item.version} closeLoss={can('external.dispatches.close-loss')} item={item} busy={busy} keys={keys} run={run} send={send} receive={receive} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
    {/* Özet göstergeler. */}
    <div className="mt-6 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
     {[['Dışarıdaki parti',outside?.length??'…'],['Dışarıdaki adet',outside?qty(outQty):'…'],['Geciken parti',outside?late:'…',late?'text-orange-400':''],['GKK bekleyen',pending?.length??'…',pending?.length?'text-amber-400':'']]
@@ -177,7 +178,7 @@ function GkkList({rows,decide,busy,keys,run,onOpen}) {
  </div>;
 }
 // Gönderim ayrıntısı: dönüşler, dönüş kaydı, iptal, FM-036 formu.
-function Detail({item,busy,keys,run,send,receive,onBack,onPrint}) {
+function Detail({item,closeLoss,busy,keys,run,send,receive,onBack,onPrint}) {
  const d=item, [form,setForm]=useState(null), [label,tone]=returnState(d);
  const act=(action,body,message)=>run(()=>dispatchAction(d.id,action,body,keys.current.keyFor({id:d.id,action,body})),message).then(done=>{if(done)setForm(null);});
  const row=(title,value)=><div><dt className="text-xs text-slate-500">{title}</dt><dd className="mt-0.5">{value||'—'}</dd></div>;
@@ -194,6 +195,11 @@ function Detail({item,busy,keys,run,send,receive,onBack,onPrint}) {
    {row('Tedarikçi',d.supplier.code+' · '+d.supplier.name)}{row('Gönderilen / dönen',qty(d.quantity)+' / '+qty(d.received_quantity)+' adet')}
    {row('Gidiş',day(d.sent_on)+(d.waybill_no?' · irs. '+d.waybill_no:''))}{row('Beklenen dönüş',day(d.expected_return_on))}{row('Gönderen',[d.created_by,time(d.created_at)].filter(Boolean).join(' · '))}
   </dl>
+  {Number(d.lost_quantity)>0&&<section className="rounded-xl border border-amber-500 p-4">
+   <h4 className="font-bold">Kayıpla kapatıldı · {qty(d.lost_quantity)} adet</h4>
+   <p className="mt-1 break-words">{d.loss_reason}</p>
+   <p className="mt-2 text-sm">{d.loss_by_name} · {time(d.closed_at)}</p>
+  </section>}
   {[['Not',d.notes],['Sipariş notu (dış proses)',d.operation.process_notes],['İptal gerekçesi',d.cancel_reason]].filter(([,v])=>v).map(([l,v])=><p key={l} className="rounded-lg bg-stone-50 p-3 text-sm"><span className="font-medium">{l}:</span> {v}</p>)}
   {d.receipts.length>0&&<div><h4 className="text-sm font-semibold">Dönüşler</h4><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-3">GKK no</th><th className="py-2 pr-3">Tarih</th><th className="py-2 pr-3">Gelen</th>
@@ -204,9 +210,15 @@ function Detail({item,busy,keys,run,send,receive,onBack,onPrint}) {
   </table></div></div>}
   {!form&&d.status==='open'&&<div className="flex flex-wrap gap-3">
    {receive&&<button type="button" className={button} disabled={busy} onClick={()=>setForm({name:'receive',quantity:String(Number(d.outstanding_quantity)).replace('.',','),received_on:today(),waybill_no:'',certificate_no:'',notes:''})}>Dönüşü kaydet</button>}
+   {closeLoss&&Number(d.outstanding_quantity)>0&&<button type="button" className={ghost+' !border-amber-600'} disabled={busy}
+    onClick={()=>setForm({name:'loss',reason:'',confirmed:false})}>Kalanı kayıp olarak kapat</button>}
    {send&&!d.receipts.length&&<button type="button" className={ghost+' !border-red-300 text-red-700'} disabled={busy} onClick={()=>setForm({name:'cancel',reason:''})}>Gönderimi iptal et</button>}
   </div>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
+    if(form.name==='loss'&&form.confirmed&&form.reason.trim()&&closeLoss&&!busy){
+     act('close-loss',{version:d.version,quantity:d.outstanding_quantity,reason:form.reason.trim()},'Gönderim kayıp kaydıyla kapatıldı.');
+     return;
+    }
     if(form.name==='receive') act('receive',{version:d.version,quantity:decimal(form.quantity),received_on:form.received_on,waybill_no:text(form.waybill_no),certificate_no:text(form.certificate_no),notes:text(form.notes)},
      'Dönüş kaydedildi; parçalar GKK kararı bekliyor.');
     if(form.name==='cancel') act('cancel',{version:d.version,reason:form.reason.trim()},'Gönderim iptal edildi; adet yeniden gönderilebilir.');}}>
@@ -218,9 +230,17 @@ function Detail({item,busy,keys,run,send,receive,onBack,onPrint}) {
      <Field label="Tedarikçi sertifika no"><input className="field" maxLength={100} value={form.certificate_no} onChange={e=>setForm({...form,certificate_no:e.target.value})}/></Field>
      <Field label="Not" className="sm:col-span-2 lg:col-span-4"><input className="field" maxLength={1000} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></Field></div>
     <p className="text-sm text-slate-600">Gelen parçalar GKK numarasıyla karantinaya girer; kalite kararı verilene kadar sonraki adıma geçmez.</p></>}
+   {form.name==='loss'&&<div className="space-y-3">
+    <h4 className="font-bold">{d.number} · Kalan {qty(d.outstanding_quantity)} adet kayıp olarak kapatılacak</h4>
+    <p>Parçalar daha sonra dönecekse gönderimi açık bırakın. Bu işlemden sonra bu gönderime yeni dönüş girilemez. Mevcut kalite ve depo işlemleri devam eder.</p>
+    <Field label="Kayıp gerekçesi veya tutanak referansı"><input required maxLength={1000} className="field" value={form.reason}
+     onChange={e=>setForm({...form,reason:e.target.value})}/></Field>
+    <label className="flex items-center gap-2"><input type="checkbox" required checked={form.confirmed}
+     onChange={e=>setForm({...form,confirmed:e.target.checked})}/>Kalan miktarın dönmeyeceğini doğruluyorum.</label>
+   </div>}
    {form.name==='cancel'&&<><h4 className="font-semibold">Gönderimi iptal et</h4>
     <Field label="Gerekçe"><input className="field" required maxLength={1000} value={form.reason} onChange={e=>setForm({...form,reason:e.target.value})}/></Field></>}
-   <div className="flex gap-2"><button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
+   <div className="flex gap-2"><button className={button} disabled={busy||(form.name==='loss'&&(!form.confirmed||!form.reason.trim()))}>{form.name==='loss'?'Kaybı onayla ve kapat':'Kaydet'}</button><button type="button" disabled={busy} className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
   </form>}
  </div>;
 }

@@ -1,6 +1,12 @@
+import {calibrationDate as months,ledgerPage,latestRequest} from '../../../lib/stock-view.js';
+import {filtersPending,openJobs} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
+import {collectPages} from '../../../lib/collect-pages.js';
+const allRows=(load,filters)=>collectPages(offset=>load({...filters,limit:100,offset}));
+import Tools from './tools.jsx';
+import Documents from './documents.jsx';
 import { commandKeys } from '../../../lib/api.js';
 // Hammadde biçimi ve ölçüsü (Çubuk / Levha; teklif ve siparişle ortak bileşen).
 import MaterialSize from '../../../shared/components/material-size.jsx';
@@ -17,15 +23,24 @@ const text=value=>value.trim()||null;
 const KINDS={raw_material:'Hammadde',cutting_tool:'Kesici takım',holder:'Tutucu',consumable:'Sarf'};
 const LOT={quarantine:['Karantina (GKK bekliyor)','bg-amber-400/15 text-amber-300'],released:['Serbest','bg-emerald-400/15 text-emerald-300'],rejected:['Ret','bg-orange-400/15 text-orange-300']};
 // Hareket defteri olayları (K-103).
-const LEDGER={item_created:['Stok kartı açıldı','bg-slate-400/15 text-slate-300'],receipt:['Mal kabul','bg-emerald-400/15 text-emerald-300'],
+const LEDGER={transfer_out:['Transfer çıkışı','bg-orange-400/15 text-orange-400'],transfer_in:['Transfer girişi','bg-teal-400/15 text-teal-400'],item_created:['Stok kartı açıldı','bg-slate-400/15 text-slate-300'],receipt:['Mal kabul','bg-emerald-400/15 text-emerald-300'],
  gkk_released:['GKK serbest','bg-emerald-400/15 text-emerald-300'],gkk_rejected:['GKK ret','bg-red-400/15 text-red-300'],reserved:['Tahsis','bg-sky-400/15 text-sky-300'],
  reservation_released:['Tahsis iptali','bg-slate-400/15 text-slate-300'],issue:['Çıkış (teslim)','bg-orange-400/15 text-orange-300'],return:['İade','bg-emerald-400/15 text-emerald-300'],
  adjustment:['Sayım düzeltmesi','bg-amber-400/15 text-amber-300'],semi_stored:['Yarı mamul depoya girdi','bg-emerald-400/15 text-emerald-300'],
  semi_issued:['Yarı mamul üretime verildi','bg-orange-400/15 text-orange-300'],calibration:['Kalibrasyon','bg-sky-400/15 text-sky-300']};
 // Teslim alan (K-103): personel listeden seçilir, kişi kendi PIN'ini girer (atölye PIN'i). PIN ekranda gizlidir, kaydedilmez.
-function ReceiverFields({value,onChange}) {
+function useOptions(key,load,set,fail){
+ useEffect(()=>{
+  let current=true;
+  set([]);
+  if(key)load().then(rows=>{if(current)set(rows);}).catch(e=>{if(current)fail(e);});
+  return ()=>{current=false;};
+ },[key]);
+}
+
+function ReceiverFields({value,onChange,fail}) {
  const [people,setPeople]=useState(null);
- useEffect(()=>{listReceivers().then(d=>setPeople(d.items)).catch(()=>setPeople([]));},[]);// bir kez
+ useEffect(()=>{listReceivers().then(d=>setPeople(d.items)).catch(e=>{setPeople([]);fail(e);});},[]);// bir kez
  const person=(people??[]).find(p=>p.id===value.received_by_staff_id);
  return <><Field label="Teslim alan"><select className="field !w-52 !py-2" required value={value.received_by_staff_id} onChange={e=>onChange({...value,received_by_staff_id:e.target.value,pin:''})}>
    <option value="">{people?'Personel seçin…':'Yükleniyor…'}</option>{(people??[]).map(p=><option key={p.id} value={p.id}>{p.full_name}{p.job_title?' · '+p.job_title:''}{p.pin_locked?' (kilitli)':''}</option>)}</select></Field>
@@ -43,21 +58,30 @@ const Empty=({children})=><p role="status" className="mt-6 rounded-xl border bor
 export default function StockPage({user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code);
  const [tab,setTab]=useState('items'),[requests,setRequests]=useState(null),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null),[semi,setSemi]=useState(null);
- const [lotStatus,setLotStatus]=useState('quarantine'),[q,setQ]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [lotStatus,setLotStatus]=useState('quarantine'),[queries,setQueries]=useState({items:'',lots:''}),[shown,setShown]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
+ const begin=useRef(latestRequest());
  async function load(status=lotStatus) {
+  const current=begin.current();
   setBusy(true);setError('');
   try {
-   if(can('stock.items.read')){setItems((await listItems({q,limit:100})).items);}
-   setLots((await listLots({status,q,limit:100})).items);
-   setLocations((await listLocations()).items);
-   setSemi((await listSemiFinished({status:'open',limit:100})).items);
-   if(can('stock.instruments.read')) setInstruments((await listInstruments()).items);
-   if(can('stock.reservations.read')||can('stock.requests.create')) setRequests((await listRequests({status:'open',limit:100})).items);
-   if(can('stock.reservations.read')) setReservations((await listReservations({status:'open',limit:100})).items);
-  } catch(e){fail(e);}
-  finally{setBusy(false);}
+   if(can('stock.items.read')){
+    const all=(await allRows(listItems,{})).items;
+    const filtered=queries.items?(await allRows(listItems,{q:queries.items})).items:all;
+    if(!current())return;
+    setItems(all);setShown(filtered);
+   }
+   const rows=await allRows(listLots,{status,q:queries.lots});
+   if(!current())return;
+   setLots(rows.items);
+   {const data=await listLocations();if(!current())return;setLocations(data.items);}
+   {const data=await allRows(listSemiFinished,{status:'open'});if(!current())return;setSemi(data.items);}
+   if(can('stock.instruments.read')) {const data=await listInstruments();if(!current())return;setInstruments(data.items);}
+   if(can('stock.reservations.read')||can('stock.requests.create')) {const data=await allRows(listRequests,{status:'open'});if(!current())return;setRequests(data.items);}
+   if(can('stock.reservations.read')) {const data=await allRows(listReservations,{status:'open'});if(!current())return;setReservations(data.items);}
+  } catch(e){if(current())fail(e);}
+  finally{if(current())setBusy(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
  async function run(work,message) {
@@ -66,11 +90,14 @@ export default function StockPage({user,onSessionExpired}) {
   catch(e){fail(e);return false;}
   finally{setBusy(false);}
  }
- const props={busy,keys,run,can};
+ const props={busy,keys,run,can,fail};
  const low=(items??[]).filter(i=>i.below_min).length, quarantine=(lots??[]).filter(l=>l.status==='quarantine').length;
+ const tools=[['units','Ölçü birimleri'],['calibrations','Kalibrasyon geçmişi'],['tool-loans','Takım zimmetleri'],['tool-life','Takım ömrü']].filter(([key])=>can('stock.items.read')&&can('stock.'+key+'.read'));
+ const documents=[['warehouses','Depolar'],['stocktakes','Sayım fişleri'],['transfers','Transferler']].filter(([key])=>can('stock.items.read')&&can('stock.'+key+'.read'));
  const TABS=[...(can('stock.items.read')?[['items','Stok kartları',low||null]]:[]),
   ...(can('stock.reservations.read')||can('stock.requests.create')?[['requests','Çıkış istekleri',(requests??[]).filter(r=>r.overdue||r.shortage).length||null]]:[]),['lots','Lotlar / GKK',lotStatus==='quarantine'?quarantine||null:null],
   ['semi','Yarı mamul',(semi??[]).filter(x=>x.status==='awaiting').length||null],
+  ...documents,...tools,
   ['locations','Raflar',(locations??[]).filter(l=>l.percent>=80).length||null],
   ...(can('stock.instruments.read')?[['instruments','Ölçüm aletleri',(instruments??[]).filter(i=>['expired','due_soon','none','failed'].includes(i.calibration_state)).length||null]]:[]),
   ...(can('stock.reservations.read')?[['materials','Tahsis ve çıkış',reservations?.length||null]]:[]),...(can('stock.items.read')?[['ledger','Hareket defteri',null]]:[])];
@@ -93,18 +120,20 @@ export default function StockPage({user,onSessionExpired}) {
    onClick={()=>setTab(key)} className={'rounded-lg px-3.5 py-2 text-sm transition '+(active===key?'bg-teal-800 font-semibold text-white':'text-slate-600 hover:bg-stone-100')}>
    {label}{count?<span className={'ml-2 rounded-full px-2 py-0.5 text-xs '+(active===key?'bg-white/20':'bg-stone-200')}>{count}</span>:null}</button>)}</div>
   {(active==='items'||active==='lots')&&<form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();load();}}>
-   <Field label={active==='items'?'Ara (kod, ad, malzeme, boyut)':'Ara (GKK no, lot, heat, sertifika, malzeme)'} className="min-w-[16rem] flex-1"><input className="field" maxLength={100} value={q} onChange={e=>setQ(e.target.value)}/></Field>
+   <Field label={active==='items'?'Ara (kod, ad, malzeme, boyut)':'Ara (GKK no, lot, heat, sertifika, malzeme)'} className="min-w-[16rem] flex-1"><input className="field" maxLength={100} value={queries[active]} onChange={e=>setQueries({...queries,[active]:e.target.value})}/></Field>
    {active==='lots'&&<Field label="Durum"><select className="field" value={lotStatus} onChange={e=>{setLotStatus(e.target.value);load(e.target.value);}}>
     <option value="quarantine">Karantina</option><option value="released">Serbest</option><option value="rejected">Ret</option><option value="all">Tümü</option></select></Field>}
    <button className={button} disabled={busy}>Ara</button></form>}
-  {active==='items'&&<ItemsTab items={items} {...props}/>}
+  {tools.some(([key])=>key===active)&&<Tools key={active} type={active} {...props} onSessionExpired={onSessionExpired}/>}
+  {documents.some(([key])=>key===active)&&<Documents key={active} type={active} {...props} locations={locations??[]} onSessionExpired={onSessionExpired}/>}
+  {active==='items'&&<ItemsTab items={shown} {...props}/>}
   {active==='lots'&&<LotsTab lots={lots} items={items} locations={locations} {...props}/>}
   {active==='semi'&&<SemiFinishedTab items={semi} locations={locations} {...props}/>}
   {active==='locations'&&<LocationsTab locations={locations} {...props}/>}
   {active==='requests'&&<RequestsTab requests={requests} items={items} {...props}/>}
   {active==='instruments'&&<InstrumentsTab instruments={instruments} {...props}/>}
   {active==='materials'&&<MaterialsTab reservations={reservations} {...props}/>}
-  {active==='ledger'&&<Ledger items={items}/>}
+  {active==='ledger'&&<Ledger items={items} onSessionExpired={onSessionExpired}/>}
  </section>;
 }
 // Stok kartları: yeni kart, kritik stok, düzenleme.
@@ -158,23 +187,52 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
  const [form,setForm]=useState(null), [action,setAction]=useState(null), [supplierList,setSupplierList]=useState([]);
  // Mal kabul bekleyenler: gönderilmiş sipariş kalemleri, sipariş verilmiş talepler (siparişe bağlı olmayan) ve hiç mal kabulü olmayan yeni stok kartları.
  const [pendingLines,setPendingLines]=useState([]), [pendingRequests,setPendingRequests]=useState([]);
- useEffect(()=>{allReceivableOrderLines().then(d=>setPendingLines(d.items)).catch(()=>setPendingLines([]));
-  orderedPurchaseRequests().then(d=>setPendingRequests(d.items.filter(pr=>!pr.purchase_order))).catch(()=>setPendingRequests([]));},[lots]);// mal kabulden sonra yenilenir
+ const [pendingError,setPendingError]=useState(''),[supplierError,setSupplierError]=useState('');
+ useEffect(()=>{
+  let live=true;
+  setPendingLines([]);setPendingRequests([]);setPendingError('');
+  const optional=promise=>promise.catch(e=>{if(e.status===403)return {items:[]};throw e;});
+  Promise.all([optional(allReceivableOrderLines()),optional(orderedPurchaseRequests())])
+   .then(([lines,requests])=>{if(live){setPendingLines(lines.items);setPendingRequests(requests.items.filter(pr=>!pr.purchase_order));}})
+   .catch(e=>{if(live)setPendingError(e.message||'Mal kabul bekleyenler yüklenemedi.');});
+  return ()=>{live=false;};
+ },[lots]);
  const expected=new Set([...pendingLines.map(l=>l.item.id),...pendingRequests.map(pr=>pr.item.id)]);
  const newCards=(items??[]).filter(i=>i.active&&!i.has_receipts&&!expected.has(i.id));
  const emptyForm={item_id:'',lot_no:'',heat_no:'',certificate_no:'',supplier_id:'',waybill_no:'',received_on:today(),quantity:'',location_id:'',purchase_request_id:'',purchase_order_line_id:'',notes:''};
  const startReceipt=values=>{setForm({...emptyForm,...values});window.scrollTo?.({top:0,behavior:'smooth'});};
- useEffect(()=>{if(form&&!supplierList.length) listSuppliers().then(d=>setSupplierList(d.items)).catch(()=>{});},[form]);// tedarikçi listesi (izin yoksa boş)
+ useEffect(()=>{
+  let live=true;setSupplierError('');
+  if(form)listSuppliers().then(d=>{if(live)setSupplierList(d.items);}).catch(e=>{
+   if(live){setSupplierList([]);if(e.status!==403)setSupplierError(e.message||'Tedarikçiler yüklenemedi.');}
+  });
+  return ()=>{live=false;};
+ },[Boolean(form)]);
  const set=(key,value)=>setForm({...form,[key]:value});
  // Seçilen malzemenin açık / siparişteki satın alma talepleri (K-087; izin yoksa boş).
  const [purchaseRequests,setPurchaseRequests]=useState([]);
- useEffect(()=>{if(form?.item_id) activePurchaseRequests(form.item_id).then(d=>setPurchaseRequests(d.items)).catch(()=>setPurchaseRequests([]));else setPurchaseRequests([]);},[form?.item_id]);// talep listesi
+ const [requestError,setRequestError]=useState('');
+ useEffect(()=>{
+  let live=true;setPurchaseRequests([]);setRequestError('');
+  if(form?.item_id)activePurchaseRequests(form.item_id).then(d=>{if(live)setPurchaseRequests(d.items);})
+   .catch(e=>{if(live&&e.status!==403)setRequestError(e.message||'Talepler yüklenemedi.');});
+  return ()=>{live=false;};
+ },[form?.item_id]);
  // Satın alma siparişine bağlı talepler burada seçilmez; onların kabulü sipariş kalemiyle yapılır (sunucu PURCHASE_ORDER_LINE_REQUIRED döner).
  const freeRequests=purchaseRequests.filter(pr=>!pr.purchase_order);
  // Seçilen malzemenin gönderilmiş satın alma siparişlerindeki bekleyen kalemleri (K-099; fiyatsız, izin yoksa boş).
  const [orderLines,setOrderLines]=useState([]);
- useEffect(()=>{if(form?.item_id) receivableOrderLines(form.item_id).then(d=>setOrderLines(d.items)).catch(()=>setOrderLines([]));else setOrderLines([]);},[form?.item_id]);// sipariş kalemleri
+ const [lineError,setLineError]=useState('');
+ useEffect(()=>{
+  let current=true;
+  setOrderLines([]);setLineError('');
+  if(form?.item_id) receivableOrderLines(form.item_id).then(d=>{if(current)setOrderLines(d.items);})
+   .catch(e=>{if(current&&e.status!==403)setLineError('Bekleyen sipariş kalemleri yüklenemedi.');});
+  return ()=>{current=false;};
+ },[form?.item_id]);
  return <div className="mt-4">
+  {[pendingError,supplierError,requestError].map((message,i)=>message&&<p key={i} role="alert" className="text-red-700">{message}</p>)}
+  {lineError&&<p role="alert" className="text-red-700">{lineError}</p>}
   {can('stock.lots.receive')&&!form&&<button type="button" className={button} onClick={()=>setForm({...emptyForm})}>+ Mal kabul</button>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
     const body={item_id:form.item_id,lot_no:form.lot_no.trim(),heat_no:text(form.heat_no),certificate_no:text(form.certificate_no),supplier_id:form.supplier_id||null,waybill_no:text(form.waybill_no),
@@ -237,7 +295,7 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">GKK no</th><th className="py-2.5 pr-3">Malzeme</th><th className="py-2.5 pr-3">Lot / heat</th>
     <th className="py-2.5 pr-3">Sertifika</th><th className="py-2.5 pr-3">Kabul</th><th className="py-2.5 pr-3">Bakiye / kullanılabilir</th><th className="py-2.5">Durum</th></tr></thead>
-   <tbody>{lots.map(l=>{const [label,tone]=LOT[l.status];return <tr key={l.id} className="border-b border-stone-100 align-top">
+   <tbody>{lots.map(l=>{const [label,tone]=l.in_transit?['Transferde','bg-amber-400/15 text-amber-400']:LOT[l.status];return <tr key={l.id} className="border-b border-stone-100 align-top">
     <td className="py-3 pr-3 font-mono font-semibold">{l.gkk_number}</td>
     <td className="py-3 pr-3"><span className="font-mono">{l.item.code}</span><span className="block text-xs text-slate-500">{[l.item.material_grade,l.item.dimensions].filter(Boolean).join(' · ')}</span></td>
     <td className="py-3 pr-3">{l.lot_no}<span className="block text-xs text-slate-500">{l.heat_no?'Heat '+l.heat_no:''}{l.location?' · raf '+l.location.code:''}</span></td>
@@ -257,16 +315,16 @@ function LotsTab({lots,items,locations,busy,keys,run,can}) {
       <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
      :<div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip>
       {l.status==='quarantine'&&can('stock.lots.decide-quality')&&<button type="button" className={ghost} onClick={()=>setAction({id:l.id,name:'decide',result:'released',certificate_no:l.certificate_no??'',note:''})}>GKK kararı</button>}
-      {l.status!=='rejected'&&can('stock.movements.adjust')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setAction({id:l.id,name:'adjust',quantity:'',reason:''})}>Sayım düzeltmesi</button>}
+      {!l.in_transit&&l.status!=='rejected'&&can('stock.movements.adjust')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setAction({id:l.id,name:'adjust',quantity:'',reason:''})}>Sayım düzeltmesi</button>}
       {l.decision&&<span className="w-full text-xs text-slate-500">{l.decision.decided_by} · {time(l.decision.decided_at)}{l.decision.note?' · '+l.decision.note:''}</span>}</div>}</td></tr>;})}</tbody></table></div>}
  </div>;
 }
 // Yarı mamul (K-078, K-088): dış proses / fason dönüşünde GKK'nın kabul ettiği parça. Depocu rafa alır (depo girişi), sonra parça parça üretime verir;
 // sonraki adım yalnız verilen adedi kullanır. Depoda parça varken sonraki adım kapanmaz.
 const SEMI={awaiting:['Depo girişi bekliyor','bg-amber-400/15 text-amber-300'],stored:['Rafta','bg-sky-400/15 text-sky-300'],issued:['Üretime verildi','bg-emerald-400/15 text-emerald-300']};
-function SemiFinishedTab({items,locations,busy,keys,run,can}) {
+function SemiFinishedTab({items,locations,busy,keys,run,can,fail}) {
  const [action,setAction]=useState(null), [history,setHistory]=useState(null);
- const showHistory=()=>listSemiFinished({status:'issued',limit:100}).then(d=>setHistory(d.items)).catch(()=>setHistory([]));
+ const showHistory=()=>allRows(listSemiFinished,{status:'issued'}).then(d=>setHistory(d.items)).catch(fail);
  const rows=history??items;
  return <div className="mt-4">
   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -295,7 +353,7 @@ function SemiFinishedTab({items,locations,busy,keys,run,can}) {
       {action.name==='store'?<Field label="Raf"><select className="field !py-2" required value={action.location_id} onChange={e=>setAction({...action,location_id:e.target.value})}><option value="">Seçin…</option>
         {(locations??[]).map(l=><option key={l.id} value={l.id}>{l.code} · %{l.percent.toLocaleString('tr-TR')} dolu ({l.free} boş)</option>)}</select></Field>
        :<><Field label="Adet"><input className="field !w-24 !py-2" inputMode="decimal" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>
-        <ReceiverFields value={action} onChange={setAction}/></>}
+        <ReceiverFields fail={fail} value={action} onChange={setAction}/></>}
       <Field label="Tarih"><input type="date" className="field !py-2" required value={action.date} onChange={e=>setAction({...action,date:e.target.value})}/></Field>
       <Field label="Not"><input className="field !w-40 !py-2" maxLength={1000} value={action.notes} onChange={e=>setAction({...action,notes:e.target.value})}/></Field>
       <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
@@ -343,16 +401,19 @@ function LocationsTab({locations,busy,keys,run,can}) {
 const CAL={valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],due_soon:['7 gün içinde doluyor','bg-amber-400/15 text-amber-300'],expired:['Süresi geçti','bg-orange-400/15 text-orange-300'],
  failed:['Uygun değil','bg-orange-400/15 text-orange-300'],none:['Kalibrasyon yok','bg-slate-400/15 text-slate-300'],out_of_service:['Hizmet dışı','bg-slate-400/15 text-slate-300'],scrapped:['Hurda','bg-slate-400/15 text-slate-300']};
 const EMPTY_INSTRUMENT={code:'',name:'',kind:'',serial_no:'',brand_model:'',measuring_range:'',resolution:'',location:'',interval_months:'',notes:'',status:'in_use'};
-function InstrumentsTab({instruments,busy,keys,run,can}) {
+function InstrumentsTab({instruments,busy,keys,run,can,fail}) {
  const [form,setForm]=useState(null), [detail,setDetail]=useState(null), [cal,setCal]=useState(null), [filter,setFilter]=useState('all');
- const open=id=>getInstrument(id).then(d=>{setDetail(d.item);setCal(null);}).catch(()=>{});
- const months=(from,count)=>{const d=new Date(from+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+count);return d.toISOString().slice(0,10);};
+ const detailRequest=useRef(latestRequest());
+ const open=id=>{
+  const current=detailRequest.current();
+  return getInstrument(id).then(d=>{if(current()){setDetail(d.item);setCal(null);}}).catch(e=>{if(current())fail(e);});
+ };
  const body=f=>({name:f.name.trim(),kind:text(f.kind),serial_no:text(f.serial_no),brand_model:text(f.brand_model),measuring_range:text(f.measuring_range),resolution:text(f.resolution),
   location:text(f.location),interval_months:f.interval_months===''?null:Number(f.interval_months),notes:text(f.notes)});
  const rows=(instruments??[]).filter(i=>filter==='all'||['expired','due_soon','none','failed'].includes(i.calibration_state));
  const set=(key,value)=>setForm({...form,[key]:value});
  if(detail) return <div className="mt-4 space-y-4">
-  <button type="button" onClick={()=>setDetail(null)} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Ölçüm aletleri</button>
+  <button type="button" onClick={()=>{detailRequest.current();setDetail(null);}} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Ölçüm aletleri</button>
   <h3 className="flex flex-wrap items-center gap-3 text-xl font-semibold"><span className="font-mono">{detail.code}</span>{detail.name}<Chip tone={CAL[detail.calibration_state][1]}>{CAL[detail.calibration_state][0]}</Chip></h3>
   <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">{[['Tür',detail.kind],['Seri no',detail.serial_no],['Marka / model',detail.brand_model],['Ölçüm aralığı',detail.measuring_range],
    ['Çözünürlük',detail.resolution],['Bulunduğu yer',detail.location],['Periyot',detail.interval_months?detail.interval_months+' ay':null],
@@ -423,10 +484,11 @@ function InstrumentForm({form,set,busy,create=false,onCancel,onSubmit}) {
 }
 // Çıkış istekleri (K-085): planlama iş emri için malzeme ister (ihtiyaç tarihiyle); depo tahsis ve çıkış fişiyle karşılar, çıkış tamamlanınca istek kapanır.
 const PROGRESS={waiting:['Bekliyor','bg-slate-400/15 text-slate-300'],partial:['Kısmen tahsisli','bg-sky-400/15 text-sky-300'],reserved:['Tahsisli, çıkış bekliyor','bg-sky-400/15 text-sky-300'],issued:['Verildi','bg-emerald-400/15 text-emerald-300']};
-function RequestsTab({requests,items,busy,keys,run,can}) {
+function RequestsTab({requests,items,busy,keys,run,can,fail}) {
  const [form,setForm]=useState(null), [workOrders,setWorkOrders]=useState([]), [action,setAction]=useState(null), [lots,setLots]=useState([]);
- useEffect(()=>{if(form) openWorkOrders().then(d=>setWorkOrders(d.items.flatMap(g=>g.work_orders.map(w=>({...w,customer:g.order.customer}))))).catch(()=>setWorkOrders([]));},[form?.open]);// iş emri listesi
- useEffect(()=>{if(action?.name==='reserve') listLots({status:'usable',limit:100}).then(d=>setLots(d.items.filter(l=>l.item.code===action.item_code))).catch(()=>setLots([]));},[action?.id]);// isteğin malzemesinin serbest lotları
+ useOptions(form?.open,async()=>openJobs((await openWorkOrders()).items),setWorkOrders,fail);
+ useOptions(action?.name==='reserve'?action.id:null,async()=>
+  (await allRows(listLots,{status:'usable'})).items.filter(l=>l.item.code===action.item_code),setLots,fail);
  const daysLeft=date=>Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(today()+'T00:00:00Z'))/86400000);
  return <div className="mt-4">
   {can('stock.requests.create')&&!form&&<button type="button" className={button} onClick={()=>setForm({open:true,work_order_id:'',item_id:'',quantity:'',needed_by:'',notes:''})}>+ Yeni çıkış isteği</button>}
@@ -476,11 +538,10 @@ function RequestsTab({requests,items,busy,keys,run,can}) {
  </div>;
 }
 // Tahsis ve çıkış: iş emrine serbest lottan tahsis, çıkış fişi, iade, tahsis iptali.
-function MaterialsTab({reservations,busy,keys,run,can}) {
+function MaterialsTab({reservations,busy,keys,run,can,fail}) {
  const [form,setForm]=useState(null), [workOrders,setWorkOrders]=useState([]), [usable,setUsable]=useState([]), [action,setAction]=useState(null);
- useEffect(()=>{if(!form) return;
-  openWorkOrders().then(d=>setWorkOrders(d.items.flatMap(g=>g.work_orders.map(w=>({...w,customer:g.order.customer}))))).catch(()=>setWorkOrders([]));
-  listLots({status:'usable',limit:100}).then(d=>setUsable(d.items)).catch(()=>setUsable([]));},[form?.open]);// seçim listeleri
+ useOptions(form?.open,async()=>openJobs((await openWorkOrders()).items),setWorkOrders,fail);
+ useOptions(form?.open,async()=>(await allRows(listLots,{status:'usable'})).items,setUsable,fail);
  return <div className="mt-4">
   {can('stock.reservations.reserve')&&!form&&<button type="button" className={button} onClick={()=>setForm({open:true,work_order_id:'',lot_id:'',quantity:'',notes:''})}>+ İş emrine tahsis</button>}
   {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
@@ -514,7 +575,7 @@ function MaterialsTab({reservations,busy,keys,run,can}) {
       run(()=>reservationAction(r.id,'release',body,keys.current.keyFor({id:r.id,body})),'Tahsis iptal edildi; kalan adet serbest.').then(done=>{if(done)setAction(null);});}}}>
      {action.name==='issue'&&<><Field label="Adet"><input className="field !w-24 !py-2" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>
       <Field label="Tarih"><input type="date" className="field !py-2" required value={action.issued_on} onChange={e=>setAction({...action,issued_on:e.target.value})}/></Field>
-      <ReceiverFields value={action} onChange={setAction}/></>}
+      <ReceiverFields fail={fail} value={action} onChange={setAction}/></>}
      {action.name==='return'&&<Field label="İade adedi"><input className="field !w-24 !py-2" required value={action.quantity} onChange={e=>setAction({...action,quantity:e.target.value})}/></Field>}
      {action.name!=='issue'&&<Field label="Gerekçe"><input className="field !w-56 !py-2" required maxLength={1000} value={action.reason} onChange={e=>setAction({...action,reason:e.target.value})}/></Field>}
      <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
@@ -526,13 +587,17 @@ function MaterialsTab({reservations,busy,keys,run,can}) {
  </div>;
 }
 // Hareket defteri (K-103): depodaki bütün olaylar — kim (işlemi yapan hesap), ne zaman, ne, ne kadar, kime (teslim alan / tedarikçi / karar veren).
-function Ledger({items}) {
+function Ledger({items,onSessionExpired}) {
+ const begin=useRef(latestRequest());
  const [filters,setFilters]=useState({kind:'',item_id:'',from:'',to:''}),[page,setPage]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(false);
  async function load(current=filters,offset=0) {
+  const valid=begin.current();
   setLoading(true);setError('');
-  try {const data=await listLedger({...current,limit:100,offset});setPage(offset?{...data,items:[...(page?.items??[]),...data.items]}:data);}
-  catch(e){setError(e.message);}
-  finally{setLoading(false);}
+  try {
+   const data=await listLedger({...current,limit:100,offset});
+   if(valid())setPage(ledgerPage(page,data,current,offset));
+  }catch(e){if(valid()){if(e.status===401)onSessionExpired();else setError(e.message);}}
+  finally{if(valid())setLoading(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
  return <div className="mt-4">
@@ -546,7 +611,8 @@ function Ledger({items}) {
    <div className="flex items-end"><button className={button} disabled={loading}>Listele</button></div>
   </form>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-  {!page?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!page.items.length?<Empty>Süzgeçlere uyan hareket yok.</Empty>:<>
+  {filtersPending(page,filters)&&<p role="status">Filtre değişti. Sonuçları güncellemek için Listele’ye basın.</p>}
+  {!page&&error?null:!page?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!page.items.length?<Empty>Süzgeçlere uyan hareket yok.</Empty>:<>
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[1100px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Zaman</th><th className="py-2.5 pr-3">Olay</th>
     <th className="py-2.5 pr-3">Malzeme</th><th className="py-2.5 pr-3">GKK / fiş / lot</th><th className="py-2.5 pr-3">Adet</th><th className="py-2.5 pr-3">İş emri</th>
@@ -559,7 +625,7 @@ function Ledger({items}) {
     <td className={'py-2.5 pr-3 font-semibold '+(n===null?'':n<0?'text-orange-400':'text-emerald-300')}>{n===null?'—':(n>0&&['receipt','return','adjustment','semi_stored'].includes(e.kind)?'+':'')+qty(e.quantity)}</td>
     <td className="py-2.5 pr-3 font-mono">{e.work_order?.number??'—'}</td><td className="py-2.5 pr-3">{e.actor??'—'}</td>
     <td className="py-2.5 pr-3">{e.counterpart??'—'}</td><td className="py-2.5 text-xs text-slate-500">{e.detail??''}</td></tr>;})}</tbody></table></div>
-  {page.has_more&&<button type="button" className={ghost+' mt-3'} disabled={loading} onClick={()=>load(filters,page.items.length)}>Daha fazla göster</button>}</>}
+  {page.has_more&&<button type="button" className={ghost+' mt-3'} disabled={loading||filtersPending(page,filters)} onClick={()=>load(filters,page.items.length)}>Daha fazla göster</button>}</>}
  </div>;
 }
 

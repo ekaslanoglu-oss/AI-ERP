@@ -121,20 +121,20 @@
     {
       "method": "GET",
       "path": "/api/v1/production/part-revisions",
-      "permission": "production.part-revisions.read",
+      "permission": "production.parts.read",
       "module": "production",
       "resource": "part-revisions",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
       "path": "/api/v1/production/part-revisions/:id",
-      "permission": "production.part-revisions.read",
+      "permission": "production.parts.read",
       "module": "production",
       "resource": "part-revisions",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -370,20 +370,20 @@
     {
       "method": "GET",
       "path": "/api/v1/production/operations",
-      "permission": "production.operations.read",
+      "permission": "production.work-orders.read",
       "module": "production",
       "resource": "operations",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
       "path": "/api/v1/production/operations/:id",
-      "permission": "production.operations.read",
+      "permission": "production.work-orders.read",
       "module": "production",
       "resource": "operations",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -452,6 +452,24 @@
       "permission": "production.work-orders.update",
       "status": "UYGULANDI",
       "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/parts/:id/orders",
+      "permission": "production.parts.read",
+      "module": "production",
+      "resource": "parts",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/work-orders/:id/route-history",
+      "permission": "production.work-orders.update",
+      "module": "production",
+      "resource": "work-orders",
+      "auth": "user",
+      "status": "UYGULANDI"
     }
   ],
   "permissions": [

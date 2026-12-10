@@ -20,7 +20,7 @@ export const getPurchaseOrderDocument=id=>api('/purchasing/orders/'+encodeURICom
 export const createPurchaseOrder=(body,key)=>api('/purchasing/orders',{method:'POST',body,idempotencyKey:key});
 export const purchaseOrderAction=(id,action,body,key)=>api('/purchasing/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 // Sipariş kalemi için malzeme kartları ve açık talepler (izin yoksa boş liste gösterilir).
-export const listStockItems=()=>api('/stock/items?limit=100');
+export const listStockItems=(filters={limit:100})=>api('/stock/items'+queryString(filters));
 // Tedarikçi sertifikaları (K-100).
 export const addCertificate=(supplierId,body,key)=>api('/purchasing/suppliers/'+encodeURIComponent(supplierId)+'/certificates',{method:'POST',body,idempotencyKey:key});
 export const certificateAction=(supplierId,id,action,body,key)=>api('/purchasing/suppliers/'+encodeURIComponent(supplierId)+'/certificates/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});

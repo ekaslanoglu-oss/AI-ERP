@@ -3,6 +3,18 @@ import { asyncHandler,commandContext as context,sendCommand as send } from '../.
 // Depo uçlarının işleyicileri.
 export function createStockController(stock,instruments,semiFinished) {
  return {
+  toolList:type=>asyncHandler(async(req,res)=>res.json(await stock.tools.list(type,req.query))),
+  toolDetail:type=>asyncHandler(async(req,res)=>res.json(await stock.tools.detail(type,req.params.id))),
+  toolCommand:(type,action)=>asyncHandler(async(req,res)=>{
+   if(type==='calibrations'){
+    const {instrument_id,...body}=req.body??{};
+    return send(res,await instruments.calibrate(context(req),instrument_id,body));
+   }
+   send(res,await stock.tools.execute(type,action,req.params.id,req.body,context(req)));
+  }),
+  documentList:type=>asyncHandler(async(req,res)=>res.json(await stock.documents.list(type,req.query))),
+  documentDetail:type=>asyncHandler(async(req,res)=>res.json(await stock.documents.detail(type,req.params.id))),
+  documentCommand:(type,action)=>asyncHandler(async(req,res)=>send(res,await stock.documents.execute(type,action,req.params.id,req.body,context(req)))),
   // Yarı mamul depo (K-088).
   listSemiFinished:asyncHandler(async(req,res)=>res.json(await semiFinished.list(req.query))),
   storeSemiFinished:asyncHandler(async(req,res)=>send(res,await semiFinished.store(context(req),req.params.receiptId,req.body))),

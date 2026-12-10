@@ -1,5 +1,5 @@
 // Ortak girdi doğrulayıcıları.
-import { bad,plainBody,requiredText,optionalText,bodyId,onlyQuery,searchText } from '../../core/validation.js';
+import { paging,bad,plainBody,requiredText,optionalText,bodyId,onlyQuery,searchText } from '../../core/validation.js';
 // İşaretli ondalık (ölçü değeri).
 import { signedDecimal } from './plan.schemas.js';
 // Sabit listeler.
@@ -102,8 +102,8 @@ export function cancelEntryInput(body) {
 // Kendi PIN'ini belirleme (gövde users modülünde doğrulanır).
 // Atölye panosu süzgeci.
 export function boardQuery(query={}) {
- onlyQuery(query,['machine_group_id','q']);
- return {machineGroupId:optionalId(query.machine_group_id,'INVALID_FILTER'),q:searchText(query.q)};
+ onlyQuery(query,['machine_group_id','q','offset']);
+ return {offset:paging(query).offset,machineGroupId:optionalId(query.machine_group_id,'INVALID_FILTER'),q:searchText(query.q)};
 }
 
 /*

@@ -440,7 +440,8 @@
   {
     "name": "stock.units",
     "file": "./stock-units.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI",
+    "migration": "20261214000300-stock-tools.js"
   },
   {
     "name": "stock.items",
@@ -455,7 +456,7 @@
   {
     "name": "stock.warehouses",
     "file": "./stock-warehouses.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.locations",
@@ -505,22 +506,22 @@
   {
     "name": "stock.stocktakes",
     "file": "./stock-stocktakes.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.stocktake_lines",
     "file": "./stock-stocktake-lines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.transfers",
     "file": "./stock-transfers.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.transfer_lines",
     "file": "./stock-transfer-lines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI"
   },
   {
     "name": "stock.serialized_assets",
@@ -540,17 +541,20 @@
   {
     "name": "stock.tool_loans",
     "file": "./stock-tool-loans.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI",
+    "migration": "20261214000300-stock-tools.js"
   },
   {
     "name": "stock.tool_loan_lines",
     "file": "./stock-tool-loan-lines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI",
+    "migration": "20261214000300-stock-tools.js"
   },
   {
     "name": "stock.tool_life_events",
     "file": "./stock-tool-life-events.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_UYGULANDI",
+    "migration": "20261214000300-stock-tools.js"
   },
   {
     "name": "stock.item_suppliers",

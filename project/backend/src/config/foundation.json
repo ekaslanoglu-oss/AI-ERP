@@ -1,5 +1,5 @@
 {
-  "migration": "20261209000100-quote-email-deliveries.js",
+  "migration": "20261214000300-stock-tools.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -51,6 +51,15 @@
     "external.dispatches",
     "external.receipts",
     "stock.items",
+    "stock.units",
+    "stock.tool_loans",
+    "stock.tool_loan_lines",
+    "stock.tool_life_events",
+    "stock.warehouses",
+    "stock.stocktakes",
+    "stock.stocktake_lines",
+    "stock.transfers",
+    "stock.transfer_lines",
     "stock.locations",
     "stock.lots",
     "stock.reservations",

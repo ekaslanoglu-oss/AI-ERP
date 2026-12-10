@@ -16,6 +16,7 @@ export function createExternalRouter(controller,{guard,authenticate,requirePermi
  router.get('/dispatches/ready',requirePermission(P.dispatchesCreate),controller.readyDispatches);
  router.get('/dispatches/:id',read,controller.getDispatch);
  router.post('/dispatches',requirePermission(P.dispatchesCreate),controller.createDispatch);
+ router.post('/dispatches/:id/actions/close-loss',read,requirePermission(P.closeLoss),controller.closeLoss);
  router.post('/dispatches/:id/actions/cancel',requirePermission(P.dispatchesCreate),controller.cancelDispatch);
  router.post('/dispatches/:id/actions/receive',requirePermission(P.receiptsReceive),controller.receiveDispatch);
  // Dönüşler (GKK kayıtları).

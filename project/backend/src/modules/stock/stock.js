@@ -1,4 +1,6 @@
 // Ham SQL sonuç tipi.
+import {toolService} from './tools.js';
+import { documentService } from './documents.js';
 import { QueryTypes } from 'sequelize';
 // Ortak biçim ve kesin ondalık yardımcıları (NUMERIC(18,4) metin ↔ 1/10000 birim BigInt).
 import { iso,units,unitsText,trimDecimal } from '../../core/format.js';
@@ -24,7 +26,7 @@ export const formatItemCode=(kind,value)=>`${ITEM_CODE_PREFIXES[kind]}-${String(
 export const LOT_STATUSES=Object.freeze(['quarantine','released','rejected']);
 // Hareket defteri olay türleri (K-103).
 export const LEDGER_KINDS=Object.freeze(['item_created','receipt','gkk_released','gkk_rejected','reserved','reservation_released','issue','return','adjustment',
- 'semi_stored','semi_issued','calibration']);
+ 'transfer_out','transfer_in','semi_stored','semi_issued','calibration']);
 // Her kaynak aynı sütunları verir: at, kind, ref_id, item_id, item_code, item_name, reference (GKK / fiş / lot), quantity (işaretli), work_order_id,
 // work_order_number, actor_id (işlemi yapan hesap), counterpart (teslim alan / tedarikçi / karar veren personel), detail.
 const LEDGER_SQL=`
@@ -154,11 +156,15 @@ const releaseInput=body=>{plainBody(body,['version','reason']);return {version:v
 // --- Sorgu parçaları ---
 // Lot bakiyesi = hareket toplamı; tahsisli (çıkışı yapılmamış) = etkin rezervasyonların kalanı (iptal / tamamlanmış iş emrinin rezervasyonu sayılmaz, K-081).
 const BALANCE=`COALESCE((SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=t.id),0)`;
-const RESERVED=`COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN production.work_orders rw ON rw.id=r.work_order_id
- WHERE r.lot_id=t.id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0)`;
-const LOT_COLUMNS=`t.id::text AS id,t.gkk_number,t.lot_no,t.heat_no,t.certificate_no,to_char(t.received_on,'YYYY-MM-DD') AS received_on,t.received_quantity::text AS received_quantity,
+// Zimmet bakiyeyi değiştirmez, açık kaldığı sürece tahsis edilemez.
+const loans=where=>`COALESCE((SELECT sum(z.quantity) FROM stock.tool_loan_lines z JOIN stock.tool_loans h ON h.id=z.loan_id WHERE h.status='issued' AND ${where}),0)`;
+const RESERVED=`(${loans('z.lot_id=t.id')}+COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN production.work_orders rw ON rw.id=r.work_order_id
+ WHERE r.lot_id=t.id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0))`;
+const LOT_COLUMNS=`t.id::text AS id,
+ (SELECT max(m.id)::text FROM stock.movements m WHERE m.lot_id=t.id) AS last_move,
+ (SELECT d.id::text FROM stock.transfer_lines x JOIN stock.transfers d ON d.id=x.transfer_id WHERE x.lot_id=t.id AND d.status='dispatched') AS transit_id,t.gkk_number,t.lot_no,t.heat_no,t.certificate_no,to_char(t.received_on,'YYYY-MM-DD') AS received_on,t.received_quantity::text AS received_quantity,
  t.location_id::text AS location_id,lc.code AS location_code,t.notes,t.status,t.decision_note,t.decided_at,du.full_name AS decided_by_name,ds.full_name AS decided_by_staff_name,t.waybill_no,t.version,t.created_at,cu.full_name AS created_by_name,
- t.item_id::text AS item_id,i.code AS item_code,i.name AS item_name,i.kind AS item_kind,i.material_grade,i.dimensions,
+ t.item_id::text AS item_id,i.code AS item_code,i.name AS item_name,i.kind AS item_kind,i.active AS item_active,i.material_grade,i.dimensions,
  t.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,t.purchase_request_id::text AS purchase_request_id,pr.number AS purchase_request_number,
  t.purchase_order_line_id::text AS purchase_order_line_id,pol.line_no AS purchase_order_line_no,po.id::text AS purchase_order_id,po.number AS purchase_order_number,${BALANCE}::text AS balance,${RESERVED}::text AS reserved`;
 const LOT_FROM=`stock.lots t JOIN stock.items i ON i.id=t.item_id LEFT JOIN purchasing.requests pr ON pr.id=t.purchase_request_id
@@ -166,7 +172,7 @@ const LOT_FROM=`stock.lots t JOIN stock.items i ON i.id=t.item_id LEFT JOIN purc
  LEFT JOIN system.users du ON du.id=t.decided_by LEFT JOIN system.staff ds ON ds.id=t.decided_by_staff_id LEFT JOIN system.users cu ON cu.id=t.created_by`;
 const n=value=>trimDecimal(value);
 export const presentLot=row=>{const balance=units(row.balance), reserved=units(row.reserved), available=row.status==='released'?balance-reserved:0n;
- return {id:row.id,gkk_number:row.gkk_number,lot_no:row.lot_no,heat_no:row.heat_no??null,certificate_no:row.certificate_no??null,received_on:row.received_on,
+ return {id:row.id,in_transit:Boolean(row.transit_id),gkk_number:row.gkk_number,lot_no:row.lot_no,heat_no:row.heat_no??null,certificate_no:row.certificate_no??null,received_on:row.received_on,
   received_quantity:n(row.received_quantity),location:row.location_id?{id:row.location_id,code:row.location_code}:null,notes:row.notes??null,status:row.status,waybill_no:row.waybill_no??null,version:row.version,
   created_at:iso(row.created_at),created_by:row.created_by_name??null,
   decision:row.status==='quarantine'?null:{note:row.decision_note??null,decided_at:iso(row.decided_at),decided_by:row.decided_by_staff_name??row.decided_by_name??null},
@@ -180,8 +186,8 @@ const ITEM_COLUMNS=`i.id::text AS id,i.code,i.name,i.kind,i.material_grade,i.dim
  EXISTS (SELECT 1 FROM stock.lots hl WHERE hl.item_id=i.id) AS has_receipts,
  COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status='released'),0)::text AS released,
  COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status='quarantine'),0)::text AS quarantine,
- COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN stock.lots l ON l.id=r.lot_id JOIN production.work_orders rw ON rw.id=r.work_order_id
-  WHERE l.item_id=i.id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0)::text AS reserved`;
+ (${loans('z.item_id=i.id')}+COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN stock.lots l ON l.id=r.lot_id JOIN production.work_orders rw ON rw.id=r.work_order_id
+  WHERE l.item_id=i.id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0))::text AS reserved`;
 export const presentItem=row=>{const released=units(row.released), reserved=units(row.reserved), available=released-reserved;
  return {id:row.id,code:row.code,name:row.name,kind:row.kind,material_grade:row.material_grade??null,dimensions:row.dimensions??null,unit:row.unit,min_quantity:n(row.min_quantity),
   notes:row.notes??null,active:row.active===true,has_receipts:row.has_receipts===true,version:row.version,created_at:iso(row.created_at),updated_at:iso(row.updated_at),
@@ -208,7 +214,7 @@ const REQUEST_COLUMNS=`q.id::text AS id,q.status,q.quantity::text AS quantity,to
  COALESCE((SELECT sum(r.issued_quantity) FROM stock.reservations r WHERE r.request_id=q.id),0)::text AS issued,
  COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=q.item_id AND l.status='released'),0)
   -COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN stock.lots l ON l.id=r.lot_id JOIN production.work_orders rw ON rw.id=r.work_order_id
-   WHERE l.item_id=q.item_id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0) AS item_available`;
+   WHERE l.item_id=q.item_id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0)-${loans('z.item_id=q.item_id')} AS item_available`;
 const REQUEST_FROM=`stock.requests q JOIN production.work_orders w ON w.id=q.work_order_id JOIN stock.items i ON i.id=q.item_id LEFT JOIN system.users cu ON cu.id=q.created_by`;
 // Durum: bekliyor / kısmen tahsisli / tahsisli / verildi; gecikme (ihtiyaç tarihi geçti, tamamı verilmedi); stok yetersiz (satın alma gerekli).
 export const presentRequest=(row,today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'}))=>{
@@ -237,9 +243,11 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
  const audit=(t,context,entry)=>appendAudit(t,{...entry,actorId:context.actor.id,requestId:context.requestId});
  const year=async t=>(await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year`,{},t))[0].year;
  const getItem=async(id,t)=>(await query(`SELECT ${ITEM_COLUMNS} FROM stock.items i WHERE i.id=CAST(:id AS bigint)`,{id},t))[0]??null;
- async function getLot(id,t,{lock=false}={}) {
+ async function getLot(id,t,{lock=false,receiving=false}={}) {
   if(lock) await write('SELECT id FROM stock.lots WHERE id=CAST(:id AS bigint) FOR UPDATE',{id},t);
-  return (await query(`SELECT ${LOT_COLUMNS} FROM ${LOT_FROM} WHERE t.id=CAST(:id AS bigint)`,{id},t))[0]??null;
+  const lot=(await query(`SELECT ${LOT_COLUMNS} FROM ${LOT_FROM} WHERE t.id=CAST(:id AS bigint)`,{id},t))[0]??null;
+  if(lock&&!receiving&&lot?.transit_id)throw new HttpError(409,'LOT_IN_TRANSIT');
+  return lot;
  }
  async function getReservation(id,t,{lock=false}={}) {
   if(lock) await write('SELECT id FROM stock.reservations WHERE id=CAST(:id AS bigint) FOR UPDATE',{id},t);
@@ -255,6 +263,8 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
  const requestDetail=async(t,id)=>(await withPurchase(t,[presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id},t))[0])]))[0];
  const lockWorkOrder=async(t,id)=>{const workOrder=await production.lockWorkOrder(t,id);if(!workOrder) throw new HttpError(422,'INVALID_WORK_ORDER');return workOrder;};
  return Object.freeze({
+  tools:toolService({query,write,transaction,audit,getLot,quantityValue}),
+  documents:documentService({query,write,transaction,audit,getLot,movement,quantityValue}),
   // --- Stok kartları ---
   async items(rawQuery) {
    onlyQuery(rawQuery,['q','kind','active','below_min','limit','offset']);
@@ -270,7 +280,7 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
     let items=(await query(`SELECT ${ITEM_COLUMNS} FROM stock.items i ${sql} ORDER BY i.active DESC,i.code LIMIT :limit OFFSET :offset`,values,t)).map(presentItem);
     const [{total}]=await query(`SELECT count(*)::int AS total FROM stock.items i ${sql}`,values,t);
     if(rawQuery.below_min==='true') items=items.filter(item=>item.below_min);
-    return {items,total,limit:page.limit,offset:page.offset};
+    return {items,total,limit:page.limit,offset:page.offset,next_offset:page.offset+page.limit<total?page.offset+page.limit:null};
    });
   },
   async itemDetail(id) {
@@ -316,14 +326,14 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
   async locations(rawQuery) {
    onlyQuery(rawQuery,['active']);
    if(rawQuery.active!==undefined && !['true','all'].includes(rawQuery.active)) throw bad('INVALID_FILTER');
-   const rows=await transaction(t=>query(`SELECT c.id::text AS id,c.code,c.name,c.capacity::text AS capacity,c.active,c.version,
+   const rows=await transaction(t=>query(`SELECT c.id::text AS id,c.code,c.name,c.warehouse_id::text AS warehouse_id,c.capacity::text AS capacity,c.active,c.version,
     (COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE l.location_id=c.id AND l.status<>'rejected'),0)
      +COALESCE((SELECT sum(y.quantity-y.issued_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0))::text AS used,
     ((SELECT count(*) FROM stock.lots l WHERE l.location_id=c.id AND l.status<>'rejected' AND (SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=l.id)>0)
      +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity<y.quantity))::int AS lot_count
     FROM stock.locations c ${rawQuery.active==='all'?'':'WHERE c.active'} ORDER BY c.code`,{},t));
    return {items:rows.map(row=>{const used=units(row.used), capacity=units(row.capacity);
-    return {id:row.id,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,
+    return {id:row.id,warehouse_id:row.warehouse_id??null,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,
      free:unitsText(capacity-used<0n?0n:capacity-used),percent:Number((used*10000n)/capacity)/100};})};
   },
   async createLocation(context,body) {
@@ -338,8 +348,10 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
   async updateLocation(context,id,body) {
    const targetId=recordId(id), input=locationInput(body,{update:true});
    return runCommand(transaction,context,{name:'stock.locations.update',parts:{id:targetId,body:input}},async t=>{
-    const [current]=await query(`SELECT code,name,capacity::text AS capacity,active FROM stock.locations WHERE id=CAST(:id AS bigint)`,{id:targetId},t);
+    const [current]=await query(`SELECT code,name,capacity::text AS capacity,active FROM stock.locations WHERE id=CAST(:id AS bigint) FOR UPDATE`,{id:targetId},t);
     if(!current) throw new HttpError(404,'NOT_FOUND');
+    if(!input.active&&(await query(`SELECT 1 FROM stock.transfer_lines x JOIN stock.transfers d ON d.id=x.transfer_id
+     WHERE x.to_location_id=:id AND d.status='dispatched' LIMIT 1`,{id:targetId},t)).length)throw new HttpError(409,'SHELF_IN_TRANSIT');
     const rows=await write(`UPDATE stock.locations SET name=:name,capacity=CAST(:capacity AS numeric),active=:active,version=version+1,updated_at=now(),updated_by=:actorId
      WHERE id=CAST(:id AS bigint) AND version=:version RETURNING id,version`,{...input,id:targetId,actorId:context.actor.id},t);
     if(!rows.length) throw new HttpError(409,'VERSION_CONFLICT');
@@ -361,7 +373,7 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
    let items=rows.slice(0,page.limit).map(presentLot);
    // Tahsis seçimi: yalnız kullanılabilir adedi olan serbest lotlar.
    if(status==='usable') items=items.filter(lot=>units(lot.available)>0n);
-   return {items,has_more:rows.length>page.limit,limit:page.limit,offset:page.offset};
+   return {items,has_more:rows.length>page.limit,limit:page.limit,offset:page.offset,next_offset:rows.length>page.limit?page.offset+page.limit:null};
   },
   async lotDetail(id) {
    const value=recordId(id);

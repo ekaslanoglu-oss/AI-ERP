@@ -1,3 +1,4 @@
+export {default as PartsPage} from './pages/parts.page.jsx';
 // İş emirleri ekranı (Adım 09).
 export { default as WorkOrdersPage } from './pages/work-orders.page.jsx';
 // Atölye ekranı (Adım 11).

@@ -1,3 +1,5 @@
+import {allChoices} from '../../../lib/page-data.js';
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
@@ -36,11 +38,15 @@ export default function SupplierEvaluationsPage({user,onSessionExpired}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
- async function load(current=filters) {
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
+ async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await listEvaluations({...current,limit:100}));}
-  catch(e){fail(e);}
-  finally{setBusy(false);}
+  try {const response=await listEvaluations({...current,offset,limit:100});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;fail(e);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
  const open=id=>getEvaluation(id).then(d=>{setItem(d.item);setCreating(false);setError('');}).catch(fail);
@@ -79,7 +85,12 @@ export default function SupplierEvaluationsPage({user,onSessionExpired}) {
      <td className="py-2.5 pr-3">{e.year}</td><td className="py-2.5 pr-3">{pct(e.criteria.delivery.rate)}</td><td className="py-2.5 pr-3">{pct(e.criteria.quality.rate)}</td>
      <td className="py-2.5 pr-3">{e.price_score} / 5</td><td className="py-2.5 pr-3">{e.communication_score} / 5</td>
      <td className="py-2.5 pr-3"><span className="mr-2 font-semibold">{e.score}</span><GradeBadge grade={e.grade}/></td><td className="py-2.5">{STATUS[e.status]}</td></tr>)}</tbody></table></div>}
-   {page&&page.total>page.items.length&&<p className="mt-3 text-xs text-slate-500">İlk {page.items.length} kayıt gösteriliyor ({page.total}). Süzgeci daraltın.</p>}
+   {page&&(page.offset>0||page.total>page.limit)&&<div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+    {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button type="button" className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(0,page.offset-page.limit))}>Önceki</button>
+    <span>{page.items.length?page.offset+1:0}–{page.items.length?page.offset+page.items.length:0} / {page.total}</span>
+    <button type="button" className={ghost} disabled={busy||pendingFilters||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button>
+   </div>}
   </>}
  </section>;
 }
@@ -88,7 +99,7 @@ function CreateEvaluation({busy,keys,run,fail,onOpen,onCancel}) {
  const [suppliers,setSuppliers]=useState(null),[metrics,setMetrics]=useState(null);
  const [form,setForm]=useState({supplier_id:'',year:String(thisYear),price_score:'3',communication_score:'3',notes:''});
  const set=(key,value)=>setForm(current=>({...current,[key]:value}));
- useEffect(()=>{listSuppliers({active:'all',limit:100}).then(d=>setSuppliers(d.items)).catch(fail);},[]);// tedarikçi listesi bir kez
+ useEffect(()=>{allChoices(listSuppliers,{active:'all'}).then(d=>setSuppliers(d.items)).catch(fail);},[]);// tedarikçi listesi bir kez
  useEffect(()=>{setMetrics(null);if(!form.supplier_id||!/^\d{4}$/.test(form.year))return;
   evaluationMetrics(form.supplier_id,form.year).then(setMetrics).catch(fail);},[form.supplier_id,form.year]);// seçim değişince ölçütler
  function submit(e) {

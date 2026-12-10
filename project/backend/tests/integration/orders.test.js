@@ -263,6 +263,15 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.equal((await command(`/production/work-orders/${wo.id}/actions/mark-urgent`,{version:1,urgent:false},{as:worker})).res.status,403);
   const parts=(await get('/production/parts',worker)).data;assert.equal(parts.total,2);
   const part=(await get('/production/parts/'+parts.items.find(p=>p.part_no==='PRC-100').id,worker)).data.item;
+  const history=(await get('/production/parts/'+part.id+'/orders?limit=1',worker)).data;
+  assert.equal(history.has_more,true);
+  assert.equal(history.items[0].id,part.orders[0].id);
+  const revisions=(await get('/production/part-revisions?part_id='+part.id,worker)).data.items;
+  assert.ok(revisions.length>0);
+  const filtered=await get('/production/parts/'+part.id+'/orders?revision_id='+revisions[0].id,worker);
+  assert.equal(filtered.res.status,200);
+  assert.ok(filtered.data.items.every(r=>r.drawing_revision===revisions[0].revision));
+  assert.equal((await get('/production/operations?work_order_id='+wo.id,worker)).res.status,200);
   assert.deepEqual(part.orders.map(o=>o.work_order).sort(),[`IE-${year}-0001-001`,`IE-${year}-0002-001`]);
  });
 

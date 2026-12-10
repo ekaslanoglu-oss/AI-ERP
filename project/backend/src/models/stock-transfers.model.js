@@ -1,62 +1,58 @@
-/** TASARIM_ADAYI: Depolar arası transfer.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import {DataTypes} from 'sequelize';
+import {commonAttributes} from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "stock",
   "table": "transfers",
-  "model": "Transfers",
-  "purpose": "Depolar arası transfer",
+  "model": "StockTransfer",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
-  "immutable": false,
-  "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by",
-    "version"
-  ],
+  "status": "MODEL_UYGULANDI",
+  "migration": "20261214000200-stock-documents.js",
   "fields": [
     {
       "name": "number",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     },
     {
       "name": "status",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
-    }
-  ],
-  "relations": [
-    {
-      "field": "from_warehouse_id",
-      "target": "stock.warehouses",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
     },
     {
-      "field": "to_warehouse_id",
-      "target": "stock.warehouses",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "name": "from_warehouse_id",
+      "type": "BIGINT REFERENCES stock.warehouses(id) ON DELETE RESTRICT",
+      "nullable": false
+    },
+    {
+      "name": "to_warehouse_id",
+      "type": "BIGINT REFERENCES stock.warehouses(id) ON DELETE RESTRICT",
+      "nullable": false
+    },
+    {
+      "name": "dispatched_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    {
+      "name": "dispatched_by",
+      "type": "BIGINT REFERENCES system.users(id) ON DELETE RESTRICT",
+      "nullable": true
+    },
+    {
+      "name": "received_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true
     }
-  ],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
-  "modelPath": "backend/src/models/stock-transfers.model.js",
-  "ownerModules": [
-    "stock"
   ]
 });
-export function defineModel() { throw new PlannedFeatureError("stock.transfers Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize){
+ return sequelize.models.StockTransfer??sequelize.define('StockTransfer',{...commonAttributes(),
+  number:{type:DataTypes.TEXT,allowNull:false},
+  status:{type:DataTypes.TEXT,allowNull:false},
+  from_warehouse_id:{type:DataTypes.BIGINT,allowNull:false},
+  to_warehouse_id:{type:DataTypes.BIGINT,allowNull:false},
+  dispatched_at:{type:DataTypes.DATE,allowNull:true},
+  dispatched_by:{type:DataTypes.BIGINT,allowNull:true},
+  received_at:{type:DataTypes.DATE,allowNull:true},
+ },{schema:'stock',tableName:'transfers',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}
