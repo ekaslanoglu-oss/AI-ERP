@@ -58,3 +58,10 @@ export const updateRequirement=(id,body,key)=>api('/sales/customer-requirements/
  * Katman: Frontend / sales özelliği — HTTP çağrıları (müşteri ve müşteri şartları). Komutlar Idempotency-Key ile gider.
  * Yetki kararı burada verilmez; backend her çağrıda oturum ve izin denetler.
  */
+
+// Gerçek teklif e-postası (yalnız dondurulmuş güncel sürüm). Alıcı/ek istemciden gönderilmez.
+export const getQuoteEmailPreview=(id,revision,language)=>api('/sales/quotes/'+encodeURIComponent(id)+'/email/preview'+queryString({revision,language}));
+export const listQuoteEmailDeliveries=id=>api('/sales/quotes/'+encodeURIComponent(id)+'/email/history');
+export const getQuoteEmailAttachment=(id,deliveryId)=>api('/sales/quotes/'+encodeURIComponent(id)+'/email/history/'+encodeURIComponent(deliveryId)+'/document');
+export const sendQuoteEmail=(id,body,key)=>api('/sales/quotes/'+encodeURIComponent(id)+'/actions/email',{method:'POST',body,idempotencyKey:key});
+export const resolveQuoteEmail=(id,deliveryId,body,key)=>api('/sales/quotes/'+encodeURIComponent(id)+'/email/history/'+encodeURIComponent(deliveryId)+'/actions/resolve',{method:'POST',body,idempotencyKey:key});

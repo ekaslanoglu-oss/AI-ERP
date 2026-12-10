@@ -37,7 +37,7 @@ function defaultDeliveryPlace(party) {
  return text&&[...text].length<=200?text:null;
 }
 // Teklif servisi. parties: accounting taraf okuyucusu; companyProfile: settings firma profili okuyucusu.
-export function createQuotesService(repository,{customers,parties,companyProfile,materialPrices=null}) {
+export function createQuotesService(repository,{customers,parties,companyProfile,materialPrices=null,mailDeliveryGuard=null}) {
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
  const canCost=actor=>Array.isArray(actor?.permissions) && actor.permissions.includes(COSTING_PERMISSION);
  // Kalemleri tam liste olarak eşitler. Maliyet izni yoksa maliyet alanları korunur; hesaplanan fiyat yalnız mevcut hesaplanan kalemde sürer.
@@ -112,6 +112,8 @@ export function createQuotesService(repository,{customers,parties,companyProfile
    const quote=found(await repository.getQuote(targetId,transaction,{lock:true}));
    if(quote.version!==input.version) throw new HttpError(409,'VERSION_CONFLICT');
    if(!from.includes(quote.status)) throw new HttpError(409,'INVALID_QUOTE_STATUS');
+   // Dış gönderim ile revizyon/iptal çakışmasın; belirsiz sonuç manuel mutabakatla çözülür.
+   if(mailDeliveryGuard && ['draft','cancelled'].includes(to) && quote.status!=='draft' && await mailDeliveryGuard(targetId,quote.revision,transaction)) throw new HttpError(409,'QUOTE_MAIL_UNRESOLVED');
    if(check) await check(transaction,quote,input);
    const row=await repository.transition(targetId,input.version,from,{status:to,...fields(input)},context.actor.id,transaction);
    if(!row) throw new HttpError(409,'VERSION_CONFLICT');

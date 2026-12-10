@@ -18,6 +18,9 @@ export { modulePlan } from './events.js';
 // Teklif katmanları ve firma profili okuyucusu (settings).
 import { createQuotesRepository } from './quotes.repository.js';
 import { createQuotesService } from './quotes.service.js';
+import { createQuoteMailRepository } from './quote-mail.repository.js';
+import { createQuoteMailService } from './quote-mail.service.js';
+import { createBrevoProvider } from '../../core/mail/index.js';
 import { buildCompanyProfileReader,buildProcessTypeReader,buildDefinitionReaders } from '../settings/index.js';
 // Sipariş katmanları ve production işlemleri (parça kartı, iş emri).
 import { createOrdersRepository } from './orders.repository.js';
@@ -27,18 +30,20 @@ import { buildProductionOperations,buildShippingOperations } from '../production
 import { createShipments } from './shipments.js';
 export { formatShipmentNumber,formatCocNumber,SHIPMENT_STATUSES } from './shipments.js';
 export { formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
-export function buildSalesRouter({db,guard,authenticate,requirePermission}) {
+export function buildSalesRouter({db,guard,authenticate,requirePermission,mailConfig,mailProvider}) {
  // Taraf işlemleri aynı DB bağlantısıyla.
  const repository=createSalesRepository(db), parties=buildPartyOperations(db);
  const service=createSalesService(repository,{parties});
  // Teklif: müşteri okuma sales repository'sinden, firma profili settings'ten (çağıranın transaction'ında).
- const quotes=createQuotesService(createQuotesRepository(db),{parties,companyProfile:buildCompanyProfileReader(db),
-  customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)},materialPrices:buildDefinitionReaders(db).materialPrices});
+ const quoteRepository=createQuotesRepository(db),mailRepository=createQuoteMailRepository(db);
+ const quotes=createQuotesService(quoteRepository,{parties,companyProfile:buildCompanyProfileReader(db),
+  customers:{get:(id,transaction)=>repository.getCustomer(id,transaction)},materialPrices:buildDefinitionReaders(db).materialPrices,mailDeliveryGuard:mailRepository.unresolved});
  // Ara katmanlar auth modülünden.
  const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db),
   parties,companyProfile:buildCompanyProfileReader(db)});
  const shipments=createShipments(db,{production:buildShippingOperations(db),companyProfile:buildCompanyProfileReader(db)});
- return createSalesRouter(createSalesController(service,quotes,orders,shipments),{guard,authenticate,requirePermission});
+ const quoteMail=createQuoteMailService(mailRepository,{quotes:quoteRepository,provider:mailProvider??createBrevoProvider(mailConfig),logoUrl:mailConfig?.logoUrl||null});
+ return createSalesRouter(createSalesController(service,quotes,orders,shipments,quoteMail),{guard,authenticate,requirePermission});
 // buildSalesRouter sonu.
 }
 

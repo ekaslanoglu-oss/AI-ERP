@@ -78,6 +78,18 @@
         "decide"
       ],
       "status": "PLANLANDI"
+    },
+    {
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "table": "sales.quote_email_deliveries",
+      "phase": "V1",
+      "actions": [
+        "email",
+        "resolve"
+      ],
+      "status": "UYGULANDI",
+      "note": "Yalnız güncel dondurulmuş teklif; Brevo sonucu iş durumundan ayrıdır."
     }
   ],
   "endpoints": [
@@ -498,6 +510,60 @@
       "permission": "sales.orders.create",
       "status": "UYGULANDI",
       "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes/:id/email/preview",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes/:id/email/history",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes/:id/email/history/:deliveryId/document",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli."
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/email",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli.",
+      "idempotency": true,
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/email/history/:deliveryId/actions/resolve",
+      "permission": "sales.quotes.email.resolve",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli.",
+      "idempotency": true,
+      "bodySchemaStatus": "UYGULANDI"
     }
   ],
   "permissions": [
@@ -527,6 +593,8 @@
     "sales.shipments.correct",
     "sales.returns.read",
     "sales.returns.receive",
-    "sales.returns.decide"
+    "sales.returns.decide",
+    "sales.quotes.email",
+    "sales.quotes.email.resolve"
   ]
 }

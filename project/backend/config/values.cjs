@@ -65,8 +65,18 @@ function readEnvironment(source = process.env) {
   const outboxRunnerValue=source.OUTBOX_RUNNER || 'on';
   // Bilinmeyen değer reddedilir (yanlış yazım sessizce kapatmasın/açmasın).
   if(!['on','off'].includes(outboxRunnerValue)) throw new Error('OUTBOX_RUNNER on veya off olmalı.');
+  // E-posta isteğe bağlıdır; etkin değilken eski kurulumlar aynı şekilde çalışır.
+  const mailEnabled=source.MAIL_ENABLED||'false';
+  if(!['true','false'].includes(mailEnabled)) throw new Error('MAIL_ENABLED true veya false olmalı.');
+  const cleanMail=(key,max)=>{const value=(source[key]||'').trim();if(value.length>max||/[\x00-\x1f\x7f]/.test(value)) throw new Error(key+' geçersiz.');return value;};
+  const mailAddress=key=>{const value=cleanMail(key,254);if(value&&!/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(value)) throw new Error(key+' geçerli e-posta olmalı.');return value;};
+  const logoUrl=cleanMail('MAIL_LOGO_URL',2048);
+  if(logoUrl){let url;try{url=new URL(logoUrl);}catch{throw new Error('MAIL_LOGO_URL geçersiz.');}if(url.protocol!=='https:'||url.username||url.password)throw new Error('MAIL_LOGO_URL HTTPS olmalı.');}
+  const mail=Object.freeze({logoUrl,enabled:mailEnabled==='true',apiKey:cleanMail('BREVO_API_KEY',1024),from:mailAddress('MAIL_FROM'),
+    fromName:cleanMail('MAIL_FROM_NAME',150),replyTo:mailAddress('MAIL_REPLY_TO')});
+  if(mail.enabled&&(!mail.apiKey||!mail.from)) throw new Error('MAIL_ENABLED için BREVO_API_KEY ve MAIL_FROM gerekli.');
   // Doğrulanmış ayarlar değiştirilemez (frozen) nesne olarak döner.
-  return Object.freeze({ outboxRunner:outboxRunnerValue==='on',authSecret,sessionSameSite,trustProxy,proxySigningSecret,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
+  return Object.freeze({ mail, outboxRunner:outboxRunnerValue==='on',authSecret,sessionSameSite,trustProxy,proxySigningSecret,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
     // DB bağlantısında SSL kullanılıp kullanılmayacağı.
     ssl: source.DB_SSL === 'true' });
 // readEnvironment sonu.

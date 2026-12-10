@@ -736,6 +736,12 @@
     "migration": "20261105000100-quotes.js"
   },
   {
+    "name": "sales.quote_email_deliveries",
+    "file": "./sales-quote-email-deliveries.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261209000100-quote-email-deliveries.js"
+  },
+  {
     "name": "sales.quote_revisions",
     "file": "./sales-quote-revisions.model.js",
     "status": "MODEL_VE_MIGRATION_UYGULANDI",

@@ -34,6 +34,14 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.get('/quotes/:id/revisions',requirePermission(P.quotesRead),controller.listQuoteRevisions);
  router.get('/quotes/:id/revisions/:revision',requirePermission(P.quotesRead),controller.getQuoteRevision);
  router.get('/quotes/:id/document',requirePermission(P.quotesRead),controller.getQuoteDocument);
+ // E-posta gerçek dış gönderimdir; eski "send" durum eyleminden ayrı yetki ve geçmiş.
+ const mailPermissions=[requirePermission(P.quotesRead),requirePermission(P.quotesSend),requirePermission(P.quotesEmail)];
+ router.get('/quotes/:id/email/preview',...mailPermissions,controller.quoteEmailPreview);
+ router.get('/quotes/:id/email/history',...mailPermissions,controller.quoteEmailHistory);
+ router.get('/quotes/:id/email/history/:deliveryId/document',...mailPermissions,controller.quoteEmailAttachment);
+ router.post('/quotes/:id/actions/email',...mailPermissions,controller.quoteEmailSend);
+ router.post('/quotes/:id/email/history/:deliveryId/actions/resolve',...mailPermissions,requirePermission(P.quotesEmailResolve),controller.quoteEmailResolve);
+
  router.post('/quotes',requirePermission(P.quotesCreate),controller.createQuote);
  router.post('/quotes/:id/actions/update',requirePermission(P.quotesUpdate),controller.updateQuote);
  router.post('/quotes/:id/actions/send',requirePermission(P.quotesSend),controller.sendQuote);

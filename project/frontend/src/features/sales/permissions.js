@@ -3,7 +3,7 @@ export const SALES_PERMISSIONS=Object.freeze({
  customersRead:'sales.customers.read',customersCreate:'sales.customers.create',customersUpdate:'sales.customers.update',
  requirementsRead:'sales.customer-requirements.read',requirementsCreate:'sales.customer-requirements.create',requirementsUpdate:'sales.customer-requirements.update',
  // Teklif (Adım 08). costing: maliyet satırları ve kâr oranı.
- quotesRead:'sales.quotes.read',quotesCreate:'sales.quotes.create',quotesUpdate:'sales.quotes.update',quotesRevise:'sales.quotes.revise',quotesSend:'sales.quotes.send',
+ quotesRead:'sales.quotes.read',quotesCreate:'sales.quotes.create',quotesUpdate:'sales.quotes.update',quotesRevise:'sales.quotes.revise',quotesSend:'sales.quotes.send',quotesEmail:'sales.quotes.email',quotesEmailResolve:'sales.quotes.email.resolve',
  quotesAccept:'sales.quotes.accept',quotesReject:'sales.quotes.reject',quotesCancel:'sales.quotes.cancel',quotesCosting:'sales.quotes.costing',
  // Sipariş (Adım 09).
  ordersRead:'sales.orders.read',ordersCreate:'sales.orders.create',ordersUpdate:'sales.orders.update',ordersConfirm:'sales.orders.confirm',

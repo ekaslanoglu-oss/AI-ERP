@@ -2,7 +2,7 @@
 // Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
 export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent,
   NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
-  CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision,
+  CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision, QuoteEmailDelivery,
   ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
   MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet,
   WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance }) {
@@ -68,6 +68,10 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   QuoteRevision.belongsTo(Quote,{as:'quote',foreignKey:'quote_id',onDelete:'RESTRICT'});
   QuoteRevision.belongsTo(User,{as:'sender',foreignKey:'sent_by',onDelete:'RESTRICT'});
   QuoteRevision.belongsTo(User,{as:'creator',foreignKey:{name:'created_by',allowNull:true},onDelete:'RESTRICT'});
+  QuoteRevision.hasMany(QuoteEmailDelivery,{as:'emailDeliveries',foreignKey:'quote_revision_id',onDelete:'RESTRICT'});
+  QuoteEmailDelivery.belongsTo(QuoteRevision,{as:'quoteRevision',foreignKey:'quote_revision_id',onDelete:'RESTRICT'});
+  QuoteEmailDelivery.belongsTo(User,{as:'requester',foreignKey:'requested_by',onDelete:'RESTRICT'});
+  QuoteEmailDelivery.belongsTo(User,{as:'resolver',foreignKey:{name:'resolved_by',allowNull:true},onDelete:'RESTRICT'});
   // Sipariş (Adım 09): müşteri/teklif → sipariş → kalemler → dış prosesler; parça kartı ve revizyonu; kalem → iş emri.
   Customer.hasMany(Part,{as:'parts',foreignKey:'customer_id',onDelete:'RESTRICT'});
   Part.belongsTo(Customer,{as:'customer',foreignKey:'customer_id',onDelete:'RESTRICT'});

@@ -4,6 +4,25 @@ const configured=import.meta.env.VITE_API_BASE_URL?.trim();
 const base=(configured||(import.meta.env.DEV?'http://localhost:3000/api/v1':'')).replace(/\/$/,'');
 // Backend hata kodlarının kullanıcıya gösterilecek Türkçe karşılıkları.
 const messages={
+ QUOTE_MAIL_NOT_CONFIGURED:'E-posta servisi yapılandırılmamış. Sistem yöneticinize bildirin.',
+ QUOTE_MAIL_RECIPIENT_REQUIRED:'Dondurulmuş teklifin geçerli bir müşteri e-posta adresi yok. Yeni revizyonda iletişim adresini kaydedin.',
+ QUOTE_MAIL_REVISION_UNAVAILABLE:'Yalnız güncel ve süresi dolmamış dondurulmuş teklif sürümü gönderilebilir.',
+ QUOTE_MAIL_LANGUAGE_INVALID:'E-posta dilini seçin.',
+ QUOTE_MAIL_PREVIEW_REQUIRED:'Önce güncel e-posta ve PDF önizlemesini hazırlayın.',
+ QUOTE_MAIL_PREVIEW_CHANGED:'Önizleme değişti. Tekrar önizleyip alıcıyı ve belgeyi kontrol edin.',
+ QUOTE_MAIL_ALREADY_REQUESTED:'Bu sürüm için başarılı veya sonucu belirsiz bir gönderim var. Geçmişi kontrol edin.',
+ QUOTE_MAIL_KEY_CONFLICT:'Bu işlem anahtarı farklı e-posta içeriği için kullanılmış.',
+ QUOTE_MAIL_RETRY_LIMIT:'Kısa sürede çok sayıda başarısız deneme oldu. Brevo ayarlarını kontrol edip 5 dakika sonra yeniden deneyin.',
+ QUOTE_MAIL_OUTCOME_UNKNOWN:'Gönderim sonucu kaydedilemedi veya belirsiz. Tekrar göndermeden önce Brevo ve gönderim geçmişini kontrol edin.',
+ QUOTE_MAIL_DOCUMENT_INVALID:'Dondurulmuş teklif belgesinin verileri eksik veya geçersiz.',
+ QUOTE_MAIL_DOCUMENT_TOO_LARGE:'Teklif PDF belgesi e-posta eki boyut sınırını aşıyor.',
+ QUOTE_MAIL_PDF_UNSUPPORTED_CHAR:'Teklif belgesinde PDF yazı tipinin desteklemediği bir karakter var. Belgeyi kontrol edin; veri kaybını önlemek için gönderim engellendi.',
+ QUOTE_MAIL_ATTACHMENT_INTEGRITY:'Arşiv PDF dosyasının bütünlük kontrolü başarısız.',
+ QUOTE_MAIL_RESOLUTION_INVALID:'Mutabakat kararını kontrol edin.',
+ QUOTE_MAIL_RESOLUTION_REASON:'Mutabakat için gerekçe zorunlu (en çok 1000 karakter).',
+ QUOTE_MAIL_MESSAGE_ID_REQUIRED:'Brevo mesaj kimliğini yazın.',
+ QUOTE_MAIL_RESOLUTION_UNAVAILABLE:'Bu gönderim için mutabakat henüz mümkün değil veya zaten sonuçlandırılmış.',
+ QUOTE_MAIL_UNRESOLVED:'Bu teklifin çözümlenmemiş e-posta gönderimi var. Önce geçmişi ve Brevo kayıtlarını kontrol edin.',
  // Yanlış e-posta/parola.
  INVALID_CREDENTIALS:'E-posta veya parola hatalı.',
  // Biçimsiz istek (giriş, parola değiştirme vb.).

@@ -35,6 +35,7 @@ import { defineModel as defineCompanyBankAccount } from './core-company-bank-acc
 import { defineModel as defineQuote } from './sales-quotes.model.js';
 import { defineModel as defineQuoteLine } from './sales-quote-lines.model.js';
 import { defineModel as defineQuoteCostComponent } from './sales-quote-cost-components.model.js';
+import { defineModel as defineQuoteEmailDelivery } from './sales-quote-email-deliveries.model.js';
 import { defineModel as defineQuoteRevision } from './sales-quote-revisions.model.js';
 // Sipariş ve iş emri açılışı (Adım 09): dış proses türü, parça, revizyon, sipariş, kalem, kalem dış prosesi, iş emri.
 import { defineModel as defineProcessType } from './external-process-types.model.js';
@@ -135,6 +136,7 @@ export function initModels(sequelize) {
     QuoteLine: defineQuoteLine(sequelize),
     QuoteCostComponent: defineQuoteCostComponent(sequelize),
     QuoteRevision: defineQuoteRevision(sequelize),
+    QuoteEmailDelivery: defineQuoteEmailDelivery(sequelize),
     // external.process_types, production.parts/part_revisions/work_orders, sales.orders/order_lines/order_line_processes (migration 20261109000100).
     ProcessType: defineProcessType(sequelize),
     Part: definePart(sequelize),

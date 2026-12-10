@@ -1,5 +1,5 @@
 {
-  "migration": "20261208000400-order-po-optional.js",
+  "migration": "20261209000100-quote-email-deliveries.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -72,6 +72,7 @@
     "purchasing.orders",
     "purchasing.order_lines",
     "purchasing.supplier_evaluations",
-    "purchasing.supplier_certificates"
+    "purchasing.supplier_certificates",
+    "sales.quote_email_deliveries"
   ]
 }

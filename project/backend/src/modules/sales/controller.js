@@ -1,7 +1,7 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Müşteri ve şart uçlarının controller fonksiyonları.
-export function createSalesController(service,quotes,orders,shipments=null) {
+export function createSalesController(service,quotes,orders,shipments=null,quoteMail=null) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
   // Müşteriler.
@@ -21,6 +21,11 @@ export function createSalesController(service,quotes,orders,shipments=null) {
   listQuoteRevisions:asyncHandler(async(req,res)=>res.json(await quotes.listRevisions(req.params.id))),
   getQuoteRevision:asyncHandler(async(req,res)=>res.json(await quotes.getRevision(context(req),req.params.id,req.params.revision))),
   getQuoteDocument:asyncHandler(async(req,res)=>res.json(await quotes.getDocument(context(req),req.params.id))),
+  quoteEmailPreview:asyncHandler(async(req,res)=>res.json(await quoteMail.preview(context(req),req.params.id,req.query))),
+  quoteEmailHistory:asyncHandler(async(req,res)=>res.json(await quoteMail.history(context(req),req.params.id))),
+  quoteEmailAttachment:asyncHandler(async(req,res)=>res.json(await quoteMail.attachment(context(req),req.params.id,req.params.deliveryId))),
+  quoteEmailSend:asyncHandler(async(req,res)=>{const result=await quoteMail.send(context(req),req.params.id,req.body);if(result.replayed)res.set('Idempotency-Replayed','true');res.status(result.replayed?200:201).json(result);}),
+  quoteEmailResolve:asyncHandler(async(req,res)=>send(res,await quoteMail.resolve(context(req),req.params.id,req.params.deliveryId,req.body))),
   listMaterialPrices:asyncHandler(async(_req,res)=>res.json(await quotes.listMaterialPrices())),
   createQuote:asyncHandler(async(req,res)=>send(res,await quotes.createQuote(context(req),req.body))),
   updateQuote:asyncHandler(async(req,res)=>send(res,await quotes.updateQuote(context(req),req.params.id,req.body))),

@@ -123,7 +123,7 @@ export function createApp({ databaseCheck = checkDatabase, readinessCheck = chec
   else app.use('/api/v1/auth',(_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'}));
   // Modül router'larının ortak bağımlılıkları (DB ve gizli anahtar varsa bir kez kurulur): auth route'larıyla aynı CSRF kuralı,
   // auth modülünün oturum doğrulaması, izin denetimi ve gizli anahtar (geçici parola parmak izi, atölye PIN deneme sınırı).
-  const deps = sequelize && env.authSecret ? { db:sequelize, guard:requestGuard(env.clientOrigins), requirePermission, secret:env.authSecret,
+  const deps = sequelize && env.authSecret ? { db:sequelize, guard:requestGuard(env.clientOrigins), requirePermission, secret:env.authSecret,mailConfig:env.mail,
     authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}) } : null;
   // Modül route'ları: test router'ı verilmişse o; değilse yapılandırma varsa gerçek router; yoksa 503 (sahte başarı yok).
   for(const [path,given,build] of [['/api/v1/audit',auditRouter,buildAuditRouter],['/api/v1/users',usersRouter,buildUsersRouter],

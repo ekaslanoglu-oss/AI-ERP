@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { listQuotes,getQuote,listQuoteRevisions,getQuoteRevision,getQuoteDocument,createQuote,quoteAction,listCustomers,getCustomer,copyQuote,convertQuote,listMaterialPrices } from '../api.js';
 // Çubuk / levha ölçü girişi ve ölçüden ağırlık (siparişle ortak).
 import MaterialSize,{ sizeWeight } from '../../../shared/components/material-size.jsx';
+import QuoteEmailPanel from '../components/quote-email-panel.jsx';
 // Kaydedilmemiş değişiklikler başka ekrana geçince kaybolmasın (bellekte, oturum boyunca).
 import { rememberDraft,forgetDraft,restoreDraft } from '../../../shared/unsaved-drafts.js';
 // Firma logosu (teklif çıktısının sol üst kutusu).
@@ -229,6 +230,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
  const [item,setItem]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[revisions,setRevisions]=useState([]),[contacts,setContacts]=useState([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[decision,setDecision]=useState(null),[pasting,setPasting]=useState(false),[converting,setConverting]=useState(false);
  const keys=useRef(commandKeys());
+ const [mailBusy,setMailBusy]=useState(false);
  const costing=can(user,P.quotesCosting);
  // Fiyat oluşturmada malzeme listesi (K-098; yalnız maliyet izniyle).
  const [materials,setMaterials]=useState([]);
@@ -265,7 +267,8 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
  if(!item||!form) return <section className="rounded-2xl border border-stone-200 bg-white p-6"><p className="text-sm text-slate-500">{error||'Teklif getiriliyor…'}</p></section>;
  const editable=item.status==='draft'&&can(user,P.quotesUpdate);
  const dirty=JSON.stringify(form)!==saved;
- const disabled=busy||!editable;
+ const controlsBusy=busy||mailBusy;
+ const disabled=controlsBusy||!editable;
  const set=(key,value)=>setForm({...form,[key]:value});
  const setLine=(index,line)=>set('lines',form.lines.map((row,i)=>i===index?syncMaterialRows(line,materials,form.currency):row));
  const moveLine=(index,delta)=>{const lines=[...form.lines];const [row]=lines.splice(index,1);lines.splice(index+delta,0,row);set('lines',lines);};
@@ -275,11 +278,11 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
  const save=event=>{event.preventDefault();run('update',toBody(form,item.version,costing),'Teklif kaydedildi.');};
  return <section className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-center justify-between gap-3">
-   <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Teklifler</button>
+   <div><button type="button" onClick={onBack} disabled={mailBusy} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Teklifler</button>
     <h2 className="mt-2 text-xl font-semibold"><span className="font-mono">{item.number}</span>{item.revision>0&&<span className="ml-2 text-base text-slate-500">R{item.revision}</span>}
      <span className={'ml-3 rounded-full px-2.5 py-1 align-middle text-xs font-medium '+STATUS_STYLE[item.display_status]}>{STATUS[item.display_status]}</span></h2>
     <p className="mt-1 text-sm text-slate-500">{item.customer.code} · {item.customer.name} · Hazırlayan: {item.prepared_by.name}{item.quote_date&&<> · Teklif tarihi {day(item.quote_date)}, geçerlilik {day(item.valid_until)}</>}</p></div>
-   <button type="button" className={ghost} disabled={busy} onClick={()=>onPrint(()=>getQuoteDocument(id))}>{item.status==='draft'?'Ön izleme / yazdır':'Yazdır'}</button>
+   <button type="button" className={ghost} disabled={controlsBusy} onClick={()=>onPrint(()=>getQuoteDocument(id))}>{item.status==='draft'?'Ön izleme / yazdır':'Yazdır'}</button>
   </div>
   {item.decision&&<p className="rounded-lg bg-stone-50 p-3 text-sm">{STATUS[item.status]}: {new Date(item.decision.at).toLocaleString('tr-TR')} · {item.decision.by.name}
    {item.decision.reference&&<> · Kabul dayanağı: {item.decision.reference}</>}{item.decision.reason&&<> · {item.decision.reason}</>}</p>}
@@ -319,9 +322,9 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
       <td className="py-2 pr-2 pt-4 text-right">{money(Math.round(num(line.quantity)*linePrice(line)*100)/100,form.currency)}</td>
       <td className="whitespace-nowrap py-2">
        {costing&&<button type="button" className={ghost} onClick={()=>setLine(index,{...line,open:!line.open})} aria-expanded={line.open}>{line.open?'Kapat':'Fiyat oluştur'}{line.cost_components.length>0&&!line.open?' •':''}</button>}
-       {editable&&<><button type="button" className={ghost+' ml-1'} disabled={busy||index===0} aria-label="Yukarı taşı" onClick={()=>moveLine(index,-1)}>↑</button>
-        <button type="button" className={ghost+' ml-1'} disabled={busy||index===form.lines.length-1} aria-label="Aşağı taşı" onClick={()=>moveLine(index,1)}>↓</button>
-        <button type="button" className={ghost+' ml-1'} disabled={busy} aria-label="Kalemi sil" onClick={()=>set('lines',form.lines.filter((_,i)=>i!==index))}>×</button></>}
+       {editable&&<><button type="button" className={ghost+' ml-1'} disabled={controlsBusy||index===0} aria-label="Yukarı taşı" onClick={()=>moveLine(index,-1)}>↑</button>
+        <button type="button" className={ghost+' ml-1'} disabled={controlsBusy||index===form.lines.length-1} aria-label="Aşağı taşı" onClick={()=>moveLine(index,1)}>↓</button>
+        <button type="button" className={ghost+' ml-1'} disabled={controlsBusy} aria-label="Kalemi sil" onClick={()=>set('lines',form.lines.filter((_,i)=>i!==index))}>×</button></>}
       </td>
      </tr>,
      // Malzeme "Fiyat oluştur → Malzeme" satırında seçilir; kalemde yalnız özeti görünür.
@@ -331,8 +334,8 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
     ])}</tbody>
    </table></div>
    {editable&&form.lines.length<100&&<div className="flex flex-wrap gap-2">
-    <button type="button" className={ghost} disabled={busy} onClick={()=>set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),part_no:'',description:'',drawing_revision:'',material_grade:'',material_size:'',quantity:'',unit_price:'',price_source:'manual',margin_percent:'',cost_components:[],open:false}])}>+ Kalem ekle</button>
-    {!pasting&&<button type="button" className={ghost} disabled={busy} onClick={()=>setPasting(true)}>Excel'den yapıştır</button>}</div>}
+    <button type="button" className={ghost} disabled={controlsBusy} onClick={()=>set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),part_no:'',description:'',drawing_revision:'',material_grade:'',material_size:'',quantity:'',unit_price:'',price_source:'manual',margin_percent:'',cost_components:[],open:false}])}>+ Kalem ekle</button>
+    {!pasting&&<button type="button" className={ghost} disabled={controlsBusy} onClick={()=>setPasting(true)}>Excel'den yapıştır</button>}</div>}
    {editable&&pasting&&<PasteLines remaining={100-form.lines.length} onCancel={()=>setPasting(false)}
     onAdd={lines=>{set('lines',[...form.lines,...lines.map(line=>({...line,key:'new-'+crypto.randomUUID(),price_source:'manual',margin_percent:'',cost_components:[],open:false}))]);setPasting(false);
      setNotice(lines.length+' kalem eklendi. Kontrol edip kaydedin.');}}/>}
@@ -349,17 +352,17 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
    {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
    {/* Eylemler. */}
    <div className="flex flex-wrap gap-2">
-    {editable&&<button className={button} disabled={busy||!dirty}>{busy?'Kaydediliyor…':'Kaydet'}</button>}
-    {editable&&dirty&&<button type="button" className={ghost} disabled={busy} onClick={()=>{if(window.confirm('Kaydedilmemiş değişiklikler geri alınsın mı?')){setForm(JSON.parse(saved));setNotice('');}}}>Değişiklikleri geri al</button>}
-    {item.status==='draft'&&can(user,P.quotesSend)&&<button type="button" className={button} disabled={busy||dirty} title={dirty?'Önce kaydedin':''}
-     onClick={()=>run('send',{version:item.version},'Teklif gönderildi olarak işaretlendi; bu sürüm donduruldu.')}>Gönder</button>}
-    {['sent','rejected'].includes(item.status)&&can(user,P.quotesRevise)&&<button type="button" className={ghost} disabled={busy}
+    {editable&&<button className={button} disabled={controlsBusy||!dirty}>{busy?'Kaydediliyor…':'Kaydet'}</button>}
+    {editable&&dirty&&<button type="button" className={ghost} disabled={controlsBusy} onClick={()=>{if(window.confirm('Kaydedilmemiş değişiklikler geri alınsın mı?')){setForm(JSON.parse(saved));setNotice('');}}}>Değişiklikleri geri al</button>}
+    {item.status==='draft'&&can(user,P.quotesSend)&&<button type="button" className={button} disabled={controlsBusy||dirty} title={dirty?'Önce kaydedin':''}
+     onClick={()=>run('send',{version:item.version},'Teklif sürümü donduruldu. E-posta ayrıca gönderilir; harici gönderim ticari kayıt olarak korunur.')}>Sürümü dondur / gönderildi işaretle</button>}
+    {['sent','rejected'].includes(item.status)&&can(user,P.quotesRevise)&&<button type="button" className={ghost} disabled={controlsBusy}
      onClick={()=>run('revise',{version:item.version},`Teklif R${item.revision+1} olarak düzenlemeye açıldı.`)}>Revize et</button>}
-    {item.status==='sent'&&can(user,P.quotesAccept)&&<button type="button" className={ghost} disabled={busy||item.display_status==='expired'} title={item.display_status==='expired'?'Süresi dolmuş teklif kabul edilemez; revize edin.':''} onClick={()=>setDecision('accept')}>Kabul edildi</button>}
-    {item.status==='sent'&&can(user,P.quotesReject)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDecision('reject')}>Reddedildi</button>}
-    {['draft','sent'].includes(item.status)&&can(user,P.quotesCancel)&&<button type="button" className={ghost} disabled={busy} onClick={()=>setDecision('cancel')}>İptal et</button>}
-    {item.status==='accepted'&&can(user,P.ordersCreate)&&!converting&&<button type="button" className={button} disabled={busy} onClick={()=>setConverting(true)}>Siparişe dönüştür</button>}
-    {can(user,P.quotesCreate)&&<button type="button" className={ghost} disabled={busy} title="Aynı müşteriye yeni taslak teklif (tekrar eden işler için)"
+    {item.status==='sent'&&can(user,P.quotesAccept)&&<button type="button" className={ghost} disabled={controlsBusy||item.display_status==='expired'} title={item.display_status==='expired'?'Süresi dolmuş teklif kabul edilemez; revize edin.':''} onClick={()=>setDecision('accept')}>Kabul edildi</button>}
+    {item.status==='sent'&&can(user,P.quotesReject)&&<button type="button" className={ghost} disabled={controlsBusy} onClick={()=>setDecision('reject')}>Reddedildi</button>}
+    {['draft','sent'].includes(item.status)&&can(user,P.quotesCancel)&&<button type="button" className={ghost} disabled={controlsBusy} onClick={()=>setDecision('cancel')}>İptal et</button>}
+    {item.status==='accepted'&&can(user,P.ordersCreate)&&!converting&&<button type="button" className={button} disabled={controlsBusy} onClick={()=>setConverting(true)}>Siparişe dönüştür</button>}
+    {can(user,P.quotesCreate)&&<button type="button" className={ghost} disabled={controlsBusy} title="Aynı müşteriye yeni taslak teklif (tekrar eden işler için)"
      onClick={()=>create(()=>copyQuote(id,keys.current.keyFor({action:'copy',id})),onOpenQuote)}>Teklifi kopyala</button>}
     {item.status==='draft'&&dirty&&<span className="self-center text-xs text-slate-500">Göndermeden önce kaydedin.</span>}
    </div>
@@ -368,6 +371,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
    onSubmit={extra=>run(decision,{version:item.version,...extra},{accept:'Müşteri kabulü kaydedildi.',reject:'Ret kaydedildi.',cancel:'Teklif iptal edildi.'}[decision])}/>}
   {converting&&<ConvertForm quote={item} busy={busy} onCancel={()=>setConverting(false)}
    onSubmit={body=>create(()=>convertQuote(id,body,keys.current.keyFor({action:'convert',body})),onOpenOrder)}/>}
+  {can(user,P.quotesSend)&&can(user,P.quotesEmail)&&<QuoteEmailPanel key={item.id} quote={item} canResolve={can(user,P.quotesEmailResolve)} disabled={busy} onBusyChange={setMailBusy} onSessionExpired={onSessionExpired}/>}
   {/* Bu tekliften doğan siparişler. */}
   {item.orders?.length>0&&<div><h3 className="text-sm font-semibold">Siparişler</h3>
    <ul className="mt-2 divide-y divide-stone-100 text-sm">{item.orders.map(order=><li key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
