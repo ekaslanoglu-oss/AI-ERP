@@ -1,0 +1,994 @@
+{
+  "module": "accounting",
+  "resources": [
+    {
+      "module": "accounting",
+      "resource": "parties",
+      "table": "accounting.parties",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "accounts",
+      "table": "accounting.accounts",
+      "phase": "V3",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "periods",
+      "table": "accounting.periods",
+      "phase": "V3",
+      "actions": [
+        "open",
+        "close",
+        "reopen"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "journals",
+      "table": "accounting.journal_entries",
+      "phase": "V3",
+      "actions": [
+        "create",
+        "post",
+        "reverse"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "account-mappings",
+      "table": "accounting.account_mappings",
+      "phase": "V3",
+      "actions": [
+        "create",
+        "approve"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "opening-balances",
+      "table": "accounting.opening_balances",
+      "phase": "V3",
+      "actions": [
+        "import",
+        "reconcile"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "invoices",
+      "table": "accounting.invoices",
+      "phase": "V3",
+      "actions": [
+        "create",
+        "approve",
+        "correct"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "payments",
+      "table": "accounting.payments",
+      "phase": "V3",
+      "actions": [
+        "record",
+        "allocate",
+        "reverse"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "bank-accounts",
+      "table": "accounting.bank_accounts",
+      "phase": "V3",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "bank-transactions",
+      "table": "accounting.bank_transactions",
+      "phase": "V3",
+      "actions": [
+        "import",
+        "reconcile"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "cheques-notes",
+      "table": "accounting.cheques_notes",
+      "phase": "V3",
+      "actions": [
+        "record",
+        "transition"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "reconciliations",
+      "table": "accounting.reconciliations",
+      "phase": "V3",
+      "actions": [
+        "create",
+        "approve"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "costs",
+      "table": "accounting.cost_entries",
+      "phase": "V3",
+      "actions": [
+        "recalculate"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "cost-rates",
+      "table": "accounting.cost_rates",
+      "phase": "V3",
+      "actions": [
+        "create"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "fixed-assets",
+      "table": "accounting.fixed_assets",
+      "phase": "V3",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "depreciation",
+      "table": "accounting.depreciation_runs",
+      "phase": "V3",
+      "actions": [
+        "calculate",
+        "post"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "vat-reports",
+      "table": "accounting.vat_returns",
+      "phase": "V3",
+      "actions": [
+        "prepare"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "accounting",
+      "resource": "e-documents",
+      "table": "accounting.e_documents",
+      "phase": "V3",
+      "actions": [
+        "send",
+        "reconcile"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/parties",
+      "permission": "accounting.parties.read",
+      "module": "accounting",
+      "resource": "parties",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/parties/:id",
+      "permission": "accounting.parties.read",
+      "module": "accounting",
+      "resource": "parties",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/parties",
+      "permission": "accounting.parties.create",
+      "module": "accounting",
+      "resource": "parties",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/parties/:id/actions/update",
+      "permission": "accounting.parties.update",
+      "module": "accounting",
+      "resource": "parties",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/accounts",
+      "permission": "accounting.accounts.read",
+      "module": "accounting",
+      "resource": "accounts",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/accounts/:id",
+      "permission": "accounting.accounts.read",
+      "module": "accounting",
+      "resource": "accounts",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/accounts",
+      "permission": "accounting.accounts.create",
+      "module": "accounting",
+      "resource": "accounts",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/accounts/:id/actions/update",
+      "permission": "accounting.accounts.update",
+      "module": "accounting",
+      "resource": "accounts",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/periods",
+      "permission": "accounting.periods.read",
+      "module": "accounting",
+      "resource": "periods",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/periods/:id",
+      "permission": "accounting.periods.read",
+      "module": "accounting",
+      "resource": "periods",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/periods/:id/actions/open",
+      "permission": "accounting.periods.open",
+      "module": "accounting",
+      "resource": "periods",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/periods/:id/actions/close",
+      "permission": "accounting.periods.close",
+      "module": "accounting",
+      "resource": "periods",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/periods/:id/actions/reopen",
+      "permission": "accounting.periods.reopen",
+      "module": "accounting",
+      "resource": "periods",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/journals",
+      "permission": "accounting.journals.read",
+      "module": "accounting",
+      "resource": "journals",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/journals/:id",
+      "permission": "accounting.journals.read",
+      "module": "accounting",
+      "resource": "journals",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/journals",
+      "permission": "accounting.journals.create",
+      "module": "accounting",
+      "resource": "journals",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/journals/:id/actions/post",
+      "permission": "accounting.journals.post",
+      "module": "accounting",
+      "resource": "journals",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/journals/:id/actions/reverse",
+      "permission": "accounting.journals.reverse",
+      "module": "accounting",
+      "resource": "journals",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/account-mappings",
+      "permission": "accounting.account-mappings.read",
+      "module": "accounting",
+      "resource": "account-mappings",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/account-mappings/:id",
+      "permission": "accounting.account-mappings.read",
+      "module": "accounting",
+      "resource": "account-mappings",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/account-mappings",
+      "permission": "accounting.account-mappings.create",
+      "module": "accounting",
+      "resource": "account-mappings",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/account-mappings/:id/actions/approve",
+      "permission": "accounting.account-mappings.approve",
+      "module": "accounting",
+      "resource": "account-mappings",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/opening-balances",
+      "permission": "accounting.opening-balances.read",
+      "module": "accounting",
+      "resource": "opening-balances",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/opening-balances/:id",
+      "permission": "accounting.opening-balances.read",
+      "module": "accounting",
+      "resource": "opening-balances",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/opening-balances/:id/actions/import",
+      "permission": "accounting.opening-balances.import",
+      "module": "accounting",
+      "resource": "opening-balances",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/opening-balances/:id/actions/reconcile",
+      "permission": "accounting.opening-balances.reconcile",
+      "module": "accounting",
+      "resource": "opening-balances",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/invoices",
+      "permission": "accounting.invoices.read",
+      "module": "accounting",
+      "resource": "invoices",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/invoices/:id",
+      "permission": "accounting.invoices.read",
+      "module": "accounting",
+      "resource": "invoices",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/invoices",
+      "permission": "accounting.invoices.create",
+      "module": "accounting",
+      "resource": "invoices",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/invoices/:id/actions/approve",
+      "permission": "accounting.invoices.approve",
+      "module": "accounting",
+      "resource": "invoices",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/invoices/:id/actions/correct",
+      "permission": "accounting.invoices.correct",
+      "module": "accounting",
+      "resource": "invoices",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/payments",
+      "permission": "accounting.payments.read",
+      "module": "accounting",
+      "resource": "payments",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/payments/:id",
+      "permission": "accounting.payments.read",
+      "module": "accounting",
+      "resource": "payments",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/payments",
+      "permission": "accounting.payments.record",
+      "module": "accounting",
+      "resource": "payments",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/payments/:id/actions/allocate",
+      "permission": "accounting.payments.allocate",
+      "module": "accounting",
+      "resource": "payments",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/payments/:id/actions/reverse",
+      "permission": "accounting.payments.reverse",
+      "module": "accounting",
+      "resource": "payments",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/bank-accounts",
+      "permission": "accounting.bank-accounts.read",
+      "module": "accounting",
+      "resource": "bank-accounts",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/bank-accounts/:id",
+      "permission": "accounting.bank-accounts.read",
+      "module": "accounting",
+      "resource": "bank-accounts",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/bank-accounts",
+      "permission": "accounting.bank-accounts.create",
+      "module": "accounting",
+      "resource": "bank-accounts",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/bank-accounts/:id/actions/update",
+      "permission": "accounting.bank-accounts.update",
+      "module": "accounting",
+      "resource": "bank-accounts",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/bank-transactions",
+      "permission": "accounting.bank-transactions.read",
+      "module": "accounting",
+      "resource": "bank-transactions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/bank-transactions/:id",
+      "permission": "accounting.bank-transactions.read",
+      "module": "accounting",
+      "resource": "bank-transactions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/bank-transactions/:id/actions/import",
+      "permission": "accounting.bank-transactions.import",
+      "module": "accounting",
+      "resource": "bank-transactions",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/bank-transactions/:id/actions/reconcile",
+      "permission": "accounting.bank-transactions.reconcile",
+      "module": "accounting",
+      "resource": "bank-transactions",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/cheques-notes",
+      "permission": "accounting.cheques-notes.read",
+      "module": "accounting",
+      "resource": "cheques-notes",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/cheques-notes/:id",
+      "permission": "accounting.cheques-notes.read",
+      "module": "accounting",
+      "resource": "cheques-notes",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/cheques-notes",
+      "permission": "accounting.cheques-notes.record",
+      "module": "accounting",
+      "resource": "cheques-notes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/cheques-notes/:id/actions/transition",
+      "permission": "accounting.cheques-notes.transition",
+      "module": "accounting",
+      "resource": "cheques-notes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/reconciliations",
+      "permission": "accounting.reconciliations.read",
+      "module": "accounting",
+      "resource": "reconciliations",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/reconciliations/:id",
+      "permission": "accounting.reconciliations.read",
+      "module": "accounting",
+      "resource": "reconciliations",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/reconciliations",
+      "permission": "accounting.reconciliations.create",
+      "module": "accounting",
+      "resource": "reconciliations",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/reconciliations/:id/actions/approve",
+      "permission": "accounting.reconciliations.approve",
+      "module": "accounting",
+      "resource": "reconciliations",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/costs",
+      "permission": "accounting.costs.read",
+      "module": "accounting",
+      "resource": "costs",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/costs/:id",
+      "permission": "accounting.costs.read",
+      "module": "accounting",
+      "resource": "costs",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/costs/:id/actions/recalculate",
+      "permission": "accounting.costs.recalculate",
+      "module": "accounting",
+      "resource": "costs",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/cost-rates",
+      "permission": "accounting.cost-rates.read",
+      "module": "accounting",
+      "resource": "cost-rates",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/cost-rates/:id",
+      "permission": "accounting.cost-rates.read",
+      "module": "accounting",
+      "resource": "cost-rates",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/cost-rates",
+      "permission": "accounting.cost-rates.create",
+      "module": "accounting",
+      "resource": "cost-rates",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/fixed-assets",
+      "permission": "accounting.fixed-assets.read",
+      "module": "accounting",
+      "resource": "fixed-assets",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/fixed-assets/:id",
+      "permission": "accounting.fixed-assets.read",
+      "module": "accounting",
+      "resource": "fixed-assets",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/fixed-assets",
+      "permission": "accounting.fixed-assets.create",
+      "module": "accounting",
+      "resource": "fixed-assets",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/fixed-assets/:id/actions/update",
+      "permission": "accounting.fixed-assets.update",
+      "module": "accounting",
+      "resource": "fixed-assets",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/depreciation",
+      "permission": "accounting.depreciation.read",
+      "module": "accounting",
+      "resource": "depreciation",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/depreciation/:id",
+      "permission": "accounting.depreciation.read",
+      "module": "accounting",
+      "resource": "depreciation",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/depreciation/:id/actions/calculate",
+      "permission": "accounting.depreciation.calculate",
+      "module": "accounting",
+      "resource": "depreciation",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/depreciation/:id/actions/post",
+      "permission": "accounting.depreciation.post",
+      "module": "accounting",
+      "resource": "depreciation",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/vat-reports",
+      "permission": "accounting.vat-reports.read",
+      "module": "accounting",
+      "resource": "vat-reports",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/vat-reports/:id",
+      "permission": "accounting.vat-reports.read",
+      "module": "accounting",
+      "resource": "vat-reports",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/vat-reports/:id/actions/prepare",
+      "permission": "accounting.vat-reports.prepare",
+      "module": "accounting",
+      "resource": "vat-reports",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/e-documents",
+      "permission": "accounting.e-documents.read",
+      "module": "accounting",
+      "resource": "e-documents",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounting/e-documents/:id",
+      "permission": "accounting.e-documents.read",
+      "module": "accounting",
+      "resource": "e-documents",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/e-documents/:id/actions/send",
+      "permission": "accounting.e-documents.send",
+      "module": "accounting",
+      "resource": "e-documents",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/accounting/e-documents/:id/actions/reconcile",
+      "permission": "accounting.e-documents.reconcile",
+      "module": "accounting",
+      "resource": "e-documents",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "accounting.parties.read",
+    "accounting.parties.create",
+    "accounting.parties.update",
+    "accounting.accounts.read",
+    "accounting.accounts.create",
+    "accounting.accounts.update",
+    "accounting.periods.read",
+    "accounting.periods.open",
+    "accounting.periods.close",
+    "accounting.periods.reopen",
+    "accounting.journals.read",
+    "accounting.journals.create",
+    "accounting.journals.post",
+    "accounting.journals.reverse",
+    "accounting.account-mappings.read",
+    "accounting.account-mappings.create",
+    "accounting.account-mappings.approve",
+    "accounting.opening-balances.read",
+    "accounting.opening-balances.import",
+    "accounting.opening-balances.reconcile",
+    "accounting.invoices.read",
+    "accounting.invoices.create",
+    "accounting.invoices.approve",
+    "accounting.invoices.correct",
+    "accounting.payments.read",
+    "accounting.payments.record",
+    "accounting.payments.allocate",
+    "accounting.payments.reverse",
+    "accounting.bank-accounts.read",
+    "accounting.bank-accounts.create",
+    "accounting.bank-accounts.update",
+    "accounting.bank-transactions.read",
+    "accounting.bank-transactions.import",
+    "accounting.bank-transactions.reconcile",
+    "accounting.cheques-notes.read",
+    "accounting.cheques-notes.record",
+    "accounting.cheques-notes.transition",
+    "accounting.reconciliations.read",
+    "accounting.reconciliations.create",
+    "accounting.reconciliations.approve",
+    "accounting.costs.read",
+    "accounting.costs.recalculate",
+    "accounting.cost-rates.read",
+    "accounting.cost-rates.create",
+    "accounting.fixed-assets.read",
+    "accounting.fixed-assets.create",
+    "accounting.fixed-assets.update",
+    "accounting.depreciation.read",
+    "accounting.depreciation.calculate",
+    "accounting.depreciation.post",
+    "accounting.vat-reports.read",
+    "accounting.vat-reports.prepare",
+    "accounting.e-documents.read",
+    "accounting.e-documents.send",
+    "accounting.e-documents.reconcile"
+  ]
+}

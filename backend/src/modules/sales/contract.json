@@ -1,0 +1,600 @@
+{
+  "module": "sales",
+  "resources": [
+    {
+      "module": "sales",
+      "resource": "customers",
+      "table": "sales.customers",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "sales",
+      "resource": "customer-requirements",
+      "table": "sales.customer_requirements",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "sales",
+      "resource": "quotes",
+      "table": "sales.quotes",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update",
+        "send",
+        "revise",
+        "accept",
+        "reject",
+        "cancel"
+      ],
+      "status": "UYGULANDI",
+      "note": "İç onay yok (submit/approve kaldırıldı, 5 Kasım 2026). Maliyet alanları sales.quotes.costing izniyle."
+    },
+    {
+      "module": "sales",
+      "resource": "orders",
+      "table": "sales.orders",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update",
+        "confirm",
+        "cancel",
+        "change-due"
+      ],
+      "status": "UYGULANDI",
+      "note": "Adım 09: tekliften dönüşüm (convert-to-order), onayda parça kartı + iş emri; termin/iptal/bilgi kalem düzeyinde."
+    },
+    {
+      "module": "sales",
+      "resource": "shipments",
+      "table": "sales.shipments",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "allocate",
+        "dispatch",
+        "correct"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "sales",
+      "resource": "returns",
+      "table": "sales.returns",
+      "phase": "V1",
+      "actions": [
+        "receive",
+        "decide"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "table": "sales.quote_email_deliveries",
+      "phase": "V1",
+      "actions": [
+        "email",
+        "resolve"
+      ],
+      "status": "UYGULANDI",
+      "note": "Yalnız güncel dondurulmuş teklif; Brevo sonucu iş durumundan ayrıdır."
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/customers",
+      "permission": "sales.customers.read",
+      "module": "sales",
+      "resource": "customers",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/customers/:id",
+      "permission": "sales.customers.read",
+      "module": "sales",
+      "resource": "customers",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/customers",
+      "permission": "sales.customers.create",
+      "module": "sales",
+      "resource": "customers",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/customers/:id/actions/update",
+      "permission": "sales.customers.update",
+      "module": "sales",
+      "resource": "customers",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/customer-requirements",
+      "permission": "sales.customer-requirements.read",
+      "module": "sales",
+      "resource": "customer-requirements",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/customer-requirements/:id",
+      "permission": "sales.customer-requirements.read",
+      "module": "sales",
+      "resource": "customer-requirements",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/customer-requirements",
+      "permission": "sales.customer-requirements.create",
+      "module": "sales",
+      "resource": "customer-requirements",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/customer-requirements/:id/actions/update",
+      "permission": "sales.customer-requirements.update",
+      "module": "sales",
+      "resource": "customer-requirements",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes",
+      "permission": "sales.quotes.read",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes/:id",
+      "permission": "sales.quotes.read",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes",
+      "permission": "sales.quotes.create",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/revise",
+      "permission": "sales.quotes.revise",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/submit",
+      "permission": "sales.quotes.submit",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/approve",
+      "permission": "sales.quotes.approve",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/send",
+      "permission": "sales.quotes.send",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/accept",
+      "permission": "sales.quotes.accept",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/reject",
+      "permission": "sales.quotes.reject",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/orders",
+      "permission": "sales.orders.read",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/orders/:id",
+      "permission": "sales.orders.read",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/orders/:id/document",
+      "permission": "sales.orders.read",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "Sipariş formu çıktısı (müşteriye sipariş onayı); şahıs müşterinin kimlik numarası okunursa core.access_logs'a yazılır"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders",
+      "permission": "sales.orders.create",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "KALDIRILDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "note": "Kaldırıldı (Adım 09): sipariş yalnız tekliften açılır — POST /api/v1/sales/quotes/:id/actions/convert-to-order"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/actions/confirm",
+      "permission": "sales.orders.confirm",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/actions/change-due",
+      "permission": "sales.orders.change-due",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK",
+      "note": "Sipariş termini (20261110000100); kalem termini /lines/:lineId/actions/change-due"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/actions/cancel",
+      "permission": "sales.orders.cancel",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/shipments",
+      "permission": "sales.shipments.read",
+      "module": "sales",
+      "resource": "shipments",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/shipments/:id",
+      "permission": "sales.shipments.read",
+      "module": "sales",
+      "resource": "shipments",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/shipments",
+      "permission": "sales.shipments.create",
+      "module": "sales",
+      "resource": "shipments",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/shipments/:id/actions/allocate",
+      "permission": "sales.shipments.allocate",
+      "module": "sales",
+      "resource": "shipments",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/shipments/:id/actions/dispatch",
+      "permission": "sales.shipments.dispatch",
+      "module": "sales",
+      "resource": "shipments",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/shipments/:id/actions/correct",
+      "permission": "sales.shipments.correct",
+      "module": "sales",
+      "resource": "shipments",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/returns",
+      "permission": "sales.returns.read",
+      "module": "sales",
+      "resource": "returns",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/returns/:id",
+      "permission": "sales.returns.read",
+      "module": "sales",
+      "resource": "returns",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/returns/:id/actions/receive",
+      "permission": "sales.returns.receive",
+      "module": "sales",
+      "resource": "returns",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/returns/:id/actions/decide",
+      "permission": "sales.returns.decide",
+      "module": "sales",
+      "resource": "returns",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/orders/process-types",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/actions/update",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/update",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/change-due",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.change-due",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/orders/:id/lines/:lineId/actions/cancel",
+      "module": "sales",
+      "resource": "orders",
+      "auth": "user",
+      "permission": "sales.orders.cancel",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/copy",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "permission": "sales.quotes.create",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/convert-to-order",
+      "module": "sales",
+      "resource": "quotes",
+      "auth": "user",
+      "permission": "sales.orders.create",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes/:id/email/preview",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes/:id/email/history",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli."
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/quotes/:id/email/history/:deliveryId/document",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli."
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/actions/email",
+      "permission": "sales.quotes.email",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli.",
+      "idempotency": true,
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/quotes/:id/email/history/:deliveryId/actions/resolve",
+      "permission": "sales.quotes.email.resolve",
+      "module": "sales",
+      "resource": "quote-email-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "note": "sales.quotes.read + sales.quotes.send + sales.quotes.email de gerekli.",
+      "idempotency": true,
+      "bodySchemaStatus": "UYGULANDI"
+    }
+  ],
+  "permissions": [
+    "sales.customers.read",
+    "sales.customers.create",
+    "sales.customers.update",
+    "sales.customer-requirements.read",
+    "sales.customer-requirements.create",
+    "sales.customer-requirements.update",
+    "sales.quotes.read",
+    "sales.quotes.create",
+    "sales.quotes.revise",
+    "sales.quotes.submit",
+    "sales.quotes.approve",
+    "sales.quotes.send",
+    "sales.quotes.accept",
+    "sales.quotes.reject",
+    "sales.orders.read",
+    "sales.orders.create",
+    "sales.orders.confirm",
+    "sales.orders.change-due",
+    "sales.orders.cancel",
+    "sales.shipments.read",
+    "sales.shipments.create",
+    "sales.shipments.allocate",
+    "sales.shipments.dispatch",
+    "sales.shipments.correct",
+    "sales.returns.read",
+    "sales.returns.receive",
+    "sales.returns.decide",
+    "sales.quotes.email",
+    "sales.quotes.email.resolve"
+  ]
+}

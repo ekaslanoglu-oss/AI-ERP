@@ -1,0 +1,201 @@
+# 7 Aralık 2026 — Adım 21: Satın alma siparişi (K-099; admasol-erp-mes aktarımı)
+`purchasing/purchase-orders.js`: `SAS-YYYY-NNNN` sipariş belgesi (kalemler, birim fiyat, para birimi, ödeme / teslim şartı); taslak → onay (onaylı tedarikçi) → gönderim
+(bağlı talepler "sipariş verildi") → mal kabul (Depo'da kalem seçilerek; `stock.lots.purchase_order_line_id`, kalem adedi aşılamaz) → teslim alındı; iptal (mal kabulü yoksa,
+talepler yeniden açılır); yazdırılabilir sipariş formu. Tablolar `purchasing.orders`, `purchasing.order_lines` (migration `20261207000100-purchase-orders`, 3 izin).
+Ekran: Satın alma → Satın alma siparişleri. Aktarım planı: [admasol-erp-mes-aktarim.md](admasol-erp-mes-aktarim.md). Ayrıntı: [Adım 21](../implementation/021-satin-alma-siparisi.md).
+
+# 1 Aralık 2026 — Dış proses: beklenen dönüş tarihi isteğe bağlı
+`external.dispatches.expected_return_on` NULL olabilir (migration `20261201000400-dispatch-return-optional`); boşsa gecikme hesaplanmaz,
+listede "Dönüş tarihi yok", FM-036'da basılmaz. Tanımlar: Müşteriler ve Tedarikçiler Tanımlar altında; "Görevler (Atölye)".
+
+# 1 Aralık 2026 — Malzeme fiyat listesi ve teklifte malzeme hesabı (K-098)
+Tanımlar → Malzeme fiyatları (`settings/material-prices`, tablo `sales.material_prices`, migration `20261201000200-material-prices`, 2 izin).
+Teklif → Fiyat oluştur → Malzeme: listeden malzeme + Çubuk/Levha ham ölçü → kg × kg fiyatı (`GET /sales/quotes/material-prices`, `sales.quotes.costing`).
+Çubuk/Levha ölçü girişi ortak bileşen: `frontend/src/features/sales/components/material-size.jsx` (sipariş ve teklif).
+
+# 1 Aralık 2026 — Sipariş formu ve sipariş ekranı düzenlemeleri (K-097)
+`GET /api/v1/sales/orders/:id/document` (`sales.orders.read`): sipariş formu verisi (sipariş, firma, müşteri cari, form kodu; şahıs müşteride
+`core.access_logs`). Ekran: Siparişler → sipariş → "Sipariş formu" (`order-document.jsx`). Firma bilgileri'ne sipariş formu kodu/yayın/revizyon
+(migration `20261201000100-order-form-code`). Sipariş ekranında fiyat (birim fiyat, ara toplam, liste tutarı) kaldırıldı; malzeme ölçüsü
+Çubuk/Levha/Serbest; dış proses aşaması "Talaşlı imalat öncesi / sonrası".
+
+# 28 Kasım 2026 — Adım 20: DÖF (CAPA, K-094)
+`quality/corrective-actions.js`: UYG raporundan DÖF açma, 8D adımları (içerik + tamamlanma), kanıt notu (dosyasız), etkinlik kararı (etkin değil → D4),
+kapanış/iptal; konu/sorumlu/termin. Tablolar `quality.corrective_actions`, `quality.corrective_action_steps`, `quality.capa_evidence`, `quality.corrective_action_reviews`
+(migration `20261128000300-corrective-actions`, 6 izin). Ekran: Kalite → DÖF (CAPA) (8D raporu çıktısı); Uygunsuzluklar → rapor → "DÖF aç".
+PDF balonlama: PDF açılınca ölçüler otomatik bulunur. Ayrıntı: [Adım 20](../implementation/020-dof-capa.md).
+
+# 28 Kasım 2026 — Adım 19: PDF otomatik balonlama (K-091)
+Kalite → Balon listeleri → revizyon → "PDF'ten balonla": PDF tarayıcıda açılır (pdf.js), vektör PDF'te ölçüler otomatik bulunur (`balloon-detect.js`),
+tıklayarak balon, sürükleme, yeniden numaralama; balonlu PDF yalnız bilgisayara indirilir (`balloon-export.js`, pdf-lib). Konumlar ve PDF adı/özeti
+kaydedilir (migration `20261128000200-balloon-positions`). Resim sunucuya gitmez. Ayrıntı: [Adım 19](../implementation/019-pdf-balonlama.md).
+
+# 28 Kasım 2026 — Adım 18: Balon listesi (K-090)
+`quality/control-plans.js`: parça revizyonu başına balonlu ölçü listesi (`quality.control_plans`, `quality.characteristics`), bütün listenin sürüm kilitli kaydı,
+audit'te önceki/yeni liste. İş emri planı yanıtında `balloon_list`; plan ekranında "Balon listesinden ekle" (satır kopyalanır) ve atanmamış balonlar.
+Ekran: Kalite → Balon listeleri (Excel'den yapıştırma, `balloon-import.js`). Migration `20261128000100-control-plans`, 2 izin.
+Ayrıntı: [Adım 18](../implementation/018-balon-listesi.md).
+
+# 27 Kasım 2026 — Adım 16: Dış proses dönüşü → yarı mamul depo → sonraki adım (K-078, K-088)
+`stock/semi-finished.js`: GKK kabulü yarı mamul olarak rafa alınır (depo girişi), parça parça üretime verilir; sonraki adım yalnız verilen adedi kullanır, depoda parça
+varken sonraki adım kapanmaz (`STOCK_ISSUE_PENDING`). Üretim akışı (`computeFlow`) depoda bekleyen adedi (`held_in_stock`) gösterir. Migration `20261127000100-semi-finished-stock`.
+Ekran: Depo → Yarı mamul. Ayrıntı: [Adım 16](../implementation/016-yari-mamul-depo.md).
+
+# 25 Kasım 2026 — Adım 15: Depo çekirdeği (K-079…K-082)
+`stock/stock.js`: stok kartı, mal kabul (lot; firmanın lot / heat no'su, sertifika; GKK no; karantina), GKK kararı (sertifikasız serbest yok),
+iş emrine tahsis, çıkış fişi `MCF-2026-0001` (stok çıkış fişiyle düşer), iade, sayım düzeltmesi, salt ekleme hareket defteri. Tahsisli iş emrinde ilk talaşlı adım
+çıkış fişi olmadan başlamaz. Migration `20261125000100-stock-core`. Ekran: Depo (stok kartları, lotlar / GKK, tahsis ve çıkış, hareket defteri).
+Ayrıntı: [Adım 15](../implementation/015-depo-cekirdegi.md).
+
+# 24 Kasım 2026 — Adım 14: Tedarikçi kartı, dış proses gönderimi ve dönüş / GKK (K-075…K-078; B05)
+`purchasing/suppliers.js` (tedarikçi kartı, onay durumu), `external/dispatches.js` (gönderim `DP-2026-0001`, dönüş = GKK kaydı `GKK-2026-0001`, GKK kararı,
+ret → UYG), dış proses / fason adımının ofisten ilerlemesi (`production` shop-floor akışı). Migration `20261124000100-suppliers-external-dispatches`.
+Ekranlar: Satın alma → Tedarikçiler; Üretim → Dış proses (dışarıdaki parçalar tablosu, gönderilecekler, GKK bekleyenler, FM-036 formu). Yeni arayüz
+(arka plan görselli cam tema). Ayrıntı: [Adım 14](../implementation/014-tedarikci-dis-proses-gkk.md).
+
+# 19 Kasım 2026 — Ana Sayfa makine durumu ve çizelgesi; sipariş malzeme standardı; koyu/açık tema
+- `GET /production/machine-board` (`production.work-orders.read`, `production/machine-board.js`): etkin tezgâhlar, atölyede başlamış adım (son ayarın
+  makinesi), plandaki sıradaki adımlar (acil → termin → iş emri → adım) ve tahmini çizelge. Süre föyden (ayar + adet × birim süre). **Varsayım:** vardiya/takvim
+  tanımı yok; hafta içi 08:00'den günde 8 saat (Türkiye saati, `SHIFT`). Adımlar arası bekleme ve önceki adım bağımlılığı hesaba katılmaz.
+- Sipariş kaleminde malzeme standardı (migration `20261119000300`); tezgâh grubu seçiliyse makine yalnız o gruptan.
+- Arayüz: koyu/açık tema (üst çubukta düğme, tarayıcıda saklanır), giriş arka planındaki slogan düzeltildi.
+- Üretim → **Takip tablosu** (`GET /production/tracking`, `production/tracking.js`): firma "Üretim / Parça Takip Tablosu"; her iş emri bir satır, hücreler
+  adımlardan, ölçümlerden ve sevkiyatlardan türetilir; Excel (CSV) indirme. Alınan/gönderilen firma, GKK no, CMM programlama ve fatura sütunları ilgili
+  modüller gelene kadar boş. Ana Sayfa "Aktif iş emirleri"ne yüklenici adı, revizyon ve sevkiyat durumu eklendi (iş emri listesinde `shipped_quantity`).
+
+# 19 Kasım 2026 — Görsel kontrolde ölçü yok (K-073)
+İşlem türlerine "Ölçü alınır" işareti eklendi (migration `20261119000200-operation-type-measurable`). Görsel kontrol adımında planda "Ölçüler"
+düğmesi çıkmaz ve ölçü kaydedilemez (`CHARACTERISTICS_NOT_ALLOWED`); önceki iş emrinden kopyada ölçüleri gelmez. Teklif çıktısı yeni FRM-04
+tasarımına (ADMASOL TEKLİF FORMU 2) geçti.
+
+# 19 Kasım 2026 — Güvenlik ve hata düzeltmeleri
+Tam proje incelemesinin bulguları düzeltildi: atölye komutlarının 64 KB yanıt sınırını aşması (kısa yanıt + GET), kısmi sevkiyatın kalemi erken
+kapatması, scrypt'in DB bağlantısı tutması (doğrulama transaction dışında, eşzamanlılık sınırı), yetki yükseltme (K-072), giriş ve PIN kilitlerinin
+kötüye kullanımı (K-071; migration `20261119000100-staff-pin-lockouts`), Netlify güvenlik başlıkları, deploy preview imzası, 500 teşhis logu,
+teknik kayıt temizliği, abonesiz outbox, TCKN okumasının hassas okuma kaydı, ortak yardımcılar. Ayrıntı: [013](../implementation/013-guvenlik-duzeltmeleri.md).
+
+# 17 Kasım 2026 — Adım 12
+Sevkiyat, COC ve ana yüklenici denetimi uygulandı: `sales/shipments.js` (hazırla → kalite onayı + COC no → denetim → sevk et; kısmi sevk), `sales.shipments` tablosu
+(migration `20261116000400-shipments`), Satış → Sevkiyat ekranı ve sade COC çıktısı. Sevk kaydı plandaki sevkiyat adımını ilerletir; bütün adet sevk edilince iş emri,
+sipariş kalemi ve sipariş kapanır. Aynı günlerde: tanım/rol silme (K-056, K-057), işlem türü yapılışı (K-058), dış proses aşaması (K-059), atölye yetkileri (K-060…K-063),
+ana başlıklı menü. Kapsam ve sınırlar: [Adım 12](../implementation/012-sevkiyat-coc.md).
+
+# 13 Kasım 2026 — Adım 11
+
+Atölye takibi, ilk parça onayı, ölçüm ve uygunsuzluk uygulandı (K-044…K-050):
+- Atölye ekranı (tablet/telefon): ortak terminal hesabı + personel PIN'i (geçici PIN, zorunlu değişiklik, 5 hatada 15 dk kilit).
+- Adım başlatma (tezgâh seçimi), adet kaydı (sağlam/hatalı), kısmi aktarım sınırı, kontrol eden onayı (kalite bölümü, farklı kişi), adımı bitirme; son adım iş emrini tamamlar.
+- İlk parça: talaşlı adımın her ayarında ölçüm + kalite kararı; red → uygunsuzluk raporu, yeni ayar.
+- Ölçüler iş emri adımında (balon no, nominal, limitler / uygun-uygun değil); ara ölçümler ölçüm oranına göre; tolerans dışı değer saklanır ve parça hatalı sayılır.
+- Uygunsuzluk raporu UYG-YYYY-NNNN: etkilenen adet bloke; hurda / yeniden işlem / olduğu gibi kullan (sapma no) / iade; Uygunsuzluklar sekmesi ve rapor çıktısı.
+- FRM-10 işlem sırası ve kumpas ölçüm formu atölye kayıtlarıyla dolu basılır; imalat şablonunda Tesviye.
+- Tablolar: `production.work_order_characteristics`, `operation_setups`, `operation_entries`, `quality.measurements`, `quality.nonconformances`.
+
+Kapsam ve sınırlar: [Adım 11](../implementation/011-atolye-kalite.md).
+
+# 12 Kasım 2026 — Adım 10
+
+İş emri hazırlığı uygulandı (K-039…K-043, FRM-10):
+- İş emrinde imalat yöntemi (hazır alım / imalat / fason), ilk ürün adımı, FRM-10 kapak bilgileri ve dört sorumlu (personel listesinden).
+- İşlem sırası: yapılış şekli (içeride / fason / dış proses), işlem türü, tezgâh grubu, makine/ekipman, doküman no, adet; talaşlı adımda operasyon föyü (kalıp, mengene, CAM programı, birim/ayar süresi dk, ham malzeme, alt operasyonlar).
+- Şablonlar (yönteme göre; siparişteki dış prosesler yerinde) ve önceki iş emrinden kopyalama; Üretime aç (yöntem, işlem sırası, tezgâh grubu, kafile no, malzeme hazır beyanı).
+- FRM-10 çıktısı: kapak, işlem sırası, operasyon föyleri, boş kumpas ölçüm formları (uygulama sütunları elle; Adım 11'de dijital).
+- Tanımlar sekmesi: personel, görevler, makine ve ekipman, tezgâh grupları, işlem türleri, dış proses türleri.
+
+Kapsam ve sınırlar: [Adım 10](../implementation/010-rota.md).
+
+# 9 Kasım 2026 — Adım 09
+
+Sipariş ve iş emri açılışı uygulandı (4. dilimin ikinci adımı; K-032, K-033):
+- Sipariş yalnız kabul edilmiş tekliften açılır, müşterinin sipariş numarasıyla (PO) tanınır; iç sipariş numarası yok.
+- Onayda parça kartı (müşteri + parça no) ve revizyonu otomatik açılır; siparişe `IE-2026-0001` verilir, her kalem `IE-2026-0001-001` iş emrini alır.
+- Kalemde termin (ilk termin saklanır), kafile no, malzeme cinsi/ölçüsü, işlem öncesi/sonrası dış prosesler.
+- "Teklifi kopyala"; dış proses türleri (settings); iş emirleri ekranı sipariş bazlı gruplu, acil önce.
+- Tablolar: `external.process_types`, `production.parts`, `part_revisions`, `work_orders`, `sales.orders`, `order_lines`, `order_line_processes`.
+- Rota, üretime açma, malzeme çıkışı, iş emri formu çıktısı sonraki adımlarda.
+
+Ek: termin siparişin üst kısmında (kalem termini isteğe bağlı), sipariş termini ayrı komutla değişir; onaylı siparişe kalem eklenmez. Migration `20261110000100-order-due-date`.
+
+Kapsam ve sınırlar: [Adım 09](../implementation/009-siparis.md).
+
+# 6 Kasım 2026 — Adım 08
+
+Teklif uygulandı (K-031, 4. dilimin ilk adımı):
+- Tablolar: `sales.quotes`, `quote_lines`, `quote_cost_components`, `quote_revisions` (salt-ekleme); firma profili `core.company_profile` ve `core.company_bank_accounts`; cariye vergi dairesi.
+- Numara müşteri kodu + ön ek başına sıra (`ABC-001`, K-074; eski kayıtlarda `ABC20260001`); çıktıda `-R1-9KLM`.
+- Revizyon aynı teklif üzerinde; gönderilen her sürüm değiştirilemez olarak saklanır. İç onay yok; kabul/ret müşteri kararıdır.
+- İsteğe bağlı fiyat oluşturma (CNC hazırlık/işleme, malzeme, dış proses, kâr oranı); maliyetler ayrı izinle görünür.
+- Frontend: "Teklifler" ve "Firma bilgileri" sekmeleri; FRM-04 düzeninde yazdırılabilir çıktı.
+- Kademeli fiyat gerekmez. Siparişe dönüşüm, sunucuda PDF ve imzalı form yükleme sonraki adımlarda.
+
+Ek (iş akışı belgesi, 6 Kasım 2026): logo, takım ve genel gider (yüzde dahil) maliyet türleri, RFQ'nun Excel'den yapıştırılması; migration `20261106000100-quote-cost-kinds`.
+
+Kapsam ve sınırlar: [Adım 08](../implementation/008-teklif.md).
+
+# 5 Kasım 2026 — Giriş sınırı düzeltmesi
+
+Giriş ve parola değiştirme sınırı artık yalnız başarısız ve henüz sonuçlanmamış denemeleri sayar (15 dakikada hesap başına 10, IP başına 50). Başarılı girişler sınırı doldurmaz; böylece fabrikada tek IP'den giren tabletler vardiya başında kilitlenmez. Eşzamanlı deneme koruması korunur. Migration yok. Testler: başarılı girişlerin sınırı aşabilmesi, başarılı girişin önceki hataları sıfırlamaması, IP sınırının hesaplar arası sayımı, 20 eşzamanlı denemeden tam 10'unun parola kontrolüne ulaşması. Boşta kalma süresi ve tablet oturumu Q13 ile operatör ekranında ele alınacak. Ayrıntı: [Adım 02](../implementation/002-auth-six-features.md).
+
+# 3 Kasım 2026 — Adım 07
+
+Cari ve müşteri uygulandı (3. dilimin ilk adımı):
+- Tablolar: `accounting.parties` (ortak ticari taraf, K-021), adresler ve yetkililer; `sales.customers`, `sales.customer_requirements`; `core.number_counters`.
+- Müşteri kodu üç harf ve tekil (`ASE`, K-074). Unvandan önerilir ve düzenlenebilir; dolu kodda unvandan başka üç harf önerilir.
+- Ülke + vergi no tekildir; TR'de VKN/TCKN biçim kuralı vardır.
+- Müşteri oluşturma tek transaction'dadır: taraf, kod, profil ve audit birlikte yazılır.
+- Güncellemede müşteri ve taraf sürümü ayrı kontrol edilir; müşteri silinmez, pasife alınır.
+- Frontend: "Müşteriler" sekmesi.
+- Teklif (K-031) Adım 08'de uygulandı.
+
+Kapsam ve sınırlar: [Adım 07](../implementation/007-cari.md).
+
+# 3 Kasım 2026 — Adım 06
+
+Outbox altyapısı uygulandı:
+- Tablolar: `core.outbox_events` ve `core.processed_events` salt-eklemedir; `core.event_deliveries` abone başına teslim tutar.
+- Olay yazma: `appendEvent`, olayı iş transaction'ında yazar. Payload'da hassas anahtar varsa olayı reddeder.
+- İşleme: PostgreSQL kuyruğu kullanılır (`FOR UPDATE SKIP LOCKED`, kiralama ve `lease_token`). Abonenin etkisi ve işlenme kanıtı tek transaction'dadır. 8 denemeden sonra teslim `dead` olur. Sıra koruması (B10) vardır.
+- İşleyici API sürecinde çalışır; `OUTBOX_RUNNER=off` ile kapatılabilir.
+- `settings` modülü "başarısız teslimler" uçlarını sunar: liste, ayrıntı ve gerekçeli, idempotent, audit'li yeniden deneme.
+- Frontend: "Teslim hataları" sekmesi.
+
+Gerçek abone yok: olay üreten modüller henüz yazılmadı. `external_deliveries`, `worker.js` ve Redis kapsam dışı. Kapsam ve sınırlar: [Adım 06](../implementation/006-outbox.md).
+
+# 2 Kasım 2026 — Adım 05
+
+Kullanıcı, rol ve izin yönetimi uygulandı:
+- Kullanıcı tarafı: `/api/v1/users/*` ile kullanıcı oluşturma, güncelleme, pasife alma, yeniden etkinleştirme ve geçici parola verme.
+- Rol tarafı: rol oluşturma, güncelleme ve izin atama; izin kataloğu.
+- Ortak altyapı: `core.idempotency_records` ile `Idempotency-Key` tekrar koruması.
+- Parola: `system.users.must_change_password` ve `POST /api/v1/auth/password/change`. Geçici parolayla giren kullanıcı, parolasını değiştirene kadar izinli işlem yapamaz.
+- Oturumlar: rol veya izin değişince ilgili oturumlar anında düşer (B17).
+- Korumalar: son yönetici ve korunan `system_admin` rolü.
+- Frontend: "Kullanıcılar" ve "Roller" sekmeleri.
+
+Operatör yetkinlikleri (skills) PLANLANDI. Kapsam ve sınırlar: [Adım 05](../implementation/005-users.md).
+
+# 31 Ekim 2026 — Adım 04
+
+İmzalı Netlify proxy: doğrudan Render erişimi kapalı, istemci IP'si imzalı başlıktan okunuyor. Ayrıntı: [Adım 04](../implementation/004-proxy-signature.md).
+
+# 30 Ekim 2026 — Adım 03
+
+Audit modülü uygulandı: `core.audit_logs` ve `core.access_logs` (salt-ekleme, DB trigger), iş transaction'ında yazan `appendAudit`/`appendAccess`, okuma API'si (`/api/v1/audit/*`) ve frontend "Denetim kayıtları" / "Hassas okumalar" sekmeleri. İlk yönetici kurulumu, giriş ve çıkış audit'e yazılıyor. Testler gerçek PostgreSQL'de (Neon test branch) çalıştırıldı. Kapsam ve sınırlar: [Adım 03](../implementation/003-audit.md).
+
+# 29 Ekim 2026 — Adım 02
+
+7 model ve 2 migration uygulandı. İlk yönetici, giriş/çıkış, sunucu oturumu, izin denetimi ve React giriş/hesap ekranı eklendi. Canlı DB/deploy değiştirilmedi. Güncel kapsam: [Adım 02](../implementation/002-auth-six-features.md). Aşağıdaki kayıtlar tarihsel durumdur.
+
+# 29 Ekim 2026 — Adım 01 güncellemesi
+
+İlk 5 kimlik modeli, ilişkileri ve migration artık gerçek uygulamadır. DB'ye otomatik uygulanmadı. Güncel kapsam ve testler: [Adım 01](../implementation/001-identity-foundation.md). Aşağıdaki metin önceki mimari teslimin tarihsel durumudur; bu beş model için güncel değildir.
+
+# Teslim ve uygulama sınırı
+
+Bu mimari paketinde çalışan parçalar: ekle.mjs, kontrol.mjs, paket davranış testleri, PlannedFeatureError ve transaction taşıma yardımcısı. Event sabitleri, JSON şeması, model tanımlayıcıları ve kataloglar sözleşmedir. HTTP auth, iş servisleri, SQL repository, gerçek Sequelize Model.init, migration SQL, ekran veri bağlantıları, worker/Edge adaptörleri ve deploy pipeline henüz kodlanmamıştır.
+
+Tablo sayısı model sözleşmesi sayısıdır; kurulmuş DB tablosu değildir. Endpoint sayısı hedef eylem envanteridir; OpenAPI body/response şemaları tamamlanmış değildir. 109 sayfa taslağı kaynak bazlı ekran envanteridir; login, tablet ve dashboard için gerçek UX tasarımı ayrıca uygulanır. Fazlar ve muhasebenin V3e ayrılması öneridir; V1 müşteri onayı anlamına gelmez.
+
+Mevcut çalışan backend/src/app.js, server.js, config/database.js ve frontend App.jsx/main.jsx dosyaları bu pakette yeniden üretilmedi; mevcut projeden korunur. Yeni worker.js taslağı tek başına çalıştırıldığında worker başlatmaz; bootstrap kodlanana kadar deploy start komutu yapılmaz. Gerçek paketler incelenmeden sürüm ve lock üretmek yerine package planı verildi.
+
+Aday veri sözlüğü bütün iş alanlarının son onayı değildir. Çok amaçlı polymorphic entity_id alanlarında normal FK yok; servis owner/varlık/sürüm kontrolünü yapar. Listelenen 292 FK yalnız açık ilişki alanlarıdır; common created_by politikası ayrıca migrationda tanımlanır. Ölçüm hassasiyetleri, vergi ve muhasebe hesap kuralları açık kararlardır.

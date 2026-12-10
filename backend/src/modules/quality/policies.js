@@ -1,0 +1,26 @@
+// quality modülünün uygulanmış uç izinleri (migration 20261114000100 ve 20261115000100 ile aynı).
+export const QUALITY_PERMISSIONS=Object.freeze({
+ // Uygunsuzluk raporları: liste, ayrıntı, çıktı.
+ nonconformancesRead:'quality.nonconformances.read',
+ // Kalite işlemleri (K-055): ilk parça ölçümü ve kararı, kayıt kontrol onayı, kontrol adımı kaydı, uygunsuzluk kararı, yeniden işlem kontrolü.
+ // Uçlar PIN'li atölye uçlarıdır; hesapta bu izin, PIN sahibinde kalite bölümü birlikte aranır.
+ inspectionsDecide:'quality.inspections.decide',
+ // Balon listesi (K-090; migration 20261128000100): görüntüleme ve girme/düzeltme.
+ controlPlansRead:'quality.control-plans.read',
+ controlPlansUpdate:'quality.control-plans.update',
+ // DÖF (CAPA, K-094; migration 20261128000300): görüntüleme, UYG'den açma, konu/sorumlu/termin, adım ve kanıt, etkinlik kararı, kapatma/iptal.
+ correctiveActionsRead:'quality.corrective-actions.read',
+ correctiveActionsCreate:'quality.corrective-actions.create',
+ correctiveActionsAssign:'quality.corrective-actions.assign',
+ correctiveActionsUpdate:'quality.corrective-actions.update',
+ correctiveActionsVerify:'quality.corrective-actions.verify-effectiveness',
+ correctiveActionsClose:'quality.corrective-actions.close',
+});
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: quality modülü / yetki politikası (Adım 11). Kalite kararı iki koşula bağlıdır (K-055): oturum açan hesapta
+ * quality.inspections.decide izni (atölye terminalinde yoktur) ve PIN sahibinin görevinin kalite bölümünde olması;
+ * ikinci kural production atölye servisindedir.
+ */

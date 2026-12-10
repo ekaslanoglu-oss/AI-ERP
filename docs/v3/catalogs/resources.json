@@ -1,0 +1,1261 @@
+[
+  {
+    "module": "auth",
+    "resource": "sessions",
+    "table": "system.sessions",
+    "phase": "V1",
+    "actions": [
+      "login",
+      "refresh",
+      "logout",
+      "revoke"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "auth",
+    "resource": "passwords",
+    "table": "system.password_reset_tokens",
+    "phase": "V1",
+    "actions": [
+      "request-reset",
+      "reset"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "auth",
+    "resource": "mfa",
+    "table": "system.mfa_credentials",
+    "phase": "V1",
+    "actions": [
+      "enroll",
+      "verify",
+      "disable"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "users",
+    "resource": "users",
+    "table": "system.users",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "deactivate"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "users",
+    "resource": "roles",
+    "table": "system.roles",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "assign-permissions"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "users",
+    "resource": "permissions",
+    "table": "system.permissions",
+    "phase": "V1",
+    "actions": [],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "users",
+    "resource": "skills",
+    "table": "system.operator_skills",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "revoke"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "machines",
+    "resource": "machines",
+    "table": "system.machines",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "deactivate"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "machines",
+    "resource": "machine-groups",
+    "table": "system.machine_groups",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "machines",
+    "resource": "calendars",
+    "table": "system.work_calendars",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "machines",
+    "resource": "maintenance-plans",
+    "table": "system.maintenance_plans",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "machines",
+    "resource": "maintenance-orders",
+    "table": "system.maintenance_orders",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "start",
+      "complete"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "production",
+    "resource": "parts",
+    "table": "production.parts",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "production",
+    "resource": "part-revisions",
+    "table": "production.part_revisions",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "release",
+      "obsolete"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "production",
+    "resource": "routings",
+    "table": "production.routings",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "production",
+    "resource": "boms",
+    "table": "production.boms",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "production",
+    "resource": "work-orders",
+    "table": "production.work_orders",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "release",
+      "hold",
+      "resume",
+      "cancel",
+      "split",
+      "mark-urgent"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "production",
+    "resource": "operations",
+    "table": "production.work_order_operations",
+    "phase": "V1",
+    "actions": [
+      "transfer",
+      "skip"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "planning",
+    "resource": "schedule-slots",
+    "table": "production.schedule_slots",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "reschedule",
+      "lock",
+      "unlock"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "shifts",
+    "table": "mes.shifts",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "open",
+      "close",
+      "handover"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "assignments",
+    "table": "mes.shift_assignments",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "operation-runs",
+    "table": "mes.operation_runs",
+    "phase": "V1",
+    "actions": [
+      "start",
+      "pause",
+      "resume",
+      "finish"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "production-reports",
+    "table": "mes.production_reports",
+    "phase": "V1",
+    "actions": [
+      "record",
+      "correct"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "downtime",
+    "table": "mes.downtime_logs",
+    "phase": "V1",
+    "actions": [
+      "start",
+      "end",
+      "set-reason"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "machine-state",
+    "table": "mes.machine_state",
+    "phase": "V2",
+    "actions": [],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "oee",
+    "table": "mes.machine_oee_daily",
+    "phase": "V2",
+    "actions": [
+      "recalculate"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "mes",
+    "resource": "sync-conflicts",
+    "table": "mes.sync_conflicts",
+    "phase": "V1",
+    "actions": [
+      "resolve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "ingest",
+    "resource": "devices",
+    "table": "mes.edge_devices",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "rotate-key",
+      "revoke"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "ingest",
+    "resource": "machine-events",
+    "table": "mes.machine_events",
+    "phase": "V2",
+    "actions": [
+      "ingest"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "ingest",
+    "resource": "heartbeats",
+    "table": "mes.edge_devices",
+    "phase": "V2",
+    "actions": [
+      "heartbeat"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "items",
+    "table": "stock.items",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "deactivate"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "units",
+    "table": "stock.units",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "warehouses",
+    "table": "stock.warehouses",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "locations",
+    "table": "stock.locations",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "lots",
+    "table": "stock.lots",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "quarantine"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "movements",
+    "table": "stock.movements",
+    "phase": "V1",
+    "actions": [
+      "reverse"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "reservations",
+    "table": "stock.reservations",
+    "phase": "V1",
+    "actions": [
+      "reserve",
+      "release"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "material-issues",
+    "table": "stock.material_issues",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "post",
+      "reverse"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "stocktakes",
+    "table": "stock.stocktakes",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "count",
+      "approve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "transfers",
+    "table": "stock.transfers",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "dispatch",
+      "receive"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "instruments",
+    "table": "stock.instruments",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "calibrations",
+    "table": "stock.calibrations",
+    "phase": "V1",
+    "actions": [
+      "record"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "tool-loans",
+    "table": "stock.tool_loans",
+    "phase": "V1",
+    "actions": [
+      "issue",
+      "return"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "stock",
+    "resource": "tool-life",
+    "table": "stock.tool_life_events",
+    "phase": "V1",
+    "actions": [
+      "record"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "control-plans",
+    "table": "quality.control_plans",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update",
+      "release"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "inspections",
+    "table": "quality.inspections",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "record-measurement",
+      "submit",
+      "decide"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "fai-reports",
+    "table": "quality.fai_reports",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "submit",
+      "review",
+      "approve",
+      "reject"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "nonconformances",
+    "table": "quality.nonconformances",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "decide",
+      "close"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "holds",
+    "table": "quality.quality_holds",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "release"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "scrap",
+    "table": "quality.scrap_records",
+    "phase": "V1",
+    "actions": [
+      "record",
+      "approve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "corrective-actions",
+    "table": "quality.corrective_actions",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "assign",
+      "verify-effectiveness",
+      "close"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "cmm-programs",
+    "table": "quality.cmm_programs",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "release"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "column-mappings",
+    "table": "quality.column_mappings",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "documents",
+    "table": "quality.documents",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "revise",
+      "release",
+      "obsolete"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "audits",
+    "table": "quality.audits",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "record-finding",
+      "close"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "risks",
+    "table": "quality.risks",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "review"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "management-reviews",
+    "table": "quality.management_reviews",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "approve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "quality",
+    "resource": "suspect-material",
+    "table": "quality.suspect_material_cases",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "decide"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "purchasing",
+    "resource": "suppliers",
+    "table": "purchasing.suppliers",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "purchasing",
+    "resource": "supplier-approvals",
+    "table": "purchasing.supplier_approvals",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "approve",
+      "revoke"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "purchasing",
+    "resource": "evaluations",
+    "table": "purchasing.supplier_evaluations",
+    "phase": "V2",
+    "actions": [
+      "record"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "purchasing",
+    "resource": "requests",
+    "table": "purchasing.requests",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "approve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "purchasing",
+    "resource": "supplier-quotes",
+    "table": "purchasing.supplier_quotes",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "compare"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "purchasing",
+    "resource": "orders",
+    "table": "purchasing.orders",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "submit",
+      "approve",
+      "send",
+      "cancel"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "purchasing",
+    "resource": "goods-receipts",
+    "table": "purchasing.goods_receipts",
+    "phase": "V1",
+    "actions": [
+      "receive",
+      "correct"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "sales",
+    "resource": "customers",
+    "table": "sales.customers",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "sales",
+    "resource": "customer-requirements",
+    "table": "sales.customer_requirements",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "sales",
+    "resource": "quotes",
+    "table": "sales.quotes",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "revise",
+      "submit",
+      "approve",
+      "send",
+      "accept",
+      "reject"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "sales",
+    "resource": "orders",
+    "table": "sales.orders",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "confirm",
+      "change-due",
+      "cancel"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "sales",
+    "resource": "shipments",
+    "table": "sales.shipments",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "allocate",
+      "dispatch",
+      "correct"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "sales",
+    "resource": "returns",
+    "table": "sales.returns",
+    "phase": "V1",
+    "actions": [
+      "receive",
+      "decide"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "external",
+    "resource": "process-types",
+    "table": "external.process_types",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "external",
+    "resource": "orders",
+    "table": "external.orders",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "approve",
+      "change-due",
+      "cancel"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "external",
+    "resource": "dispatches",
+    "table": "external.dispatches",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "dispatch"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "external",
+    "resource": "receipts",
+    "table": "external.receipts",
+    "phase": "V1",
+    "actions": [
+      "receive",
+      "decide-quality"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "external",
+    "resource": "emails",
+    "table": "external.process_emails",
+    "phase": "V2",
+    "actions": [
+      "send",
+      "match"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "external",
+    "resource": "unmatched-emails",
+    "table": "external.unmatched_emails",
+    "phase": "V2",
+    "actions": [
+      "match",
+      "ignore"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "parties",
+    "table": "accounting.parties",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "accounts",
+    "table": "accounting.accounts",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "periods",
+    "table": "accounting.periods",
+    "phase": "V3",
+    "actions": [
+      "open",
+      "close",
+      "reopen"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "journals",
+    "table": "accounting.journal_entries",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "post",
+      "reverse"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "account-mappings",
+    "table": "accounting.account_mappings",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "approve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "opening-balances",
+    "table": "accounting.opening_balances",
+    "phase": "V3",
+    "actions": [
+      "import",
+      "reconcile"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "invoices",
+    "table": "accounting.invoices",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "approve",
+      "correct"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "payments",
+    "table": "accounting.payments",
+    "phase": "V3",
+    "actions": [
+      "record",
+      "allocate",
+      "reverse"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "bank-accounts",
+    "table": "accounting.bank_accounts",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "bank-transactions",
+    "table": "accounting.bank_transactions",
+    "phase": "V3",
+    "actions": [
+      "import",
+      "reconcile"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "cheques-notes",
+    "table": "accounting.cheques_notes",
+    "phase": "V3",
+    "actions": [
+      "record",
+      "transition"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "reconciliations",
+    "table": "accounting.reconciliations",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "approve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "costs",
+    "table": "accounting.cost_entries",
+    "phase": "V3",
+    "actions": [
+      "recalculate"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "cost-rates",
+    "table": "accounting.cost_rates",
+    "phase": "V3",
+    "actions": [
+      "create"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "fixed-assets",
+    "table": "accounting.fixed_assets",
+    "phase": "V3",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "depreciation",
+    "table": "accounting.depreciation_runs",
+    "phase": "V3",
+    "actions": [
+      "calculate",
+      "post"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "vat-reports",
+    "table": "accounting.vat_returns",
+    "phase": "V3",
+    "actions": [
+      "prepare"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "accounting",
+    "resource": "e-documents",
+    "table": "accounting.e_documents",
+    "phase": "V3",
+    "actions": [
+      "send",
+      "reconcile"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "dashboard",
+    "resource": "summary",
+    "table": "core.dashboard_preferences",
+    "phase": "V1",
+    "actions": [],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "dashboard",
+    "resource": "job-tracking",
+    "table": "core.dashboard_preferences",
+    "phase": "V1",
+    "actions": [],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "dashboard",
+    "resource": "preferences",
+    "table": "core.dashboard_preferences",
+    "phase": "V1",
+    "actions": [
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "notifications",
+    "resource": "notifications",
+    "table": "core.notifications",
+    "phase": "V1",
+    "actions": [
+      "mark-read"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "notifications",
+    "resource": "preferences",
+    "table": "core.notification_preferences",
+    "phase": "V1",
+    "actions": [
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "notifications",
+    "resource": "tasks",
+    "table": "core.tasks",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "assign",
+      "complete",
+      "cancel"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "notifications",
+    "resource": "internal-requests",
+    "table": "core.internal_requests",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "assign",
+      "resolve"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "files",
+    "resource": "files",
+    "table": "core.files",
+    "phase": "V1",
+    "actions": [
+      "upload",
+      "download",
+      "link",
+      "revise"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "audit",
+    "resource": "audit-logs",
+    "table": "core.audit_logs",
+    "phase": "V1",
+    "actions": [],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "audit",
+    "resource": "access-logs",
+    "table": "core.access_logs",
+    "phase": "V1",
+    "actions": [],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "reports",
+    "resource": "report-jobs",
+    "table": "core.report_jobs",
+    "phase": "V1",
+    "actions": [
+      "request",
+      "download"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "search",
+    "resource": "search",
+    "table": "core.saved_filters",
+    "phase": "V1",
+    "actions": [],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "search",
+    "resource": "saved-filters",
+    "table": "core.saved_filters",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "settings",
+    "resource": "settings",
+    "table": "core.settings",
+    "phase": "V1",
+    "actions": [
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "settings",
+    "resource": "definitions",
+    "table": "core.definition_lists",
+    "phase": "V1",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "settings",
+    "resource": "failed-deliveries",
+    "table": "core.event_deliveries",
+    "phase": "V1",
+    "actions": [
+      "retry"
+    ],
+    "status": "PLANLANDI"
+  },
+  {
+    "module": "settings",
+    "resource": "retention-policies",
+    "table": "core.retention_policies",
+    "phase": "V2",
+    "actions": [
+      "create",
+      "approve"
+    ],
+    "status": "PLANLANDI"
+  }
+]

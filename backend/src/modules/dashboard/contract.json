@@ -1,0 +1,104 @@
+{
+  "module": "dashboard",
+  "resources": [
+    {
+      "module": "dashboard",
+      "resource": "summary",
+      "table": "core.dashboard_preferences",
+      "phase": "V1",
+      "actions": [],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "dashboard",
+      "resource": "job-tracking",
+      "table": "core.dashboard_preferences",
+      "phase": "V1",
+      "actions": [],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "dashboard",
+      "resource": "preferences",
+      "table": "core.dashboard_preferences",
+      "phase": "V1",
+      "actions": [
+        "update"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard/summary",
+      "permission": "dashboard.summary.read",
+      "module": "dashboard",
+      "resource": "summary",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard/summary/:id",
+      "permission": "dashboard.summary.read",
+      "module": "dashboard",
+      "resource": "summary",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard/job-tracking",
+      "permission": "dashboard.job-tracking.read",
+      "module": "dashboard",
+      "resource": "job-tracking",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard/job-tracking/:id",
+      "permission": "dashboard.job-tracking.read",
+      "module": "dashboard",
+      "resource": "job-tracking",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard/preferences",
+      "permission": "dashboard.preferences.read",
+      "module": "dashboard",
+      "resource": "preferences",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/dashboard/preferences/:id",
+      "permission": "dashboard.preferences.read",
+      "module": "dashboard",
+      "resource": "preferences",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/dashboard/preferences/:id/actions/update",
+      "permission": "dashboard.preferences.update",
+      "module": "dashboard",
+      "resource": "preferences",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "dashboard.summary.read",
+    "dashboard.job-tracking.read",
+    "dashboard.preferences.read",
+    "dashboard.preferences.update"
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "module": "files",
+  "resources": [
+    {
+      "module": "files",
+      "resource": "files",
+      "table": "core.files",
+      "phase": "V1",
+      "actions": [
+        "upload",
+        "download",
+        "link",
+        "revise"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/files/files",
+      "permission": "files.files.read",
+      "module": "files",
+      "resource": "files",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/files/files/:id",
+      "permission": "files.files.read",
+      "module": "files",
+      "resource": "files",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/files/files",
+      "permission": "files.files.upload",
+      "module": "files",
+      "resource": "files",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/files/files/:id/actions/download",
+      "permission": "files.files.download",
+      "module": "files",
+      "resource": "files",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/files/files/:id/actions/link",
+      "permission": "files.files.link",
+      "module": "files",
+      "resource": "files",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/files/files/:id/actions/revise",
+      "permission": "files.files.revise",
+      "module": "files",
+      "resource": "files",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "files.files.read",
+    "files.files.upload",
+    "files.files.download",
+    "files.files.link",
+    "files.files.revise"
+  ]
+}

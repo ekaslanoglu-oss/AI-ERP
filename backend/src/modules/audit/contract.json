@@ -1,0 +1,63 @@
+{
+  "module": "audit",
+  "resources": [
+    {
+      "module": "audit",
+      "resource": "audit-logs",
+      "table": "core.audit_logs",
+      "phase": "V1",
+      "actions": [],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "audit",
+      "resource": "access-logs",
+      "table": "core.access_logs",
+      "phase": "V1",
+      "actions": [],
+      "status": "UYGULANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/audit/audit-logs",
+      "permission": "audit.audit-logs.read",
+      "module": "audit",
+      "resource": "audit-logs",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit/audit-logs/:id",
+      "permission": "audit.audit-logs.read",
+      "module": "audit",
+      "resource": "audit-logs",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit/access-logs",
+      "permission": "audit.access-logs.read",
+      "module": "audit",
+      "resource": "access-logs",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/audit/access-logs/:id",
+      "permission": "audit.access-logs.read",
+      "module": "audit",
+      "resource": "access-logs",
+      "auth": "user",
+      "status": "UYGULANDI"
+    }
+  ],
+  "permissions": [
+    "audit.audit-logs.read",
+    "audit.access-logs.read"
+  ]
+}

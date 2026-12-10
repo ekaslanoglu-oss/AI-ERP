@@ -1,0 +1,248 @@
+// Ortak biçim ve kesin ondalık yardımcıları (core/format.js; NUMERIC(18,4) metin ↔ 1/10000 birim BigInt, atölyeyle aynı).
+import { iso,units,unitsText } from '../../core/format.js';
+// Ham SQL sonuç tipi.
+import { QueryTypes } from 'sequelize';
+// İstemciye gösterilebilir hata.
+import { HttpError } from '../../core/http-error.js';
+// Ortak komut çatısı.
+import { runCommand,found } from '../../core/command.js';
+// Girdi doğrulayıcıları.
+import { bad,plainBody,versionValue,requiredText,optionalText,recordId,bodyId,onlyQuery,paging,searchText,likePattern } from '../../core/validation.js';
+// Etkin transaction denetimi.
+import { requireTransaction } from '../../core/transaction.js';
+// Belge numarası sayacı.
+import { nextNumber } from '../../core/numbering/index.js';
+// Audit yazıcı.
+import { appendAudit } from '../../core/audit/append.js';
+// Ondalık ve tarih ayrıştırıcıları.
+import { decimalValue } from './quotes.schemas.js';
+import { dateValue } from './orders.schemas.js';
+// Durumlar: hazırlanıyor → kalite onaylı (COC) → denetim kabul → sevk edildi; denetim reddi ve iptal adedi serbest bırakır.
+export const SHIPMENT_STATUSES=Object.freeze(['draft','approved','accepted','shipped','rejected','cancelled']);
+// Adedi tutan (sevke ayrılmış veya sevk edilmiş) durumlar.
+const HOLDING=`('draft','approved','accepted','shipped')`;
+// SVK-YYYY-NNNN ve COC-NNN (K-034).
+export const formatShipmentNumber=(year,value)=>`SVK-${year}-${String(value).padStart(4,'0')}`;
+export const formatCocNumber=value=>`COC-${String(value).padStart(3,'0')}`;
+const COLUMNS=`s.id::text AS id,s.number,s.status,s.quantity::text AS quantity,s.notes,s.delivery_address,s.version,s.created_at,cu.full_name AS created_by_name,
+ s.coc_number,s.quality_approved_at,qu.full_name AS quality_approved_by_name,s.quality_note,
+ s.inspection_result,to_char(s.inspected_on,'YYYY-MM-DD') AS inspected_on,s.inspector_name,s.inspection_note,s.inspection_recorded_at,iu.full_name AS inspection_recorded_by_name,
+ to_char(s.shipped_on,'YYYY-MM-DD') AS shipped_on,s.waybill_no,s.carrier,s.shipped_at,su.full_name AS shipped_by_name,s.cancelled_at,s.cancel_reason,
+ s.work_order_id::text AS work_order_id,w.number AS work_order_number,w.quantity::text AS work_order_quantity,w.status AS work_order_status,
+ s.order_line_id::text AS order_line_id,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.quantity::text AS line_quantity,
+ o.id::text AS order_id,o.customer_po,c.code AS customer_code,p.legal_name AS customer_name`;
+const FROM=`sales.shipments s JOIN production.work_orders w ON w.id=s.work_order_id JOIN sales.order_lines l ON l.id=s.order_line_id JOIN sales.orders o ON o.id=l.order_id
+ JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties p ON p.id=c.party_id
+ LEFT JOIN system.users cu ON cu.id=s.created_by LEFT JOIN system.users qu ON qu.id=s.quality_approved_by
+ LEFT JOIN system.users iu ON iu.id=s.inspection_recorded_by LEFT JOIN system.users su ON su.id=s.shipped_by`;
+// Yanıt biçimi (fiyat yok).
+const present=row=>({id:row.id,number:row.number,status:row.status,quantity:row.quantity,notes:row.notes??null,delivery_address:row.delivery_address??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
+ coc_number:row.coc_number??null,quality_approved_at:iso(row.quality_approved_at),quality_approved_by:row.quality_approved_by_name??null,quality_note:row.quality_note??null,
+ inspection:row.inspection_result?{result:row.inspection_result,inspected_on:row.inspected_on,inspector_name:row.inspector_name??null,note:row.inspection_note??null,
+  recorded_at:iso(row.inspection_recorded_at),recorded_by:row.inspection_recorded_by_name??null}:null,
+ shipped_on:row.shipped_on??null,waybill_no:row.waybill_no??null,carrier:row.carrier??null,shipped_at:iso(row.shipped_at),shipped_by:row.shipped_by_name??null,
+ cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
+ work_order:{id:row.work_order_id,number:row.work_order_number,quantity:row.work_order_quantity,status:row.work_order_status},
+ line:{id:row.order_line_id,part_no:row.part_no,part_name:row.part_name??null,drawing_revision:row.drawing_revision??null,lot_no:row.lot_no??null,material_grade:row.material_grade??null,
+  quantity:row.line_quantity},
+ order:{id:row.order_id,customer_po:row.customer_po},customer:{code:row.customer_code,name:row.customer_name}});
+// Girdi şemaları.
+const note=(value,code)=>optionalText(value,1000,code);
+function listQuery(query={}) {
+ onlyQuery(query,['q','status','limit','offset']);
+ if(query.status!==undefined && !['open','shipped','closed','all'].includes(query.status)) throw bad('INVALID_FILTER');
+ return {q:searchText(query.q),status:query.status??'open',...paging(query)};
+}
+// Teslimat adresi: isteğe bağlı, çok satırlı, en çok 1000 karakter; boş → null.
+const deliveryAddress=value=>value===undefined||value===null||(typeof value==='string'&&!value.trim())?null:requiredText(value,1000,'INVALID_DELIVERY_ADDRESS',{multiline:true});
+function createInput(body) {
+ plainBody(body,['work_order_id','quantity','notes','delivery_address']);
+ return {workOrderId:bodyId(body.work_order_id,'INVALID_WORK_ORDER'),quantity:decimalValue(body.quantity,{scale:4,positive:true},'INVALID_QUANTITY'),notes:note(body.notes,'INVALID_NOTES'),
+  deliveryAddress:deliveryAddress(body.delivery_address)};
+}
+// Müşterinin önerilen teslimat adresi: Sevk adresi, yoksa Fatura adresi (ilk eklenen); "adres, şehir" (Türkiye dışıysa ülke kodu da).
+const DEFAULT_DELIVERY=`(SELECT a.address||', '||a.city||CASE WHEN a.country_code<>'TR' THEN ', '||a.country_code ELSE '' END
+ FROM accounting.party_addresses a WHERE a.party_id=c.party_id AND a.kind IN ('shipping','billing') ORDER BY (a.kind='shipping') DESC,a.id LIMIT 1)`;
+function approveInput(body) {
+ plainBody(body,['version','note']);
+ return {version:versionValue(body.version),note:note(body.note,'INVALID_NOTES')};
+}
+function inspectInput(body) {
+ plainBody(body,['version','result','inspected_on','inspector_name','note']);
+ if(!['accepted','rejected'].includes(body.result)) throw bad('INVALID_RESULT');
+ const input={version:versionValue(body.version),result:body.result,inspectedOn:dateValue(body.inspected_on,'INVALID_DATE'),
+  inspectorName:optionalText(body.inspector_name,120,'INVALID_NAME'),note:note(body.note,'INVALID_NOTES')};
+ // Ret gerekçesiz kaydedilmez.
+ if(input.result==='rejected' && !input.note) throw bad('REASON_REQUIRED');
+ return input;
+}
+function shipInput(body) {
+ plainBody(body,['version','shipped_on','waybill_no','carrier']);
+ return {version:versionValue(body.version),shippedOn:dateValue(body.shipped_on,'INVALID_DATE'),waybillNo:optionalText(body.waybill_no,50,'INVALID_WAYBILL'),
+  carrier:optionalText(body.carrier,200,'INVALID_CARRIER')};
+}
+function cancelInput(body) {
+ plainBody(body,['version','reason']);
+ if(body.reason===undefined || body.reason===null || (typeof body.reason==='string' && !body.reason.trim())) throw bad('REASON_REQUIRED');
+ return {version:versionValue(body.version),reason:requiredText(body.reason,1000,'INVALID_REASON')};
+}
+// Sevkiyat servisi. production: iş emri kilidi, sevk edilebilir adet ve sevkiyat adımının ilerletilmesi (production public index);
+// companyProfile: COC çıktısındaki firma bilgileri (settings).
+export function createShipments(db,{production,companyProfile}) {
+ const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
+ const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
+ const transaction=work=>db.transaction(work);
+ const audit=(t,context,entry)=>appendAudit(t,{...entry,entityType:'sales.shipments',actorId:context.actor.id,requestId:context.requestId});
+ async function get(id,t,{lock=false}={}) {
+  if(lock) await write('SELECT id FROM sales.shipments WHERE id=CAST(:id AS bigint) FOR UPDATE',{id},t);
+  const [row]=await query(`SELECT ${COLUMNS} FROM ${FROM} WHERE s.id=CAST(:id AS bigint)`,{id},t);
+  return row??null;
+ }
+ // İş emirlerinin sevke ayrılmış + sevk edilmiş toplamı.
+ const heldByWorkOrder=async(ids,t)=>new Map((ids.length?await query(`SELECT work_order_id::text AS id,sum(quantity)::text AS held FROM sales.shipments
+  WHERE work_order_id IN (:ids) AND status IN ${HOLDING} GROUP BY work_order_id`,{ids},t):[]).map(row=>[row.id,units(row.held)]));
+ // Kalan sevk edilebilir adet (BigInt): üretimden gelen toplam − sevke ayrılan/sevk edilen.
+ async function remaining(t,workOrders) {
+  const totals=await production.shippableTotals(t,workOrders), held=await heldByWorkOrder(workOrders.map(w=>w.id),t);
+  return new Map(workOrders.map(w=>[w.id,(totals.get(w.id)??0n)-(held.get(w.id)??0n)]));
+ }
+ // Komut: sürüm ve durum denetimiyle kilitli kayıt.
+ const locked=async(t,id,version,statuses)=>{
+  const row=found(await get(id,t,{lock:true}));
+  if(row.version!==version) throw new HttpError(409,'VERSION_CONFLICT');
+  if(!statuses.includes(row.status)) throw new HttpError(409,'SHIPMENT_STATUS_INVALID');
+  return row;
+ };
+ const reply=async(t,id,status=200)=>({status,body:{item:present(await get(id,t))}});
+ return Object.freeze({
+  // Liste: açık (sevk edilmemiş), sevk edilmiş, kapanmış (ret/iptal) veya hepsi.
+  async list(rawQuery) {
+   const filter=listQuery(rawQuery);
+   const where=[{open:`s.status IN ('draft','approved','accepted')`,shipped:`s.status='shipped'`,closed:`s.status IN ('rejected','cancelled')`,all:'true'}[filter.status]];
+   const values={limit:filter.limit+1,offset:filter.offset};
+   if(filter.q){where.push(`(s.number ILIKE :q ESCAPE '\\' OR s.coc_number ILIKE :q ESCAPE '\\' OR w.number ILIKE :q ESCAPE '\\' OR l.part_no ILIKE :q ESCAPE '\\' OR o.customer_po ILIKE :q ESCAPE '\\' OR c.code ILIKE :q ESCAPE '\\')`);values.q=likePattern(filter.q);}
+   const rows=await transaction(t=>query(`SELECT ${COLUMNS} FROM ${FROM} WHERE ${where.join(' AND ')} ORDER BY s.id DESC LIMIT :limit OFFSET :offset`,values,t));
+   return {items:rows.slice(0,filter.limit).map(present),has_more:rows.length>filter.limit,limit:filter.limit,offset:filter.offset};
+  },
+  // Sevke hazır iş emirleri: üretimde veya tamamlanmış, kalan sevk edilebilir adedi olanlar.
+  async ready() {
+   return transaction(async t=>{
+    const rows=await query(`SELECT w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,
+     to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,o.customer_po,c.code AS customer_code,${DEFAULT_DELIVERY} AS default_delivery_address
+     FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
+     WHERE w.status IN ('released','completed') AND l.status='open' ORDER BY COALESCE(l.due_date,o.due_date),w.id LIMIT 300`,{},t);
+    const left=await remaining(t,rows);
+    return {items:rows.filter(row=>(left.get(row.id)??0n)>0n).map(row=>({...row,default_delivery_address:row.default_delivery_address??null,available_quantity:unitsText(left.get(row.id))}))};
+   });
+  },
+  // Ayrıntı ve COC çıktısı verisi (kalite onayından sonra).
+  async detail(id) {
+   const value=recordId(id);
+   return transaction(async t=>{
+    const row=found(await get(value,t)), item=present(row);
+    if(!row.coc_number) return {item};
+    const {profile}=await companyProfile.get(t);
+    return {item:{...item,certificate:{coc_number:row.coc_number,issued_at:iso(row.quality_approved_at),approved_by:row.quality_approved_by_name??null,
+     company:{legal_name:profile?.legal_name??null,short_name:profile?.short_name??null,address:profile?.address??null}}}};
+   });
+  },
+  // Sevkiyat hazırlar: iş emrinden, kalan sevk edilebilir adedi aşmadan (kısmi sevk, K-064).
+  async create(context,body) {
+   const input=createInput(body);
+   return runCommand(transaction,context,{name:'sales.shipments.create',parts:{body:input}},async t=>{
+    const workOrder=await production.lockForShipment(t,input.workOrderId);
+    if(!workOrder) throw new HttpError(422,'INVALID_WORK_ORDER');
+    if(!['released','completed'].includes(workOrder.status)) throw new HttpError(409,'WORK_ORDER_NOT_RELEASED');
+    const left=(await remaining(t,[workOrder])).get(workOrder.id)??0n;
+    if(units(input.quantity)>left) throw new HttpError(409,'SHIPMENT_QUANTITY_EXCEEDS');
+    const [{year,order_line_id:lineId}]=await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year,order_line_id::text AS order_line_id
+     FROM production.work_orders WHERE id=CAST(:id AS bigint)`,{id:workOrder.id},t);
+    const number=formatShipmentNumber(year,await nextNumber(t,{kind:'sales.shipment',year,actorId:context.actor.id}));
+    const [row]=await write(`INSERT INTO sales.shipments(created_by,updated_by,number,work_order_id,order_line_id,quantity,notes,delivery_address)
+     VALUES(:actorId,:actorId,:number,CAST(:workOrderId AS bigint),CAST(:lineId AS bigint),CAST(:quantity AS numeric),:notes,:deliveryAddress) RETURNING id::text AS id`,
+     {actorId:context.actor.id,number,workOrderId:workOrder.id,lineId,quantity:input.quantity,notes:input.notes,deliveryAddress:input.deliveryAddress},t);
+    await audit(t,context,{action:'sales.shipment.created',entityId:row.id,after:{number,work_order:workOrder.number,quantity:input.quantity,delivery_address:input.deliveryAddress}});
+    return reply(t,row.id,201);
+   });
+  },
+  // Kalite onayı: COC numarası verilir (K-034; her sevkiyata ayrı COC, K-065).
+  async approve(context,id,body) {
+   const targetId=recordId(id), input=approveInput(body);
+   return runCommand(transaction,context,{name:'sales.shipments.approve',parts:{id:targetId,body:input}},async t=>{
+    const row=await locked(t,targetId,input.version,['draft']);
+    const coc=formatCocNumber(await nextNumber(t,{kind:'quality.coc',year:0,actorId:context.actor.id}));
+    await write(`UPDATE sales.shipments SET status='approved',coc_number=:coc,quality_approved_at=now(),quality_approved_by=:actorId,quality_note=:note,version=version+1,
+     updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId,coc,note:input.note,actorId:context.actor.id},t);
+    await audit(t,context,{action:'sales.shipment.quality-approved',entityId:targetId,before:{status:'draft'},after:{status:'approved',number:row.number,coc_number:coc,quantity:row.quantity}});
+    return reply(t,targetId);
+   });
+  },
+  // Ana yüklenici denetimi (K-035): kabul → sevke hazır; ret → kayıt kapanır, adet serbest kalır.
+  async inspect(context,id,body) {
+   const targetId=recordId(id), input=inspectInput(body);
+   return runCommand(transaction,context,{name:'sales.shipments.inspect',parts:{id:targetId,body:input}},async t=>{
+    const row=await locked(t,targetId,input.version,['approved']);
+    await write(`UPDATE sales.shipments SET status=:result,inspection_result=:result,inspected_on=CAST(:inspectedOn AS date),inspector_name=:inspectorName,inspection_note=:note,
+     inspection_recorded_at=now(),inspection_recorded_by=:actorId,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
+     {id:targetId,result:input.result,inspectedOn:input.inspectedOn,inspectorName:input.inspectorName,note:input.note,actorId:context.actor.id},t);
+    await audit(t,context,{action:'sales.shipment.inspected',entityId:targetId,reason:input.result==='rejected'?input.note:null,before:{status:'approved'},
+     after:{status:input.result,number:row.number,coc_number:row.coc_number,inspected_on:input.inspectedOn}});
+    return reply(t,targetId);
+   });
+  },
+  // Sevk et: yalnız denetimi kabul edilmiş sevkiyat. Plandaki sevkiyat adımı ilerler; bütün adet sevk edilince iş emri, kalem ve sipariş kapanır (K-066).
+  async ship(context,id,body) {
+   const targetId=recordId(id), input=shipInput(body);
+   return runCommand(transaction,context,{name:'sales.shipments.ship',parts:{id:targetId,body:input}},async t=>{
+    const current=found(await get(targetId,t));
+    // Kilit sırası atölye komutlarıyla aynı: önce iş emri, sonra sevkiyat.
+    await production.lockForShipment(t,current.work_order_id);
+    const row=await locked(t,targetId,input.version,['accepted']);
+    await write(`UPDATE sales.shipments SET status='shipped',shipped_on=CAST(:shippedOn AS date),waybill_no=:waybillNo,carrier=:carrier,shipped_at=now(),shipped_by=:actorId,
+     version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
+     {id:targetId,shippedOn:input.shippedOn,waybillNo:input.waybillNo,carrier:input.carrier,actorId:context.actor.id},t);
+    const progress=await production.shipmentChanged(t,{actorId:context.actor.id,requestId:context.requestId},row.work_order_id);
+    // Kalem: iş emri tamamlandı, bekleyen sevkiyat kalmadı ve sevk edilebilir adedin tamamı sevk edildiyse kapanır; açık kalemi kalmayan sipariş tamamlanır.
+    // Son koşul, planında sevkiyat adımı olmayan (veya önceden tamamlanmış) iş emrinde kısmi sevkin kalemi erken kapatmasını önler.
+    let lineCompleted=false, orderCompleted=false;
+    if(progress.completed) {
+     const [open]=await query(`SELECT count(*)::int AS n FROM sales.shipments WHERE work_order_id=CAST(:id AS bigint) AND status IN ('draft','approved','accepted')`,{id:row.work_order_id},t);
+     const left=open.n?null:(await remaining(t,[{id:row.work_order_id,quantity:row.work_order_quantity}])).get(row.work_order_id)??0n;
+     if(!open.n && left<=0n) {
+      lineCompleted=(await write(`UPDATE sales.order_lines SET status='completed',version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND status='open' RETURNING id`,
+       {id:row.order_line_id,actorId:context.actor.id},t)).length>0;
+      if(lineCompleted) orderCompleted=(await write(`UPDATE sales.orders SET status='completed',version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND status='confirmed'
+       AND NOT EXISTS (SELECT 1 FROM sales.order_lines l WHERE l.order_id=sales.orders.id AND l.status='open') RETURNING id`,{id:row.order_id,actorId:context.actor.id},t)).length>0;
+     }
+    }
+    await audit(t,context,{action:'sales.shipment.shipped',entityId:targetId,before:{status:'accepted'},after:{status:'shipped',number:row.number,coc_number:row.coc_number,quantity:row.quantity,
+     shipped_on:input.shippedOn,waybill_no:input.waybillNo,work_order:row.work_order_number,work_order_completed:progress.completed,order_line_completed:lineCompleted,order_completed:orderCompleted}});
+    return reply(t,targetId);
+   });
+  },
+  // İptal: sevk edilmemiş kayıt; adet yeniden sevk edilebilir olur. COC numarası kayıtta kalır, yeniden kullanılmaz.
+  async cancel(context,id,body) {
+   const targetId=recordId(id), input=cancelInput(body);
+   return runCommand(transaction,context,{name:'sales.shipments.cancel',parts:{id:targetId,body:input}},async t=>{
+    const row=await locked(t,targetId,input.version,['draft','approved','accepted']);
+    await write(`UPDATE sales.shipments SET status='cancelled',cancelled_at=now(),cancelled_by=:actorId,cancel_reason=:reason,version=version+1,updated_at=now(),updated_by=:actorId
+     WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId,reason:input.reason,actorId:context.actor.id},t);
+    await audit(t,context,{action:'sales.shipment.cancelled',entityId:targetId,reason:input.reason,before:{status:row.status},after:{status:'cancelled',number:row.number,coc_number:row.coc_number}});
+    return reply(t,targetId);
+   });
+  },
+ });
+}
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: sales modülü / sevkiyat (Adım 12; K-034, K-035, K-064…K-067). Tablo sales.shipments.
+ * Akış: hazırla (iş emrinden, kısmi adetle) → kalite onayı (COC-NNN verilir) → ana yüklenici denetimi (kabul/ret) → sevk et. Sevk edilebilir adet
+ * production'dan gelir (sevkiyat adımından önceki miktarlı adımın sağlamı); sevke ayrılmış ve sevk edilmiş adet düşülür. Sevk kaydı plandaki
+ * sevkiyat adımını ilerletir; bütün adet sevk edilince iş emri tamamlanır, sipariş kalemi ve açık kalemi kalmayan sipariş kapanır.
+ * Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir. Fiyat alanı yoktur. İrsaliye/fatura V2'dedir (K-036); irsaliye no
+ * yalnız bilgi olarak yazılır. Denetçi adı ana yüklenici temsilcisinin adıdır (serbest metin, isteğe bağlı).
+ * Teslimat adresi: hazır listesi müşterinin Sevk (yoksa Fatura) adresini önerir; hazırlarken değiştirilebilir, sevkiyat kaydına kopyalanır
+ * (müşteri adresi sonradan değişse de sevk belgesi değişmez). Ayrıntıda ve COC çıktısında gösterilir.
+ */

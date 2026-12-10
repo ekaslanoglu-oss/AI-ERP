@@ -1,0 +1,369 @@
+{
+  "module": "settings",
+  "resources": [
+    {
+      "module": "settings",
+      "resource": "settings",
+      "table": "core.settings",
+      "phase": "V1",
+      "actions": [
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "definitions",
+      "table": "core.definition_lists",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "failed-deliveries",
+      "table": "core.event_deliveries",
+      "phase": "V1",
+      "actions": [
+        "retry"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "retention-policies",
+      "table": "core.retention_policies",
+      "phase": "V2",
+      "actions": [
+        "create",
+        "approve"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "company-profile",
+      "table": "core.company_profile",
+      "phase": "V1",
+      "actions": [
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "process-types",
+      "table": "external.process_types",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "machine-groups",
+      "table": "system.machine_groups",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "machines",
+      "table": "system.machines",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "settings",
+      "resource": "operation-types",
+      "table": "production.operation_types",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "UYGULANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/settings",
+      "permission": "settings.settings.read",
+      "module": "settings",
+      "resource": "settings",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/settings/:id",
+      "permission": "settings.settings.read",
+      "module": "settings",
+      "resource": "settings",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/settings/:id/actions/update",
+      "permission": "settings.settings.update",
+      "module": "settings",
+      "resource": "settings",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/definitions",
+      "permission": "settings.definitions.read",
+      "module": "settings",
+      "resource": "definitions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/definitions/:id",
+      "permission": "settings.definitions.read",
+      "module": "settings",
+      "resource": "definitions",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/definitions",
+      "permission": "settings.definitions.create",
+      "module": "settings",
+      "resource": "definitions",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/definitions/:id/actions/update",
+      "permission": "settings.definitions.update",
+      "module": "settings",
+      "resource": "definitions",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/failed-deliveries",
+      "permission": "settings.failed-deliveries.read",
+      "module": "settings",
+      "resource": "failed-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/failed-deliveries/:id",
+      "permission": "settings.failed-deliveries.read",
+      "module": "settings",
+      "resource": "failed-deliveries",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/failed-deliveries/:id/actions/retry",
+      "permission": "settings.failed-deliveries.retry",
+      "module": "settings",
+      "resource": "failed-deliveries",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/retention-policies",
+      "permission": "settings.retention-policies.read",
+      "module": "settings",
+      "resource": "retention-policies",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/retention-policies/:id",
+      "permission": "settings.retention-policies.read",
+      "module": "settings",
+      "resource": "retention-policies",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/retention-policies",
+      "permission": "settings.retention-policies.create",
+      "module": "settings",
+      "resource": "retention-policies",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/retention-policies/:id/actions/approve",
+      "permission": "settings.retention-policies.approve",
+      "module": "settings",
+      "resource": "retention-policies",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/process-types",
+      "module": "settings",
+      "resource": "process-types",
+      "auth": "user",
+      "permission": "settings.process-types.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/process-types",
+      "module": "settings",
+      "resource": "process-types",
+      "auth": "user",
+      "permission": "settings.process-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/process-types/:id/actions/update",
+      "module": "settings",
+      "resource": "process-types",
+      "auth": "user",
+      "permission": "settings.process-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/machine-groups",
+      "module": "settings",
+      "resource": "machine-groups",
+      "auth": "user",
+      "permission": "settings.machines.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machine-groups",
+      "module": "settings",
+      "resource": "machine-groups",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machine-groups/:id/actions/update",
+      "module": "settings",
+      "resource": "machine-groups",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/machines",
+      "module": "settings",
+      "resource": "machines",
+      "auth": "user",
+      "permission": "settings.machines.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machines",
+      "module": "settings",
+      "resource": "machines",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/machines/:id/actions/update",
+      "module": "settings",
+      "resource": "machines",
+      "auth": "user",
+      "permission": "settings.machines.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/operation-types",
+      "module": "settings",
+      "resource": "operation-types",
+      "auth": "user",
+      "permission": "settings.operation-types.read",
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/operation-types",
+      "module": "settings",
+      "resource": "operation-types",
+      "auth": "user",
+      "permission": "settings.operation-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/operation-types/:id/actions/update",
+      "module": "settings",
+      "resource": "operation-types",
+      "auth": "user",
+      "permission": "settings.operation-types.update",
+      "status": "UYGULANDI",
+      "idempotency": true
+    }
+  ],
+  "permissions": [
+    "settings.settings.read",
+    "settings.settings.update",
+    "settings.definitions.read",
+    "settings.definitions.create",
+    "settings.definitions.update",
+    "settings.failed-deliveries.read",
+    "settings.failed-deliveries.retry",
+    "settings.retention-policies.read",
+    "settings.retention-policies.create",
+    "settings.retention-policies.approve"
+  ]
+}

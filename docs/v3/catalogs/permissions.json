@@ -1,0 +1,2342 @@
+[
+  {
+    "code": "auth.sessions.read",
+    "module": "auth",
+    "description": "Kimlik ve oturum / sessions / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.sessions.login",
+    "module": "auth",
+    "description": "Kimlik ve oturum / sessions / login",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.sessions.refresh",
+    "module": "auth",
+    "description": "Kimlik ve oturum / sessions / refresh",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.sessions.logout",
+    "module": "auth",
+    "description": "Kimlik ve oturum / sessions / logout",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.sessions.revoke",
+    "module": "auth",
+    "description": "Kimlik ve oturum / sessions / revoke",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.passwords.read",
+    "module": "auth",
+    "description": "Kimlik ve oturum / passwords / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.passwords.request-reset",
+    "module": "auth",
+    "description": "Kimlik ve oturum / passwords / request-reset",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.passwords.reset",
+    "module": "auth",
+    "description": "Kimlik ve oturum / passwords / reset",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.mfa.read",
+    "module": "auth",
+    "description": "Kimlik ve oturum / mfa / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.mfa.enroll",
+    "module": "auth",
+    "description": "Kimlik ve oturum / mfa / enroll",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.mfa.verify",
+    "module": "auth",
+    "description": "Kimlik ve oturum / mfa / verify",
+    "status": "ONERI"
+  },
+  {
+    "code": "auth.mfa.disable",
+    "module": "auth",
+    "description": "Kimlik ve oturum / mfa / disable",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.users.read",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / users / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.users.create",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / users / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.users.update",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / users / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.users.deactivate",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / users / deactivate",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.roles.read",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / roles / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.roles.create",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / roles / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.roles.update",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / roles / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.roles.assign-permissions",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / roles / assign-permissions",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.permissions.read",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / permissions / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.skills.read",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / skills / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.skills.create",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / skills / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.skills.update",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / skills / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "users.skills.revoke",
+    "module": "users",
+    "description": "Kullanıcı rol izin ve yetkinlik / skills / revoke",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.machines.read",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / machines / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.machines.create",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / machines / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.machines.update",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / machines / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.machines.deactivate",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / machines / deactivate",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.machine-groups.read",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / machine-groups / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.machine-groups.create",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / machine-groups / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.machine-groups.update",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / machine-groups / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.calendars.read",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / calendars / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.calendars.create",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / calendars / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.calendars.update",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / calendars / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.maintenance-plans.read",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / maintenance-plans / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.maintenance-plans.create",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / maintenance-plans / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.maintenance-plans.update",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / maintenance-plans / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.maintenance-orders.read",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / maintenance-orders / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.maintenance-orders.create",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / maintenance-orders / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.maintenance-orders.start",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / maintenance-orders / start",
+    "status": "ONERI"
+  },
+  {
+    "code": "machines.maintenance-orders.complete",
+    "module": "machines",
+    "description": "Tezgah istasyon takvim ve bakım / maintenance-orders / complete",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.parts.read",
+    "module": "production",
+    "description": "Parça kartlarını görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "production.parts.create",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / parts / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.parts.update",
+    "module": "production",
+    "description": "Parça kartını düzenleme ve pasife alma",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "production.part-revisions.read",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / part-revisions / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.part-revisions.create",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / part-revisions / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.part-revisions.update",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / part-revisions / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.part-revisions.release",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / part-revisions / release",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.part-revisions.obsolete",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / part-revisions / obsolete",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.routings.read",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / routings / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.routings.create",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / routings / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.routings.update",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / routings / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.boms.read",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / boms / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.boms.create",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / boms / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.boms.update",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / boms / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.work-orders.read",
+    "module": "production",
+    "description": "İş emirlerini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "production.work-orders.create",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / work-orders / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.work-orders.update",
+    "module": "production",
+    "description": "İş emri kapak bilgilerini, imalat yöntemini, işlem sırasını ve operasyon föylerini düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "production.work-orders.release",
+    "module": "production",
+    "description": "İş emrini üretime açma",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "production.work-orders.hold",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / work-orders / hold",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.work-orders.resume",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / work-orders / resume",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.work-orders.cancel",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / work-orders / cancel",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.work-orders.split",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / work-orders / split",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.work-orders.mark-urgent",
+    "module": "production",
+    "description": "İş emrini acil olarak işaretleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "production.operations.read",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / operations / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.operations.transfer",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / operations / transfer",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.operations.skip",
+    "module": "production",
+    "description": "Parça revizyon rota iş emri / operations / skip",
+    "status": "ONERI"
+  },
+  {
+    "code": "planning.schedule-slots.read",
+    "module": "planning",
+    "description": "Kapasite ve çizelgeleme / schedule-slots / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "planning.schedule-slots.create",
+    "module": "planning",
+    "description": "Kapasite ve çizelgeleme / schedule-slots / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "planning.schedule-slots.reschedule",
+    "module": "planning",
+    "description": "Kapasite ve çizelgeleme / schedule-slots / reschedule",
+    "status": "ONERI"
+  },
+  {
+    "code": "planning.schedule-slots.lock",
+    "module": "planning",
+    "description": "Kapasite ve çizelgeleme / schedule-slots / lock",
+    "status": "ONERI"
+  },
+  {
+    "code": "planning.schedule-slots.unlock",
+    "module": "planning",
+    "description": "Kapasite ve çizelgeleme / schedule-slots / unlock",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.shifts.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / shifts / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.shifts.create",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / shifts / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.shifts.open",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / shifts / open",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.shifts.close",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / shifts / close",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.shifts.handover",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / shifts / handover",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.assignments.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / assignments / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.assignments.create",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / assignments / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.assignments.update",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / assignments / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.operation-runs.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / operation-runs / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.operation-runs.start",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / operation-runs / start",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.operation-runs.pause",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / operation-runs / pause",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.operation-runs.resume",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / operation-runs / resume",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.operation-runs.finish",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / operation-runs / finish",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.production-reports.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / production-reports / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.production-reports.record",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / production-reports / record",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.production-reports.correct",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / production-reports / correct",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.downtime.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / downtime / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.downtime.start",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / downtime / start",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.downtime.end",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / downtime / end",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.downtime.set-reason",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / downtime / set-reason",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.machine-state.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / machine-state / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.oee.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / oee / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.oee.recalculate",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / oee / recalculate",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.sync-conflicts.read",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / sync-conflicts / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "mes.sync-conflicts.resolve",
+    "module": "mes",
+    "description": "Operatör vardiya ve canlı üretim / sync-conflicts / resolve",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.devices.read",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / devices / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.devices.create",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / devices / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.devices.rotate-key",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / devices / rotate-key",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.devices.revoke",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / devices / revoke",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.machine-events.read",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / machine-events / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.machine-events.ingest",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / machine-events / ingest",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.heartbeats.read",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / heartbeats / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "ingest.heartbeats.heartbeat",
+    "module": "ingest",
+    "description": "Cihaz kimliği ve tezgah veri kabulü / heartbeats / heartbeat",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.items.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / items / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.items.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / items / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.items.update",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / items / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.items.deactivate",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / items / deactivate",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.units.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / units / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.units.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / units / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.units.update",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / units / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.warehouses.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / warehouses / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.warehouses.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / warehouses / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.warehouses.update",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / warehouses / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.locations.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / locations / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.locations.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / locations / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.locations.update",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / locations / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.lots.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / lots / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.lots.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / lots / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.lots.quarantine",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / lots / quarantine",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.movements.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / movements / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.movements.reverse",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / movements / reverse",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.reservations.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / reservations / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.reservations.reserve",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / reservations / reserve",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.reservations.release",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / reservations / release",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.material-issues.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / material-issues / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.material-issues.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / material-issues / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.material-issues.post",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / material-issues / post",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.material-issues.reverse",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / material-issues / reverse",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.stocktakes.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / stocktakes / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.stocktakes.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / stocktakes / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.stocktakes.count",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / stocktakes / count",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.stocktakes.approve",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / stocktakes / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.transfers.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / transfers / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.transfers.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / transfers / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.transfers.dispatch",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / transfers / dispatch",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.transfers.receive",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / transfers / receive",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.instruments.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / instruments / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.instruments.create",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / instruments / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.instruments.update",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / instruments / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.calibrations.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / calibrations / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.calibrations.record",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / calibrations / record",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.tool-loans.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / tool-loans / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.tool-loans.issue",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / tool-loans / issue",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.tool-loans.return",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / tool-loans / return",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.tool-life.read",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / tool-life / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "stock.tool-life.record",
+    "module": "stock",
+    "description": "Stok lot hareket rezerv ve cihaz / tool-life / record",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.control-plans.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / control-plans / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.control-plans.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / control-plans / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.control-plans.update",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / control-plans / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.control-plans.release",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / control-plans / release",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.inspections.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / inspections / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.inspections.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / inspections / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.inspections.record-measurement",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / inspections / record-measurement",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.inspections.submit",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / inspections / submit",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.inspections.decide",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / inspections / decide",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.fai-reports.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / fai-reports / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.fai-reports.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / fai-reports / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.fai-reports.submit",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / fai-reports / submit",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.fai-reports.review",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / fai-reports / review",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.fai-reports.approve",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / fai-reports / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.fai-reports.reject",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / fai-reports / reject",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.nonconformances.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / nonconformances / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.nonconformances.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / nonconformances / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.nonconformances.decide",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / nonconformances / decide",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.nonconformances.close",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / nonconformances / close",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.holds.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / holds / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.holds.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / holds / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.holds.release",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / holds / release",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.scrap.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / scrap / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.scrap.record",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / scrap / record",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.scrap.approve",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / scrap / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.corrective-actions.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / corrective-actions / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.corrective-actions.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / corrective-actions / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.corrective-actions.assign",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / corrective-actions / assign",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.corrective-actions.verify-effectiveness",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / corrective-actions / verify-effectiveness",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.corrective-actions.close",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / corrective-actions / close",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.cmm-programs.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / cmm-programs / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.cmm-programs.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / cmm-programs / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.cmm-programs.release",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / cmm-programs / release",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.column-mappings.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / column-mappings / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.column-mappings.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / column-mappings / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.column-mappings.update",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / column-mappings / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.documents.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / documents / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.documents.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / documents / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.documents.revise",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / documents / revise",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.documents.release",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / documents / release",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.documents.obsolete",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / documents / obsolete",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.audits.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / audits / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.audits.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / audits / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.audits.record-finding",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / audits / record-finding",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.audits.close",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / audits / close",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.risks.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / risks / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.risks.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / risks / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.risks.review",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / risks / review",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.management-reviews.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / management-reviews / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.management-reviews.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / management-reviews / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.management-reviews.approve",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / management-reviews / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.suspect-material.read",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / suspect-material / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.suspect-material.create",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / suspect-material / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.suspect-material.decide",
+    "module": "quality",
+    "description": "Kontrol uygunsuzluk ve kalite yönetimi / suspect-material / decide",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.suppliers.read",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / suppliers / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.suppliers.create",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / suppliers / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.suppliers.update",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / suppliers / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.supplier-approvals.read",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / supplier-approvals / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.supplier-approvals.create",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / supplier-approvals / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.supplier-approvals.approve",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / supplier-approvals / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.supplier-approvals.revoke",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / supplier-approvals / revoke",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.evaluations.read",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / evaluations / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.evaluations.record",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / evaluations / record",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.requests.read",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / requests / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.requests.create",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / requests / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.requests.approve",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / requests / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.supplier-quotes.read",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / supplier-quotes / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.supplier-quotes.create",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / supplier-quotes / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.supplier-quotes.compare",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / supplier-quotes / compare",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.orders.read",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / orders / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.orders.create",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / orders / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.orders.submit",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / orders / submit",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.orders.approve",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / orders / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.orders.send",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / orders / send",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.orders.cancel",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / orders / cancel",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.goods-receipts.read",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / goods-receipts / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.goods-receipts.receive",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / goods-receipts / receive",
+    "status": "ONERI"
+  },
+  {
+    "code": "purchasing.goods-receipts.correct",
+    "module": "purchasing",
+    "description": "Tedarik satın alma ve mal kabul / goods-receipts / correct",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.customers.read",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / customers / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.customers.create",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / customers / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.customers.update",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / customers / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.customer-requirements.read",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / customer-requirements / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.customer-requirements.create",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / customer-requirements / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.customer-requirements.update",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / customer-requirements / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.quotes.read",
+    "module": "sales",
+    "description": "Teklifleri görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.create",
+    "module": "sales",
+    "description": "Teklif oluşturma",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.revise",
+    "module": "sales",
+    "description": "Gönderilmiş teklifi revize etme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.send",
+    "module": "sales",
+    "description": "Teklifi gönderildi olarak işaretleme ve sürümü dondurma",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.accept",
+    "module": "sales",
+    "description": "Müşteri kabulünü kaydetme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.reject",
+    "module": "sales",
+    "description": "Müşteri reddini kaydetme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.orders.read",
+    "module": "sales",
+    "description": "Siparişleri görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.orders.create",
+    "module": "sales",
+    "description": "Kabul edilmiş tekliften sipariş oluşturma",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.orders.confirm",
+    "module": "sales",
+    "description": "Siparişi onaylama (parça kartı ve iş emirleri açılır)",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.orders.change-due",
+    "module": "sales",
+    "description": "Sipariş kalemi terminini değiştirme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.orders.cancel",
+    "module": "sales",
+    "description": "Siparişi veya sipariş kalemini iptal etme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.shipments.read",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / shipments / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.shipments.create",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / shipments / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.shipments.allocate",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / shipments / allocate",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.shipments.dispatch",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / shipments / dispatch",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.shipments.correct",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / shipments / correct",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.returns.read",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / returns / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.returns.receive",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / returns / receive",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.returns.decide",
+    "module": "sales",
+    "description": "Müşteri teklif sipariş sevkiyat / returns / decide",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.process-types.read",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / process-types / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.process-types.create",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / process-types / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.process-types.update",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / process-types / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.orders.read",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / orders / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.orders.create",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / orders / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.orders.approve",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / orders / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.orders.change-due",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / orders / change-due",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.orders.cancel",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / orders / cancel",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.dispatches.read",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / dispatches / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.dispatches.create",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / dispatches / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.dispatches.dispatch",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / dispatches / dispatch",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.receipts.read",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / receipts / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.receipts.receive",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / receipts / receive",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.receipts.decide-quality",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / receipts / decide-quality",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.emails.read",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / emails / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.emails.send",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / emails / send",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.emails.match",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / emails / match",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.unmatched-emails.read",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / unmatched-emails / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.unmatched-emails.match",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / unmatched-emails / match",
+    "status": "ONERI"
+  },
+  {
+    "code": "external.unmatched-emails.ignore",
+    "module": "external",
+    "description": "Fason sevk dönüş ve e-posta / unmatched-emails / ignore",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.parties.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / parties / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.parties.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / parties / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.parties.update",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / parties / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.accounts.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / accounts / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.accounts.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / accounts / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.accounts.update",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / accounts / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.periods.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / periods / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.periods.open",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / periods / open",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.periods.close",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / periods / close",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.periods.reopen",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / periods / reopen",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.journals.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / journals / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.journals.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / journals / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.journals.post",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / journals / post",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.journals.reverse",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / journals / reverse",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.account-mappings.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / account-mappings / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.account-mappings.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / account-mappings / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.account-mappings.approve",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / account-mappings / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.opening-balances.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / opening-balances / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.opening-balances.import",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / opening-balances / import",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.opening-balances.reconcile",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / opening-balances / reconcile",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.invoices.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / invoices / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.invoices.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / invoices / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.invoices.approve",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / invoices / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.invoices.correct",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / invoices / correct",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.payments.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / payments / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.payments.record",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / payments / record",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.payments.allocate",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / payments / allocate",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.payments.reverse",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / payments / reverse",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.bank-accounts.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / bank-accounts / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.bank-accounts.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / bank-accounts / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.bank-accounts.update",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / bank-accounts / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.bank-transactions.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / bank-transactions / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.bank-transactions.import",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / bank-transactions / import",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.bank-transactions.reconcile",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / bank-transactions / reconcile",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.cheques-notes.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / cheques-notes / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.cheques-notes.record",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / cheques-notes / record",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.cheques-notes.transition",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / cheques-notes / transition",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.reconciliations.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / reconciliations / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.reconciliations.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / reconciliations / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.reconciliations.approve",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / reconciliations / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.costs.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / costs / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.costs.recalculate",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / costs / recalculate",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.cost-rates.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / cost-rates / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.cost-rates.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / cost-rates / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.fixed-assets.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / fixed-assets / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.fixed-assets.create",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / fixed-assets / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.fixed-assets.update",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / fixed-assets / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.depreciation.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / depreciation / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.depreciation.calculate",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / depreciation / calculate",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.depreciation.post",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / depreciation / post",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.vat-reports.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / vat-reports / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.vat-reports.prepare",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / vat-reports / prepare",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.e-documents.read",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / e-documents / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.e-documents.send",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / e-documents / send",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.e-documents.reconcile",
+    "module": "accounting",
+    "description": "Cari kimliği ve genel muhasebe / e-documents / reconcile",
+    "status": "ONERI"
+  },
+  {
+    "code": "dashboard.summary.read",
+    "module": "dashboard",
+    "description": "Yetkili özet ve iş takip görünümü / summary / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "dashboard.job-tracking.read",
+    "module": "dashboard",
+    "description": "Yetkili özet ve iş takip görünümü / job-tracking / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "dashboard.preferences.read",
+    "module": "dashboard",
+    "description": "Yetkili özet ve iş takip görünümü / preferences / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "dashboard.preferences.update",
+    "module": "dashboard",
+    "description": "Yetkili özet ve iş takip görünümü / preferences / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.notifications.read",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / notifications / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.notifications.mark-read",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / notifications / mark-read",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.preferences.read",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / preferences / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.preferences.update",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / preferences / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.tasks.read",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / tasks / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.tasks.create",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / tasks / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.tasks.assign",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / tasks / assign",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.tasks.complete",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / tasks / complete",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.tasks.cancel",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / tasks / cancel",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.internal-requests.read",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / internal-requests / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.internal-requests.create",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / internal-requests / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.internal-requests.assign",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / internal-requests / assign",
+    "status": "ONERI"
+  },
+  {
+    "code": "notifications.internal-requests.resolve",
+    "module": "notifications",
+    "description": "Bildirim görev ve iç talepler / internal-requests / resolve",
+    "status": "ONERI"
+  },
+  {
+    "code": "files.files.read",
+    "module": "files",
+    "description": "Özel belge ve sürüm erişimi / files / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "files.files.upload",
+    "module": "files",
+    "description": "Özel belge ve sürüm erişimi / files / upload",
+    "status": "ONERI"
+  },
+  {
+    "code": "files.files.download",
+    "module": "files",
+    "description": "Özel belge ve sürüm erişimi / files / download",
+    "status": "ONERI"
+  },
+  {
+    "code": "files.files.link",
+    "module": "files",
+    "description": "Özel belge ve sürüm erişimi / files / link",
+    "status": "ONERI"
+  },
+  {
+    "code": "files.files.revise",
+    "module": "files",
+    "description": "Özel belge ve sürüm erişimi / files / revise",
+    "status": "ONERI"
+  },
+  {
+    "code": "audit.audit-logs.read",
+    "module": "audit",
+    "description": "Değişiklik ve hassas okuma izi / audit-logs / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "audit.access-logs.read",
+    "module": "audit",
+    "description": "Değişiklik ve hassas okuma izi / access-logs / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "reports.report-jobs.read",
+    "module": "reports",
+    "description": "Yetkili asenkron PDF Excel raporları / report-jobs / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "reports.report-jobs.request",
+    "module": "reports",
+    "description": "Yetkili asenkron PDF Excel raporları / report-jobs / request",
+    "status": "ONERI"
+  },
+  {
+    "code": "reports.report-jobs.download",
+    "module": "reports",
+    "description": "Yetkili asenkron PDF Excel raporları / report-jobs / download",
+    "status": "ONERI"
+  },
+  {
+    "code": "search.search.read",
+    "module": "search",
+    "description": "Kayıt ve alan yetkili global arama / search / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "search.saved-filters.read",
+    "module": "search",
+    "description": "Kayıt ve alan yetkili global arama / saved-filters / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "search.saved-filters.create",
+    "module": "search",
+    "description": "Kayıt ve alan yetkili global arama / saved-filters / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "search.saved-filters.update",
+    "module": "search",
+    "description": "Kayıt ve alan yetkili global arama / saved-filters / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.settings.read",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / settings / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.settings.update",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / settings / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.definitions.read",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / definitions / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.definitions.create",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / definitions / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.definitions.update",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / definitions / update",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.failed-deliveries.read",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / failed-deliveries / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.failed-deliveries.retry",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / failed-deliveries / retry",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.retention-policies.read",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / retention-policies / read",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.retention-policies.create",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / retention-policies / create",
+    "status": "ONERI"
+  },
+  {
+    "code": "settings.retention-policies.approve",
+    "module": "settings",
+    "description": "Platform ayar ve işletim görünümü / retention-policies / approve",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.price.read",
+    "module": "sales",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.cost.read",
+    "module": "production",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "accounting.profit.read",
+    "module": "accounting",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "files.classified.download",
+    "module": "files",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "audit.export",
+    "module": "audit",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "production.revert",
+    "module": "production",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "system.admin.mfa",
+    "module": "system",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "quality.deviation.approve",
+    "module": "quality",
+    "description": "Alan veya kritik eylem izni",
+    "status": "ONERI"
+  },
+  {
+    "code": "sales.quotes.update",
+    "module": "sales",
+    "description": "Taslak teklifi düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.cancel",
+    "module": "sales",
+    "description": "Teklifi iptal etme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.quotes.costing",
+    "module": "sales",
+    "description": "Teklif maliyet satırları ve kâr oranı",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.company-profile.read",
+    "module": "settings",
+    "description": "Firma bilgilerini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.company-profile.update",
+    "module": "settings",
+    "description": "Firma bilgilerini güncelleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "sales.orders.update",
+    "module": "sales",
+    "description": "Sipariş taslağını ve kalem bilgilerini (kafile, malzeme, dış proses) düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.process-types.read",
+    "module": "settings",
+    "description": "Dış proses türlerini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.process-types.update",
+    "module": "settings",
+    "description": "Dış proses türü ekleme ve düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.machines.read",
+    "module": "settings",
+    "description": "Tezgâh gruplarını ve makine/ekipman listesini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.machines.update",
+    "module": "settings",
+    "description": "Tezgâh grubu ve makine/ekipman ekleme ve düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.operation-types.read",
+    "module": "settings",
+    "description": "İşlem türlerini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "settings.operation-types.update",
+    "module": "settings",
+    "description": "İşlem türü ekleme ve düzenleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "users.staff.read",
+    "module": "users",
+    "description": "Personel ve görev listesini görüntüleme",
+    "status": "UYGULANDI"
+  },
+  {
+    "code": "users.staff.update",
+    "module": "users",
+    "description": "Personel ve görev ekleme ve düzenleme",
+    "status": "UYGULANDI"
+  }
+]

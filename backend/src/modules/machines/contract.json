@@ -1,0 +1,305 @@
+{
+  "module": "machines",
+  "resources": [
+    {
+      "module": "machines",
+      "resource": "machines",
+      "table": "system.machines",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update",
+        "deactivate"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "machines",
+      "resource": "machine-groups",
+      "table": "system.machine_groups",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "machines",
+      "resource": "calendars",
+      "table": "system.work_calendars",
+      "phase": "V1",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "machines",
+      "resource": "maintenance-plans",
+      "table": "system.maintenance_plans",
+      "phase": "V2",
+      "actions": [
+        "create",
+        "update"
+      ],
+      "status": "PLANLANDI"
+    },
+    {
+      "module": "machines",
+      "resource": "maintenance-orders",
+      "table": "system.maintenance_orders",
+      "phase": "V2",
+      "actions": [
+        "create",
+        "start",
+        "complete"
+      ],
+      "status": "PLANLANDI"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/machines",
+      "permission": "machines.machines.read",
+      "module": "machines",
+      "resource": "machines",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/machines/:id",
+      "permission": "machines.machines.read",
+      "module": "machines",
+      "resource": "machines",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/machines",
+      "permission": "machines.machines.create",
+      "module": "machines",
+      "resource": "machines",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/machines/:id/actions/update",
+      "permission": "machines.machines.update",
+      "module": "machines",
+      "resource": "machines",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/machines/:id/actions/deactivate",
+      "permission": "machines.machines.deactivate",
+      "module": "machines",
+      "resource": "machines",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/machine-groups",
+      "permission": "machines.machine-groups.read",
+      "module": "machines",
+      "resource": "machine-groups",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/machine-groups/:id",
+      "permission": "machines.machine-groups.read",
+      "module": "machines",
+      "resource": "machine-groups",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/machine-groups",
+      "permission": "machines.machine-groups.create",
+      "module": "machines",
+      "resource": "machine-groups",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/machine-groups/:id/actions/update",
+      "permission": "machines.machine-groups.update",
+      "module": "machines",
+      "resource": "machine-groups",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/calendars",
+      "permission": "machines.calendars.read",
+      "module": "machines",
+      "resource": "calendars",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/calendars/:id",
+      "permission": "machines.calendars.read",
+      "module": "machines",
+      "resource": "calendars",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/calendars",
+      "permission": "machines.calendars.create",
+      "module": "machines",
+      "resource": "calendars",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/calendars/:id/actions/update",
+      "permission": "machines.calendars.update",
+      "module": "machines",
+      "resource": "calendars",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/maintenance-plans",
+      "permission": "machines.maintenance-plans.read",
+      "module": "machines",
+      "resource": "maintenance-plans",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/maintenance-plans/:id",
+      "permission": "machines.maintenance-plans.read",
+      "module": "machines",
+      "resource": "maintenance-plans",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/maintenance-plans",
+      "permission": "machines.maintenance-plans.create",
+      "module": "machines",
+      "resource": "maintenance-plans",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/maintenance-plans/:id/actions/update",
+      "permission": "machines.maintenance-plans.update",
+      "module": "machines",
+      "resource": "maintenance-plans",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/maintenance-orders",
+      "permission": "machines.maintenance-orders.read",
+      "module": "machines",
+      "resource": "maintenance-orders",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/machines/maintenance-orders/:id",
+      "permission": "machines.maintenance-orders.read",
+      "module": "machines",
+      "resource": "maintenance-orders",
+      "auth": "user",
+      "status": "PLANLANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/maintenance-orders",
+      "permission": "machines.maintenance-orders.create",
+      "module": "machines",
+      "resource": "maintenance-orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/maintenance-orders/:id/actions/start",
+      "permission": "machines.maintenance-orders.start",
+      "module": "machines",
+      "resource": "maintenance-orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/machines/maintenance-orders/:id/actions/complete",
+      "permission": "machines.maintenance-orders.complete",
+      "module": "machines",
+      "resource": "maintenance-orders",
+      "auth": "user",
+      "idempotency": true,
+      "status": "PLANLANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    }
+  ],
+  "permissions": [
+    "machines.machines.read",
+    "machines.machines.create",
+    "machines.machines.update",
+    "machines.machines.deactivate",
+    "machines.machine-groups.read",
+    "machines.machine-groups.create",
+    "machines.machine-groups.update",
+    "machines.calendars.read",
+    "machines.calendars.create",
+    "machines.calendars.update",
+    "machines.maintenance-plans.read",
+    "machines.maintenance-plans.create",
+    "machines.maintenance-plans.update",
+    "machines.maintenance-orders.read",
+    "machines.maintenance-orders.create",
+    "machines.maintenance-orders.start",
+    "machines.maintenance-orders.complete"
+  ]
+}

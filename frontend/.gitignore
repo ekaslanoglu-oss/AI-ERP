@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+# Yalnız gizli olmayan canlı derleme değeri (VITE_API_BASE_URL); sır içermez.
+
+*.log
+.wrangler/

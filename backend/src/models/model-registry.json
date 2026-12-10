@@ -1,0 +1,1059 @@
+[
+  {
+    "name": "system.users",
+    "file": "./system-users.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
+  },
+  {
+    "name": "system.roles",
+    "file": "./system-roles.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
+  },
+  {
+    "name": "system.permissions",
+    "file": "./system-permissions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
+  },
+  {
+    "name": "system.user_roles",
+    "file": "./system-user-roles.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
+  },
+  {
+    "name": "system.role_permissions",
+    "file": "./system-role-permissions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000100-create-system-identity.js"
+  },
+  {
+    "name": "system.sessions",
+    "file": "./system-sessions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000200-create-auth-sessions.js"
+  },
+  {
+    "name": "system.refresh_tokens",
+    "file": "./system-refresh-tokens.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.login_attempts",
+    "file": "./system-login-attempts.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261029000200-create-auth-sessions.js"
+  },
+  {
+    "name": "system.password_reset_tokens",
+    "file": "./system-password-reset-tokens.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.mfa_credentials",
+    "file": "./system-mfa-credentials.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.mfa_recovery_codes",
+    "file": "./system-mfa-recovery-codes.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.machine_groups",
+    "file": "./system-machine-groups.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "system.machines",
+    "file": "./system-machines.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "system.job_titles",
+    "file": "./system-job-titles.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "system.staff",
+    "file": "./system-staff.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "system.operator_skills",
+    "file": "./system-operator-skills.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.work_calendars",
+    "file": "./system-work-calendars.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.calendar_shifts",
+    "file": "./system-calendar-shifts.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.holidays",
+    "file": "./system-holidays.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.maintenance_plans",
+    "file": "./system-maintenance-plans.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "system.maintenance_orders",
+    "file": "./system-maintenance-orders.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.audit_logs",
+    "file": "./core-audit-logs.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261030000100-create-core-audit.js"
+  },
+  {
+    "name": "core.access_logs",
+    "file": "./core-access-logs.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261030000100-create-core-audit.js"
+  },
+  {
+    "name": "core.outbox_events",
+    "file": "./core-outbox-events.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261103000100-core-outbox.js"
+  },
+  {
+    "name": "core.event_deliveries",
+    "file": "./core-event-deliveries.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261103000100-core-outbox.js"
+  },
+  {
+    "name": "core.processed_events",
+    "file": "./core-processed-events.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261103000100-core-outbox.js"
+  },
+  {
+    "name": "core.external_deliveries",
+    "file": "./core-external-deliveries.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.idempotency_records",
+    "file": "./core-idempotency-records.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261102000100-users-admin.js"
+  },
+  {
+    "name": "core.files",
+    "file": "./core-files.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.file_versions",
+    "file": "./core-file-versions.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.file_links",
+    "file": "./core-file-links.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.file_scans",
+    "file": "./core-file-scans.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.number_counters",
+    "file": "./core-number-counters.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
+  },
+  {
+    "name": "core.company_profile",
+    "file": "./core-company-profile.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "core.company_bank_accounts",
+    "file": "./core-company-bank-accounts.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "core.company_profile",
+    "file": "./core-company-profile.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "core.company_bank_accounts",
+    "file": "./core-company-bank-accounts.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "core.settings",
+    "file": "./core-settings.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.definition_lists",
+    "file": "./core-definition-lists.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.definition_values",
+    "file": "./core-definition-values.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.notifications",
+    "file": "./core-notifications.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.notification_preferences",
+    "file": "./core-notification-preferences.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.tasks",
+    "file": "./core-tasks.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.internal_requests",
+    "file": "./core-internal-requests.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.retention_policies",
+    "file": "./core-retention-policies.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.report_jobs",
+    "file": "./core-report-jobs.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.saved_filters",
+    "file": "./core-saved-filters.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "core.dashboard_preferences",
+    "file": "./core-dashboard-preferences.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.parts",
+    "file": "./production-parts.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "production.part_revisions",
+    "file": "./production-part-revisions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "production.routings",
+    "file": "./production-routings.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.routing_steps",
+    "file": "./production-routing-steps.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.routing_step_tools",
+    "file": "./production-routing-step-tools.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.boms",
+    "file": "./production-boms.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.work_orders",
+    "file": "./production-work-orders.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "production.work_order_operations",
+    "file": "./production-work-order-operations.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "production.work_order_operation_sheets",
+    "file": "./production-work-order-operation-sheets.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "production.operation_types",
+    "file": "./production-operation-types.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261112000100-work-order-routing.js"
+  },
+  {
+    "name": "production.work_order_materials",
+    "file": "./production-work-order-materials.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.work_order_operation_tools",
+    "file": "./production-work-order-operation-tools.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.work_order_characteristics",
+    "file": "./production-work-order-characteristics.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.operation_transfers",
+    "file": "./production-operation-transfers.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.work_order_status_history",
+    "file": "./production-work-order-status-history.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "production.schedule_slots",
+    "file": "./production-schedule-slots.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.shift_templates",
+    "file": "./mes-shift-templates.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.shifts",
+    "file": "./mes-shifts.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.shift_breaks",
+    "file": "./mes-shift-breaks.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.shift_assignments",
+    "file": "./mes-shift-assignments.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.shift_handovers",
+    "file": "./mes-shift-handovers.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.attendance",
+    "file": "./mes-attendance.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.operation_runs",
+    "file": "./mes-operation-runs.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.production_reports",
+    "file": "./mes-production-reports.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.downtime_reasons",
+    "file": "./mes-downtime-reasons.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.downtime_logs",
+    "file": "./mes-downtime-logs.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.edge_devices",
+    "file": "./mes-edge-devices.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.edge_streams",
+    "file": "./mes-edge-streams.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.machine_connections",
+    "file": "./mes-machine-connections.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.ingest_receipts",
+    "file": "./mes-ingest-receipts.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.machine_events",
+    "file": "./mes-machine-events.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.machine_state",
+    "file": "./mes-machine-state.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.machine_oee_daily",
+    "file": "./mes-machine-oee-daily.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "mes.sync_conflicts",
+    "file": "./mes-sync-conflicts.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.units",
+    "file": "./stock-units.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.items",
+    "file": "./stock-items.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.unit_conversions",
+    "file": "./stock-unit-conversions.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.warehouses",
+    "file": "./stock-warehouses.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.locations",
+    "file": "./stock-locations.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.lots",
+    "file": "./stock-lots.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.lot_genealogy",
+    "file": "./stock-lot-genealogy.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.movements",
+    "file": "./stock-movements.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.issues",
+    "file": "./stock-issues.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.requests",
+    "file": "./stock-requests.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.reservations",
+    "file": "./stock-reservations.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.material_issues",
+    "file": "./stock-material-issues.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.material_issue_lines",
+    "file": "./stock-material-issue-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.stocktakes",
+    "file": "./stock-stocktakes.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.stocktake_lines",
+    "file": "./stock-stocktake-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.transfers",
+    "file": "./stock-transfers.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.transfer_lines",
+    "file": "./stock-transfer-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.serialized_assets",
+    "file": "./stock-serialized-assets.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.instruments",
+    "file": "./stock-instruments.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.calibrations",
+    "file": "./stock-calibrations.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "stock.tool_loans",
+    "file": "./stock-tool-loans.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.tool_loan_lines",
+    "file": "./stock-tool-loan-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.tool_life_events",
+    "file": "./stock-tool-life-events.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "stock.item_suppliers",
+    "file": "./stock-item-suppliers.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.control_plans",
+    "file": "./quality-control-plans.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000100-control-plans.js"
+  },
+  {
+    "name": "quality.characteristics",
+    "file": "./quality-characteristics.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000100-control-plans.js"
+  },
+  {
+    "name": "quality.inspections",
+    "file": "./quality-inspections.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.inspection_samples",
+    "file": "./quality-inspection-samples.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.measurements",
+    "file": "./quality-measurements.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.fai_reports",
+    "file": "./quality-fai-reports.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.nonconformances",
+    "file": "./quality-nonconformances.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.nonconformance_decisions",
+    "file": "./quality-nonconformance-decisions.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.quality_holds",
+    "file": "./quality-quality-holds.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.scrap_records",
+    "file": "./quality-scrap-records.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.corrective_actions",
+    "file": "./quality-corrective-actions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
+  },
+  {
+    "name": "quality.corrective_action_steps",
+    "file": "./quality-corrective-action-steps.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
+  },
+  {
+    "name": "quality.capa_evidence",
+    "file": "./quality-capa-evidence.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
+  },
+  {
+    "name": "quality.corrective_action_reviews",
+    "file": "./quality-corrective-action-reviews.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261128000300-corrective-actions.js"
+  },
+  {
+    "name": "sales.material_prices",
+    "file": "./sales-material-prices.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261201000200-material-prices.js"
+  },
+  {
+    "name": "quality.reports",
+    "file": "./quality-reports.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.cmm_programs",
+    "file": "./quality-cmm-programs.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.column_mappings",
+    "file": "./quality-column-mappings.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.documents",
+    "file": "./quality-documents.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.document_revisions",
+    "file": "./quality-document-revisions.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.certificates",
+    "file": "./quality-certificates.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.audits",
+    "file": "./quality-audits.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.audit_findings",
+    "file": "./quality-audit-findings.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.signatures",
+    "file": "./quality-signatures.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.risks",
+    "file": "./quality-risks.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.management_reviews",
+    "file": "./quality-management-reviews.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.suspect_material_cases",
+    "file": "./quality-suspect-material-cases.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "sales.customers",
+    "file": "./sales-customers.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
+  },
+  {
+    "name": "sales.customer_requirements",
+    "file": "./sales-customer-requirements.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
+  },
+  {
+    "name": "sales.quotes",
+    "file": "./sales-quotes.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "sales.quote_lines",
+    "file": "./sales-quote-lines.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "sales.quote_cost_components",
+    "file": "./sales-quote-cost-components.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "sales.quote_revisions",
+    "file": "./sales-quote-revisions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "sales.quote_email_deliveries",
+    "file": "./sales-quote-email-deliveries.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261209000100-quote-email-deliveries.js"
+  },
+  {
+    "name": "sales.quote_revisions",
+    "file": "./sales-quote-revisions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261105000100-quotes.js"
+  },
+  {
+    "name": "sales.quote_price_tiers",
+    "file": "./sales-quote-price-tiers.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "sales.orders",
+    "file": "./sales-orders.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "sales.order_lines",
+    "file": "./sales-order-lines.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "sales.order_line_processes",
+    "file": "./sales-order-line-processes.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "sales.delivery_date_changes",
+    "file": "./sales-delivery-date-changes.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "sales.shipments",
+    "file": "./sales-shipments.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "sales.shipment_lines",
+    "file": "./sales-shipment-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "sales.shipment_allocations",
+    "file": "./sales-shipment-allocations.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "sales.shipment_packages",
+    "file": "./sales-shipment-packages.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "sales.returns",
+    "file": "./sales-returns.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "sales.return_lines",
+    "file": "./sales-return-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "purchasing.suppliers",
+    "file": "./purchasing-suppliers.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "purchasing.supplier_process_types",
+    "file": "./purchasing-supplier-process-types.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "purchasing.supplier_approvals",
+    "file": "./purchasing-supplier-approvals.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "purchasing.supplier_evaluations",
+    "file": "./purchasing-supplier-evaluations.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "purchasing.requests",
+    "file": "./purchasing-requests.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "purchasing.supplier_quotes",
+    "file": "./purchasing-supplier-quotes.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "purchasing.supplier_quote_lines",
+    "file": "./purchasing-supplier-quote-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "purchasing.orders",
+    "file": "./purchasing-orders.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261207000100-purchase-orders.js"
+  },
+  {
+    "name": "purchasing.order_lines",
+    "file": "./purchasing-order-lines.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261207000100-purchase-orders.js"
+  },
+  {
+    "name": "purchasing.goods_receipts",
+    "file": "./purchasing-goods-receipts.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "purchasing.goods_receipt_lines",
+    "file": "./purchasing-goods-receipt-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "external.process_types",
+    "file": "./external-process-types.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261109000100-orders.js"
+  },
+  {
+    "name": "external.orders",
+    "file": "./external-orders.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "external.order_items",
+    "file": "./external-order-items.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "external.dispatches",
+    "file": "./external-dispatches.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "external.dispatch_lines",
+    "file": "./external-dispatch-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "external.receipts",
+    "file": "./external-receipts.model.js",
+    "status": "MODEL_UYGULANDI"
+  },
+  {
+    "name": "external.receipt_lines",
+    "file": "./external-receipt-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "external.process_emails",
+    "file": "./external-process-emails.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "external.unmatched_emails",
+    "file": "./external-unmatched-emails.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "external.mailbox_checkpoints",
+    "file": "./external-mailbox-checkpoints.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.parties",
+    "file": "./accounting-parties.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
+  },
+  {
+    "name": "accounting.party_addresses",
+    "file": "./accounting-party-addresses.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
+  },
+  {
+    "name": "accounting.party_contacts",
+    "file": "./accounting-party-contacts.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261104000100-parties-customers.js"
+  },
+  {
+    "name": "accounting.accounts",
+    "file": "./accounting-accounts.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.periods",
+    "file": "./accounting-periods.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.journal_entries",
+    "file": "./accounting-journal-entries.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.journal_lines",
+    "file": "./accounting-journal-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.account_mappings",
+    "file": "./accounting-account-mappings.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.opening_balances",
+    "file": "./accounting-opening-balances.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.invoices",
+    "file": "./accounting-invoices.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.invoice_lines",
+    "file": "./accounting-invoice-lines.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.invoice_matches",
+    "file": "./accounting-invoice-matches.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.waybills",
+    "file": "./accounting-waybills.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.payments",
+    "file": "./accounting-payments.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.payment_allocations",
+    "file": "./accounting-payment-allocations.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.bank_accounts",
+    "file": "./accounting-bank-accounts.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.bank_transactions",
+    "file": "./accounting-bank-transactions.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.cheques_notes",
+    "file": "./accounting-cheques-notes.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.reconciliations",
+    "file": "./accounting-reconciliations.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.cost_rates",
+    "file": "./accounting-cost-rates.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.cost_entries",
+    "file": "./accounting-cost-entries.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.cost_parameters",
+    "file": "./accounting-cost-parameters.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.fixed_assets",
+    "file": "./accounting-fixed-assets.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.depreciation_runs",
+    "file": "./accounting-depreciation-runs.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.vat_returns",
+    "file": "./accounting-vat-returns.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.exchange_rates",
+    "file": "./accounting-exchange-rates.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.e_documents",
+    "file": "./accounting-e-documents.model.js",
+    "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "accounting.e_document_status_history",
+    "file": "./accounting-e-document-status-history.model.js",
+    "status": "TASARIM_ADAYI"
+  }
+]
