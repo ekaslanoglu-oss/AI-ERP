@@ -100,6 +100,16 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['machines.maintenance-orders.start','Bakım / arıza emrine başlama'],
  ['machines.maintenance-orders.complete','Bakım / arıza emrini yapılan iş ve süreyle tamamlama'],
  ['machines.maintenance-orders.approve','Tamamlanan bakım / arıza emrini onaylama'],
+ // FAI raporu (K-107; migration 20261213000200 ile aynı kod ve açıklamalar).
+ ['quality.fai-reports.read','İlk ürün muayene raporlarını (FAI) görüntüleme'],
+ ['quality.fai-reports.create','FAI raporu açma, düzenleme, sistemden yeniden doldurma ve iptal'],
+ ['quality.fai-reports.submit','FAI raporunu hazırlayan olarak imzalayıp onaya gönderme'],
+ ['quality.fai-reports.approve','FAI raporunu onaylama veya gerekçeyle taslağa döndürme'],
+ // Planlama (K-108; migration 20261213000300 ile aynı kod ve açıklamalar).
+ ['machines.calendars.read','Çalışma takvimini (vardiyalar, tatil ve özel günler) görüntüleme'],
+ ['machines.calendars.update','Çalışma takvimini değiştirme: haftalık vardiyalar, tatil ve özel günler'],
+ ['production.schedule.read','Tezgâh çizelgesini ve termin riskini görüntüleme'],
+ ['production.schedule.update','Tezgâh sırasını elle düzenleme (adımı tezgâha ve sıraya yerleştirme)'],
  ['production.parts.read','Parça kartlarını görüntüleme'],
  ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
  ['production.work-orders.read','İş emirlerini görüntüleme'],

@@ -78,7 +78,7 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance}) {
+export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
@@ -302,6 +302,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    return repository.transaction(async t=>{
     const workOrders=await repository.board(filter,t), states=await repository.operationStates(workOrders.map(w=>w.id),t);
     const reports=await nonconformances.forOperations(states.map(op=>op.id),t);
+    // Planlanan tezgâh sırası (K-108): yalnız gösterilir, başlatmayı engellemez.
+    const plan=schedule&&workOrders.length?await schedule.positions(t):new Map();
     return {items:workOrders.map(wo=>{
      const operations=computeFlow(wo.quantity,states.filter(op=>op.work_order_id===wo.id),reports);
      const current=operations.find(op=>op.status!=='completed')??null;
@@ -309,7 +311,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
       quantity_step:op.quantity_step,machine_group_id:op.machine_group_id??null,machine_group_name:op.machine_group_name??null,first_piece_required:op.first_piece_required===true,
       available:op.available===null?null:unitsText(op.available),good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),
       remaining:op.available===null?null:unitsText(op.available-op.consumed),pending_entries:op.pending_entries,held_in_stock:unitsText(op.held??0n),open_nonconformances:op.open_nonconformances,
-      first_piece_status:op.last_first_piece??null,machine_code:op.last_machine_code??null}))};
+      first_piece_status:op.last_first_piece??null,machine_code:op.last_machine_code??null,schedule:op.status==='planned'?plan.get(op.id)??null:null}))};
     })};
    });
   },

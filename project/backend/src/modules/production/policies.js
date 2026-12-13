@@ -8,6 +8,8 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
  workOrdersUpdate:'production.work-orders.update',workOrdersRelease:'production.work-orders.release',
  // Atölye (Adım 11; migration 20261114000100): PIN'li atölye işlemleri ve kayıt iptali.
  shopFloorUse:'production.shop-floor.use',operationsCorrect:'production.operations.correct',
+ // Planlama (Adım 25, K-108; migration 20261213000300): çizelge okuma ve tezgâh sırasını elle düzenleme.
+ scheduleRead:'production.schedule.read',scheduleUpdate:'production.schedule.update',
 });
 
 /*

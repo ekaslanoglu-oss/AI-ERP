@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../lib/api.js';
 // Çizgi ikonlar (kenar menüsüyle ortak).
 import { Icon } from '../../../shell/icons.jsx';
+// Ortak tezgâh çizelgesi grafiği (K-108).
+import ScheduleChart,{ ScheduleLegend } from '../../production/schedule-chart.jsx';
 
 // Tarih yardımcıları (termin YYYY-MM-DD; Türkiye saatine göre bugün).
 const todayIso=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
@@ -33,12 +35,12 @@ const Empty=({children})=><p className="rounded-xl border border-dashed border-[
 // Yetki yoksa veya istek düştüyse.
 const Unavailable=({state})=>state?.error?<Empty>{state.error}</Empty>:<Empty>Bu bilgi için yetkiniz yok.</Empty>;
 
-// Makine durumu ve çizelgesi (GET /production/machine-board). Dakikalar çalışma dakikasıdır (0 = çizelgenin ilk günü 08:00).
-const STATUS={running:['Çalışıyor','bg-emerald-400/15 text-emerald-300'],setup:['İlk parça bekliyor','bg-orange-400/15 text-orange-300'],idle:['Boşta','bg-slate-400/15 text-slate-300']};
+// Makine durumu ve çizelgesi (GET /production/machine-board; K-108 çizelgesi).
+const STATUS={running:['Çalışıyor','bg-emerald-400/15 text-emerald-300'],setup:['İlk parça bekliyor','bg-orange-400/15 text-orange-300'],down:['Arızalı / bakımda','bg-red-400/15 text-red-300'],idle:['Boşta','bg-slate-400/15 text-slate-300']};
 const hours=minutes=>minutes==null?'—':minutes<60?`${minutes} dk`:`${(minutes/60).toLocaleString('tr-TR',{maximumFractionDigits:1})} sa`;
 const job=j=>`${j.work_order_number} · ${j.step_no}. adım`;
 // Durum ışığı renkleri (tasarımdaki tezgâh kartı: yeşil çalışıyor, sarı ayar, gri boşta).
-const STATUS_COLOR={running:'#34d399',setup:'#fbbf24',idle:'#64748b'};
+const STATUS_COLOR={running:'#34d399',setup:'#fbbf24',down:'#f87171',idle:'#64748b'};
 // Kart başlığındaki durum sayıları (tasarım: "Çalışıyor 6 · Ayar 1 …").
 function MachineLegend({board}) {
  const counts=board.machines.reduce((all,m)=>({...all,[m.status]:(all[m.status]??0)+1}),{});
@@ -58,42 +60,16 @@ function MachineStatus({board}) {
     <div className="h-[5px] overflow-hidden rounded-full bg-[var(--track)]"><div className="h-full rounded-full" style={{width:done+'%',background:color}}/></div>
     <span className="truncate text-[11px] text-[var(--muted-2)]">{now?`${qty(now.done)} / ${qty(now.quantity)} adet`:next?<>Sıradaki: <span className={next.is_urgent?'text-orange-300':''}>{job(next)}</span></>:'Sırada iş yok'}{m.load_minutes?` · ${hours(m.load_minutes)} iş`:''}</span>
    </div>;})}</div>
-  {board.unassigned.length>0&&<p className="mt-3 text-xs text-[var(--muted)]">Makinesi seçilmemiş planlı adımlar: {board.unassigned.map(g=>`${g.machine_group_name} (${g.items.length})`).join(', ')}. İş emri planında makine seçilince çizelgeye girer.</p>}
+  {board.unassigned.length>0&&<p className="mt-3 text-xs text-[var(--muted)]">Makinesi seçilmemiş planlı adımlar: {board.unassigned.map(g=>`${g.machine_group_name} (${g.items.length})`).join(', ')}. Grupta etkin tezgâh yok; tezgâh tanımlayın ya da planda tezgâh seçin.</p>}
  </div>;
 }
-// B) Zaman çizelgesi: her makine bir satır; gün başına sabit genişlik, çubuklar çalışma dakikasına göre yerleşir.
+// B) Zaman çizelgesi (K-108): firma takvimi, bakım / arıza engelleri, elle + otomatik sıra. Ortak grafik production özelliğinden.
 function MachineSchedule({board}) {
- const {days,minutesPerDay,now,startHour}=board.calendar, DAY=128, total=days.length*minutesPerDay, width=days.length*DAY, x=m=>m/minutesPerDay*DAY;
- const dayLabel=d=>new Date(d+'T00:00:00Z').toLocaleDateString('tr-TR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'UTC'});
- const clock=m=>{const day=Math.min(Math.floor(m/minutesPerDay),days.length-1), rest=m-day*minutesPerDay, h=startHour+Math.floor(rest/60);
-  return `${dayLabel(days[day])} ${String(h).padStart(2,'0')}:${String(rest%60).padStart(2,'0')}`;};
- const tip=b=>`${b.work_order_number} · ${b.step_no}. adım · ${b.part_no}\n${clock(b.start)} → ${b.end>total?'çizelge dışı':clock(b.end)}${b.estimated?'':'\nFöyde birim süre yok: süre bilinmiyor'}${b.due_date?'\nTermin '+trDate(b.due_date):''}`;
  return <div>
-  <div className="flex overflow-x-auto rounded-xl border border-[var(--line)]">
-   <div className="sticky left-0 z-10 w-28 shrink-0 border-r border-[var(--line)] bg-[var(--surface)]">
-    <div className="h-8 border-b border-[var(--line)]"/>
-    {board.machines.map(m=><div key={m.id} className="flex h-11 flex-col justify-center border-b border-[var(--line)] px-3 last:border-b-0"><span className="text-[13px] font-semibold">{m.code}</span><span className="truncate text-[10px] text-[var(--muted)]">{m.machine_group_name??''}</span></div>)}
-   </div>
-   <div className="relative shrink-0" style={{width}}>
-    <div className="flex h-8 border-b border-[var(--line)]">{days.map(d=><div key={d} className="shrink-0 border-r border-[var(--line)] px-2 py-1.5 text-[11px] text-[var(--muted)]" style={{width:DAY}}>{dayLabel(d)}</div>)}</div>
-    {board.machines.map(m=><div key={m.id} className="relative h-11 border-b border-[var(--line)] last:border-b-0">
-     {days.map((d,i)=><div key={d} aria-hidden="true" className="absolute inset-y-0 border-r border-[var(--line)]" style={{left:(i+1)*DAY}}/>)}
-     {m.bars.filter(b=>b.start<total).map(b=><div key={b.operation_id} title={tip(b)}
-      className={'absolute bottom-2 top-2 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[10px] font-semibold leading-7 text-white '
-       +(!b.estimated?'border border-dashed border-white/70 bg-[var(--accent)]/30':b.started?'bg-[var(--accent)]':'bg-[var(--accent)]/55')+(b.is_urgent?' ring-2 ring-orange-400':'')}
-      style={{left:x(b.start),width:Math.max(6,x(Math.min(b.end,total))-x(b.start))}}>{b.work_order_number.replace(/^IE-\d{4}-/,'')}</div>)}
-    </div>)}
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-0 top-8 w-0.5 bg-orange-400" style={{left:x(now)}}/>
-   </div>
-  </div>
-  <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--muted)]">
-   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-[var(--accent)] align-middle"/>Çalışan iş</span>
-   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-[var(--accent)]/55 align-middle"/>Sıradaki iş</span>
-   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm ring-2 ring-orange-400 align-middle"/>Acil</span>
-   <span><span className="mr-1 inline-block h-2.5 w-4 rounded-sm border border-dashed border-[var(--muted)] align-middle"/>Süre bilinmiyor (föyde birim süre yok)</span>
-   <span><span className="mr-1 inline-block h-2.5 w-0.5 bg-orange-400 align-middle"/>Şimdi</span>
-  </p>
-  <p className="mt-1 text-[11px] text-[var(--muted)]">Süre föydeki ayar süresi + adet × birim süreden tahmin edilir; adımlar arası bekleme ve önceki adımın bitmesi hesaba katılmaz. Çubuğun üzerine gelince ayrıntı görünür.</p>
+  <ScheduleChart schedule={board}/>
+  <ScheduleLegend/>
+  <p className="mt-1 text-[11px] text-[var(--muted)]">Süre föydeki ayar süresi + adet × birim süreden tahmin edilir; adım, iş emrinin önceki tezgâh adımı bitince başlar. Takvim ve elle sıra:
+   Üretim → Planlama. Çubuğun üzerine gelince ayrıntı görünür.</p>
  </div>;
 }
 

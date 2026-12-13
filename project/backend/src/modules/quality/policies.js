@@ -15,6 +15,8 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  correctiveActionsUpdate:'quality.corrective-actions.update',
  correctiveActionsVerify:'quality.corrective-actions.verify-effectiveness',
  correctiveActionsClose:'quality.corrective-actions.close',
+ // FAI raporu (K-107; migration 20261213000200): görüntüleme, açma/düzenleme/yeniden doldurma/iptal, gönderme (hazırlayan), onay ve taslağa döndürme.
+ faiRead:'quality.fai-reports.read',faiCreate:'quality.fai-reports.create',faiSubmit:'quality.fai-reports.submit',faiApprove:'quality.fai-reports.approve',
 });
 
 /*

@@ -1,8 +1,13 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
-// Tezgâh bakımı uçlarının işleyicileri.
-export function createMachinesController(maintenance) {
+// Tezgâh bakımı ve çalışma takvimi uçlarının işleyicileri.
+export function createMachinesController(maintenance,calendars) {
  return {
+  // Çalışma takvimi (K-108).
+  getCalendar:asyncHandler(async(_req,res)=>res.json(await calendars.get())),
+  updateWeek:asyncHandler(async(req,res)=>send(res,await calendars.updateWeek(context(req),req.body))),
+  addException:asyncHandler(async(req,res)=>send(res,await calendars.addException(context(req),req.body))),
+  removeException:asyncHandler(async(req,res)=>send(res,await calendars.removeException(context(req),req.body))),
   machineStatus:asyncHandler(async(req,res)=>res.json(await maintenance.machineStatus(req.query))),
   listPlans:asyncHandler(async(req,res)=>res.json(await maintenance.listPlans(req.query))),
   getPlan:asyncHandler(async(req,res)=>res.json(await maintenance.planDetail(req.params.id))),

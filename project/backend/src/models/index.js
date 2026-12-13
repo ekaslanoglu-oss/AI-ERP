@@ -71,6 +71,14 @@ import { defineModel as defineSupplierCertificate } from './purchasing-supplier-
 // Tezgâh bakımı (migration 20261213000100).
 import { defineModel as defineMaintenancePlan } from './system-maintenance-plans.model.js';
 import { defineModel as defineMaintenanceOrder } from './system-maintenance-orders.model.js';
+// FAI raporu (migration 20261213000200).
+import { defineModel as defineFaiReport } from './quality-fai-reports.model.js';
+// Planlama: takvim ve tezgâh sırası (migration 20261213000300).
+import { defineModel as defineWorkCalendar } from './system-work-calendars.model.js';
+import { defineModel as defineCalendarShift } from './system-calendar-shifts.model.js';
+import { defineModel as defineCalendarException } from './system-calendar-exceptions.model.js';
+import { defineModel as defineMachineSchedule } from './production-machine-schedules.model.js';
+import { defineModel as defineScheduleSlot } from './production-schedule-slots.model.js';
 import { defineModel as defineDispatch } from './external-dispatches.model.js';
 import { defineModel as defineReceipt } from './external-receipts.model.js';
 // Depo çekirdeği (migration 20261125000100).
@@ -177,6 +185,14 @@ export function initModels(sequelize) {
     // Tezgâh bakımı (migration 20261213000100).
     MaintenancePlan: defineMaintenancePlan(sequelize),
     MaintenanceOrder: defineMaintenanceOrder(sequelize),
+    // FAI raporu (migration 20261213000200).
+    FaiReport: defineFaiReport(sequelize),
+    // Planlama (migration 20261213000300).
+    WorkCalendar: defineWorkCalendar(sequelize),
+    CalendarShift: defineCalendarShift(sequelize),
+    CalendarException: defineCalendarException(sequelize),
+    MachineSchedule: defineMachineSchedule(sequelize),
+    ScheduleSlot: defineScheduleSlot(sequelize),
     Dispatch: defineDispatch(sequelize),
     Receipt: defineReceipt(sequelize),
     // Depo çekirdeği (migration 20261125000100).

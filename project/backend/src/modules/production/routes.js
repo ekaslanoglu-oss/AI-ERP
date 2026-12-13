@@ -19,6 +19,9 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.get('/work-orders',requirePermission(P.workOrdersRead),controller.listWorkOrders);
  // Makine panosu: durum + tahmini çizelge (Ana Sayfa).
  router.get('/machine-board',requirePermission(P.workOrdersRead),controller.machineBoard);
+ // Planlama (K-108): çizelge ve tezgâh sırasını elle kaydetme.
+ router.get('/schedule',requirePermission(P.scheduleRead),controller.schedule);
+ router.post('/schedule/machines/:id/actions/save',requirePermission(P.scheduleUpdate),controller.saveSequence);
  // Üretim / Parça Takip Tablosu.
  router.get('/tracking',requirePermission(P.workOrdersRead),controller.tracking);
  // İş emri planı (Adım 10). plan-options, :id'den önce.

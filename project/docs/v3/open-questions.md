@@ -6,7 +6,7 @@
 | Q02 | Malzeme ne zaman rezerve/tüketilir? | Release rezerv; açık malzeme çıkışı, gerekiyorsa ilk op başlangıcıyla | Üretim + depo; stok/iş emri tasarımından önce |
 | Q03 | Eksik stokla taslak iş emri açılabilir mi? | Evet; üretime açma guard’lı | Planlama + depo |
 | Q04 | Kısmi üretim, fason ve sevkiyat gerekiyor mu? | İlk PRD’de var; korunması önerilir | Üretim + satış + kalite |
-| Q05 | FAI, sapma kabulü ve imza ayrımı nasıl? | Ayrı hazırlayan/onaylayan; tip bazlı kapı | Kalite + müşteri şartları |
+| Q05 | FAI, sapma kabulü ve imza ayrımı nasıl? | Ayrı hazırlayan/onaylayan; tip bazlı kapı | Kalite + müşteri şartları. **FAI kısmı karara bağlandı (K-107, 13 Aralık 2026):** ilk ürün işaretli iş emrinde Form 1/2/3; hazırlayan = onaylayan olabilir; onaysız FAI sevkiyatı durdurur. Sapma kabulü UYG raporunda (Adım 11) |
 | Q06 | KG/MM/ADET ve maliyet yöntemi ne? | Eski 18,4 hassasiyet ve ağırlıklı ortalama başlangıç adayı | Depo + mali müşavir |
 | Q07 | Tezgâh protokolü ve okunabilir alanlar? | Önce tek cihaz PoC | Yetkili servis + BT |
 | Q08 | Teknik resimler ve yedekler nerede barınabilir? | Onaylı private depolama; testte sentetik veri | Müşteri/yönetim/BT; gerçek veri yüklemeden önce |

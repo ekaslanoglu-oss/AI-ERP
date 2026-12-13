@@ -1,5 +1,5 @@
 {
-  "migration": "20261213000100-maintenance.js",
+  "migration": "20261213000300-planning.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -75,6 +75,12 @@
     "purchasing.supplier_certificates",
     "sales.quote_email_deliveries",
     "system.maintenance_plans",
-    "system.maintenance_orders"
+    "system.maintenance_orders",
+    "quality.fai_reports",
+    "system.work_calendars",
+    "system.calendar_shifts",
+    "system.calendar_exceptions",
+    "production.machine_schedules",
+    "production.schedule_slots"
   ]
 }

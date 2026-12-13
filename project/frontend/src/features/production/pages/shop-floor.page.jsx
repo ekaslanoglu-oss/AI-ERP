@@ -111,6 +111,7 @@ function Board({openOperation,fail}) {
     className={'min-w-36 rounded-xl border-2 px-3 py-2 text-left text-sm '+STATUS_STYLE[op.status]+(op.id===wo.current_step_id?' step-current':'')}>
     <span className="block font-semibold">{op.step_no}. {op.name}</span>
     <span className="block text-xs text-slate-600">{STATUS[op.status]}{op.quantity_step&&op.status!=='planned'?` · ${qty(op.good)}/${qty(op.available)}`:''}{op.machine_code?` · ${op.machine_code}`:''}</span>
+     {op.schedule&&<span className="block text-xs text-slate-500" title="Planlama sırası (yalnız bilgi; başka iş de başlatılabilir)">Plan: {op.schedule.machine_code} · {op.schedule.position}. sıra</span>}
     {op.first_piece_status&&FIRST_PIECE[op.first_piece_status]&&op.status==='started'&&<span className={'block text-xs '+(op.first_piece_status==='approved'?'text-teal-800':'text-amber-800')}>{FIRST_PIECE[op.first_piece_status]}</span>}
     {Number(op.held_in_stock??0)>0&&op.status!=='completed'&&<span className="block text-xs font-semibold text-amber-800">{qty(op.held_in_stock)} adet yarı mamul depoda</span>}
     {(op.pending_entries>0||op.open_nonconformances>0)&&<span className="block text-xs text-red-700">{op.pending_entries?`${op.pending_entries} kontrol bekliyor `:''}{op.open_nonconformances?`${op.open_nonconformances} UYG açık`:''}</span>}

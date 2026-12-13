@@ -6,6 +6,8 @@ import { commandKeys } from '../../../lib/api.js';
 import { listShipments,readyShipments,getShipment,createShipment,shipmentAction } from '../api.js';
 // Firma logosu (COC çıktısı).
 import logo from '../../../assets/admasol-logo.png';
+// Sevkiyat tanımlama etiketi çıktısı (firmanın Word şablonları).
+import ShipmentLabels from '../shipment-labels.jsx';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const STATUS={draft:'Kalite onayı bekliyor',approved:'Denetim bekliyor',accepted:'Sevke hazır',shipped:'Sevk edildi',rejected:'Denetimde reddedildi',cancelled:'İptal'};
@@ -22,7 +24,7 @@ function Field({label,children,className=''}) {
 export default function ShipmentsPage({user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code), manage=can('sales.shipments.manage'), quality=can('quality.inspections.decide');
  const [filters,setFilters]=useState({q:'',status:'open'}),[page,setPage]=useState(null),[ready,setReady]=useState(null),[item,setItem]=useState(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(null),[printing,setPrinting]=useState(false);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(null),[printing,setPrinting]=useState(false),[labels,setLabels]=useState(false);
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
  async function load(current=filters,offset=0) {
@@ -41,13 +43,14 @@ export default function ShipmentsPage({user,onSessionExpired}) {
   finally{setBusy(false);}
  }
  if(printing&&item?.certificate) return <Certificate item={item} onClose={()=>setPrinting(false)}/>;
+ if(labels&&item) return <ShipmentLabels item={item} onClose={()=>setLabels(false)}/>;
  return <section aria-labelledby="shipments-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="shipments-title" className="font-semibold">Sevkiyat</h2>
   <p className="mt-2 text-sm text-slate-500">Son adımlardan geçen parçalar kısmi olarak sevk edilebilir. Sıra: sevkiyatı hazırla → kalite onayı (COC numarası verilir) → ana yüklenici denetimi → sevk et.
    Bütün adet sevk edilince iş emri tamamlanır, sipariş kalemi kapanır.</p>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
-  {item?<Detail item={item} busy={busy} manage={manage} quality={quality} keys={keys} run={run} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
+  {item?<Detail item={item} busy={busy} manage={manage} quality={quality} keys={keys} run={run} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)} onLabels={()=>setLabels(true)}/>:<>
    {/* Sevke hazır iş emirleri. */}
    {manage&&<div className="mt-6"><h3 className="text-sm font-semibold">Sevke hazır iş emirleri</h3>
     {ready&&!ready.length&&<p className="mt-2 text-sm text-slate-500">Sevk edilebilir adedi olan iş emri yok. Adet, sevkiyat adımından önceki adımda (ör. paketleme) sağlam kayıt girildikçe oluşur.</p>}
@@ -94,7 +97,7 @@ export default function ShipmentsPage({user,onSessionExpired}) {
  </section>;
 }
 // Sevkiyat ayrıntısı ve duruma göre eylemler.
-function Detail({item,busy,manage,quality,keys,run,onBack,onPrint}) {
+function Detail({item,busy,manage,quality,keys,run,onBack,onPrint,onLabels}) {
  const s=item, [form,setForm]=useState(null);
  const act=(action,body,message)=>run(()=>shipmentAction(s.id,action,body,keys.current.keyFor({id:s.id,action,body})),message).then(done=>{if(done)setForm(null);});
  const set=(key,value)=>setForm({...form,[key]:value});
@@ -104,7 +107,8 @@ function Detail({item,busy,manage,quality,keys,run,onBack,onPrint}) {
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← Sevkiyatlar</button>
     <h3 className="mt-2 text-xl font-semibold"><span className="font-mono">{s.number}</span><span className="ml-3 rounded-full bg-stone-100 px-2.5 py-1 align-middle text-xs font-medium">{STATUS[s.status]}</span></h3></div>
-   {s.certificate&&<button type="button" className={ghost} onClick={onPrint}>COC yazdır</button>}
+   <div className="flex flex-wrap gap-2">{!['rejected','cancelled'].includes(s.status)&&<button type="button" className={ghost} onClick={onLabels}>Etiket yazdır</button>}
+    {s.certificate&&<button type="button" className={ghost} onClick={onPrint}>COC yazdır</button>}</div>
   </div>
   <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
    {row('İş emri',<span className="font-mono">{s.work_order.number}</span>)}{row('Parça',<><span className="font-mono">{s.line.part_no}</span>{s.line.drawing_revision?' rev. '+s.line.drawing_revision:''}</>)}

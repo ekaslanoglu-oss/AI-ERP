@@ -20,10 +20,15 @@ export const buildBalloonListReader=db=>({forPartRevision:createControlPlans(db)
 // DÖF (CAPA, K-094).
 import { createCorrectiveActions } from './corrective-actions.js';
 export { CAPA_METHODS,formatCapaNumber } from './corrective-actions.js';
+// FAI raporu (K-107, AS9102).
+import { createFaiReports,createFaiGate } from './fai-reports.js';
+export { FAI_TYPES,FAI_REASONS,FAI_STATUSES,FORM1_FIELDS,formatFaiNumber,form1Input,form2Input,form3Input,faiCreateInput,faiUpdateInput,submitProblems,mergeForm3 } from './fai-reports.js';
+// sales modülü için: sevkiyat FAI kapısı (çağıranın transaction'ında; ilk ürün işaretli iş emrinde onaylı FAI yoksa 409).
+export const buildFaiGate=db=>createFaiGate(db);
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildQualityRouter({db,guard,authenticate,requirePermission}) {
  const correctiveActions=createCorrectiveActions(db);
- return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,{guard,authenticate,requirePermission});
+ return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),{guard,authenticate,requirePermission});
 }
 
 /*

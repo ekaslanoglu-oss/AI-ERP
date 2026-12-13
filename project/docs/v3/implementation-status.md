@@ -1,3 +1,24 @@
+# 13 Aralık 2026 — Sevkiyat tanımlama etiketi
+Sevkiyat ayrıntısında "Etiket yazdır" (`frontend/src/features/sales/shipment-labels.jsx`): firmanın Word şablonları ("SEVKİYAT TANIMLAMA ETİKETİ /
+SHIPMENT IDENTIFICATION LABEL") tarayıcıda çizilir. Büyük biçim A4'e 4 (105 × 148 mm; 10 satır, kalite onay / paketleyen kutusu), küçük biçim A4'e 8
+(105 × 74 mm; 7 satır); etiket sayısı ve sayfada başlangıç yeri seçilir. Varsayılanlar sevkiyattan (firma kısa adı, müşteri PO, kalite onay günü, parça /
+revizyon / kafile / adet); hepsi yazdırmadan önce düzeltilir, kayda yazılmaz. Kenar boşluksuz A4 (`index.css` `@page label`). Backend değişmedi.
+
+# 13 Aralık 2026 — Adım 25: Planlama (K-108; admasol-erp-mes aktarımı)
+Firma çalışma takvimi (`machines/calendars.js`: haftalık aralıklar, tatil / özel gün; `/api/v1/machines/calendars/default`, 501 kalktı) ve tezgâh çizelgesi
+(`production/schedule-engine.js`, `planning.js`): takvim, föy süresi, bakım / arıza düşümü, iş emri adım bağımlılığı; otomatik sıra (acil → termin) + tezgâh
+başına elle sıra (`POST /production/schedule/machines/:id/actions/save`); termin riski. Ana Sayfa makine panosu aynı hesabı kullanır; tablet planlı adımda tezgâh
+ve sırayı gösterir, elle sıradaki tezgâh "planlanan tezgâh" olur. Tablolar `system.work_calendars`, `system.calendar_shifts`, `system.calendar_exceptions`,
+`production.machine_schedules`, `production.schedule_slots` (migration `20261213000300-planning`, 4 izin). Ekran: Üretim → Planlama.
+Ayrıntı: [Adım 25](../implementation/025-planlama.md).
+
+# 13 Aralık 2026 — Adım 24: İlk Ürün Muayene Raporu (FAI; K-107, Q05; admasol-erp-mes aktarımı)
+`quality/fai-reports.js`: "İlk ürün" işaretli iş emri başına tek geçerli FAI raporu (`FAI-YYYY-NNNN`; AS9102 Form 1/2/3 JSONB). Açılışta iş emri, balon listesi,
+son ölçümler, verilen malzeme lotları ve dış proses sertifikalarından doldurulur; taslakta düzeltilir / yeniden doldurulur; onaya gönder → onay veya gerekçeli
+taslağa döndürme; iptal. Sevkiyat kapısı: onaylı FAI yoksa kalite onayı (COC) ve sevk `409 FAI_NOT_APPROVED` (`sales` → `quality` public index, `buildFaiGate`).
+Tablo `quality.fai_reports` (migration `20261213000200-fai-reports`, 4 izin). Ekran: Kalite → FAI raporları (yazdırma dahil).
+Ayrıntı: [Adım 24](../implementation/024-fai.md).
+
 # 13 Aralık 2026 — Adım 23: Tezgâh bakımı (K-106; admasol-erp-mes aktarımı)
 `machines/maintenance.js`: tezgâh başına periyodik bakım planı (gün aralığı, sıradaki tarih; tarihi geçen / 7 gün içinde uyarısı) ve bakım / arıza emri
 (`BKM-YYYY-NNNN`; açık → devam ediyor → tamamlandı (yapılan iş + süre) → onaylandı; gerekçeli iptal). Planlı emir tamamlanınca plan tarihi tamamlanma günü +

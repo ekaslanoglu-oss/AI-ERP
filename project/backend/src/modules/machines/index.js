@@ -1,5 +1,8 @@
 // Tezgâh bakımı (Adım 23, K-106).
 import { createMaintenance,createMaintenanceGuard } from './maintenance.js';
+// Çalışma takvimi (Adım 25, K-108).
+import { createCalendars,createScheduleInputs } from './calendars.js';
+export { weekInput,exceptionInput,exceptionRemoveInput,MAX_SHIFTS } from './calendars.js';
 export { MAINTENANCE_KINDS,MAINTENANCE_STATUSES,DUE_SOON_DAYS,formatMaintenanceNumber,addDays,dueState,blocksMachine,
  planCreateInput,planUpdateInput,orderCreateInput,orderCompleteInput,orderCancelInput } from './maintenance.js';
 // HTTP işleyicileri ve route'lar.
@@ -13,9 +16,11 @@ export { executeCommand } from './service.js';
 export { modulePlan } from './events.js';
 // production modülü için: atölyede tezgâh kilidi (çağıranın transaction'ında; bakımdaki tezgâhta başlatma / yeni ayar 409).
 export const buildMaintenanceGuard=db=>createMaintenanceGuard(db);
+// production modülü için: çizelge girdisi (takvim + bakım engelleri; çağıranın transaction'ında).
+export const buildScheduleInputs=db=>createScheduleInputs(db);
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildMachinesRouter({db,guard,authenticate,requirePermission}) {
- return createMachinesRouter(createMachinesController(createMaintenance(db)),{guard,authenticate,requirePermission});
+ return createMachinesRouter(createMachinesController(createMaintenance(db),createCalendars(db)),{guard,authenticate,requirePermission});
 }
 
 /*

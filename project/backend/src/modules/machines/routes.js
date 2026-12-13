@@ -24,8 +24,12 @@ export function createMachinesRouter(controller,{guard,authenticate,requirePermi
  router.post('/maintenance-orders/:id/actions/complete',requirePermission(P.ordersComplete),controller.completeOrder);
  router.post('/maintenance-orders/:id/actions/approve',requirePermission(P.ordersApprove),controller.approveOrder);
  router.post('/maintenance-orders/:id/actions/cancel',requirePermission(P.ordersCreate),controller.cancelOrder);
- // Planlanan kaynaklar 501 (sahte başarı yok). Makine ve tezgâh grubu tanımları /settings altında.
- router.use('/calendars',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Çalışma takvimi (K-108): tek varsayılan firma takvimi.
+ router.get('/calendars/default',requirePermission(P.calendarsRead),controller.getCalendar);
+ router.post('/calendars/default/actions/update-week',requirePermission(P.calendarsUpdate),controller.updateWeek);
+ router.post('/calendars/default/actions/add-exception',requirePermission(P.calendarsUpdate),controller.addException);
+ router.post('/calendars/default/actions/remove-exception',requirePermission(P.calendarsUpdate),controller.removeException);
+ // Makine ve tezgâh grubu tanımları /settings altında.
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  return router;
 }

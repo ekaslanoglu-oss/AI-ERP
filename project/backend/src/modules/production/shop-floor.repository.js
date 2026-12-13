@@ -12,7 +12,7 @@ import { appendAudit } from '../../core/audit/append.js';
 // Dış proses / fason adımı (K-077, B05): GKK kabulü sağlam, ret hatalı sayılır; gönderilip henüz GKK kararı verilmemiş adet (external_open) ayrıca döner.
 // Yarı mamul depo (K-078, K-088): GKK kabulünden depodan üretime verilen adet (external_forwarded); sonraki adım yalnız onu kullanır.
 const OPERATION_STATE=`op.id::text AS id,op.work_order_id::text AS work_order_id,op.step_no,op.status,op.execution,op.first_piece_required,op.first_piece_waived,op.first_articles_join,
- op.machine_group_id::text AS machine_group_id,mg.name AS machine_group_name,op.machine_id::text AS machine_id,pm.code AS planned_machine_code,
+ op.machine_group_id::text AS machine_group_id,mg.name AS machine_group_name,COALESCE(sms.machine_id,op.machine_id)::text AS machine_id,pm.code AS planned_machine_code,
  op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.started_at,op.completed_at,op.short_close_reason,sts.full_name AS started_by_name,cps.full_name AS completed_by_name,
  ot.code AS type_code,ot.category,COALESCE(ot.requires_machine_group,false) AS requires_machine_group,COALESCE(ot.name,pt.name) AS type_name,
  sh.measurement_ratio::text AS sheet_ratio,
@@ -21,9 +21,11 @@ const OPERATION_STATE=`op.id::text AS id,op.work_order_id::text AS work_order_id
  COALESCE(xr.rejected,0)::text AS external_rejected,COALESCE(xw.forwarded,0)::text AS external_forwarded,(COALESCE(xd.sent,0)-COALESCE(xr.accepted,0)-COALESCE(xr.rejected,0))::text AS external_open,COALESCE(e.pending,0)::int AS pending_entries,COALESCE(e.active,0)::int AS entry_count,
  ls.id::text AS last_setup_id,ls.setup_no AS last_setup_no,ls.first_piece_status AS last_first_piece,lm.code AS last_machine_code,
  COALESCE(ps.pending,0)::int AS pending_setups`;
+// Planlanan tezgâh (pm): planlamada elle sıraya konmuş planlı adımda o tezgâh (K-108), yoksa iş emri planındaki tezgâh. Atölyede farklı tezgâh seçmek gerekçe ister.
 const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
  LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.machine_groups mg ON mg.id=op.machine_group_id
- LEFT JOIN system.machines pm ON pm.id=op.machine_id LEFT JOIN production.work_order_operation_sheets sh ON sh.operation_id=op.id
+ LEFT JOIN production.schedule_slots ssl ON ssl.operation_id=op.id AND op.status='planned' LEFT JOIN production.machine_schedules sms ON sms.id=ssl.schedule_id
+ LEFT JOIN system.machines pm ON pm.id=COALESCE(sms.machine_id,op.machine_id) LEFT JOIN production.work_order_operation_sheets sh ON sh.operation_id=op.id
  LEFT JOIN system.staff sts ON sts.id=op.started_by_staff_id LEFT JOIN system.staff cps ON cps.id=op.completed_by_staff_id
  LEFT JOIN LATERAL (SELECT sum(x.good_quantity) FILTER (WHERE x.check_status<>'cancelled') AS good,sum(x.nonconforming_quantity) FILTER (WHERE x.check_status<>'cancelled') AS nc,
   count(*) FILTER (WHERE x.check_status='pending') AS pending,count(*) FILTER (WHERE x.check_status<>'cancelled') AS active

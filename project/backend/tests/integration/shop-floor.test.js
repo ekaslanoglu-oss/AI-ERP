@@ -545,6 +545,17 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   // Sevkiyat adımı (s[10]) sevk kaydıyla biter: 7 adet sevk edilince iş emri eksik adetle tamamlanır.
   const waiting=(await get('/sales/shipments/ready')).data.items;
   assert.deepEqual(waiting.map(x=>x.available_quantity),['7']);
+  // K-107: ilk ürün işaretli iş emri onaylı FAI olmadan kalite onayı (COC) alamaz; FAI açılır, doldurulur, gönderilir ve onaylanınca sevk edilir.
+  const pending=ok(await command('/sales/shipments',{work_order_id:waiting[0].id,quantity:'7',notes:null}),201).item;
+  fails(await command(`/sales/shipments/${pending.id}/actions/approve`,{version:pending.version,note:null}),'FAI_NOT_APPROVED',409);
+  const faiCreated=ok(await command('/quality/fai-reports',{work_order_id:waiting[0].id,fai_type:'full',reason:'new_part'}),201);
+  let fai=(await get('/quality/fai-reports/'+faiCreated.id)).data.item;
+  const form3=(fai.form3.length?fai.form3:[{balloon_no:'1',requirement:'Genel görünüş',kind:'attribute',source:'manual'}]).map(r=>({...r,actual:r.actual??'Uygun',result:'pass'}));
+  ok(await command(`/quality/fai-reports/${fai.id}/actions/update`,{version:fai.version,fai_type:'full',reason:'new_part',reason_note:null,form1:fai.form1,form2:fai.form2,form3}));
+  fai=(await get('/quality/fai-reports/'+fai.id)).data.item;
+  ok(await command(`/quality/fai-reports/${fai.id}/actions/submit`,{version:fai.version}));
+  ok(await command(`/quality/fai-reports/${fai.id}/actions/approve`,{version:fai.version+1}));
+  ok(await command(`/sales/shipments/${pending.id}/actions/cancel`,{version:pending.version,reason:'FAI sonrası yeniden'}));
   await shipment(waiting[0].id,'7');
   const listed=(await get('/production/work-orders?status=completed&q=PO-SF-2')).data.items[0].work_orders[0];
   assert.deepEqual([listed.status,listed.quantity,listed.completed_quantity],['completed','10.0000','7.0000']);

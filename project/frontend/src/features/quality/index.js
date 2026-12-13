@@ -11,7 +11,10 @@ export const canReadControlPlans=user=>user.permissions.includes('quality.contro
 // DÖF (CAPA, K-094): UYG raporundan açılan 8D faaliyetleri.
 export { default as CorrectiveActionsPage } from './pages/corrective-actions.page.jsx';
 export const canReadCorrectiveActions=user=>user.permissions.includes('quality.corrective-actions.read');
-// Özellik durumu: uygunsuzluk raporu, balon listesi ve DÖF uygulandı; diğer kalite ekranları taslak.
+// FAI raporları (K-107, AS9102): ilk ürün işaretli iş emrinin sevkiyatı onaylı FAI ister.
+export { default as FaiReportsPage } from './pages/fai-reports.page.jsx';
+export const canReadFaiReports=user=>user.permissions.includes('quality.fai-reports.read');
+// Özellik durumu: uygunsuzluk raporu, balon listesi, DÖF ve FAI uygulandı; diğer kalite ekranları taslak.
 export const featureStatus = "KISMEN_UYGULANDI";
 
 /*

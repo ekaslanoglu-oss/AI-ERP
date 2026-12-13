@@ -7,6 +7,9 @@ export { default as TrackingPage } from './pages/tracking.page.jsx';
 // Sekme görünürlüğü.
 export { canReadWorkOrders,canUseShopFloor } from './permissions.js';
 // Özellik durumu: iş emri listesi uygulandı; rota, reçete, operasyon taslak.
+// Planlama (Adım 25, K-108): çizelge, tezgâh sırası, çalışma takvimi.
+export { default as PlanningPage } from './pages/planning.page.jsx';
+export const canUsePlanning=user=>['production.schedule.read','machines.calendars.read'].some(code=>user.permissions.includes(code));
 export const featureStatus = "KISMEN_UYGULANDI";
 
 /*

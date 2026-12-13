@@ -53,7 +53,7 @@ test('Maintenance: plans, breakdown and planned orders, lifecycle, machine statu
  const statusOf=async machine=>(await get('/machines/status')).data.items.find(m=>m.id===machine.id);
  let cnc1,cnc2,retired,oilPlan,breakdown,planned;
 
- await t.test('Migration: tables, permissions, foundation; calendars still planned',async()=>{
+ await t.test('Migration: tables, permissions, foundation (calendars: Adım 25, planning.test.js)',async()=>{
   const me=(await get('/auth/me')).data.user;
   for(const code of ['machines.maintenance-plans.read','machines.maintenance-plans.create','machines.maintenance-plans.update','machines.maintenance-orders.read',
    'machines.maintenance-orders.create','machines.maintenance-orders.start','machines.maintenance-orders.complete','machines.maintenance-orders.approve']) assert.ok(me.permissions.includes(code),code);
@@ -62,7 +62,6 @@ test('Maintenance: plans, breakdown and planned orders, lifecycle, machine statu
   const foundation=JSON.parse(readFileSync(new URL('../../src/config/foundation.json',import.meta.url),'utf8'));
   assert.equal((await rows(`SELECT name FROM "SequelizeMeta" ORDER BY name DESC LIMIT 1`))[0].name,foundation.migration);
   for(const table of ['system.maintenance_plans','system.maintenance_orders']) assert.ok(foundation.tables.includes(table),table);
-  fails(await get('/machines/calendars'),'NOT_IMPLEMENTED',501);
   fails(await get('/machines/unknown'),'NOT_FOUND',404);
  });
 

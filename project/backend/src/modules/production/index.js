@@ -27,11 +27,16 @@ import { createMachineBoard } from './machine-board.js';
 // Üretim / Parça Takip Tablosu.
 import { createTracking } from './tracking.js';
 import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader } from '../quality/index.js';
-// Tezgâh kilidi (machines, K-106).
-import { buildMaintenanceGuard } from '../machines/index.js';
+// Tezgâh kilidi (machines, K-106) ve çizelge girdisi: takvim + bakım (K-108).
+import { buildMaintenanceGuard,buildScheduleInputs } from '../machines/index.js';
+// Planlama (Adım 25, K-108).
+import { createPlanning } from './planning.js';
+export { buildSchedule,minutesOf,place,workingIntervals,maintenanceBlocks,dayIntervals,offsetOf,localDay } from './schedule-engine.js';
+export { sequenceInput,compatible } from './planning.js';
 // secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
 export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
- nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db),maintenance:buildMaintenanceGuard(db)});
+ nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db),maintenance:buildMaintenanceGuard(db),
+ schedule:createPlanning(db,{inputs:buildScheduleInputs(db)})});
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged});};
 // external modülü için: dış proses / fason adımları, iş emri kilidi ve adımın ilerletilmesi (K-077; çağıranın transaction'ında). PIN kullanılmaz.
@@ -47,7 +52,8 @@ export function buildProductionRouter({db,guard,authenticate,requirePermission,s
  const shop=buildShopFloorService(db,{secret});
  const plan=createPlanService(createPlanRepository(db),{definitions:buildDefinitionReaders(db),processTypes:buildProcessTypeReader(db),staff:buildStaffReader(db),
   companyProfile:buildCompanyProfileReader(db),progress:shop,balloonList:buildBalloonListReader(db)});
- return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db),createTracking(db)),{guard,authenticate,requirePermission});
+ return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db,{inputs:buildScheduleInputs(db)}),createTracking(db),
+  createPlanning(db,{inputs:buildScheduleInputs(db)})),{guard,authenticate,requirePermission});
 }
 
 /*

@@ -28,6 +28,8 @@ import { createOrdersService } from './orders.service.js';
 import { buildProductionOperations,buildShippingOperations } from '../production/index.js';
 // Sevkiyat (Adım 12).
 import { createShipments } from './shipments.js';
+// Sevkiyat FAI kapısı (quality, K-107).
+import { buildFaiGate } from '../quality/index.js';
 export { formatShipmentNumber,formatCocNumber,SHIPMENT_STATUSES } from './shipments.js';
 export { formatQuoteNumber,displayQuoteNumber,paymentTermsText } from './quotes.schemas.js';
 export function buildSalesRouter({db,guard,authenticate,requirePermission,mailConfig,mailProvider}) {
@@ -41,7 +43,7 @@ export function buildSalesRouter({db,guard,authenticate,requirePermission,mailCo
  // Ara katmanlar auth modülünden.
  const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db),
   parties,companyProfile:buildCompanyProfileReader(db)});
- const shipments=createShipments(db,{production:buildShippingOperations(db),companyProfile:buildCompanyProfileReader(db)});
+ const shipments=createShipments(db,{production:buildShippingOperations(db),companyProfile:buildCompanyProfileReader(db),fai:buildFaiGate(db)});
  const quoteMail=createQuoteMailService(mailRepository,{quotes:quoteRepository,provider:mailProvider??createBrevoProvider(mailConfig),logoUrl:mailConfig?.logoUrl||null});
  return createSalesRouter(createSalesController(service,quotes,orders,shipments,quoteMail),{guard,authenticate,requirePermission});
 // buildSalesRouter sonu.

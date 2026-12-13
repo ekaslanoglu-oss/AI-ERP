@@ -5,7 +5,8 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision, QuoteEmailDelivery,
   ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
   MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet,
-  WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance, MaintenancePlan, MaintenanceOrder }) {
+  WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance, MaintenancePlan, MaintenanceOrder, FaiReport,
+  WorkCalendar, CalendarShift, CalendarException, MachineSchedule, ScheduleSlot }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -147,13 +148,25 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   MaintenancePlan.belongsTo(Machine,{as:'machine',foreignKey:{name:'machine_id',allowNull:false},onDelete:'RESTRICT'});
   MaintenanceOrder.belongsTo(Machine,{as:'machine',foreignKey:{name:'machine_id',allowNull:false},onDelete:'RESTRICT'});
   MaintenanceOrder.belongsTo(MaintenancePlan,{as:'plan',foreignKey:{name:'plan_id',allowNull:true},onDelete:'RESTRICT'});
+  // FAI raporu (K-107): iş emri ve parça revizyonuna bağlı.
+  FaiReport.belongsTo(WorkOrder,{as:'workOrder',foreignKey:{name:'work_order_id',allowNull:false},onDelete:'RESTRICT'});
+  FaiReport.belongsTo(PartRevision,{as:'partRevision',foreignKey:{name:'part_revision_id',allowNull:false},onDelete:'RESTRICT'});
+  // Planlama (K-108): takvim → vardiya / özel gün; tezgâh → sıra → elle sıralanan adım.
+  WorkCalendar.hasMany(CalendarShift,{as:'shifts',foreignKey:'calendar_id',onDelete:'RESTRICT'});
+  CalendarShift.belongsTo(WorkCalendar,{as:'calendar',foreignKey:'calendar_id',onDelete:'RESTRICT'});
+  WorkCalendar.hasMany(CalendarException,{as:'exceptions',foreignKey:'calendar_id',onDelete:'RESTRICT'});
+  CalendarException.belongsTo(WorkCalendar,{as:'calendar',foreignKey:'calendar_id',onDelete:'RESTRICT'});
+  MachineSchedule.belongsTo(Machine,{as:'machine',foreignKey:{name:'machine_id',allowNull:false},onDelete:'RESTRICT'});
+  MachineSchedule.hasMany(ScheduleSlot,{as:'slots',foreignKey:'schedule_id',onDelete:'RESTRICT'});
+  ScheduleSlot.belongsTo(MachineSchedule,{as:'schedule',foreignKey:'schedule_id',onDelete:'RESTRICT'});
+  ScheduleSlot.belongsTo(WorkOrderOperation,{as:'operation',foreignKey:'operation_id',onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery,
     NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
     CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent,
     ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
     MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet,
-    WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance, MaintenancePlan, MaintenanceOrder]) {
+    WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance, MaintenancePlan, MaintenanceOrder, FaiReport, WorkCalendar, MachineSchedule]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).
