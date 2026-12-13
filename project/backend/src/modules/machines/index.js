@@ -1,17 +1,27 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
+// Tezgâh bakımı (Adım 23, K-106).
+import { createMaintenance,createMaintenanceGuard } from './maintenance.js';
+export { MAINTENANCE_KINDS,MAINTENANCE_STATUSES,DUE_SOON_DAYS,formatMaintenanceNumber,addDays,dueState,blocksMachine,
+ planCreateInput,planUpdateInput,orderCreateInput,orderCompleteInput,orderCancelInput } from './maintenance.js';
+// HTTP işleyicileri ve route'lar.
+import { createMachinesController } from './controller.js';
+import { createMachinesRouter } from './routes.js';
+// Uç izinleri.
+export { MACHINES_PERMISSIONS } from './policies.js';
+// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// production modülü için: atölyede tezgâh kilidi (çağıranın transaction'ında; bakımdaki tezgâhta başlatma / yeni ayar 409).
+export const buildMaintenanceGuard=db=>createMaintenanceGuard(db);
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildMachinesRouter({db,guard,authenticate,requirePermission}) {
+ return createMachinesRouter(createMachinesController(createMaintenance(db)),{guard,authenticate,requirePermission});
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: machines modülü / public arayüz (modülün tek giriş kapısı) — Tezgah istasyon takvim ve bakım.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller machines modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "system" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: machines, machine-groups, calendars, maintenance-plans, maintenance-orders.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: machines modülü / public arayüz (modülün tek giriş kapısı) — tezgâh bakımı.
+ * Durum: bakım planı ve bakım / arıza emri UYGULANDI (Adım 23, K-106); takvimler PLANLANDI (501). Makine ve tezgâh grubu tanımları settings modülündedir.
+ * Diğer modüller bakıma yalnız buradan erişir: production modülü atölyede buildMaintenanceGuard ile tezgâhın bakımda olmadığını denetler.
  */

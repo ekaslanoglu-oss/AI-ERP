@@ -1,11 +1,10 @@
-# Tezgah istasyon takvim ve bakım
+# Tezgâh bakımı (machines)
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Durum: **KISMEN UYGULANDI** (Adım 23, K-106). Schema: `system`.
 
-Schema: `system`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
+- Uygulandı: bakım planı (`system.maintenance_plans`) ve bakım / arıza emri (`system.maintenance_orders`): `maintenance.js`; uçlar `/api/v1/machines`
+  (`/status`, `/maintenance-plans`, `/maintenance-orders`). Tezgâh kilidi `buildMaintenanceGuard` ile `production` atölye komutlarında.
+- Makine ve tezgâh grubu tanımları `settings` modülündedir (`/api/v1/settings/machines`, `/machine-groups`).
+- Planlandı: `calendars` (501), `service.js` `executeCommand` (PlannedFeatureError).
 
-Kaynaklar: `machines`, `machine-groups`, `calendars`, `maintenance-plans`, `maintenance-orders`.
-
-İş kuralları için docs/v3/module-guide.md; eylem/izinler için contract.json; tablo alan ve FK için docs/v3/catalogs/tables.json; ekranlar için docs/v3/catalogs/screens.json.
-
-Diğer modüle yalnız index.js servis kapısından eriş. Çapraz transaction workflow tarafından yönetilir. Model erişimi yalnız sahibi repository'de. İzin kontrolü bitmeden route mount edilmez. Tamamlanma: gerçek model+migration+service+API+ekran+yetki+audit/outbox+bağımlı etkiler+kabul testi.
+Ayrıntı: `docs/implementation/023-tezgah-bakimi.md`. Diğer modüller bu modüle yalnız `index.js` üzerinden erişir.

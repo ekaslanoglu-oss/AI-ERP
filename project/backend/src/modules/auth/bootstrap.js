@@ -91,6 +91,15 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Tedarikçi değerlendirme (migration 20261208000100 ile aynı kod ve açıklamalar; K-100).
  ['purchasing.evaluations.read','Tedarikçi değerlendirmelerini görüntüleme'],
  ['purchasing.evaluations.record','Tedarikçi değerlendirmesi yapma ve tamamlama'],
+ // Tezgâh bakımı (K-106; migration 20261213000100 ile aynı kod ve açıklamalar).
+ ['machines.maintenance-plans.read','Bakım planlarını ve tezgâh bakım durumunu görüntüleme'],
+ ['machines.maintenance-plans.create','Bakım planı oluşturma'],
+ ['machines.maintenance-plans.update','Bakım planını güncelleme ve pasife alma'],
+ ['machines.maintenance-orders.read','Bakım ve arıza emirlerini görüntüleme'],
+ ['machines.maintenance-orders.create','Arıza bildirimi ve planlı bakım emri açma, açık emri iptal etme'],
+ ['machines.maintenance-orders.start','Bakım / arıza emrine başlama'],
+ ['machines.maintenance-orders.complete','Bakım / arıza emrini yapılan iş ve süreyle tamamlama'],
+ ['machines.maintenance-orders.approve','Tamamlanan bakım / arıza emrini onaylama'],
  ['production.parts.read','Parça kartlarını görüntüleme'],
  ['production.parts.update','Parça kartını düzenleme ve pasife alma'],
  ['production.work-orders.read','İş emirlerini görüntüleme'],

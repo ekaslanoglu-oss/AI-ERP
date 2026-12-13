@@ -78,7 +78,7 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-export function createShopFloorService(repository,{pins,staff,nonconformances,measurements}) {
+export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
@@ -182,6 +182,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   const machine=await repository.machine(machineId,t);
   if(!machine || !machine.active || machine.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE');
   if(op.machine_group_id && machine.machine_group_id!==op.machine_group_id) throw new HttpError(422,'MACHINE_GROUP_MISMATCH');
+  // Tezgâh kilidi (K-106): açık / süren arıza emri veya süren planlı bakım varsa 409 MACHINE_UNDER_MAINTENANCE.
+  await maintenance.assertMachineAvailable(machine.id,t);
   return machine;
  }
  // Komut yanıtı kısadır: yalnız adım ve iş emri kimliği. Yanıt idempotency kaydına yazılır (en çok 64 KB); adımın bütün ayrıntısı

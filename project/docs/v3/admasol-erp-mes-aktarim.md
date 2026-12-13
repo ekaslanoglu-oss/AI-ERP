@@ -28,7 +28,7 @@ yeni migration (mevcut migration değişmez), `runCommand` (Idempotency-Key + i�
 | inspections | balon listesi, ölçüm, ilk parça | Alınmaz |
 | shipping, audit-release | sevkiyat, kalite onayı, COC, ana yüklenici denetimi | Alınmaz |
 | **purchasing** | tedarikçi kartı + satın alma talebi + **satın alma siparişi (Adım 21)** + **tedarikçi değerlendirme ve sertifikalar (Adım 22)** uygulandı | Tedarikçi teklifi sonra |
-| **maintenance** | yok | **Adım 23: alınır** |
+| **maintenance** | bakım planı + bakım / arıza emri + tezgâh kilidi **(Adım 23)** uygulandı | ✔ |
 | **fai** | yok (yalnız atölyede ilk parça ölçümü) | **Adım 24: alınır** (Q05 kararıyla) |
 | **planning** (kapasite, çizelge) | yalnız `machine-board` tahmini (sabit 8 saat) | **Adım 25: alınır** |
 | **accounting/cost-entries** | yok | **Adım 26: alınır** (Q06) |
@@ -47,7 +47,7 @@ yeni migration (mevcut migration değişmez), `runCommand` (Idempotency-Key + i�
 | `purchasing.purchase_requests`, `purchase_request_lines` | mevcut `purchasing.requests` | — |
 | `purchasing.supplier_evaluations` | `purchasing.supplier_evaluations` (yıllık, `period_year`) | 22 ✔ |
 | `purchasing.supplier_approvals` | onay durumu + geçerlilik `purchasing.suppliers`'ta (K-075); kanıt `purchasing.supplier_certificates` | 22 ✔ |
-| `system.maintenance_plans`, `maintenance_orders` | aynı adlar (katalog V2) | 23 |
+| `system.maintenance_plans`, `maintenance_orders` | aynı adlar; plan yalnız gün aralığı, tezgâh başına | 23 ✔ |
 | `quality.fai_reports`, `quality.signatures` | aynı adlar (katalog V1) | 24 |
 | `planning.schedule_slots`, `order_line_plans`, `material_requests` | `production.schedule_slots`; malzeme ihtiyacı mevcut `stock.requests` | 25 |
 | `accounting.cost_entries` | aynı ad (katalog V3) | 26 |

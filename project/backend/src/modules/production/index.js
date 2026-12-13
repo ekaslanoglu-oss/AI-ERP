@@ -27,9 +27,11 @@ import { createMachineBoard } from './machine-board.js';
 // Üretim / Parça Takip Tablosu.
 import { createTracking } from './tracking.js';
 import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader } from '../quality/index.js';
+// Tezgâh kilidi (machines, K-106).
+import { buildMaintenanceGuard } from '../machines/index.js';
 // secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
 export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
- nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db)});
+ nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db),maintenance:buildMaintenanceGuard(db)});
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged});};
 // external modülü için: dış proses / fason adımları, iş emri kilidi ve adımın ilerletilmesi (K-077; çağıranın transaction'ında). PIN kullanılmaz.

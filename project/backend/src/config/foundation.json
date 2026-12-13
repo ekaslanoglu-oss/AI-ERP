@@ -1,5 +1,5 @@
 {
-  "migration": "20261209000100-quote-email-deliveries.js",
+  "migration": "20261213000100-maintenance.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -73,6 +73,8 @@
     "purchasing.order_lines",
     "purchasing.supplier_evaluations",
     "purchasing.supplier_certificates",
-    "sales.quote_email_deliveries"
+    "sales.quote_email_deliveries",
+    "system.maintenance_plans",
+    "system.maintenance_orders"
   ]
 }

@@ -1,77 +1,39 @@
-/** TASARIM_ADAYI: Periyodik bakım planı.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
+/** UYGULANDI: system.maintenance_plans Model.init eşdeğeri. Tabloyu yalnız migration 20261213000100-maintenance oluşturur. */
+import { DataTypes } from 'sequelize';
+import { commonAttributes } from './identity-common.js';
+// Periyodik bakım planı (K-106).
 export const modelPlan = Object.freeze({
   "schema": "system",
   "table": "maintenance_plans",
-  "model": "MaintenancePlans",
-  "purpose": "Periyodik bakım planı",
-  "phase": "V2",
-  "status": "TASARIM_ADAYI",
+  "model": "MaintenancePlan",
+  "purpose": "Tezgâh başına periyodik bakım planı: gün aralığı ve sıradaki tarih; planlı emir tamamlanınca tarih ileri alınır (K-106)",
+  "phase": "V1",
+  "status": "MODEL_VE_MIGRATION_UYGULANDI",
   "immutable": false,
   "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by",
-    "version"
-  ],
+  "commonFields": ["id","created_at","created_by","updated_at","updated_by","version"],
   "fields": [
-    {
-      "name": "name",
-      "type": "text",
-      "nullable": false
-    },
-    {
-      "name": "interval_days",
-      "type": "int",
-      "nullable": true
-    },
-    {
-      "name": "interval_run_minutes",
-      "type": "decimal",
-      "nullable": true
-    },
-    {
-      "name": "next_due_at",
-      "type": "time",
-      "nullable": true
-    },
-    {
-      "name": "active",
-      "type": "bool",
-      "nullable": false
-    }
+    {"name": "machine_id", "type": "bigint", "nullable": false},
+    {"name": "name", "type": "text", "nullable": false},
+    {"name": "interval_days", "type": "integer", "nullable": false},
+    {"name": "next_due_on", "type": "date", "nullable": false},
+    {"name": "instructions", "type": "text", "nullable": true},
+    {"name": "active", "type": "boolean", "nullable": false}
   ],
   "relations": [
-    {
-      "field": "machine_id",
-      "target": "system.machines",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "group_id",
-      "target": "system.machine_groups",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    }
+    {"field": "machine_id", "target": "system.machines", "onDelete": "RESTRICT"}
   ],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
+  "constraints": ["(machine_id, lower(name)) tekil", "interval_days 1–3650"],
+  "migration": "20261213000100-maintenance.js",
   "modelPath": "backend/src/models/system-maintenance-plans.model.js",
-  "ownerModules": [
-    "machines"
-  ]
+  "ownerModules": ["machines"]
 });
-export function defineModel() { throw new PlannedFeatureError("system.maintenance_plans Model.init henüz uygulanmadı"); }
+// Modeli bağlantıya kaydeder (tablo oluşturmaz).
+export function defineModel(sequelize) {
+ if(sequelize.models.MaintenancePlan) return sequelize.models.MaintenancePlan;
+ return sequelize.define('MaintenancePlan',{...commonAttributes(),
+  machine_id:{type:DataTypes.BIGINT,allowNull:false},name:{type:DataTypes.TEXT,allowNull:false},
+  interval_days:{type:DataTypes.INTEGER,allowNull:false,validate:{min:1,max:3650}},next_due_on:{type:DataTypes.DATEONLY,allowNull:false},
+  instructions:{type:DataTypes.TEXT,allowNull:true},active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
+ },{sequelize,schema:'system',tableName:'maintenance_plans',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

@@ -5,7 +5,7 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision, QuoteEmailDelivery,
   ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
   MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet,
-  WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance }) {
+  WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance, MaintenancePlan, MaintenanceOrder }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
@@ -143,13 +143,17 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
    [OperationEntry,['performed_by_staff_id','checked_by_staff_id']],[Measurement,['measured_by_staff_id']],
    [Nonconformance,['detected_by_staff_id','disposition_by_staff_id','closed_by_staff_id']]])
    for(const field of fields) model.belongsTo(Staff,{as:field.replace(/_staff_id$/,'').replace(/_([a-z])/g,(_,c)=>c.toUpperCase())+'Staff',foreignKey:{name:field,allowNull:true},onDelete:'RESTRICT'});
+  // Tezgâh bakımı (K-106): plan ve emir tezgâha, planlı emir plana bağlı.
+  MaintenancePlan.belongsTo(Machine,{as:'machine',foreignKey:{name:'machine_id',allowNull:false},onDelete:'RESTRICT'});
+  MaintenanceOrder.belongsTo(Machine,{as:'machine',foreignKey:{name:'machine_id',allowNull:false},onDelete:'RESTRICT'});
+  MaintenanceOrder.belongsTo(MaintenancePlan,{as:'plan',foreignKey:{name:'plan_id',allowNull:true},onDelete:'RESTRICT'});
   // Denetim alanları olan her model için oluşturan/güncelleyen kullanıcı ilişkisi.
   for (const model of [User, Role, Permission, UserRole, RolePermission, Session, IdempotencyRecord, EventDelivery,
     NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
     CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent,
     ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
     MachineGroup, Machine, OperationType, JobTitle, Staff, WorkOrderOperation, WorkOrderOperationSheet,
-    WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance]) {
+    WorkOrderCharacteristic, OperationSetup, OperationEntry, Measurement, Nonconformance, MaintenancePlan, MaintenanceOrder]) {
     // Kaydı oluşturan kullanıcı (sistem işlemlerinde boş olabilir).
     model.belongsTo(User, { as: 'creator', foreignKey: { name: 'created_by', allowNull: true }, onDelete: 'RESTRICT' });
     // Kaydı son güncelleyen kullanıcı (boş olabilir).

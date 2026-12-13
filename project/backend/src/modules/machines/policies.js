@@ -1,3 +1,13 @@
-/** PLANLANDI: endpoint, kayıt, eylem, alan ve farklı onaycı kontrolü. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export function authorizeRecord() { throw new PlannedFeatureError('machines kayıt yetkisi uygulanmadı'); }
+// machines uç izinleri (contract.json ile aynı kodlar). Uygulanan: tezgâh bakımı (K-106). Makine / grup tanımları settings modülünde (settings.machines.*).
+export const MACHINES_PERMISSIONS=Object.freeze({
+ plansRead:'machines.maintenance-plans.read',plansCreate:'machines.maintenance-plans.create',plansUpdate:'machines.maintenance-plans.update',
+ ordersRead:'machines.maintenance-orders.read',ordersCreate:'machines.maintenance-orders.create',ordersStart:'machines.maintenance-orders.start',
+ ordersComplete:'machines.maintenance-orders.complete',ordersApprove:'machines.maintenance-orders.approve',
+});
+
+/*
+ * DOSYANIN MİMARİDEKİ GÖREVİ
+ * --------------------------
+ * Katman: machines modülü / izin kodları. Route'lar auth modülünün requirePermission'ını bu kodlarla çağırır.
+ * Bakım planı ve bakım / arıza emri UYGULANDI (Adım 23). Takvimler PLANLANDI (uçları 501).
+ */

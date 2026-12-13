@@ -1,3 +1,10 @@
+# 13 Aralık 2026 — Adım 23: Tezgâh bakımı (K-106; admasol-erp-mes aktarımı)
+`machines/maintenance.js`: tezgâh başına periyodik bakım planı (gün aralığı, sıradaki tarih; tarihi geçen / 7 gün içinde uyarısı) ve bakım / arıza emri
+(`BKM-YYYY-NNNN`; açık → devam ediyor → tamamlandı (yapılan iş + süre) → onaylandı; gerekçeli iptal). Planlı emir tamamlanınca plan tarihi tamamlanma günü +
+aralık. Tezgâh kilidi: açık / süren arıza ve süren planlı bakım atölyede başlatmayı ve yeni ayarı `409 MACHINE_UNDER_MAINTENANCE` ile engeller
+(`production` → `machines` public index). Tablolar `system.maintenance_plans`, `system.maintenance_orders` (migration `20261213000100-maintenance`, 8 izin).
+`/api/v1/machines` bağlandı (takvimler 501). Ekran: Üretim → Bakım (tezgâh durumu, emirler, planlar). Ayrıntı: [Adım 23](../implementation/023-tezgah-bakimi.md).
+
 # 8 Aralık 2026 — Müşteri PO'su sonradan gelebilir (K-105)
 `sales.orders.customer_po` boş olabilir (migration `20261208000400-order-po-optional`). Teklif → sipariş dönüşümünde ve taslakta PO boş bırakılabilir
 ("PO bekleniyor"); sipariş PO'suz onaylanır, iş emri açılır, üretim yürür. PO gelince onaylı (veya tamamlanmış) siparişe bir kez girilir:

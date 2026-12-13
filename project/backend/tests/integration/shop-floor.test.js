@@ -21,6 +21,8 @@ import { buildAccountingRouter } from '../../src/modules/accounting/index.js';
 import { buildSalesRouter } from '../../src/modules/sales/index.js';
 import { buildProductionRouter } from '../../src/modules/production/index.js';
 import { buildQualityRouter } from '../../src/modules/quality/index.js';
+// Tezgâh bakımı (K-106): bakımdaki tezgâhta başlatma / yeni ayar yok.
+import { buildMachinesRouter } from '../../src/modules/machines/index.js';
 // Test DB adresi ve sıfırlama.
 import { url,resetTestDatabase } from './test-db.js';
 // Ortak scrypt (eski 4 haneli PIN özetini doğrudan yazmak için).
@@ -44,7 +46,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
  const authenticate=buildAuthenticator({db,models,secret}),deps={db,guard,authenticate,requirePermission};
  server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),
   usersRouter:buildUsersRouter({...deps,secret}),settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps),
-  productionRouter:buildProductionRouter({...deps,secret}),qualityRouter:buildQualityRouter(deps)}).listen(0,'127.0.0.1');
+  productionRouter:buildProductionRouter({...deps,secret}),qualityRouter:buildQualityRouter(deps),machinesRouter:buildMachinesRouter(deps)}).listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
  const base='http://127.0.0.1:'+server.address().port+'/api/v1';
  async function request(path,{method='GET',body,cookie,key}={}){
@@ -223,6 +225,10 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   operatorTitle=ok(await command(`/users/job-titles/${operatorTitle.id}/actions/update`,{version:operatorTitle.version,name:operatorTitle.name,department:'production',starts_machining:true,works_machining:true,works_manual:true,works_lifecycle:true,active:true})).item;
   // K-061: planlanandan (cnc1) farklı tezgâh gerekçesiz başlatılamaz.
   fails(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc2.id})),'MACHINE_CHANGE_REASON_REQUIRED',422);
+  // K-106: açık arıza emri olan tezgâhta adım başlatılmaz; emir iptal edilince (veya tamamlanınca) tezgâh serbest kalır.
+  const breakdown=ok(await command('/machines/maintenance-orders',{kind:'breakdown',machine_id:cnc1.id,description:'Eksen alarmı'}),201);
+  fails(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc1.id})),'MACHINE_UNDER_MAINTENANCE',409);
+  ok(await command(`/machines/maintenance-orders/${breakdown.id}/actions/cancel`,{version:breakdown.version,reason:'Alarm sıfırlandı, arıza yok'}));
   let item=await after(await shop(`/operations/${id}/actions/start`,as(operator,{machine_id:cnc1.id})));
   assert.deepEqual([item.status,item.first_piece_required,item.last_setup.first_piece_status,item.last_setup.machine_code],['started',true,'pending','CNC-101']);
   fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'})),'FIRST_PIECE_NOT_APPROVED',409);
@@ -245,6 +251,12 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'})),'FIRST_PIECE_NOT_APPROVED',409);
   // Yeni ayar (makine değişti): ilk parça yeniden; ölçülmeden onay yok.
   fails(await shop(`/operations/${id}/actions/new-setup`,as(operator,{machine_id:cnc2.id})),'REASON_REQUIRED',400);
+  // K-106: süren planlı bakımdaki tezgâhta yeni ayar açılmaz (açık ama başlamamış planlı bakım durdurmaz).
+  const cnc2Plan=ok(await command('/machines/maintenance-plans',{machine_id:cnc2.id,name:'Yağlama',interval_days:30,next_due_on:'2026-12-01'}),201);
+  let service=ok(await command('/machines/maintenance-orders',{kind:'planned',plan_id:cnc2Plan.id}),201);
+  service=ok(await command(`/machines/maintenance-orders/${service.id}/actions/start`,{version:service.version}));
+  fails(await shop(`/operations/${id}/actions/new-setup`,as(operator,{machine_id:cnc2.id,reason:'Tezgâh değişti'})),'MACHINE_UNDER_MAINTENANCE',409);
+  ok(await command(`/machines/maintenance-orders/${service.id}/actions/complete`,{version:service.version,work_done:'Yağlandı',duration_minutes:20}));
   item=await after(await shop(`/operations/${id}/actions/new-setup`,as(operator,{machine_id:cnc2.id,reason:'Tezgâh değişti'})));
   const setup2=item.last_setup.id;
   assert.deepEqual([item.last_setup.setup_no,item.last_setup.machine_code,item.last_setup.first_piece_status],[2,'CNC-102','pending']);
