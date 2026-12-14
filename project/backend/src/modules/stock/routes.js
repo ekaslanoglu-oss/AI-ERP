@@ -1,3 +1,5 @@
+// Tanım listesi bağlayıcı (stok türleri, K-109).
+import { mountDefinition } from '../../core/definitions.js';
 // Express'in route grubu sınıfı.
 import { Router } from 'express';
 // Ortak HTTP hata sınıfı.
@@ -5,12 +7,14 @@ import { HttpError } from '../../core/http-error.js';
 // Uç izinleri.
 import { STOCK_PERMISSIONS as P } from './policies.js';
 // /api/v1/stock altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createStockRouter(controller,{guard,authenticate,requirePermission}) {
+export function createStockRouter(controller,{guard,authenticate,requirePermission},{itemKinds}={}) {
  const router=Router();
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.use(guard,authenticate);
  // Okuma: stok okuma izni; GKK yetkilisi (kalite) de kendi izniyle lotları görür.
  const readLots=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.lotsDecide)?P.lotsDecide:P.itemsRead)(req,res,next);
+ // Stok türleri (K-109): depo kendi türlerini ekler.
+ if(itemKinds) mountDefinition(router,'/item-kinds',itemKinds,{read:P.itemsRead,update:P.itemsManage},{requirePermission});
  router.get('/items',requirePermission(P.itemsRead),controller.listItems);
  router.get('/items/code-preview',requirePermission(P.itemsManage),controller.itemCodePreview);
  router.get('/items/:id',requirePermission(P.itemsRead),controller.getItem);
@@ -18,6 +22,7 @@ export function createStockRouter(controller,{guard,authenticate,requirePermissi
  router.post('/items/:id/actions/update',requirePermission(P.itemsManage),controller.updateItem);
  // Raflar ve doluluk (K-083).
  router.get('/locations',readLots,controller.listLocations);
+ router.get('/locations/:id',readLots,controller.getLocation);
  router.post('/locations',requirePermission(P.itemsManage),controller.createLocation);
  router.post('/locations/:id/actions/update',requirePermission(P.itemsManage),controller.updateLocation);
  router.get('/lots',readLots,controller.listLots);

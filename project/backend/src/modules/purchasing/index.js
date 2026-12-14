@@ -5,7 +5,7 @@ import { createPurchaseRequests,createPurchaseRequestOperations } from './purcha
 export { formatPurchaseRequestNumber,PURCHASE_REQUEST_STATUSES } from './purchase-requests.js';
 // Satın alma siparişi (K-099).
 import { createPurchaseOrders,createPurchaseOrderOperations } from './purchase-orders.js';
-export { formatPurchaseOrderNumber,PURCHASE_ORDER_STATUSES,PURCHASE_ORDER_CURRENCIES,orderInput as purchaseOrderInput,sendInput as purchaseOrderSendInput } from './purchase-orders.js';
+export { formatPurchaseOrderNumber,PURCHASE_ORDER_STATUSES,PURCHASE_ORDER_CURRENCIES,PURCHASE_ORDER_LINE_KINDS,MATERIAL_SOURCES,orderInput as purchaseOrderInput,sendInput as purchaseOrderSendInput } from './purchase-orders.js';
 // Tedarikçi değerlendirme ve sertifikaları (K-100).
 import { createSupplierEvaluations } from './supplier-evaluations.js';
 import { createSupplierCertificates } from './supplier-certificates.js';

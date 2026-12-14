@@ -93,12 +93,12 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    // Föy yalnız İmalat talaşlı adımda; ölçüler İmalat talaşlı ve İmalat/Hazır alım kontrol adımlarında (balon no adımda tekil).
    // Türde 'Ölçü alınır' kapalıysa (K-073, ör. Görsel kontrol) ölçü yok; başlamış adım olduğu gibi kalır (eski kayıt).
    if(op.sheet && !(op.execution==='in_house' && type?.category==='machining')) throw new HttpError(422,'SHEET_NOT_ALLOWED');
-   // Takım listesi (K-086): yalnız kesici takım / tutucu kartı; yeni seçilen pasif kart eklenmez (planda kayıtlı olan kalır). Kod, ad, boyut föye kopyalanır.
+   // Takım listesi (K-086, K-109): yalnız "takım gibi" kullanılan türün kartı (kesici takım, tutucu veya depo tanımlı takım türü); yeni seçilen pasif kart eklenmez (planda kayıtlı olan kalır). Kod, ad, boyut föye kopyalanır.
    if(op.sheet?.tools?.length) {
     const known=new Set(current.flatMap(row=>(row.sheet?.tools??[]).map(tool=>String(tool.item_id))));
     const items=new Map((await repository.toolItems(op.sheet.tools.map(tool=>String(tool.item_id)),transaction)).map(row=>[row.id,row]));
     op.sheet.tools=op.sheet.tools.map(tool=>{const item=items.get(String(tool.item_id));
-     if(!item || !['cutting_tool','holder'].includes(item.kind) || (!item.active && !known.has(item.id))) throw new HttpError(422,'INVALID_TOOLS');
+     if(!item || item.kind_usage!=='tool' || (!item.active && !known.has(item.id))) throw new HttpError(422,'INVALID_TOOLS');
      return {item_id:item.id,code:item.code,name:item.name,kind:item.kind,dimensions:item.dimensions??null,quantity:tool.quantity??1,notes:tool.notes??null};});
    }
    const characteristics=op.characteristics??[];

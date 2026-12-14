@@ -91,6 +91,16 @@ export const modelPlan = Object.freeze({
       "name": "cancel_reason",
       "type": "text",
       "nullable": true
+    },
+    {
+      "name": "purchase_order_line_id",
+      "type": "bigint",
+      "nullable": true
+    },
+    {
+      "name": "material_from",
+      "type": "text",
+      "nullable": false
     }
   ],
   "relations": [
@@ -108,6 +118,11 @@ export const modelPlan = Object.freeze({
       "field": "supplier_id",
       "target": "purchasing.suppliers",
       "onDelete": "RESTRICT"
+    },
+    {
+      "field": "purchase_order_line_id",
+      "target": "purchasing.order_lines",
+      "onDelete": "RESTRICT"
     }
   ],
   "constraints": [
@@ -120,7 +135,7 @@ export const modelPlan = Object.freeze({
   "ownerModules": [
     "external"
   ],
-  "migration": "20261124000100-suppliers-external-dispatches.js"
+  "migration": "20261124000100-suppliers-external-dispatches.js; sipariş kalemi ve malzeme kaynağı: 20261214000300-purchase-order-line-kinds.js"
 });
 // Modeli bağlantıya kaydeder (tablo oluşturmaz). NUMERIC değerler string olarak korunur.
 export function defineModel(sequelize) {
@@ -131,5 +146,6 @@ export function defineModel(sequelize) {
   sent_on:{type:DataTypes.DATEONLY,allowNull:false},expected_return_on:{type:DataTypes.DATEONLY,allowNull:true},waybill_no:text(true),notes:text(true),
   status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'open',validate:{isIn:[['open','closed','cancelled']]}},
   closed_at:{type:DataTypes.DATE,allowNull:true},cancelled_at:{type:DataTypes.DATE,allowNull:true},cancelled_by:id(true),cancel_reason:text(true),
+  purchase_order_line_id:id(true),material_from:{type:DataTypes.TEXT,allowNull:false,defaultValue:'ours',validate:{isIn:[['ours','supplier']]}},
  },{sequelize,schema:'external',tableName:'dispatches',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

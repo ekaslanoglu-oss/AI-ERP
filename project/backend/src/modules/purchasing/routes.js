@@ -36,6 +36,7 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  // Satın alma siparişleri (K-099). receivable-lines ve :id/document, :id'den önce tanımlanır.
  router.get('/orders',requirePermission(P.ordersRead),controller.listOrders);
  router.get('/orders/receivable-lines',(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.ordersRead)?P.ordersRead:P.lotsReceive)(req,res,next),controller.receivableOrderLines);
+ router.get('/orders/step-options',requirePermission(P.ordersCreate),controller.orderStepOptions);
  router.get('/orders/:id/document',requirePermission(P.ordersRead),controller.orderDocument);
  router.get('/orders/:id',requirePermission(P.ordersRead),controller.getOrder);
  router.post('/orders',requirePermission(P.ordersCreate),controller.createOrder);
@@ -43,6 +44,10 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  router.post('/orders/:id/actions/approve',requirePermission(P.ordersApprove),controller.approveOrder);
  router.post('/orders/:id/actions/return-to-draft',requirePermission(P.ordersApprove),controller.returnOrderToDraft);
  router.post('/orders/:id/actions/send',requirePermission(P.ordersApprove),controller.sendOrder);
+ // Gerçekleşen fiyat (K-110): yalnız teslim alınmış sipariş; sipariş açan yetki.
+ router.post('/orders/:id/actions/set-prices',requirePermission(P.ordersCreate),controller.setOrderPrices);
+ // Hizmet kalemi tamamlandı (K-111): sipariş açan yetki.
+ router.post('/orders/:id/actions/complete-service',requirePermission(P.ordersCreate),controller.completeOrderService);
  router.post('/orders/:id/actions/cancel',requirePermission(P.ordersApprove),controller.cancelOrder);
  // Planlanan kaynaklar 501 (sahte başarı yok). Mal kabul stock modülündedir (/stock/lots/receive, sipariş kalemiyle).
  for(const path of ['/supplier-approvals','/supplier-quotes','/goods-receipts'])

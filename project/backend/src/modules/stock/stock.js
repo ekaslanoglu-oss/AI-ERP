@@ -16,11 +16,14 @@ import { nextNumber } from '../../core/numbering/index.js';
 import { appendAudit } from '../../core/audit/append.js';
 // Teslim alan personel + PIN (K-103).
 import { receiverInput,verifyReceiver,presentReceiver } from './receiver.js';
-// Malzeme türleri ve lot durumları (K-079, K-080).
+// Sistem stok türleri ve lot durumları (K-079, K-080). Türler K-109'dan beri stock.item_kinds tablosundadır; depo yeni tür ekler (ad, ön ek, kullanım).
+// Bu dördü migration'ın eklediği silinemeyen sistem türleridir (iş emri planı hammaddeyi ve takımları kullanım alanından bulur).
 export const ITEM_KINDS=Object.freeze(['raw_material','cutting_tool','holder','consumable']);
-// Otomatik stok kartı kodu: türün baş harfleri + sıra (HM-0001). Hammadde, Kesici takım, Takım tutucu, Sarf malzeme.
+export const ITEM_KIND_USAGES=Object.freeze(['raw_material','tool','other']);
+// Otomatik stok kartı kodu: türün ön eki + sıra (HM-0001). Sistem türlerinin ön ekleri; yeni türün ön eki tablodadır.
 export const ITEM_CODE_PREFIXES=Object.freeze({raw_material:'HM',cutting_tool:'KT',holder:'TT',consumable:'SM'});
-export const formatItemCode=(kind,value)=>`${ITEM_CODE_PREFIXES[kind]}-${String(value).padStart(4,'0')}`;
+export const formatItemCode=(prefix,value)=>`${ITEM_CODE_PREFIXES[prefix]??prefix}-${String(value).padStart(4,'0')}`;
+const KIND_KEY=/^[a-z][a-z_]{1,39}$/;
 export const LOT_STATUSES=Object.freeze(['quarantine','released','rejected']);
 // Hareket defteri olay türleri (K-103).
 export const LEDGER_KINDS=Object.freeze(['item_created','receipt','gkk_released','gkk_rejected','reserved','reservation_released','issue','return','adjustment',
@@ -91,8 +94,9 @@ const codeValue=value=>{const text=typeof value==='string'?value.trim().toLocale
 const optionalQuantity=(value,code)=>value===undefined||value===null||value===''?null:quantityValue(value,code,{positive:false});
 export function itemInput(body,{update=false}={}) {
  plainBody(body,update?['version','name','material_grade','dimensions','min_quantity','notes','active']:['code','name','kind','material_grade','dimensions','min_quantity','notes']);
- if(!update && !ITEM_KINDS.includes(body.kind)) throw bad('INVALID_ITEM_KIND');
- // Kod boş bırakılırsa kayıtta türden üretilir (ITEM_CODE_PREFIXES); elle verilen kod eskisi gibi denetlenir.
+ // Tür anahtarı biçimi burada; türün var ve etkin olduğu kayıtta denetlenir (stock.item_kinds).
+ if(!update && (typeof body.kind!=='string' || !KIND_KEY.test(body.kind))) throw bad('INVALID_ITEM_KIND');
+ // Kod boş bırakılırsa kayıtta türün ön ekinden üretilir; elle verilen kod eskisi gibi denetlenir.
  const code=update||body.code===undefined||body.code===null||(typeof body.code==='string'&&!body.code.trim())?null:codeValue(body.code);
  const input={...(update?{version:versionValue(body.version)}:{code,kind:body.kind}),name:requiredText(body.name,160,'INVALID_NAME'),
   materialGrade:optionalText(body.material_grade,100,'INVALID_MATERIAL'),dimensions:optionalText(body.dimensions,100,'INVALID_DIMENSIONS'),
@@ -175,15 +179,25 @@ export const presentLot=row=>{const balance=units(row.balance), reserved=units(r
   purchase_request:row.purchase_request_id?{id:row.purchase_request_id,number:row.purchase_request_number}:null,
   purchase_order:row.purchase_order_line_id?{id:row.purchase_order_id,number:row.purchase_order_number,line_id:row.purchase_order_line_id,line_no:row.purchase_order_line_no}:null,
   balance:unitsText(balance),reserved:unitsText(reserved),available:unitsText(available<0n?0n:available)};};
+// Raf (K-083): doluluk = raftaki (reddedilmemiş) lotların bakiyesi + raftaki yarı mamulün kalanı (K-088) / kapasite.
+const LOCATION_COLUMNS=`c.id::text AS id,c.code,c.name,c.capacity::text AS capacity,c.active,c.version,
+ (COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE l.location_id=c.id AND l.status<>'rejected'),0)
+  +COALESCE((SELECT sum(y.quantity-y.issued_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0))::text AS used,
+ ((SELECT count(*) FROM stock.lots l WHERE l.location_id=c.id AND l.status<>'rejected' AND (SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=l.id)>0)
+  +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity<y.quantity))::int AS lot_count`;
+const presentLocation=row=>{const used=units(row.used), capacity=units(row.capacity);
+ return {id:row.id,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,
+  free:unitsText(capacity-used<0n?0n:capacity-used),percent:capacity>0n?Number((used*10000n)/capacity)/100:0};};
 // Kart özeti: serbest, karantinadaki, tahsisli ve kullanılabilir adet; kritik stok altında mı.
-const ITEM_COLUMNS=`i.id::text AS id,i.code,i.name,i.kind,i.material_grade,i.dimensions,i.unit,i.min_quantity::text AS min_quantity,i.notes,i.active,i.version,i.created_at,i.updated_at,
+const ITEM_COLUMNS=`i.id::text AS id,i.code,i.name,i.kind,
+ (SELECT k.name FROM stock.item_kinds k WHERE k.key=i.kind) AS kind_name,(SELECT k.usage FROM stock.item_kinds k WHERE k.key=i.kind) AS kind_usage,i.material_grade,i.dimensions,i.unit,i.min_quantity::text AS min_quantity,i.notes,i.active,i.version,i.created_at,i.updated_at,
  EXISTS (SELECT 1 FROM stock.lots hl WHERE hl.item_id=i.id) AS has_receipts,
  COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status='released'),0)::text AS released,
  COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status='quarantine'),0)::text AS quarantine,
  COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN stock.lots l ON l.id=r.lot_id JOIN production.work_orders rw ON rw.id=r.work_order_id
   WHERE l.item_id=i.id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0)::text AS reserved`;
 export const presentItem=row=>{const released=units(row.released), reserved=units(row.reserved), available=released-reserved;
- return {id:row.id,code:row.code,name:row.name,kind:row.kind,material_grade:row.material_grade??null,dimensions:row.dimensions??null,unit:row.unit,min_quantity:n(row.min_quantity),
+ return {id:row.id,code:row.code,name:row.name,kind:row.kind,kind_name:row.kind_name??null,kind_usage:row.kind_usage??null,material_grade:row.material_grade??null,dimensions:row.dimensions??null,unit:row.unit,min_quantity:n(row.min_quantity),
   notes:row.notes??null,active:row.active===true,has_receipts:row.has_receipts===true,version:row.version,created_at:iso(row.created_at),updated_at:iso(row.updated_at),
   stock:{released:unitsText(released),quarantine:unitsText(units(row.quarantine)),reserved:unitsText(reserved),available:unitsText(available)},
   below_min:row.min_quantity!==null&&row.min_quantity!==undefined&&available<units(row.min_quantity)};};
@@ -226,12 +240,11 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  // Türün sıradaki kodu: PREFIX-NNNN biçimindeki en büyük numara + 1 (elle verilmiş farklı biçimli kodlar sayılmaz).
- async function nextItemCode(t,kind) {
-  const prefix=ITEM_CODE_PREFIXES[kind];
+ async function nextItemCode(t,prefix) {
   // Biçim denetimi JS'te (SQL'de düzenli ifade parametre yerleştirmesiyle çakışmasın); LIKE yalnız ön ekle daraltır.
   const rows=await query(`SELECT code FROM stock.items WHERE code LIKE :pattern`,{pattern:prefix+'-%'},t), shape=new RegExp('^'+prefix+'-([0-9]{4,9})$');
   const max=rows.reduce((top,row)=>{const match=shape.exec(row.code);return match&&Number(match[1])>top?Number(match[1]):top;},0);
-  return formatItemCode(kind,max+1);
+  return formatItemCode(prefix,max+1);
  }
  const transaction=work=>db.transaction(work);
  const audit=(t,context,entry)=>appendAudit(t,{...entry,actorId:context.actor.id,requestId:context.requestId});
@@ -254,16 +267,21 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
   return items.map(r=>{const p=map.get(r.id);return {...r,purchase_request:p?{id:p.id,number:p.number,status:p.status,quantity:trimDecimal(p.quantity)}:null};});};
  const requestDetail=async(t,id)=>(await withPurchase(t,[presentRequest((await query(`SELECT ${REQUEST_COLUMNS} FROM ${REQUEST_FROM} WHERE q.id=CAST(:id AS bigint)`,{id},t))[0])]))[0];
  const lockWorkOrder=async(t,id)=>{const workOrder=await production.lockWorkOrder(t,id);if(!workOrder) throw new HttpError(422,'INVALID_WORK_ORDER');return workOrder;};
+ // Tür (K-109): biçim bozuksa veya kayıt yoksa null; etkinliği çağıran denetler.
+ const kindOf=async(t,key)=>typeof key==='string'&&KIND_KEY.test(key)?(await query(`SELECT key,prefix,usage,active FROM stock.item_kinds WHERE key=:key`,{key},t))[0]??null:null;
  return Object.freeze({
   // --- Stok kartları ---
   async items(rawQuery) {
-   onlyQuery(rawQuery,['q','kind','active','below_min','limit','offset']);
-   if(rawQuery.kind!==undefined && !ITEM_KINDS.includes(rawQuery.kind)) throw bad('INVALID_FILTER');
+   onlyQuery(rawQuery,['q','kind','usage','active','below_min','limit','offset']);
+   if(rawQuery.kind!==undefined && !KIND_KEY.test(rawQuery.kind)) throw bad('INVALID_FILTER');
+   // Kullanım süzgeci (K-109): iş emri planı hammadde gibi türlerin hepsini ister.
+   if(rawQuery.usage!==undefined && !ITEM_KIND_USAGES.includes(rawQuery.usage)) throw bad('INVALID_FILTER');
    if(rawQuery.active!==undefined && !['true','false','all'].includes(rawQuery.active)) throw bad('INVALID_FILTER');
    const q=searchText(rawQuery.q), page=paging(rawQuery), where=[], values={limit:page.limit,offset:page.offset};
    const active=rawQuery.active??'true';
    if(active!=='all') where.push(active==='true'?'i.active':'NOT i.active');
    if(rawQuery.kind){where.push('i.kind=:kind');values.kind=rawQuery.kind;}
+   if(rawQuery.usage){where.push('i.kind IN (SELECT k.key FROM stock.item_kinds k WHERE k.usage=:usage)');values.usage=rawQuery.usage;}
    if(q){where.push(`(i.code ILIKE :q ESCAPE '\\' OR i.name ILIKE :q ESCAPE '\\' OR i.material_grade ILIKE :q ESCAPE '\\' OR i.dimensions ILIKE :q ESCAPE '\\')`);values.q=likePattern(q);}
    const sql=where.length?'WHERE '+where.join(' AND '):'';
    return transaction(async t=>{
@@ -284,14 +302,20 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
   // Kod önerisi: türün sıradaki otomatik kodu (kesinleşmez; kayıtta yeniden hesaplanır).
   async itemCodePreview(rawQuery) {
    onlyQuery(rawQuery,['kind']);
-   if(!ITEM_KINDS.includes(rawQuery.kind)) throw bad('INVALID_ITEM_KIND');
-   return transaction(async t=>({kind:rawQuery.kind,code:await nextItemCode(t,rawQuery.kind)}));
+   return transaction(async t=>{
+    const kind=await kindOf(t,rawQuery.kind);
+    if(!kind?.active) throw bad('INVALID_ITEM_KIND');
+    return {kind:kind.key,code:await nextItemCode(t,kind.prefix)};
+   });
   },
   async createItem(context,body) {
    const input=itemInput(body);
    return runCommand(transaction,context,{name:'stock.items.create',parts:{body:input},conflicts:{stock_items_code_unique:'ITEM_CODE_TAKEN'}},async t=>{
     // Otomatik kod: aynı türde iki kart aynı anda açılırsa sıraya girer.
-    if(!input.code){await write(`SELECT pg_advisory_xact_lock(hashtext(:lockKey))`,{lockKey:'stock.item-code:'+ITEM_CODE_PREFIXES[input.kind]},t);input.code=await nextItemCode(t,input.kind);}
+    // Tür etkin olmalı (pasif türde yeni kart açılmaz).
+    const kind=await kindOf(t,input.kind);
+    if(!kind?.active) throw new HttpError(422,'INVALID_ITEM_KIND');
+    if(!input.code){await write(`SELECT pg_advisory_xact_lock(hashtext(:lockKey))`,{lockKey:'stock.item-code:'+kind.prefix},t);input.code=await nextItemCode(t,kind.prefix);}
     const [row]=await write(`INSERT INTO stock.items(created_by,updated_by,code,name,kind,material_grade,dimensions,min_quantity,notes)
      VALUES(:actorId,:actorId,:code,:name,:kind,:materialGrade,:dimensions,CAST(:minQuantity AS numeric),:notes) RETURNING id::text AS id`,{actorId:context.actor.id,...input},t);
     await audit(t,context,{action:'stock.item.created',entityType:'stock.items',entityId:row.id,after:{code:input.code,name:input.name,kind:input.kind,material_grade:input.materialGrade,
@@ -316,15 +340,24 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
   async locations(rawQuery) {
    onlyQuery(rawQuery,['active']);
    if(rawQuery.active!==undefined && !['true','all'].includes(rawQuery.active)) throw bad('INVALID_FILTER');
-   const rows=await transaction(t=>query(`SELECT c.id::text AS id,c.code,c.name,c.capacity::text AS capacity,c.active,c.version,
-    (COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE l.location_id=c.id AND l.status<>'rejected'),0)
-     +COALESCE((SELECT sum(y.quantity-y.issued_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0))::text AS used,
-    ((SELECT count(*) FROM stock.lots l WHERE l.location_id=c.id AND l.status<>'rejected' AND (SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=l.id)>0)
-     +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity<y.quantity))::int AS lot_count
-    FROM stock.locations c ${rawQuery.active==='all'?'':'WHERE c.active'} ORDER BY c.code`,{},t));
-   return {items:rows.map(row=>{const used=units(row.used), capacity=units(row.capacity);
-    return {id:row.id,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,
-     free:unitsText(capacity-used<0n?0n:capacity-used),percent:Number((used*10000n)/capacity)/100};})};
+   const rows=await transaction(t=>query(`SELECT ${LOCATION_COLUMNS} FROM stock.locations c ${rawQuery.active==='all'?'':'WHERE c.active'} ORDER BY c.code`,{},t));
+   return {items:rows.map(presentLocation)};
+  },
+  // Raf içeriği: rafın doluluğu, raftaki (reddedilmemiş, bakiyesi olan) lotlar ve raftaki yarı mamul (üretime verilmemiş kalan). Doluluk hesabıyla aynı kapsam.
+  async locationDetail(id) {
+   const value=recordId(id);
+   return transaction(async t=>{
+    const location=presentLocation(found((await query(`SELECT ${LOCATION_COLUMNS} FROM stock.locations c WHERE c.id=CAST(:id AS bigint)`,{id:value},t))[0]));
+    const lots=(await query(`SELECT ${LOT_COLUMNS} FROM ${LOT_FROM} WHERE t.location_id=CAST(:id AS bigint) AND t.status<>'rejected' AND ${BALANCE}>0
+     ORDER BY i.code,t.received_on,t.id LIMIT 500`,{id:value},t)).map(presentLot);
+    const semi=(await query(`SELECT y.id::text AS id,r.number AS gkk_number,y.quantity::text AS quantity,y.issued_quantity::text AS issued_quantity,to_char(y.stored_on,'YYYY-MM-DD') AS stored_on,
+      w.id::text AS work_order_id,w.number AS work_order_number,w.is_urgent,l.part_no,l.description AS part_name,l.lot_no
+     FROM stock.wip_lots y JOIN external.receipts r ON r.id=y.receipt_id JOIN production.work_orders w ON w.id=y.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id
+     WHERE y.location_id=CAST(:id AS bigint) AND y.issued_quantity<y.quantity ORDER BY y.stored_on,y.id LIMIT 500`,{id:value},t)).map(row=>({id:row.id,gkk_number:row.gkk_number,
+      quantity:n(row.quantity),issued_quantity:n(row.issued_quantity),remaining:unitsText(units(row.quantity)-units(row.issued_quantity)),stored_on:row.stored_on??null,
+      work_order:{id:row.work_order_id,number:row.work_order_number,is_urgent:row.is_urgent===true,part_no:row.part_no,part_name:row.part_name??null,lot_no:row.lot_no??null}}));
+    return {location,lots,semi_finished:semi};
+   });
   },
   async createLocation(context,body) {
    const input=locationInput(body);

@@ -27,7 +27,7 @@ import { MaintenancePage,canReadMaintenance } from './features/machines/index.js
 import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
 import { clearUnsavedDrafts } from './shared/unsaved-drafts.js';
-import { SuppliersPage,PurchaseRequestsPage,PurchaseOrdersPage,SupplierEvaluationsPage,canReadSuppliers,canReadPurchaseRequests,canReadPurchaseOrders,canReadEvaluations } from './features/purchasing/index.js';
+import { SuppliersPage,PurchaseOrdersPage,SupplierEvaluationsPage,canReadSuppliers,canReadPurchaseRequests,canReadPurchaseOrders,canReadEvaluations } from './features/purchasing/index.js';
 import { ExternalPage,canReadDispatches } from './features/external/index.js';
 // Depo (stok kartları, lotlar / GKK, tahsis ve çıkış).
 import { StockPage,canReadStock } from './features/stock/index.js';
@@ -203,7 +203,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['planning','Planlama',canUsePlanning(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['maintenance','Bakım',canReadMaintenance(user)]]],
   ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)]]],
-  ['purchasing','Satın alma',[['purchase-requests','Satın alma talepleri',canReadPurchaseRequests(user)],['purchase-orders','Satın alma siparişleri',canReadPurchaseOrders(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
+  ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   // Müşteriler ve tedarikçiler de Tanımlar altında (ekran anahtarları değişmedi).
@@ -365,7 +365,6 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
    {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}
    {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}
-   {view==='purchase-requests'&&<PurchaseRequestsPage user={user} onSessionExpired={expired}/>}
    {view==='purchase-orders'&&<PurchaseOrdersPage user={user} onSessionExpired={expired}/>}
    {view==='supplier-evaluations'&&<SupplierEvaluationsPage user={user} onSessionExpired={expired}/>}
    {view==='stock'&&<StockPage user={user} onSessionExpired={expired}/>}

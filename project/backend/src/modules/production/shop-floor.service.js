@@ -29,6 +29,11 @@ const sum=list=>list.reduce((total,value)=>total+value,0n);
 // tablette kalır (geriye uyumluluk). Sevkiyat adımı gibi tabletten işlenmez (K-077).
 export const EXTERNAL_EXECUTIONS=Object.freeze(['external_process','subcontract']);
 export const isOfficeExternal=op=>EXTERNAL_EXECUTIONS.includes(op.execution)&&op.quantity_step&&!op.side_step&&!(op.entry_count>0);
+// Hazır parça (K-111): "Parça siparişi" adımına Dış proses ekranından gelen parça kaydı (malzeme tedarikçiden) açılabilir. Kayıt açıldıktan sonra adım ofisten yürür:
+// gelen parça GKK'dan geçer, yarı mamul depoya girer; depodan üretime verilen adet sonraki miktarlı adımın kafilesi olur; bütün parti gelip karar verilince
+// ve depodaki parça verilince adım kendiliğinden biter. Kayıt yoksa adım eskisi gibi tabletten (sipariş-sevk personeli) yürür.
+export const isPurchasedPartStep=op=>op.type_code==='part_order';
+export const isOfficeDriven=op=>isOfficeExternal(op)||(isPurchasedPartStep(op)&&units(op.external_sent??'0')>0n);
 export function computeFlow(workOrderQuantity,operations,nonconformances) {
  const byOperation=new Map();
  for(const item of nonconformances) byOperation.set(item.operation_id,[...(byOperation.get(item.operation_id)??[]),item]);
@@ -55,6 +60,9 @@ export function computeFlow(workOrderQuantity,operations,nonconformances) {
    if(firstArticle && !firstArticle.rejoined && (explicitJoin?op.first_articles_join===true:!(op.execution==='in_house'&&op.category==='machining'))){available+=firstArticle.accepted;firstArticle.rejoined=true;}
    held=previousHeld;
    previousGood=good-waiting;previousHeld=waiting;
+  } else if(isPurchasedPartStep(op) && units(op.external_sent??'0')>0n) {
+   // Hazır parça (K-111): sonraki miktarlı adım yalnız depodan üretime verilen parçayı kullanır; depoda bekleyen "held" olur (K-104).
+   previousGood=units(op.external_accepted??'0')-waiting;previousHeld=waiting;
   }
   // held: önceki dış proses adımından depoda bekleyen adet; passed: bu adımdan sonrakine geçen (sağlam − depoda bekleyen).
   return {...op,quantity_step:quantityStep,side_step:side,good,nonconforming,recovered,consumed,available,held,waiting,passed:good-waiting,
@@ -117,7 +125,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    const pieces=Number(unitsText(units(op.good_entries)+units(op.nc_entries)));
    const measured=new Set(opValues.filter(v=>v.context==='sample'&&active.has(v.entry_id)).map(v=>v.entry_id+':'+v.piece_no)).size;
    // office_external: dış proses / fason adımı ofisteki Dış proses ekranından yürür; tablet düğme göstermez (K-077).
-   const item={id:op.id,step_no:op.step_no,name:nameOf(op),status:op.status,execution:op.execution,category:op.category??null,type_code:op.type_code??null,office_external:isOfficeExternal(op),
+   const item={id:op.id,step_no:op.step_no,name:nameOf(op),status:op.status,execution:op.execution,category:op.category??null,type_code:op.type_code??null,office_external:isOfficeDriven(op),
     quantity_step:op.quantity_step,side_step:op.side_step,short_close_reason:op.short_close_reason??null,first_piece_required:op.first_piece_required===true,first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,requires_machine:op.execution==='in_house'&&Boolean(op.machine_group_id||op.requires_machine_group),
     machine_group_id:op.machine_group_id??null,machine_group_name:op.machine_group_name??null,planned_machine_code:op.planned_machine_code??null,document_no:op.document_no??null,
     planned_quantity:op.planned_quantity??null,notes:op.notes??null,started_at:op.started_at,started_by_name:op.started_by_name??null,completed_at:op.completed_at,
@@ -191,7 +199,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
  const reply=(workOrder,operationId)=>({status:200,body:{item:{operation_id:String(operationId),work_order_id:String(workOrder.id)}}});
  // Sevkiyat adımı tabletten işlenmez; ofisteki sevk kaydıyla ilerler (Adım 12, K-066).
  // Dış proses / fason adımı da ofisteki Dış proses ekranından yürür (K-077).
- const forbidShipping=op=>{if(op.type_code==='shipping') throw new HttpError(409,'SHIPPING_FROM_OFFICE');if(isOfficeExternal(op)) throw new HttpError(409,'EXTERNAL_FROM_OFFICE');};
+ const forbidShipping=op=>{if(op.type_code==='shipping') throw new HttpError(409,'SHIPPING_FROM_OFFICE');if(isOfficeDriven(op)) throw new HttpError(409,'EXTERNAL_FROM_OFFICE');};
  // Sevk kaydı veya önceki adımın bitişi sonrası: sevkiyat adımını başlatır; önceki adımlar bitmiş ve bütün adet sevk edilmişse bitirir, son adımsa iş emrini tamamlar.
  async function shipmentChanged(t,meta,workOrderId) {
   const workOrder=await repository.workOrderHead(workOrderId,t);
@@ -225,7 +233,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   const flow=(await state(t,workOrder)).operations;
   for(let index=0;index<flow.length;index++) {
    const op=flow[index];
-   if(!isOfficeExternal(op) || units(op.external_sent)<=0n) continue;
+   const part=isPurchasedPartStep(op);
+   if(!(isOfficeExternal(op)||part) || units(op.external_sent)<=0n) continue;
    const entry={actorId:meta.actorId,requestId:meta.requestId,entityType:'production.work_order_operations',entityId:op.id};
    if(op.status==='planned') {
     await repository.startOperation(op.id,{staffId:null,firstPiece:false,actorId:meta.actorId},t);
@@ -234,7 +243,9 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    }
    const current=flow[index];
    if(current.status!=='started' || flow.slice(0,index).some(row=>row.status!=='completed')) continue;
-   if(units(current.external_open)>0n || current.consumed<current.available || current.open_nonconformances || current.held>0n || current.waiting>0n) continue;
+   // Hazır parça adımı: iş emri adedi kadar parça gelip karara bağlanmış, ret UYG'leri kapanmış ve depodaki parça üretime verilmiş olmalı.
+   if(part?units(current.external_open)>0n || units(current.external_sent)<units(workOrder.quantity) || current.open_nonconformances || current.waiting>0n
+    :units(current.external_open)>0n || current.consumed<current.available || current.open_nonconformances || current.held>0n || current.waiting>0n) continue;
    await repository.completeOperation(op.id,{staffId:null,reason:null,actorId:meta.actorId},t);
    await repository.audit({...entry,action:'production.operation.completed',before:{status:'started'},after:{status:'completed',work_order:workOrder.number,step_no:op.step_no,
     good:unitsText(op.good),nonconforming:unitsText(op.nonconforming),source:'external'}},t);
@@ -276,8 +287,12 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   // İş emrinin ofisten yürüyen dış proses / fason adımları: kalan gönderilebilir adet (BigInt) ve engel (önceki miktarsız / ilk ürün adımı bitmemiş).
   async externalSteps(t,workOrder) {
    const flow=(await state(t,workOrder)).operations;
-   return flow.map((op,index)=>({op,index})).filter(({op})=>isOfficeExternal(op)).map(({op,index})=>({id:op.id,step_no:op.step_no,name:nameOf(op),execution:op.execution,
-    status:op.status,process_type_id:op.process_type_id??null,process_standard:op.process_standard??null,available:op.available,remaining:op.available-op.consumed,
+   // Hazır parça adımı (K-111): kullanılabilir = iş emri adedi, kalan = gönderilmemiş (sipariş edilip kaydı açılmamış) adet.
+   const total=units(workOrder.quantity);
+   return flow.map((op,index)=>({op,index})).filter(({op})=>isOfficeExternal(op)||isPurchasedPartStep(op)).map(({op,index})=>({id:op.id,step_no:op.step_no,name:nameOf(op),
+    execution:isPurchasedPartStep(op)?'part':op.execution,
+    status:op.status,process_type_id:op.process_type_id??null,process_standard:op.process_standard??null,available:isPurchasedPartStep(op)?total:op.available,
+    remaining:isPurchasedPartStep(op)?total-units(op.external_sent??'0'):op.available-op.consumed,
     sent:units(op.external_sent),open:units(op.external_open),accepted:units(op.external_accepted),rejected:units(op.external_rejected),waiting:op.waiting,
     blocked:flow.slice(0,index).some(row=>(!row.quantity_step||row.side_step)&&row.status!=='completed')}));
   },

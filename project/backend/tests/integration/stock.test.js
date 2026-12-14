@@ -58,7 +58,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   for(const code of ['purchasing.requests.read','purchasing.requests.approve','stock.requests.create','stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
    'stock.movements.adjust','stock.reservations.read']) assert.ok(me.permissions.includes(code),code);
   const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='stock'`)).map(r=>r.name).sort();
-  assert.deepEqual(tables,['calibrations','instruments','issues','items','locations','lots','movements','requests','reservations','wip_issues','wip_lots']);
+  assert.deepEqual(tables,['calibrations','instruments','issues','item_kinds','items','locations','lots','movements','requests','reservations','wip_issues','wip_lots']);
   fails(await get('/stock/tool-loans'),'NOT_IMPLEMENTED',501);
  });
 
@@ -80,6 +80,14 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   lot=ok(await command('/stock/lots',body,{key}),201).item;
   assert.deepEqual([lot.status,lot.balance,lot.available,lot.location.code],['quarantine','10','0','A-01']);
   assert.deepEqual((await get('/stock/locations')).data.items.map(x=>[x.code,x.used,x.free,x.percent,x.lot_count]),[['A-01','10','30',25,1]]);assert.match(lot.gkk_number,/^GKK-\d{4}-0001$/);
+  // Raf içeriği: raftaki lotlar (malzeme, lot, bakiye) ve yarı mamul; doluluk özetiyle aynı.
+  const contents=ok(await get('/stock/locations/'+shelf.id));
+  assert.deepEqual([contents.location.code,contents.location.used,contents.lots.map(x=>[x.id,x.item.code,x.lot_no,x.balance,x.status]),contents.semi_finished],
+   ['A-01','10',[[lot.id,'HM-AL7075-30','L-4410','10','quarantine']],[]]);
+  fails(await get('/stock/locations/999999'),'NOT_FOUND',404);
+  // Boş raf: içerik listesi boş.
+  const empty=ok(await command('/stock/locations',{code:'B-01',capacity:'5'}),201).item;
+  assert.deepEqual([(await get('/stock/locations/'+empty.id)).data.lots,(await get('/stock/locations/'+empty.id)).data.semi_finished],[[],[]]);
   // Aynı istek tekrarında çift hareket yok; aynı lot no ikinci kez kabul edilmez.
   assert.equal(ok(await command('/stock/lots',body,{key}),201).item.id,lot.id);
   fails(await command('/stock/lots',body),'LOT_NO_TAKEN',409);
@@ -278,6 +286,52 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   viewer=await login('item-viewer@example.test','Kisisel-parola-2026!');
   fails(await get('/stock/items/code-preview?kind=raw_material',viewer),'FORBIDDEN',403);
   fails(await command('/stock/items',body,{as:viewer}),'FORBIDDEN',403);
+ });
+
+ // K-109: stok türleri kullanıcı tanımıdır (ad, kod ön eki, kullanım); sistem türleri silinmez.
+ await t.test('Item kinds: user-defined kinds, prefix codes, usage filter, protected system kinds',async()=>{
+  const list=ok(await get('/stock/item-kinds')).items;
+  assert.deepEqual(list.filter(k=>k.is_system).map(k=>[k.key,k.prefix,k.usage]).sort(),
+   [['consumable','SM','other'],['cutting_tool','KT','tool'],['holder','TT','tool'],['raw_material','HM','raw_material']]);
+  const key=randomUUID(), body={name:'Yarı mamul',prefix:'ym',usage:'other'};
+  let semi=ok(await command('/stock/item-kinds',body,{key}),201).item;
+  assert.deepEqual([semi.key,semi.prefix,semi.usage,semi.is_system,semi.item_count],['ym','YM','other',false,0]);
+  assert.equal(ok(await command('/stock/item-kinds',body,{key}),201).item.id,semi.id);
+  fails(await command('/stock/item-kinds',{name:'Başka',prefix:'YM',usage:'other'}),'DUPLICATE_PREFIX',409);
+  fails(await command('/stock/item-kinds',{name:'yarı mamul',prefix:'YMX',usage:'other'}),'DUPLICATE_NAME',409);
+  fails(await command('/stock/item-kinds',{name:'Kötü',prefix:'Y1',usage:'other'}),'INVALID_PREFIX',400);
+  fails(await command('/stock/item-kinds',{name:'Kötü',prefix:'KZ',usage:'x'}),'INVALID_USAGE',400);
+  // Yeni türde kart kodu ön ekten.
+  assert.equal(ok(await get('/stock/items/code-preview?kind=ym')).code,'YM-0001');
+  const card=ok(await command('/stock/items',{name:'Gövde yarı mamul',kind:'ym'}),201).item;
+  assert.deepEqual([card.code,card.kind,card.kind_name,card.kind_usage],['YM-0001','ym','Yarı mamul','other']);
+  fails(await command('/stock/items',{name:'Yok',kind:'zz'}),'INVALID_ITEM_KIND',422);
+  // Ön ek değişmez; kartı olan tür silinmez, pasife alınır; pasif türde kart açılmaz.
+  semi=ok(await get('/stock/item-kinds')).items.find(k=>k.id===semi.id);
+  fails(await command(`/stock/item-kinds/${semi.id}/actions/update`,{version:semi.version,name:'Yarı mamul',prefix:'YA',usage:'other',active:true}),'READ_ONLY_FIELD',422);
+  fails(await command(`/stock/item-kinds/${semi.id}/actions/delete`,{version:semi.version}),'DEFINITION_IN_USE',409);
+  semi=ok(await command(`/stock/item-kinds/${semi.id}/actions/update`,{version:semi.version,name:'Yarı mamul',prefix:'YM',usage:'other',active:false})).item;
+  fails(await command('/stock/items',{name:'Pasif',kind:'ym'}),'INVALID_ITEM_KIND',422);
+  fails(await get('/stock/items/code-preview?kind=ym'),'INVALID_ITEM_KIND',400);
+  // Hammadde gibi kullanılan yeni tür: iş emri planının malzeme araması (usage) onu da bulur.
+  const bar2=ok(await command('/stock/item-kinds',{name:'Profil',prefix:'PR',usage:'raw_material'}),201).item;
+  ok(await command('/stock/items',{name:'Profil 20x20',kind:bar2.key}),201);
+  const raw=ok(await get('/stock/items?usage=raw_material&limit=100')).items;
+  assert.ok(raw.some(i=>i.code==='PR-0001')&&raw.every(i=>i.kind_usage==='raw_material'));
+  fails(await get('/stock/items?usage=x'),'INVALID_FILTER',400);
+  // Sistem türü: silinmez, kullanımı değişmez; adı değişebilir.
+  const rawKind=ok(await get('/stock/item-kinds')).items.find(k=>k.key==='raw_material');
+  fails(await command(`/stock/item-kinds/${rawKind.id}/actions/delete`,{version:rawKind.version}),'SYSTEM_DEFINITION',422);
+  fails(await command(`/stock/item-kinds/${rawKind.id}/actions/update`,{version:rawKind.version,name:'Hammadde',prefix:'HM',usage:'other',active:true}),'READ_ONLY_FIELD',422);
+  assert.equal(ok(await command(`/stock/item-kinds/${rawKind.id}/actions/update`,{version:rawKind.version,name:'Ham malzeme',prefix:'HM',usage:'raw_material',active:true})).item.name,'Ham malzeme');
+  // Kullanılmamış tür silinir; DB: kind yabancı anahtarı, ön ek değişmez (trigger).
+  const spare=ok(await command('/stock/item-kinds',{name:'Bağlantı elemanı',prefix:'BE',usage:'other'}),201).item;
+  ok(await command(`/stock/item-kinds/${spare.id}/actions/delete`,{version:spare.version}));
+  await assert.rejects(db.query(`UPDATE stock.items SET kind='be' WHERE code='YM-0001'`),/items_kind_fkey/);
+  await assert.rejects(db.query(`UPDATE stock.item_kinds SET prefix='QQ' WHERE key='ym'`),/değişmez/);
+  // Okuma izni olan görür, ekleyemez.
+  assert.ok(ok(await get('/stock/item-kinds',viewer)).items.length>=5);
+  fails(await command('/stock/item-kinds',{name:'X',prefix:'XX',usage:'other'},{as:viewer}),'FORBIDDEN',403);
  });
 
  // K-103: hareket defteri depodaki bütün olayları tek listede gösterir (kim, ne, ne kadar, kime).

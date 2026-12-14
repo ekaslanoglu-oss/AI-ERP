@@ -48,11 +48,17 @@ export function receiptListQuery(query={}) {
  return {q:searchText(query.q),status:query.status??'pending',...paging(query)};
 }
 // Gönderim (K-076): adım, tedarikçi, adet (parça parça olabilir), gidiş tarihi, firmanın verdiği beklenen dönüş tarihi (elle, isteğe bağlı), irsaliye no.
+// Satın alma siparişi kalemi (K-111, isteğe bağlı): bağlanırsa tedarikçi ve adım kalemle aynı olmalı, malzeme kaynağı kalemden gelir. Siparişsiz gönderimde
+// fason adımı için malzeme kaynağı seçilebilir ('supplier': malzeme tedarikçide, fiziksel gönderim yok; yalnız gelen parça beklenir).
 export function dispatchCreateInput(body) {
- plainBody(body,['operation_id','supplier_id','quantity','sent_on','expected_return_on','waybill_no','notes']);
+ plainBody(body,['operation_id','supplier_id','quantity','sent_on','expected_return_on','waybill_no','notes','purchase_order_line_id','material_from']);
+ const lineId=body.purchase_order_line_id===undefined||body.purchase_order_line_id===null||body.purchase_order_line_id===''?null:bodyId(body.purchase_order_line_id,'INVALID_PURCHASE_ORDER_LINE');
+ const materialFrom=body.material_from===undefined||body.material_from===null||body.material_from===''?null:body.material_from;
+ if(materialFrom!==null && !['ours','supplier'].includes(materialFrom)) throw bad('INVALID_MATERIAL_SOURCE');
+ if(materialFrom!==null && lineId) throw bad('MATERIAL_SOURCE_FROM_ORDER');
  const input={operationId:bodyId(body.operation_id,'INVALID_OPERATION'),supplierId:bodyId(body.supplier_id,'INVALID_SUPPLIER'),
   quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),sentOn:dateValue(body.sent_on,'INVALID_DATE'),expectedReturnOn:body.expected_return_on===undefined||body.expected_return_on===null||body.expected_return_on===''?null:dateValue(body.expected_return_on,'INVALID_RETURN_DATE'),
-  waybillNo:optionalText(body.waybill_no,50,'INVALID_WAYBILL'),notes:optionalText(body.notes,1000,'INVALID_NOTES')};
+  waybillNo:optionalText(body.waybill_no,50,'INVALID_WAYBILL'),notes:optionalText(body.notes,1000,'INVALID_NOTES'),purchaseOrderLineId:lineId,materialFrom};
  if(input.expectedReturnOn!==null && input.expectedReturnOn<input.sentOn) throw bad('INVALID_RETURN_DATE');
  return input;
 }
@@ -78,7 +84,8 @@ export function decideInput(body) {
 const RECEIVED=`(SELECT COALESCE(sum(r.quantity),0) FROM external.receipts r WHERE r.dispatch_id=d.id)`;
 const COLUMNS=`d.id::text AS id,d.number,d.status,d.quantity::text AS quantity,${RECEIVED}::text AS received_quantity,to_char(d.sent_on,'YYYY-MM-DD') AS sent_on,
  to_char(d.expected_return_on,'YYYY-MM-DD') AS expected_return_on,d.waybill_no,d.notes,d.version,d.created_at,cu.full_name AS created_by_name,d.closed_at,d.cancelled_at,d.cancel_reason,
- d.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,
+ d.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,d.material_from,
+ d.purchase_order_line_id::text AS purchase_order_line_id,pl.line_no AS purchase_order_line_no,po.id::text AS purchase_order_id,po.number AS purchase_order_number,
  d.work_order_id::text AS work_order_id,w.number AS work_order_number,w.quantity::text AS work_order_quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,
  (SELECT p.notes FROM sales.order_line_processes p WHERE p.order_line_id=w.order_line_id AND p.process_type_id=op.process_type_id ORDER BY p.sort_order LIMIT 1) AS process_notes,
  c.code AS customer_code,d.operation_id::text AS operation_id,op.step_no,op.execution,op.process_standard,COALESCE(ot.name,pt.name) AS operation_name,op.description AS operation_description,
@@ -88,7 +95,8 @@ const COLUMNS=`d.id::text AS id,d.number,d.status,d.quantity::text AS quantity,$
 const FROM=`external.dispatches d JOIN purchasing.suppliers s ON s.id=d.supplier_id JOIN accounting.parties sp ON sp.id=s.party_id
  JOIN production.work_orders w ON w.id=d.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
  JOIN production.work_order_operations op ON op.id=d.operation_id LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
- LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.users cu ON cu.id=d.created_by`;
+ LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.users cu ON cu.id=d.created_by
+ LEFT JOIN purchasing.order_lines pl ON pl.id=d.purchase_order_line_id LEFT JOIN purchasing.orders po ON po.id=pl.order_id`;
 const stepName=row=>[row.operation_name,row.operation_description].filter(Boolean).join(' / ');
 export const presentDispatch=(row,today=todayIso())=>{
  const outstanding=units(row.quantity)-units(row.received_quantity);
@@ -96,7 +104,8 @@ export const presentDispatch=(row,today=todayIso())=>{
   sent_on:row.sent_on,expected_return_on:row.expected_return_on,overdue:row.status==='open'&&outstanding>0n&&row.expected_return_on!==null&&row.expected_return_on<today,
   waybill_no:row.waybill_no??null,notes:row.notes??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
   closed_at:iso(row.closed_at),cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
-  supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name},
+  supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name},material_from:row.material_from??'ours',
+  purchase_order:row.purchase_order_line_id?{id:row.purchase_order_id,number:row.purchase_order_number,line_id:row.purchase_order_line_id,line_no:row.purchase_order_line_no}:null,
   work_order:{id:row.work_order_id,number:row.work_order_number,quantity:row.work_order_quantity,part_no:row.part_no,part_name:row.part_name??null,
    drawing_revision:row.drawing_revision??null,lot_no:row.lot_no??null,material_grade:row.material_grade??null,customer_code:row.customer_code},
   // FM-036 formu: malzeme ve siparişte bu dış proses için yazılan not (K-076).
@@ -116,7 +125,7 @@ export const presentReceipt=row=>({id:row.receipt_id,number:row.receipt_number,s
  dispatch:(({receipts:_r,...rest})=>rest)(presentDispatch(row))});
 // Dış proses servisi. production: adım akışı, iş emri kilidi, adımın ilerletilmesi (production public index); suppliers: tedarikçi okuyucusu (purchasing);
 // nonconformances: UYG açma (quality); staffAccounts: hesaba bağlı personel (users).
-export function createDispatches(db,{production,suppliers,nonconformances,staffAccounts}) {
+export function createDispatches(db,{production,suppliers,purchaseOrders,nonconformances,staffAccounts}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const transaction=work=>db.transaction(work);
@@ -155,16 +164,23 @@ export function createDispatches(db,{production,suppliers,nonconformances,staffA
      to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code
      FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
      WHERE w.status='released' AND EXISTS (SELECT 1 FROM production.work_order_operations x WHERE x.work_order_id=w.id AND x.status<>'completed'
-      AND x.execution IN ('external_process','subcontract'))
+      AND (x.execution IN ('external_process','subcontract') OR x.operation_type_id IN (SELECT id FROM production.operation_types WHERE code='part_order')))
      ORDER BY w.is_urgent DESC,COALESCE(l.due_date,o.due_date) NULLS LAST,w.id LIMIT 200`,{},t);
     const items=[];
     for(const workOrder of rows) {
      const steps=(await production.externalSteps(t,workOrder)).filter(step=>step.status!=='completed'&&(step.remaining>0n||step.open>0n));
-     for(const step of steps) items.push({work_order:{id:workOrder.id,number:workOrder.number,quantity:workOrder.quantity,is_urgent:workOrder.is_urgent,part_no:workOrder.part_no,
+     for(const step of steps) {
+      const orderLines=await purchaseOrders.openLinesForOperation(t,step.id);
+      // Hazır parça adımı yalnız satın alma siparişi verilmişse veya gelen parça kaydı açılmışsa listelenir (K-111).
+      if(step.execution==='part' && !orderLines.length && step.sent<=0n) continue;
+      items.push({work_order:{id:workOrder.id,number:workOrder.number,quantity:workOrder.quantity,is_urgent:workOrder.is_urgent,part_no:workOrder.part_no,
       part_name:workOrder.part_name??null,drawing_revision:workOrder.drawing_revision??null,lot_no:workOrder.lot_no??null,due_date:workOrder.due_date??null,customer_code:workOrder.customer_code},
       operation:{id:step.id,step_no:step.step_no,name:step.name,execution:step.execution,status:step.status,process_type_id:step.process_type_id,process_standard:step.process_standard,
        blocked:step.blocked,available:unitsText(step.available),remaining:unitsText(step.remaining<0n?0n:step.remaining),sent:unitsText(step.sent),open:unitsText(step.open),
-       accepted:unitsText(step.accepted),rejected:unitsText(step.rejected)}});
+       accepted:unitsText(step.accepted),rejected:unitsText(step.rejected)},
+      // Bu adıma bağlanabilecek gönderilmiş satın alma siparişi kalemleri (K-111).
+      purchase_order_lines:orderLines});
+     }
     }
     return {items};
    });
@@ -191,15 +207,22 @@ export function createDispatches(db,{production,suppliers,nonconformances,staffA
     if(supplier.effective==='not_approved') throw new HttpError(422,'SUPPLIER_NOT_APPROVED');
     if(supplier.effective==='expired') throw new HttpError(422,'SUPPLIER_APPROVAL_EXPIRED');
     // Yapabildiği işler: dış proses adımında adımın türü kartta seçili olmalı; fason (talaşlı işleme) adımında fason işareti.
-    const capable=step.execution==='subcontract'?supplier.performs_subcontract===true
+    const capable=step.execution==='part'?true:step.execution==='subcontract'?supplier.performs_subcontract===true
      :!step.process_type_id||(supplier.process_types??[]).some(item=>item.id===step.process_type_id);
     if(!capable) throw new HttpError(422,'SUPPLIER_CANNOT_PERFORM');
+    // Malzeme kaynağı yalnız fason adımında 'supplier' olabilir; dış proseste malzeme (parça) her zaman bizden gider.
+    // Hazır parça adımında (K-111) kayıt her zaman "malzeme tedarikçiden"dir: gönderim yok, gelen parça beklenir.
+    let materialFrom=input.materialFrom??(step.execution==='part'?'supplier':'ours'), order=null;
+    if(input.purchaseOrderLineId) {order=await purchaseOrders.lineForDispatch(t,input.purchaseOrderLineId,{operationId:input.operationId,supplierId:input.supplierId,quantity:input.quantity});materialFrom=order.materialFrom;}
+    if(step.execution==='part' ? materialFrom!=='supplier' : materialFrom==='supplier' && step.execution!=='subcontract') throw new HttpError(422,'INVALID_MATERIAL_SOURCE');
     const number=formatDispatchNumber(await year(t),await nextNumber(t,{kind:'external.dispatch',year:await year(t),actorId:context.actor.id}));
-    const [row]=await write(`INSERT INTO external.dispatches(created_by,updated_by,number,work_order_id,operation_id,supplier_id,quantity,sent_on,expected_return_on,waybill_no,notes)
+    const [row]=await write(`INSERT INTO external.dispatches(created_by,updated_by,number,work_order_id,operation_id,supplier_id,quantity,sent_on,expected_return_on,waybill_no,notes,
+     purchase_order_line_id,material_from)
      VALUES(:actorId,:actorId,:number,CAST(:workOrderId AS bigint),CAST(:operationId AS bigint),CAST(:supplierId AS bigint),CAST(:quantity AS numeric),CAST(:sentOn AS date),
-     CAST(:expectedReturnOn AS date),:waybillNo,:notes) RETURNING id::text AS id`,{actorId:context.actor.id,number,workOrderId:workOrder.id,...input},t);
+     CAST(:expectedReturnOn AS date),:waybillNo,:notes,CAST(:purchaseOrderLineId AS bigint),:materialFrom) RETURNING id::text AS id`,{actorId:context.actor.id,number,workOrderId:workOrder.id,...input,materialFrom},t);
     await audit(t,context,{action:'external.dispatch.created',entityId:row.id,after:{number,work_order:workOrder.number,step_no:step.step_no,supplier:supplier.code,
-     supplier_approval:supplier.effective,quantity:input.quantity,sent_on:input.sentOn,expected_return_on:input.expectedReturnOn,waybill_no:input.waybillNo}});
+     supplier_approval:supplier.effective,quantity:input.quantity,sent_on:input.sentOn,expected_return_on:input.expectedReturnOn,waybill_no:input.waybillNo,material_from:materialFrom,
+     purchase_order:order?`${order.orderNumber}/${order.lineNo}`:null}});
     await production.externalChanged(t,meta(context),workOrder.id);
     return reply(t,row.id,201);
    });
@@ -243,6 +266,8 @@ export function createDispatches(db,{production,suppliers,nonconformances,staffA
     await audit(t,context,{action:'external.receipt.received',entityType:'external.receipts',entityId:receipt.id,after:{number,dispatch:row.number,work_order:workOrder.number,
      supplier:row.supplier_code,quantity:input.quantity,received_on:input.receivedOn,waybill_no:input.waybillNo,certificate_no:input.certificateNo,status:'pending'}});
     if(closed) await audit(t,context,{action:'external.dispatch.closed',entityId:targetId,before:{status:'open'},after:{status:'closed',number:row.number,received_quantity:row.quantity}});
+    // Siparişe bağlı gönderim (K-111): kalem karşılandıysa ve bütün kalemler geldiyse sipariş teslim alındı olur.
+    if(row.purchase_order_line_id) await purchaseOrders.receiptRecorded(t,meta(context),row.purchase_order_line_id);
     return reply(t,targetId,201);
    });
   },

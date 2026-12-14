@@ -1,5 +1,5 @@
 {
-  "migration": "20261213000300-planning.js",
+  "migration": "20261214000300-purchase-order-line-kinds.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -51,6 +51,7 @@
     "external.dispatches",
     "external.receipts",
     "stock.items",
+    "stock.item_kinds",
     "stock.locations",
     "stock.lots",
     "stock.reservations",

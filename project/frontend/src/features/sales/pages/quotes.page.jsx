@@ -222,7 +222,7 @@ function ConvertForm({quote,busy,onSubmit,onCancel}) {
    {quote.lines.map(line=><label key={line.id} className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(line.id)} disabled={busy} onChange={()=>toggle(line.id)}/>
     <span>{line.line_no}. <span className="font-mono">{line.part_no}</span> — {quantity(line.quantity)} adet{Number(line.ordered_quantity)>0&&<span className="text-amber-700"> (daha önce sipariş edilen: {quantity(line.ordered_quantity)})</span>}</span></label>)}</fieldset>
   <p className="text-xs text-slate-500">Taslak sipariş açılır; adet, termin, kafile no, malzeme ve dış prosesler sipariş ekranında girilir.</p>
-  <div className="flex gap-2"><button className={button} disabled={busy||!selected.length||!po.trim()}>Taslak sipariş aç</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
+  <div className="flex gap-2"><button className={button} disabled={busy||!selected.length}>Taslak sipariş aç</button><button type="button" className={ghost} disabled={busy} onClick={onCancel}>Vazgeç</button></div>
  </form>;
 }
 // Teklif ekranı: başlık, kalemler, fiyat oluşturma, durum eylemleri, revizyon geçmişi.

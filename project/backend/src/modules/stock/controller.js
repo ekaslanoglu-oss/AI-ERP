@@ -18,6 +18,7 @@ export function createStockController(stock,instruments,semiFinished) {
   createItem:asyncHandler(async(req,res)=>send(res,await stock.createItem(context(req),req.body))),
   updateItem:asyncHandler(async(req,res)=>send(res,await stock.updateItem(context(req),req.params.id,req.body))),
   listLocations:asyncHandler(async(req,res)=>res.json(await stock.locations(req.query))),
+  getLocation:asyncHandler(async(req,res)=>res.json(await stock.locationDetail(req.params.id))),
   createLocation:asyncHandler(async(req,res)=>send(res,await stock.createLocation(context(req),req.body))),
   updateLocation:asyncHandler(async(req,res)=>send(res,await stock.updateLocation(context(req),req.params.id,req.body))),
   listLots:asyncHandler(async(req,res)=>res.json(await stock.lots(req.query))),

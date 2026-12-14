@@ -44,6 +44,8 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['sales.quotes.update','Taslak teklifi düzenleme'],
  ['sales.quotes.revise','Gönderilmiş teklifi revize etme'],
  ['sales.quotes.send','Teklifi müşteriye gönderildi olarak işaretleme ve sürümü dondurma'],
+ ['sales.quotes.email','Dondurulmuş teklif sürümünü e-posta ile gönderme ve gönderim geçmişini görme'],
+ ['sales.quotes.email.resolve','Belirsiz e-posta sonucunu sağlayıcı kayıtlarıyla manuel mutabakat etme'],
  ['sales.quotes.accept','Teklifin müşteri tarafından kabulünü kaydetme'],
  ['sales.quotes.reject','Teklifin müşteri tarafından reddini kaydetme'],
  ['sales.quotes.cancel','Teklifi iptal etme'],

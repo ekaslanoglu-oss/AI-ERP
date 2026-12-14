@@ -5,7 +5,7 @@ import { createExternalController } from './controller.js';
 import { createExternalRouter } from './routes.js';
 // Modüller arası: adım akışı (production), tedarikçi (purchasing), UYG (quality), hesaba bağlı personel (users).
 import { buildExternalStepOperations } from '../production/index.js';
-import { buildSupplierReader } from '../purchasing/index.js';
+import { buildSupplierReader,buildPurchaseOrderOperations } from '../purchasing/index.js';
 import { buildNonconformanceOperations } from '../quality/index.js';
 import { buildStaffAccountReader } from '../users/index.js';
 // Uç izinleri.
@@ -18,7 +18,7 @@ export { executeCommand } from './service.js';
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildExternalRouter({db,guard,authenticate,requirePermission}) {
- const dispatches=createDispatches(db,{production:buildExternalStepOperations(db),suppliers:buildSupplierReader(db),
+ const dispatches=createDispatches(db,{production:buildExternalStepOperations(db),suppliers:buildSupplierReader(db),purchaseOrders:buildPurchaseOrderOperations(db),
   nonconformances:buildNonconformanceOperations(db),staffAccounts:buildStaffAccountReader(db)});
  return createExternalRouter(createExternalController(dispatches),{guard,authenticate,requirePermission});
 }

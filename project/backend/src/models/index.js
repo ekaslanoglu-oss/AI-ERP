@@ -83,6 +83,7 @@ import { defineModel as defineDispatch } from './external-dispatches.model.js';
 import { defineModel as defineReceipt } from './external-receipts.model.js';
 // Depo çekirdeği (migration 20261125000100).
 import { defineModel as defineStockItem } from './stock-items.model.js';
+import { defineModel as defineStockItemKind } from './stock-item-kinds.model.js';
 import { defineModel as defineStockLocation } from './stock-locations.model.js';
 import { defineModel as defineLot } from './stock-lots.model.js';
 import { defineModel as defineStockRequest } from './stock-requests.model.js';
@@ -197,6 +198,7 @@ export function initModels(sequelize) {
     Receipt: defineReceipt(sequelize),
     // Depo çekirdeği (migration 20261125000100).
     StockItem: defineStockItem(sequelize),
+    StockItemKind: defineStockItemKind(sequelize),
     StockLocation: defineStockLocation(sequelize),
     Lot: defineLot(sequelize),
     StockRequest: defineStockRequest(sequelize),

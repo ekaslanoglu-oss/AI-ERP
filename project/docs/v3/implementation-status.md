@@ -1,3 +1,24 @@
+# 14 Aralık 2026 — Satın alma kalem türleri: fason, dış proses, hizmet (K-111, 1. aşama)
+Migration `20261214000300-purchase-order-line-kinds`: `purchasing.order_lines` kind / work_order_id / operation_id / description / material_from / completed_at,
+`external.dispatches.purchase_order_line_id` + `material_from`. `GET /purchasing/orders/step-options`, `POST /purchasing/orders/:id/actions/complete-service`;
+`POST /external/dispatches` isteğe bağlı `purchase_order_line_id` / `material_from`; `/external/dispatches/ready` adıma bağlanabilecek kalemleri döner.
+Sipariş formu (FRM-05) taslakta "teklif talebi". 2. aşama: hazır parça kalemi ("Parça siparişi" adımı; `computeFlow` adımın depodan verilen adedini sonraki
+miktarlı adıma kafile yapar, `externalChanged` adımı bitirir; `isOfficeDriven`). Testler: `tests/integration/purchase-line-kinds.test.js`.
+
+# 14 Aralık 2026 — Satın alma: talepler + siparişler tek ekran, siparişte fiyat yok (K-110)
+Menüde "Satın alma talepleri" ve "Satın alma siparişleri" yerine "Talepler ve siparişler" (`orders.page.jsx` içinde `requests.page.jsx` talepler bölümü). Talepler
+işaretlenip "Seçilenlerle sipariş oluştur" ile sipariş formuna kalem olarak gelir. Siparişte fiyat yok: ekran ve sipariş formu birim fiyat / tutar / toplam / para birimi
+göstermez (sunucu para birimini TRY varsayılanıyla saklar). Gerçekleşen fiyat: `POST /purchasing/orders/:id/actions/set-prices` (`purchasing.orders.create`,
+yalnız `received`; audit `purchasing.order.prices-set`); ayrıntıda birim fiyat / tutar / gerçekleşen toplam yalnız teslim alınmış siparişte. Migration `20261214000200-purchase-order-optional-price`: `unit_price` NULL olabilir.
+Eski "Siparişe çevir" (`/purchasing/requests/:id/actions/order`) ekranda yok, uç duruyor.
+
+# 14 Aralık 2026 — Stok türleri ve raf içeriği (K-109)
+Depo → Stok kartları → "Stok türleri": depo kendi türünü ekler (ad, kod ön eki, kullanım; `stock/item-kinds.js`, `/api/v1/stock/item-kinds`, ortak tanım kalıbı).
+Tablo `stock.item_kinds` (migration `20261214000100-stock-item-kinds`); `stock.items.kind` sabit CHECK yerine bu tabloya yabancı anahtar. Mevcut dört tür sistem türü olarak
+aynı anahtar ve ön ekle taşındı, kartlar değişmedi. Kart kodu türün ön ekinden (`YM-0001`); "hammadde gibi" türde çubuk / levha ölçüsü, iş emri planının malzeme
+araması `usage=raw_material`; föy takım listesi "takım gibi" türlerden. İzin eklenmedi (okuma `stock.items.read`, yazma `stock.items.manage`).
+Raflar: rafa tıklayınca içerik (`GET /stock/locations/:id`: raftaki reddedilmemiş, bakiyesi olan lotlar + üretime verilmemiş yarı mamul; malzeme özeti).
+
 # 13 Aralık 2026 — Sevkiyat tanımlama etiketi
 Sevkiyat ayrıntısında "Etiket yazdır" (`frontend/src/features/sales/shipment-labels.jsx`): firmanın Word şablonları ("SEVKİYAT TANIMLAMA ETİKETİ /
 SHIPMENT IDENTIFICATION LABEL") tarayıcıda çizilir. Büyük biçim A4'e 4 (105 × 148 mm; 10 satır, kalite onay / paketleyen kutusu), küçük biçim A4'e 8

@@ -90,7 +90,7 @@ function Tools({list,options,disabled,onChange}) {
   {list.map((t,i)=><div key={i} className="mb-2 flex flex-wrap items-center gap-2">
    <select className="field !w-80 !py-2" value={t.item_id} disabled={disabled} onChange={e=>set(i,{item_id:e.target.value})}><option value="">Takım / tutucu seçin…</option>
     {!options.some(o=>o.id===t.item_id)&&t.item_id&&<option value={t.item_id}>{t.label??t.item_id}</option>}
-    {options.map(o=><option key={o.id} value={o.id}>{o.kind==='holder'?'Tutucu':'Takım'} · {o.code} · {o.name}{o.dimensions?' · '+o.dimensions:''}</option>)}</select>
+    {options.map(o=><option key={o.id} value={o.id}>{o.kind_name??(o.kind==='holder'?'Tutucu':'Takım')} · {o.code} · {o.name}{o.dimensions?' · '+o.dimensions:''}</option>)}</select>
    <input className="field !w-20 !py-2" inputMode="numeric" aria-label="Adet" value={t.quantity} disabled={disabled} onChange={e=>set(i,{quantity:e.target.value.replace(/\D/g,'')})}/>
    <input className="field !w-56 !py-2" maxLength={200} placeholder="Not (ör. T5, kaba)" value={t.notes} disabled={disabled} onChange={e=>set(i,{notes:e.target.value})}/>
    {!disabled&&<button type="button" className="rounded-lg border border-stone-300 px-2 py-1 text-sm" aria-label="Takımı sil" onClick={()=>onChange(list.filter((_,j)=>j!==i))}>×</button>}</div>)}
@@ -318,7 +318,7 @@ function StockCheck({grade,onSessionExpired}) {
  const [items,setItems]=useState(null),[error,setError]=useState('');
  useEffect(()=>{
   if(!grade){setItems([]);return;}
-  api('/stock/items?'+new URLSearchParams({q:grade,kind:'raw_material',active:'true'}))
+  api('/stock/items?'+new URLSearchParams({q:grade,usage:'raw_material',active:'true'}))
    .then(data=>setItems(data.items.filter(i=>(i.material_grade??'').trim().toLocaleLowerCase('tr-TR')===grade.trim().toLocaleLowerCase('tr-TR'))))
    .catch(e=>{if(e.status===401)onSessionExpired();else setError(e.status===403?'Stok bilgisi için depo okuma izni gerekir.':e.message);});
  },[grade]);

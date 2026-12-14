@@ -59,8 +59,8 @@ export function createPlanRepository(db) {
   systemTypes:transaction=>query(`SELECT id::text AS id,code,name,active,in_house_allowed,subcontract_allowed FROM production.operation_types WHERE code IS NOT NULL`,{},transaction),
   // Kimliklere göre kayıtlar (doğrulama için; pasifler dahil).
   // Takım listesi (K-086): stock.items'tan kesici takım / tutucu (salt okuma).
-  toolItems:(ids,transaction)=>ids.length?query(`SELECT id::text AS id,code,name,kind,dimensions,active FROM stock.items WHERE id IN (:ids)`,{ids},transaction):Promise.resolve([]),
-  toolOptions:transaction=>query(`SELECT id::text AS id,code,name,kind,dimensions FROM stock.items WHERE active AND kind IN ('cutting_tool','holder') ORDER BY kind,code`,{},transaction),
+  toolItems:(ids,transaction)=>ids.length?query(`SELECT i.id::text AS id,i.code,i.name,i.kind,k.usage AS kind_usage,i.dimensions,i.active FROM stock.items i LEFT JOIN stock.item_kinds k ON k.key=i.kind WHERE i.id IN (:ids)`,{ids},transaction):Promise.resolve([]),
+  toolOptions:transaction=>query(`SELECT i.id::text AS id,i.code,i.name,i.kind,k.name AS kind_name,i.dimensions FROM stock.items i JOIN stock.item_kinds k ON k.key=i.kind WHERE i.active AND k.usage='tool' ORDER BY i.kind,i.code`,{},transaction),
   async lookup(transaction,{operationTypes,processTypes,machineGroups,machines}) {
    const get=(sql,ids)=>ids.length?query(sql,{ids},transaction):Promise.resolve([]);
    const [types,processes,groups,machineRows]=await Promise.all([

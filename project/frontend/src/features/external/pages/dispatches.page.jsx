@@ -15,7 +15,7 @@ const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul
 const daysBetween=(from,to)=>Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000);
 const decimal=value=>String(value??'').trim().replace(',','.');
 const text=value=>value.trim()||null;
-const EXECUTION={external_process:'Dış proses',subcontract:'Fason'};
+const EXECUTION={external_process:'Dış proses',subcontract:'Fason',part:'Hazır parça',purchase:'Hazır parça'};
 function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
@@ -120,7 +120,7 @@ function ReadyList({rows,suppliers,busy,keys,run}) {
  if(!rows.length) return <p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Dış proses veya fason adımında bekleyen iş emri yok.</p>;
  // Adımı yapabilen tedarikçiler: dış proseste türü kartta seçili olanlar; fasonda fason işaretli olanlar.
  const capable=op=>(suppliers??[]).filter(s=>op.execution==='subcontract'?s.performs_subcontract:!op.process_type_id||s.process_types.some(x=>x.id===op.process_type_id));
- return <div className="mt-4 space-y-3">{rows.map(({work_order:w,operation:op})=>{const list=capable(op), remaining=Number(op.remaining), key=op.id;
+ return <div className="mt-4 space-y-3">{rows.map(({work_order:w,operation:op,purchase_order_lines:orderLines=[]})=>{const list=capable(op), remaining=Number(op.remaining), key=op.id;
   return <div key={key} className="rounded-xl border border-stone-200 p-4">
    <div className="flex flex-wrap items-start justify-between gap-3">
     <div><p className="font-semibold"><span className="font-mono">{w.part_no}</span> · {op.name}{w.is_urgent&&<span className="ml-2"><Chip tone={TONE.risk}>Acil</Chip></span>}</p>
@@ -131,20 +131,29 @@ function ReadyList({rows,suppliers,busy,keys,run}) {
    {op.blocked?<p className="mt-3 text-sm text-amber-800">Önceki sipariş / ilk ürün adımı bitmeden gönderilemez.</p>
    :remaining<=0?<p className="mt-3 text-sm text-slate-500">{Number(op.open)>0?'Gönderilebilir adet yok; dışarıdaki parçaların dönüşü bekleniyor.':'Önceki adımdan sağlam parça gelince gönderilebilir.'}</p>
    :draft?.id===key?<form className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6" onSubmit={e=>{e.preventDefault();
-     const body={operation_id:op.id,supplier_id:draft.supplier_id,quantity:decimal(draft.quantity),sent_on:draft.sent_on,expected_return_on:draft.expected_return_on,waybill_no:text(draft.waybill_no),notes:text(draft.notes)};
+     // Sipariş kalemi seçilirse tedarikçi ve malzeme kaynağı kalemden gelir (K-111); siparişsiz fasonda malzeme kaynağı seçilir.
+     const body={operation_id:op.id,supplier_id:draft.supplier_id,quantity:decimal(draft.quantity),sent_on:draft.sent_on,expected_return_on:draft.expected_return_on,waybill_no:text(draft.waybill_no),notes:text(draft.notes),
+      purchase_order_line_id:draft.line_id||null,...(!draft.line_id&&['subcontract','part'].includes(op.execution)?{material_from:draft.material_from}:{})};
      run(()=>createDispatch(body,keys.current.keyFor({create:body})),'Gönderim kaydedildi. Formu ayrıntıdan yazdırabilirsiniz.').then(done=>{if(done)setDraft(null);});}}>
-     <Field label="Tedarikçi" className="lg:col-span-2"><select className="field" required value={draft.supplier_id} onChange={e=>setDraft({...draft,supplier_id:e.target.value})}>
+     <Field label="Satın alma siparişi (isteğe bağlı)" className="lg:col-span-2"><select className="field" value={draft.line_id} onChange={e=>{const line=orderLines.find(x=>x.id===e.target.value);
+       setDraft(line?{...draft,line_id:line.id,supplier_id:line.order.supplier_id,material_from:line.material_from,quantity:String(Math.min(Number(line.remaining),remaining)).replace('.',',')}:{...draft,line_id:''});}}>
+      <option value="">— Siparişsiz</option>{orderLines.map(x=><option key={x.id} value={x.id}>{x.order.number} / {x.line_no}. kalem · kalan {qty(x.remaining)}{x.kind==='subcontract'?' · '+(x.material_from==='supplier'?'malzeme tedarikçiden':'malzeme bizden'):''}</option>)}</select></Field>
+     {op.execution==='part'&&<p className="text-sm text-slate-600 sm:col-span-2 lg:col-span-6">Hazır parça: gönderim yok. Kaydedince parça "dışarıda" görünür; gelince "Dönüşü kaydet" ile GKK'ya girer.</p>}
+     {op.execution==='subcontract'&&<Field label="Malzeme" className="lg:col-span-2"><select className="field" disabled={Boolean(draft.line_id)} value={draft.material_from} onChange={e=>setDraft({...draft,material_from:e.target.value})}>
+      <option value="ours">Bizden gönderiliyor</option><option value="supplier">Tedarikçinin malzemesi (gönderim yok)</option></select></Field>}
+     <Field label="Tedarikçi" className="lg:col-span-2"><select className="field" required disabled={Boolean(draft.line_id)} value={draft.supplier_id} onChange={e=>setDraft({...draft,supplier_id:e.target.value})}>
       <option value="">Seçin…</option>{list.map(s=><option key={s.id} value={s.id}>{s.code} · {s.legal_name}{s.approval.effective==='conditional'?' (şartlı)':''}</option>)}</select></Field>
      <Field label="Adet"><input className="field" inputMode="decimal" required value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></Field>
-     <Field label="Gidiş tarihi"><input type="date" className="field" required value={draft.sent_on} onChange={e=>setDraft({...draft,sent_on:e.target.value})}/></Field>
+     <Field label={draft.material_from==='supplier'?'İş veriliş tarihi':'Gidiş tarihi'}><input type="date" className="field" required value={draft.sent_on} onChange={e=>setDraft({...draft,sent_on:e.target.value})}/></Field>
      <Field label="Beklenen dönüş (firmanın verdiği, isteğe bağlı)"><input type="date" className="field" min={draft.sent_on} value={draft.expected_return_on} onChange={e=>setDraft({...draft,expected_return_on:e.target.value})}/></Field>
      <Field label="İrsaliye no"><input className="field" maxLength={50} value={draft.waybill_no} onChange={e=>setDraft({...draft,waybill_no:e.target.value})}/></Field>
      <Field label="Not (formdaki ek notlar)" className="sm:col-span-2 lg:col-span-6"><input className="field" maxLength={1000} value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></Field>
      {!list.length&&<p className="text-sm text-amber-800 sm:col-span-2 lg:col-span-6">Bu işi yapabilen onaylı tedarikçi yok. Satın alma → Tedarikçiler ekranında firmanın yapabildiği işleri ve onay durumunu kontrol edin.</p>}
-     <div className="flex gap-2 sm:col-span-2 lg:col-span-6"><button className={button} disabled={busy||!list.length}>Gönder</button><button type="button" className={ghost} onClick={()=>setDraft(null)}>Vazgeç</button></div>
+     <div className="flex gap-2 sm:col-span-2 lg:col-span-6"><button className={button} disabled={busy||!list.length}>{draft.material_from==='supplier'?'Kaydet (gelecek parça)':'Gönder'}</button><button type="button" className={ghost} onClick={()=>setDraft(null)}>Vazgeç</button></div>
     </form>
    :<button type="button" className={ghost+' mt-3'} disabled={busy} onClick={()=>setDraft({id:key,supplier_id:list.length===1?list[0].id:'',quantity:String(remaining).replace('.',','),
-     sent_on:today(),expected_return_on:'',waybill_no:'',notes:''})}>Dış prosese gönder</button>}
+     sent_on:today(),expected_return_on:'',waybill_no:'',notes:'',line_id:'',material_from:op.execution==='part'?'supplier':'ours'})}>{op.execution==='part'?'Gelecek parçayı kaydet':op.execution==='subcontract'?'Fasona ver':'Dış prosese gönder'}</button>}
+   {orderLines.length>0&&draft?.id!==key&&<p className="mt-2 text-xs text-teal-800">Bu adım için açık satın alma siparişi var: {orderLines.map(x=>x.order.number).join(', ')}</p>}
   </div>;})}</div>;
 }
 // GKK bekleyenler: dönen partiler; kabul + ret = gelen adet, ret UYG açar.
@@ -191,7 +200,8 @@ function Detail({item,busy,keys,run,send,receive,onBack,onPrint}) {
    {row('Parça',<><span className="font-mono">{d.work_order.part_no}</span>{d.work_order.drawing_revision?' rev. '+d.work_order.drawing_revision:''}{d.work_order.part_name?' · '+d.work_order.part_name:''}</>)}
    {row('İş emri',<span className="font-mono">{d.work_order.number}</span>)}{row('Kafile',d.work_order.lot_no)}{row('Malzeme',d.work_order.material_grade)}
    {row('İşlem',`${d.operation.step_no}. adım · ${d.operation.name} (${EXECUTION[d.operation.execution]})`)}{row('Uygulanacak standart',d.operation.process_standard)}
-   {row('Tedarikçi',d.supplier.code+' · '+d.supplier.name)}{row('Gönderilen / dönen',qty(d.quantity)+' / '+qty(d.received_quantity)+' adet')}
+   {row('Tedarikçi',d.supplier.code+' · '+d.supplier.name)}
+   {row('Malzeme kaynağı',d.material_from==='supplier'?'Tedarikçinin malzemesi (gönderim yok)':'Bizden gönderildi')}{row('Satın alma siparişi',d.purchase_order?`${d.purchase_order.number} / ${d.purchase_order.line_no}. kalem`:'—')}{row('Gönderilen / dönen',qty(d.quantity)+' / '+qty(d.received_quantity)+' adet')}
    {row('Gidiş',day(d.sent_on)+(d.waybill_no?' · irs. '+d.waybill_no:''))}{row('Beklenen dönüş',day(d.expected_return_on))}{row('Gönderen',[d.created_by,time(d.created_at)].filter(Boolean).join(' · '))}
   </dl>
   {[['Not',d.notes],['Sipariş notu (dış proses)',d.operation.process_notes],['İptal gerekçesi',d.cancel_reason]].filter(([,v])=>v).map(([l,v])=><p key={l} className="rounded-lg bg-stone-50 p-3 text-sm"><span className="font-medium">{l}:</span> {v}</p>)}

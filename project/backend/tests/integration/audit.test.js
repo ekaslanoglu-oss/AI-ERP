@@ -35,7 +35,10 @@ test('Audit trail: SQL immutability, atomicity and HTTP read API',async t=>{
  // Satır okuma yardımcısı.
  const rows=(sql,replacements={})=>db.query(sql,{replacements,type:Sequelize.QueryTypes.SELECT});
  // Temiz DB'de migration yönetici rolü olmadığı için izin eklememeli (Q13 geçici izni yalnız mevcut role).
- assert.equal(await models.Permission.count(),0);assert.equal((await rows('SELECT count(*)::int AS n FROM core.audit_logs'))[0].n,0);
+ // Tek istisna: 20261209000100-quote-email-deliveries migration'ı iki e-posta iznini yönetici rolü olmasa da ekler (geçmiş migration değişmez).
+ const seeded=['sales.quotes.email','sales.quotes.email.resolve'];
+ assert.deepEqual((await models.Permission.findAll()).map(x=>x.code).sort(),seeded);
+ assert.deepEqual((await rows("SELECT request_id FROM core.audit_logs")).map(x=>x.request_id),seeded.map(()=>'migration:20261209000100-quote-email-deliveries'));
  // Yönetici.
  let admin;
  // Alt test: ilk kurulum her adımı sistem aktörüyle yazar; parola özeti kayda girmez.
@@ -43,10 +46,10 @@ test('Audit trail: SQL immutability, atomicity and HTTP read API',async t=>{
   // Yönetici kurulur.
   admin=await bootstrapAdmin(db,models,{email,fullName:'Denetim yönetici',password});
   // Kurulum kayıtları.
-  const logs=await rows('SELECT action,actor_kind,actor_id,request_id,before,after FROM core.audit_logs ORDER BY id');
+  const logs=await rows("SELECT action,actor_kind,actor_id,request_id,before,after FROM core.audit_logs WHERE request_id NOT LIKE 'migration:%' ORDER BY id");
   // Beklenen eylemler: kullanıcı, yönetici rolü, her izin için izin + bağ kaydı, atölye terminali rolü + tek izin bağı, rol ataması.
   const count=ADMIN_PERMISSIONS.length;
-  assert.deepEqual(logs.map(x=>x.action).sort(),['auth.user.created',...Array(count).fill('system.permission.created'),
+  assert.deepEqual(logs.map(x=>x.action).sort(),['auth.user.created',...Array(count-seeded.length).fill('system.permission.created'),
    // Bağlar (yönetici izinleri + terminal rolünün atölye izni), iki rol ve atama.
    ...Array(count+1).fill('system.role-permission.granted'),'system.role.created','system.role.created','system.user-role.assigned'].sort());
   // Terminal rolü kayıtları: rol oluşturuldu; atölye izni hem yönetici rolüne hem terminal rolüne verildi.

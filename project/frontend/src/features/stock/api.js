@@ -8,11 +8,17 @@ const queryString=values=>{
 const post=(path,body,key)=>api(path,{method:'POST',body,idempotencyKey:key});
 // Depo (K-079…K-082).
 export const listItems=filters=>api('/stock/items'+queryString(filters));
+// Stok türleri (K-109): depo kendi türlerini ekler.
+export const listItemKinds=()=>api('/stock/item-kinds');
+export const createItemKind=(body,key)=>post('/stock/item-kinds',body,key);
+export const updateItemKind=(id,body,key)=>post('/stock/item-kinds/'+encodeURIComponent(id)+'/actions/update',body,key);
+export const deleteItemKind=(id,body,key)=>post('/stock/item-kinds/'+encodeURIComponent(id)+'/actions/delete',body,key);
 export const itemCodePreview=kind=>api('/stock/items/code-preview'+queryString({kind}));
 export const getItem=id=>api('/stock/items/'+encodeURIComponent(id));
 export const createItem=(body,key)=>post('/stock/items',body,key);
 export const updateItem=(id,body,key)=>post('/stock/items/'+encodeURIComponent(id)+'/actions/update',body,key);
 export const listLocations=filters=>api('/stock/locations'+queryString(filters??{}));
+export const getLocation=id=>api('/stock/locations/'+encodeURIComponent(id));
 export const createLocation=(body,key)=>post('/stock/locations',body,key);
 export const updateLocation=(id,body,key)=>post('/stock/locations/'+encodeURIComponent(id)+'/actions/update',body,key);
 export const listLots=filters=>api('/stock/lots'+queryString(filters));

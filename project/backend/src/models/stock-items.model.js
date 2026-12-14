@@ -84,7 +84,7 @@ export function defineModel(sequelize) {
  if(sequelize.models.StockItem) return sequelize.models.StockItem;
  const t=allowNull=>({type:DataTypes.TEXT,allowNull}), i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
  return sequelize.define('StockItem',{...commonAttributes(),
-  code:t(false),name:t(false),kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['raw_material','cutting_tool','holder','consumable']]}},material_grade:t(true),
+  code:t(false),name:t(false),kind:{type:DataTypes.TEXT,allowNull:false},material_grade:t(true),
   dimensions:t(true),unit:{type:DataTypes.TEXT,allowNull:false,defaultValue:'adet'},min_quantity:d(true),notes:t(true),active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
  },{sequelize,schema:'stock',tableName:'items',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

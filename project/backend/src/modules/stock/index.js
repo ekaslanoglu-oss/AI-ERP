@@ -6,6 +6,8 @@ import { createInstruments } from './instruments.js';
 import { createSemiFinished } from './semi-finished.js';
 export { SEMI_FINISHED_STATUSES,storeInput,semiIssueInput } from './semi-finished.js';
 export { DUE_SOON_DAYS,calibrationState,instrumentInput,calibrationInput } from './instruments.js';
+// Stok türleri tanım listesi (K-109).
+import { buildItemKinds } from './item-kinds.js';
 // HTTP işleyicileri ve route'lar.
 import { createStockController } from './controller.js';
 import { createStockRouter } from './routes.js';
@@ -17,7 +19,7 @@ import { buildPurchaseRequestOperations,buildPurchaseOrderOperations } from '../
 // Uç izinleri.
 export { STOCK_PERMISSIONS } from './policies.js';
 // Numara biçimleri ve doğrulayıcılar (ekran ve testler).
-export { ITEM_KINDS,ITEM_CODE_PREFIXES,formatItemCode,LEDGER_KINDS,LOT_STATUSES,formatGkkNumber,formatIssueNumber,itemInput,receiveInput,adjustInput,locationInput } from './stock.js';
+export { ITEM_KINDS,ITEM_KIND_USAGES,ITEM_CODE_PREFIXES,formatItemCode,LEDGER_KINDS,LOT_STATUSES,formatGkkNumber,formatIssueNumber,itemInput,receiveInput,adjustInput,locationInput } from './stock.js';
 // Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
@@ -28,7 +30,7 @@ export function buildStockRouter({db,guard,authenticate,requirePermission,secret
  const pins=buildStaffPins(db,{secret});
  const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db),purchasing:buildPurchaseRequestOperations(db),purchaseOrders:buildPurchaseOrderOperations(db),
   pins,staff:buildStaffReader(db)});
- return createStockRouter(createStockController(stock,createInstruments(db),createSemiFinished(db,{production:buildSemiFinishedOperations(db),pins})),{guard,authenticate,requirePermission});
+ return createStockRouter(createStockController(stock,createInstruments(db),createSemiFinished(db,{production:buildSemiFinishedOperations(db),pins})),{guard,authenticate,requirePermission},{itemKinds:buildItemKinds(db)});
 }
 
 /*

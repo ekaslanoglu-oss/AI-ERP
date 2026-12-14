@@ -16,6 +16,8 @@ export const purchaseRequestAction=(id,action,body,key)=>api('/purchasing/reques
 // Satın alma siparişleri (K-099).
 export const listPurchaseOrders=filters=>api('/purchasing/orders'+queryString(filters));
 export const getPurchaseOrder=id=>api('/purchasing/orders/'+encodeURIComponent(id));
+// Fason / dış proses kalemine bağlanabilecek iş emri adımları (K-111).
+export const listOrderStepOptions=q=>api('/purchasing/orders/step-options'+queryString({q}));
 export const getPurchaseOrderDocument=id=>api('/purchasing/orders/'+encodeURIComponent(id)+'/document');
 export const createPurchaseOrder=(body,key)=>api('/purchasing/orders',{method:'POST',body,idempotencyKey:key});
 export const purchaseOrderAction=(id,action,body,key)=>api('/purchasing/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});

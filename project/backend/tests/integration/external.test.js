@@ -253,6 +253,8 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   next=await operation(ops[1].id);
   assert.deepEqual([next.available,next.held_in_stock],['20','15']);
   assert.equal((await get('/stock/locations')).data.items.find(x=>x.id===shelf.id).used,'15');
+  // Raf içeriği: yarı mamulün rafta kalanı iş emriyle görünür.
+  assert.deepEqual((await get('/stock/locations/'+shelf.id)).data.semi_finished.map(x=>[x.id,x.work_order.id,x.remaining,x.quantity]),[[lot.id,wo.id,'15','35']]);
   // B05 Kabul: kalanı da verilince sonraki adım en fazla 35 kullanabilir.
   lot=ok(await command(`/stock/semi-finished/${lot.id}/actions/issue`,issue({version:lot.version,quantity:'15'}))).item;
   assert.deepEqual([lot.status,(await operation(ops[1].id)).available],['issued','35']);
@@ -300,6 +302,7 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   assert.deepEqual([done.status,Number(done.completed_quantity)],['completed',95]);
   assert.deepEqual((await get('/stock/semi-finished')).data.items,[]);
   assert.equal((await get('/stock/locations')).data.items.find(x=>x.id===shelf.id).used,'0');
+  assert.deepEqual((await get('/stock/locations/'+shelf.id)).data.semi_finished,[]);
   const audit=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type IN ('external.dispatches','external.receipts','production.work_order_operations','stock.wip_lots') ORDER BY id`)).map(a=>a.action);
   for(const action of ['external.dispatch.created','external.dispatch.cancelled','external.receipt.received','external.dispatch.closed','external.receipt.quality-decided',
    'production.operation.started','production.operation.completed','stock.semi-finished.stored','stock.semi-finished.issued']) assert.ok(audit.includes(action),action);

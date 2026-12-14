@@ -44,7 +44,8 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
  // Rol tablosu boş olmalı.
  assert.equal(await models.Role.count(),0,'Boş test rol tablosu gerekli.');
  // İzin tablosu boş olmalı.
- assert.equal(await models.Permission.count(),0,'Boş test izin tablosu gerekli.');
+ // Tek istisna: 20261209000100-quote-email-deliveries migration'ı iki e-posta iznini yönetici rolü olmasa da ekler (geçmiş migration değişmez).
+ assert.deepEqual((await models.Permission.findAll()).map(x=>x.code).sort(),['sales.quotes.email','sales.quotes.email.resolve'],'Boş test izin tablosu gerekli.');
  // Oluşturulacak yönetici.
  let admin;
  // Alt test: ilk yönetici hesap/rol/izni tek seferde oluşturur; ikinci çağrı reddedilir.

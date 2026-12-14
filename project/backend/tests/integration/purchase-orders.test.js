@@ -236,8 +236,43 @@ test('Purchase orders: draft, approval, sending, receipts against lines, cancell
   const doc=ok(await get(`/purchasing/orders/${order.id}/document`));
   assert.equal(doc.item.number,order.number);
   assert.equal(doc.supplier.legal_name,'Metal Tedarik A.Ş.');
+  assert.ok('contact' in doc.supplier);
   assert.equal(doc.company,null);
   fails(await get('/purchasing/orders/999999/document'),'NOT_FOUND',404);
+ });
+
+ // K-110: sipariş fiyatsız açılır, onaylanır, gönderilir; gerçekleşen fiyat teslim alınınca yazılır.
+ await t.test('Prices: order is sent without prices; actual prices are set after receipt',async()=>{
+  const pr=await purchaseRequest(plate.id,'5');
+  const created=ok(await command('/purchasing/orders',{supplier_id:supplier.id,currency:'TRY',lines:[{item_id:plate.id,request_id:pr,quantity:'5',unit_price:null},{item_id:bar.id,quantity:'2',unit_price:''}]}),201);
+  let o=await orderOf(created.id);
+  assert.deepEqual([o.total,o.unpriced_line_count,o.lines.map(l=>[l.unit_price,l.line_total])],['0.00',2,[[null,null],[null,null]]]);
+
+  // Fiyatsız sipariş onaylanır, gönderilir; talep "sipariş verildi" olur. Sipariş formunda fiyatsız kalem sayısı gelir.
+  ok(await command(`/purchasing/orders/${o.id}/actions/approve`,{version:o.version}));o=await orderOf(o.id);
+  ok(await command(`/purchasing/orders/${o.id}/actions/send`,{version:o.version,ordered_on:'2026-12-14'}));o=await orderOf(o.id);
+  assert.deepEqual([o.status,(await requestOf(pr)).status],['sent','ordered']);
+  assert.equal(ok(await get(`/purchasing/orders/${o.id}/document`)).item.unpriced_line_count,2);
+  // Gerçekleşen fiyat yalnız satın alma tamamlanınca (teslim alındı): gönderilmişte reddedilir.
+  const priceBody=v=>({version:v,currency:'USD',lines:[{id:o.lines[0].id,unit_price:'120.5'}]});
+  fails(await command(`/purchasing/orders/${o.id}/actions/set-prices`,priceBody(o.version)),'PURCHASE_ORDER_STATUS_INVALID',409);
+  ok(await command('/stock/lots',{item_id:plate.id,lot_no:'L-P1',received_on:'2026-12-15',quantity:'5',purchase_order_line_id:o.lines[0].id}),201);
+  ok(await command('/stock/lots',{item_id:bar.id,lot_no:'L-P2',received_on:'2026-12-15',quantity:'2',purchase_order_line_id:o.lines[1].id}),201);
+  o=await orderOf(o.id);assert.equal(o.status,'received');
+  fails(await command(`/purchasing/orders/${o.id}/actions/set-prices`,{...priceBody(o.version),lines:[{id:'999999',unit_price:'1'}]}),'INVALID_LINE',422);
+  fails(await command(`/purchasing/orders/${o.id}/actions/set-prices`,{...priceBody(o.version),lines:[{id:o.lines[0].id,unit_price:'-1'}]}),'INVALID_PRICE',400);
+  fails(await command(`/purchasing/orders/${o.id}/actions/set-prices`,{...priceBody(o.version),lines:[{id:o.lines[0].id,unit_price:'1',quantity:'9'}]}),'UNKNOWN_FIELD',400);
+  const key=randomUUID(), done=ok(await command(`/purchasing/orders/${o.id}/actions/set-prices`,priceBody(o.version),{key}));
+  assert.deepEqual(ok(await command(`/purchasing/orders/${o.id}/actions/set-prices`,priceBody(o.version),{key})),done);
+  fails(await command(`/purchasing/orders/${o.id}/actions/set-prices`,priceBody(o.version)),'VERSION_CONFLICT',409);
+  o=await orderOf(o.id);
+  assert.deepEqual([o.status,o.currency,o.total,o.unpriced_line_count,o.lines.map(l=>[l.quantity,l.unit_price,l.line_total])],
+   ['received','USD','602.50',1,[['5','120.5','602.50'],['2',null,null]]]);
+  const audit=await rows(`SELECT before,after FROM core.audit_logs WHERE entity_id=:id AND action='purchasing.order.prices-set'`,{id:o.id});
+  assert.deepEqual([audit.length,audit[0].before.currency,audit[0].after.lines],[1,'TRY',[{line_no:1,unit_price:'120.5'}]]);
+  // Depo (fiyat görmez) fiyat giremez.
+  const warehouse=await userWith('depo-fiyat',['stock.lots.receive','stock.items.read']);
+  fails(await command(`/purchasing/orders/${o.id}/actions/set-prices`,priceBody(o.version),{as:warehouse}),'FORBIDDEN',403);
  });
 });
 
