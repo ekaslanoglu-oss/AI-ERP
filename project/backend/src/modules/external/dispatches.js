@@ -62,6 +62,18 @@ export function dispatchCreateInput(body) {
  if(input.expectedReturnOn!==null && input.expectedReturnOn<input.sentOn) throw bad('INVALID_RETURN_DATE');
  return input;
 }
+export function lossInput(body) {
+ plainBody(body,['version','quantity','reason']);
+ return {version:versionValue(body.version),quantity:quantityValue(body.quantity,'INVALID_QUANTITY'),reason:reasonValue(body.reason)};
+}
+// Kayıp yalnız kilitli gönderimin o andaki tam bakiyesi olabilir.
+export function lossBalance(row,input) {
+ if(row.version!==input.version) throw new HttpError(409,'VERSION_CONFLICT');
+ if(row.status!=='open') throw new HttpError(409,'DISPATCH_STATUS_INVALID');
+ const balance=units(row.quantity)-units(row.received_quantity);
+ if(balance<=0n||balance!==units(input.quantity)) throw new HttpError(409,'LOSS_BALANCE_CHANGED');
+ return unitsText(balance);
+}
 export function cancelInput(body) {
  plainBody(body,['version','reason']);
  return {version:versionValue(body.version),reason:reasonValue(body.reason)};
@@ -83,7 +95,7 @@ export function decideInput(body) {
 // --- Sorgu parçaları ---
 const RECEIVED=`(SELECT COALESCE(sum(r.quantity),0) FROM external.receipts r WHERE r.dispatch_id=d.id)`;
 const COLUMNS=`d.id::text AS id,d.number,d.status,d.quantity::text AS quantity,${RECEIVED}::text AS received_quantity,to_char(d.sent_on,'YYYY-MM-DD') AS sent_on,
- to_char(d.expected_return_on,'YYYY-MM-DD') AS expected_return_on,d.waybill_no,d.notes,d.version,d.created_at,cu.full_name AS created_by_name,d.closed_at,d.cancelled_at,d.cancel_reason,
+ to_char(d.expected_return_on,'YYYY-MM-DD') AS expected_return_on,d.waybill_no,d.notes,d.version,d.created_at,cu.full_name AS created_by_name,d.closed_at,d.lost_quantity::text AS lost_quantity,d.loss_reason,lu.full_name AS loss_by_name,d.cancelled_at,d.cancel_reason,
  d.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,d.material_from,
  d.purchase_order_line_id::text AS purchase_order_line_id,pl.line_no AS purchase_order_line_no,po.id::text AS purchase_order_id,po.number AS purchase_order_number,
  d.work_order_id::text AS work_order_id,w.number AS work_order_number,w.quantity::text AS work_order_quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,
@@ -95,15 +107,16 @@ const COLUMNS=`d.id::text AS id,d.number,d.status,d.quantity::text AS quantity,$
 const FROM=`external.dispatches d JOIN purchasing.suppliers s ON s.id=d.supplier_id JOIN accounting.parties sp ON sp.id=s.party_id
  JOIN production.work_orders w ON w.id=d.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
  JOIN production.work_order_operations op ON op.id=d.operation_id LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
- LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.users cu ON cu.id=d.created_by
+ LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.users cu ON cu.id=d.created_by LEFT JOIN system.users lu ON lu.id=d.loss_by
  LEFT JOIN purchasing.order_lines pl ON pl.id=d.purchase_order_line_id LEFT JOIN purchasing.orders po ON po.id=pl.order_id`;
 const stepName=row=>[row.operation_name,row.operation_description].filter(Boolean).join(' / ');
 export const presentDispatch=(row,today=todayIso())=>{
- const outstanding=units(row.quantity)-units(row.received_quantity);
+ const lost=units(row.lost_quantity??'0');
+ const outstanding=units(row.quantity)-units(row.received_quantity)-lost;
  return {id:row.id,number:row.number,status:row.status,quantity:trimDecimal(row.quantity),received_quantity:trimDecimal(row.received_quantity),outstanding_quantity:unitsText(outstanding),
   sent_on:row.sent_on,expected_return_on:row.expected_return_on,overdue:row.status==='open'&&outstanding>0n&&row.expected_return_on!==null&&row.expected_return_on<today,
   waybill_no:row.waybill_no??null,notes:row.notes??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
-  closed_at:iso(row.closed_at),cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
+  closed_at:iso(row.closed_at),lost_quantity:unitsText(lost),loss_reason:row.loss_reason??null,loss_by_name:row.loss_by_name??null,cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
   supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name},material_from:row.material_from??'ours',
   purchase_order:row.purchase_order_line_id?{id:row.purchase_order_id,number:row.purchase_order_number,line_id:row.purchase_order_line_id,line_no:row.purchase_order_line_no}:null,
   work_order:{id:row.work_order_id,number:row.work_order_number,quantity:row.work_order_quantity,part_no:row.part_no,part_name:row.part_name??null,
@@ -158,17 +171,23 @@ export function createDispatches(db,{production,suppliers,purchaseOrders,nonconf
    return {items:rows.slice(0,filter.limit).map(row=>presentDispatch(row,today)),has_more:rows.length>filter.limit,limit:filter.limit,offset:filter.offset};
   },
   // Gönderilecekler: üretimdeki iş emirlerinin ofisten yürüyen dış proses / fason adımları (kalan gönderilebilir adet > 0 veya yoldaki parti var).
-  async ready() {
+  async ready(filter={}) {
+   onlyQuery(filter,['offset']);
+   const {offset}=paging(filter);
    return transaction(async t=>{
     const rows=await query(`SELECT w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,w.is_urgent,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,
      to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code
      FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
      WHERE w.status='released' AND EXISTS (SELECT 1 FROM production.work_order_operations x WHERE x.work_order_id=w.id AND x.status<>'completed'
-      AND (x.execution IN ('external_process','subcontract') OR x.operation_type_id IN (SELECT id FROM production.operation_types WHERE code='part_order')))
-     ORDER BY w.is_urgent DESC,COALESCE(l.due_date,o.due_date) NULLS LAST,w.id LIMIT 200`,{},t);
+      AND (x.execution IN ('external_process','subcontract') OR x.operation_type_id IN (SELECT id FROM production.operation_types WHERE code='part_order')) )
+     ORDER BY w.is_urgent DESC,COALESCE(l.due_date,o.due_date) NULLS LAST,w.id LIMIT 201 OFFSET :offset`,{offset},t);
+    // Uygunluk filtresinden önce taranan aday sayısına göre ilerle.
+    const next_offset=rows.length>200?offset+200:null;
+    if(next_offset!==null) rows.pop();
     const items=[];
+    const stepsByOrder=await production.externalStepsForOrders(t,rows);
     for(const workOrder of rows) {
-     const steps=(await production.externalSteps(t,workOrder)).filter(step=>step.status!=='completed'&&(step.remaining>0n||step.open>0n));
+     const steps=(stepsByOrder.get(workOrder.id)??[]).filter(step=>step.status!=='completed'&&(step.remaining>0n||step.open>0n));
      for(const step of steps) {
       const orderLines=await purchaseOrders.openLinesForOperation(t,step.id);
       // Hazır parça adımı yalnız satın alma siparişi verilmişse veya gelen parça kaydı açılmışsa listelenir (K-111).
@@ -182,7 +201,7 @@ export function createDispatches(db,{production,suppliers,purchaseOrders,nonconf
       purchase_order_lines:orderLines});
      }
     }
-    return {items};
+    return {next_offset,items};
    });
   },
   async detail(id) {
@@ -240,6 +259,24 @@ export function createDispatches(db,{production,suppliers,purchaseOrders,nonconf
      WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId,reason:input.reason,actorId:context.actor.id},t);
     await audit(t,context,{action:'external.dispatch.cancelled',entityId:targetId,reason:input.reason,before:{status:'open'},after:{status:'cancelled',number:row.number,
      work_order:workOrder.number,quantity:row.quantity}});
+    await production.externalChanged(t,meta(context),workOrder.id);
+    return reply(t,targetId);
+   });
+  },
+  // Kesin kayıp. Teslimat, GKK veya stok hareketi oluşturulmaz.
+  async closeLoss(context,id,body) {
+   const targetId=recordId(id),input=lossInput(body);
+   return runCommand(transaction,context,{name:'external.dispatches.close-loss',parts:{id:targetId,body:input}},async t=>{
+    const workOrder=found(await workOrderOf(t,`SELECT work_order_id::text AS work_order_id FROM external.dispatches WHERE id=CAST(:id AS bigint)`,targetId));
+    const row=found(await get(targetId,t,{lock:true}));
+    const lost=lossBalance(row,input);
+    if(workOrder.status!=='released') throw new HttpError(409,'WORK_ORDER_NOT_RELEASED');
+    await write(`UPDATE external.dispatches SET status='closed',closed_at=now(),loss_by=:actorId,loss_reason=:reason,
+     lost_quantity=CAST(:lost AS numeric),version=version+1,updated_at=now(),updated_by=:actorId
+     WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId,actorId:context.actor.id,reason:input.reason,lost},t);
+    await audit(t,context,{action:'external.dispatch.loss-closed',entityId:targetId,reason:input.reason,
+     before:{status:'open',outstanding_quantity:lost},after:{status:'closed',number:row.number,work_order:workOrder.number,
+      supplier:row.supplier_code,quantity:row.quantity,received_quantity:row.received_quantity,lost_quantity:lost}});
     await production.externalChanged(t,meta(context),workOrder.id);
     return reply(t,targetId);
    });
@@ -321,6 +358,6 @@ export function createDispatches(db,{production,suppliers,purchaseOrders,nonconf
  * beklenen dönüş tarihi elle; adım başlar) → dönüş kaydı (GKK no verilir, parça karantinada) → GKK kararı (kalite personeline bağlı hesap: kabul +
  * ret = gelen adet; ret UYG açar) → kabul edilen adet adımın sağlamı olur ve sonraki adım yalnız onu kullanır. Bütün partiler dönüp karar verilince,
  * önceki adımlar bitmiş ve açık UYG yoksa adım kendiliğinden biter. Gönderilen ama GKK kararı verilmemiş adet adımda tüketilmiş sayılır (yeniden gönderilemez).
- * GKK kabulü yarı mamul depoya girer; depodan üretime verilen adet sonraki adıma geçer (stock/semi-finished.js; K-078, K-088). Eksik dönüş / kayıp kapatma ve e-posta takibi PLANLANDI.
+ * GKK kabulü yarı mamul depoya girer; depodan üretime verilen adet sonraki adıma geçer (stock/semi-finished.js; K-078, K-088). Kayıp kapatma uygulanmıştır. E-posta takibi PLANLANDI.
  * Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir; kilit sırası önce iş emri, sonra gönderim / dönüş.
  */

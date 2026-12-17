@@ -1,64 +1,46 @@
-/** TASARIM_ADAYI: Takım ömür kullanım bileme geçmişi.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import {DataTypes} from 'sequelize';
+import {commonAttributes} from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "stock",
   "table": "tool_life_events",
-  "model": "ToolLifeEvents",
-  "purpose": "Takım ömür kullanım bileme geçmişi",
+  "model": "ToolLifeEvent",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
-  "immutable": true,
-  "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by"
-  ],
+  "status": "MODEL_UYGULANDI",
+  "migration": "20261214000300-stock-tools.js",
   "fields": [
     {
+      "name": "item_id",
+      "type": "BIGINT",
+      "nullable": false
+    },
+    {
+      "name": "machine_id",
+      "type": "BIGINT",
+      "nullable": true
+    },
+    {
       "name": "kind",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     },
     {
       "name": "minutes",
-      "type": "decimal",
+      "type": "DECIMAL",
       "nullable": false
     },
     {
       "name": "occurred_at",
-      "type": "time",
+      "type": "TIMESTAMPTZ",
       "nullable": false
     }
-  ],
-  "relations": [
-    {
-      "field": "item_id",
-      "target": "stock.items",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "machine_id",
-      "target": "system.machines",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    }
-  ],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
-  "modelPath": "backend/src/models/stock-tool-life-events.model.js",
-  "ownerModules": [
-    "stock"
   ]
 });
-export function defineModel() { throw new PlannedFeatureError("stock.tool_life_events Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize){
+ return sequelize.models.ToolLifeEvent??sequelize.define('ToolLifeEvent',{...commonAttributes(),
+  item_id:{type:DataTypes.BIGINT,allowNull:false},
+  machine_id:{type:DataTypes.BIGINT,allowNull:true},
+  kind:{type:DataTypes.TEXT,allowNull:false},
+  minutes:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  occurred_at:{type:DataTypes.DATE,allowNull:false}
+ },{schema:'stock',tableName:'tool_life_events',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

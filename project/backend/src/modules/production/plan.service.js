@@ -5,7 +5,7 @@ import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı.
 import { runCommand,found } from '../../core/command.js';
 // Kimlik doğrulaması.
-import { recordId } from '../../core/validation.js';
+import { recordId,onlyQuery,paging } from '../../core/validation.js';
 // Girdi şemaları.
 import { planInput,releaseInput,templateQuery,COVER_FIELDS,STAFF_FIELDS } from './plan.schemas.js';
 // Şablon adımları (sistem işlem türü kodları). Hazır alımda yalnız bunlar (K-040).
@@ -153,25 +153,60 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    });
   },
   // Şablon: yönteme göre veya aynı parça revizyonunun önceki iş emrinden (pasif tür ve artık izinli olmayan yapılış atlanır, pasif makine/grup boşaltılır). Kaydedilmez.
+  async routeHistory(id,query){
+   const target=recordId(id);
+   onlyQuery(query,['limit','offset']);
+   const page=paging(query);
+   return repository.transaction(async t=>{
+    const plan=found(await repository.getPlan(target,t));
+    const rows=await repository.routeHistory(target,plan.part_revision_id,page,t);
+    return {...page,has_more:rows.length>page.limit,items:rows.slice(0,page.limit).map(r=>({
+     id:r.id,number:r.number,status:r.status,version:r.version,quantity:r.quantity,created_on:r.created_on,steps:r.steps
+    }))};
+   });
+  },
   async template(id,query) {
    const value=recordId(id), filter=templateQuery(query);
    return repository.transaction(async t=>{
     const plan=found(await repository.getPlan(value,t));
     if(filter.source==='method') return {item:{source:'method',method:filter.method,operations:await methodTemplate(t,plan,filter.method,filter.firstArticle)}};
-    const previous=await repository.previousWorkOrder(value,plan.part_revision_id,t);
+    const previous=await repository.previousWorkOrder(value,plan.part_revision_id,t,filter.sourceId);
+    if(filter.sourceId&&!previous)throw new HttpError(404,'NOT_FOUND');
     if(!previous) return {item:{source:'previous',work_order_number:null,operations:[]}};
     const rows=await repository.operations(previous.id,t);
     const found_=await repository.lookup(t,{operationTypes:rows.map(r=>r.operation_type_id).filter(Boolean),processTypes:rows.map(r=>r.process_type_id).filter(Boolean),
      machineGroups:rows.map(r=>r.machine_group_id).filter(Boolean),machines:rows.map(r=>r.machine_id).filter(Boolean)});
     const ok=(map,id)=>!id||map.get(id)?.active===true;
-    const operations=rows.filter(r=>ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)&&executionAllowed(found_.types.get(r.operation_type_id),r.execution)).map(r=>({...normalizeOperation(presentOperation(r)),
+    const warnings=[];
+    const toolIds=[...new Set(rows.flatMap(row=>(row.sheet?.tools??[]).map(tool=>String(tool.item_id))))];
+    const availableTools=new Set((toolIds.length?await repository.toolItems(toolIds,t):[])
+     .filter(x=>x.active&&['cutting_tool','holder'].includes(x.kind)).map(x=>x.id));
+    const usable=rows.filter(r=>{
+     const type=found_.types.get(r.operation_type_id);
+     const keep=ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)&&executionAllowed(type,r.execution);
+     const label=r.step_no+'. adım · '+(r.operation_type_name||r.process_type_name||r.description||r.execution);
+     if(!keep)warnings.push(label+' pasif veya uyumsuz olduğu için alınmayacak.');
+     else{
+      if(!ok(found_.groups,r.machine_group_id)||!ok(found_.machines,r.machine_id))warnings.push(label+' için pasif tezgâh veya grup seçimi temizlenecek.');
+      for(const tool of r.sheet?.tools??[])if(!availableTools.has(String(tool.item_id)))
+       warnings.push(label+' için '+(tool.code||tool.item_id)+' takımı kullanılamıyor. Kaydetmeden önce takım listesini kontrol edin.');
+      if(type?.measurable===false&&r.characteristics?.length)warnings.push(label+' için eski ölçüler taşınmayacak.');
+      if(r.execution==='external_process'){
+       const matches=(plan.line_processes??[]).filter(p=>String(p.process_type_id)===r.process_type_id);
+       if(!matches.length)warnings.push(label+' hedef siparişin dış proses listesinde yok.');
+       else if(!matches.some(p=>(p.standard??null)===(r.process_standard??null)))warnings.push(label+' standardı hedef siparişten farklı. Kaynak standardını kontrol edin.');
+      }
+     }
+     return keep;
+    });
+    const operations=usable.map(r=>({...normalizeOperation(presentOperation(r)),
      machine_group_id:ok(found_.groups,r.machine_group_id)?r.machine_group_id:null,machine_id:ok(found_.machines,r.machine_id)?r.machine_id:null,
      planned_quantity:r.operation_type_code&&FIRST_ARTICLE.includes(r.operation_type_code)?trimDecimal(r.planned_quantity):plan.quantity,
      // Ölçü alınmayan türün (K-073) eski ölçüleri kopyalanmaz.
      ...(found_.types.get(r.operation_type_id)?.measurable===false?{characteristics:[]}:{}),
      // İlk parça onayını kapatma kararı kopyalanmaz; her iş emrinde yeniden verilir.
      first_piece_waived:false}));
-    return {item:{source:'previous',work_order_number:previous.number,first_article_required:previous.first_article_required,operations}};
+    return {item:{source:'previous',warnings,source_id:previous.id,source_status:previous.status,source_version:previous.version,work_order_number:previous.number,first_article_required:previous.first_article_required,operations}};
    });
   },
   // Planı kaydeder: kapak + işlem sırası (tam belge). Üretimdeyse gerekçe zorunlu ve audit'te.

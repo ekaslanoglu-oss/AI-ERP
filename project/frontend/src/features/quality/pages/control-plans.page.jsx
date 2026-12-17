@@ -1,3 +1,4 @@
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 // Backend'e istek atan ortak yardımcı ve tekrar koruması anahtarları.
@@ -27,14 +28,18 @@ const revisionLabel=r=>r.part.part_no+(r.revision?' · Rev '+r.revision:' · rev
 export default function ControlPlansPage({user,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',list:'all'}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(null);
  const canEdit=user.permissions.includes('quality.control-plans.update');
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await api('/quality/control-plans'+query({...current,offset})));}
-  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
-  finally{setBusy(false);}
+  try {const response=await api('/quality/control-plans'+query({...current,offset}));if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
- if(open) return <Editor revisionId={open} canEdit={canEdit} onSessionExpired={onSessionExpired} onBack={()=>{setOpen(null);load(filters,page?.offset??0);}}/>;
+ if(open) return <Editor revisionId={open} canEdit={canEdit} onSessionExpired={onSessionExpired} onBack={()=>{setOpen(null);load(page?.applied??filters,page?.offset??0);}}/>;
  return <section aria-labelledby="cp-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="cp-title" className="font-semibold">Balon listeleri</h2>
   <p className="mt-2 text-sm text-slate-500">Parçanın resim revizyonu için balonlu ölçü listesi bir kez girilir (Excel'den yapıştırılabilir). İş emri hazırlığında her adıma ölçüler
@@ -59,9 +64,10 @@ export default function ControlPlansPage({user,onSessionExpired}) {
     <td className="py-2 pr-3 font-mono text-xs">{r.last_work_order??'—'}</td>
     <td className="py-2 text-xs">{r.updated_by??'—'}<span className="block text-slate-500">{time(r.updated_at)}</span></td></tr>)}</tbody></table></div>}
   {page&&(page.offset>0||page.has_more)&&<div className="mt-5 flex items-center gap-3 text-sm">
-   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
    <span>{page.offset+1}–{page.offset+page.items.length}</span>
-   <button className={ghost} disabled={busy||!page.has_more} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+   <button className={ghost} disabled={busy||pendingFilters||!page.has_more} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
  </section>;
 }
 

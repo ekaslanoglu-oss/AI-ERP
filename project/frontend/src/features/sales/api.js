@@ -1,3 +1,4 @@
+import { collectPages } from '../../lib/collect-pages.js';
 // Backend'e istek atan ortak yardımcı.
 import { api } from '../../lib/api.js';
 // Sorgu metni: boş alanlar gönderilmez.
@@ -45,7 +46,7 @@ export const orderAction=(id,action,body,key)=>api('/sales/orders/'+encodeURICom
 export const orderLineAction=(id,lineId,action,body,key)=>api('/sales/orders/'+encodeURIComponent(id)+'/lines/'+encodeURIComponent(lineId)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 // Sevkiyat (Adım 12): liste {items,has_more}, sevke hazır iş emirleri {items}, ayrıntı {item} (kalite onayından sonra certificate ile).
 export const listShipments=filters=>api('/sales/shipments'+queryString(filters));
-export const readyShipments=()=>api('/sales/shipments/ready');
+export const readyShipments=()=>collectPages(offset=>api('/sales/shipments/ready?offset='+offset));
 export const getShipment=id=>api('/sales/shipments/'+encodeURIComponent(id));
 export const createShipment=(body,key)=>api('/sales/shipments',{method:'POST',body,idempotencyKey:key});
 // Sevkiyat eylemleri: approve (kalite onayı), inspect (denetim), ship, cancel.

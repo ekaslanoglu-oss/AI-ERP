@@ -1,57 +1,46 @@
-/** TASARIM_ADAYI: Transfer kalem miktarı.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import {DataTypes} from 'sequelize';
+import {commonAttributes} from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "stock",
   "table": "transfer_lines",
-  "model": "TransferLines",
-  "purpose": "Transfer kalem miktarı",
+  "model": "StockTransferLine",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
-  "immutable": false,
-  "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by",
-    "version"
-  ],
+  "status": "MODEL_UYGULANDI",
+  "migration": "20261214000200-stock-documents.js",
   "fields": [
     {
-      "name": "quantity",
-      "type": "decimal",
+      "name": "transfer_id",
+      "type": "BIGINT REFERENCES stock.transfers(id) ON DELETE RESTRICT",
       "nullable": false
-    }
-  ],
-  "relations": [
-    {
-      "field": "transfer_id",
-      "target": "stock.transfers",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
     },
     {
-      "field": "lot_id",
-      "target": "stock.lots",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
+      "name": "lot_id",
+      "type": "BIGINT REFERENCES stock.lots(id) ON DELETE RESTRICT",
+      "nullable": false
+    },
+    {
+      "name": "quantity",
+      "type": "NUMERIC(18,4)",
+      "nullable": false
+    },
+    {
+      "name": "from_location_id",
+      "type": "BIGINT REFERENCES stock.locations(id) ON DELETE RESTRICT",
+      "nullable": false
+    },
+    {
+      "name": "to_location_id",
+      "type": "BIGINT REFERENCES stock.locations(id) ON DELETE RESTRICT",
+      "nullable": false
     }
-  ],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
-  "modelPath": "backend/src/models/stock-transfer-lines.model.js",
-  "ownerModules": [
-    "stock"
   ]
 });
-export function defineModel() { throw new PlannedFeatureError("stock.transfer_lines Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize){
+ return sequelize.models.StockTransferLine??sequelize.define('StockTransferLine',{...commonAttributes(),
+  transfer_id:{type:DataTypes.BIGINT,allowNull:false},
+  lot_id:{type:DataTypes.BIGINT,allowNull:false},
+  quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  from_location_id:{type:DataTypes.BIGINT,allowNull:false},
+  to_location_id:{type:DataTypes.BIGINT,allowNull:false},
+ },{schema:'stock',tableName:'transfer_lines',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

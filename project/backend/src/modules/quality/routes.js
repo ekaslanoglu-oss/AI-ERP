@@ -24,7 +24,7 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
   asyncHandler(async(req,res)=>send(res,await controlPlans.save(context(req),req.params.id,req.body))));
  // DÖF (CAPA, K-094): liste, sorumlu seçenekleri, ayrıntı, UYG'den açma ve komutlar.
  router.get('/corrective-actions',requirePermission(P.correctiveActionsRead),asyncHandler(async(req,res)=>res.json(await correctiveActions.list(req.query,req.auth))));
- router.get('/corrective-actions/owners',requirePermission(P.correctiveActionsRead),asyncHandler(async(_req,res)=>res.json(await correctiveActions.owners())));
+ router.get('/corrective-actions/owners',requirePermission(P.correctiveActionsRead),asyncHandler(async(req,res)=>res.json(await correctiveActions.owners(req.query))));
  router.get('/corrective-actions/:id',requirePermission(P.correctiveActionsRead),asyncHandler(async(req,res)=>res.json(await correctiveActions.detail(req.params.id))));
  router.post('/corrective-actions',requirePermission(P.correctiveActionsCreate),asyncHandler(async(req,res)=>send(res,await correctiveActions.create(context(req),req.body))));
  const action=(name,permission,work)=>router.post('/corrective-actions/:id/actions/'+name,requirePermission(permission),

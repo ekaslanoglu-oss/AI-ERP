@@ -1,3 +1,4 @@
+import {allChoices} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
@@ -100,13 +101,17 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
  const readOrders=can('purchasing.orders.read');
- async function load(value=status) {
-  // Yalnız talep okuma izni olan kullanıcı sipariş listesini görmez (yalnız talepler bölümü).
+ const listSequence=useRef(0);
+ useEffect(()=>()=>{listSequence.current++;},[]);
+ async function load(value=status){
+  const ticket=++listSequence.current;
   if(!readOrders){setItems([]);return;}
-  setBusy(true);setError('');
-  try {setItems((await listPurchaseOrders({status:value,limit:100})).items);}
-  catch(e){fail(e);}
-  finally{setBusy(false);}
+  setBusy(true);setError('');setItems(null);
+  try{
+   const result=await allChoices(listPurchaseOrders,{status:value});
+   if(ticket===listSequence.current)setItems(result.items);
+  }catch(e){if(ticket===listSequence.current)fail(e);}
+  finally{if(ticket===listSequence.current)setBusy(false);}
  }
  async function openOrder(id) {
   setBusy(true);setError('');setAction(null);setPrices(null);
@@ -116,8 +121,9 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
  }
  // Form listeleri: tedarikçiler, malzeme kartları, siparişe bağlanmamış açık talepler (izin yoksa boş).
  async function loadFormLists() {
-  const [s,i,r,o]=await Promise.all([listSuppliers({limit:100}).catch(()=>({items:[]})),listStockItems().catch(()=>({items:[]})),
-   listPurchaseRequests({status:'open',limit:100}).catch(()=>({items:[]})),listOrderStepOptions().catch(()=>({items:[]}))]);
+  const optional=promise=>promise.catch(e=>{if(e.status===403)return {items:[]};throw e;});
+  const [s,i,r,o]=await Promise.all([optional(allChoices(listSuppliers)),optional(allChoices(listStockItems)),
+   optional(allChoices(listPurchaseRequests,{status:'open'})),optional(listOrderStepOptions())]);
   setSuppliers(s.items);setStockItems(i.items);setRequests(r.items.filter(x=>!x.purchase_order));setSteps(o.items);
  }
  useEffect(()=>{load();},[]);// ilk yükleme
@@ -128,9 +134,10 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
   catch(e){fail(e);}
   finally{setBusy(false);}
  }
- // fromRequests: talepler bölümünde işaretlenen talepler yeni siparişe kalem olarak gelir (fiyat boş).
- function startEdit(order,fromRequests=null) {
-  loadFormLists();setNotice('');setError('');window.scrollTo?.({top:0,behavior:'smooth'});
+ async function startEdit(order,fromRequests=null) {
+  setBusy(true);setNotice('');setError('');
+  try{await loadFormLists();}catch(e){fail(e);return;}finally{setBusy(false);}
+  window.scrollTo?.({top:0,behavior:'smooth'});
   setEditing(order?{id:order.id,version:order.version,supplier_id:order.supplier.id,currency:order.currency,supplier_reference:order.supplier_reference??'',expected_on:order.expected_on??'',
    payment_terms:order.payment_terms??'',delivery_terms:order.delivery_terms??'',notes:order.notes??'',
    lines:order.lines.map(l=>({...emptyLine(l.kind),item_id:l.item?.id??'',item_label:l.item?l.item.code+' · '+l.item.name:'',request_id:l.request?.id??'',request:l.request,
@@ -167,7 +174,7 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
      fiyatı tedarikçi kendi teklifinde verir; satın alma tamamlanınca (teslim alındı) "Gerçekleşen fiyat" ile yazılır. Taslak onaylanır (tedarikçi onaylı olmalı), sipariş tarihiyle gönderilir; bağlı talepler
      "sipariş verildi" olur. Kalem malzeme, fason, dış proses veya hizmet olabilir: malzemenin mal kabulü Depo ekranında, hazır parçanın gelişi ile fason / dış prosesin gönderimi ve dönüşü
      Dış proses ekranında sipariş kalemi seçilerek yapılır (GKK → yarı mamul depo → Üretime ver); hizmet "Tamamlandı" ile kapanır. Tüm kalemler karşılanınca sipariş teslim alındı olur.</p></div>
-   <div className="flex items-end gap-2">{readOrders&&<Field label="Siparişleri göster"><select className="field" value={status} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
+   <div className="flex items-end gap-2">{readOrders&&<Field label="Siparişleri göster"><select className="field" value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
     <option value="active">Açık (taslak, onaylı, gönderilmiş)</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>}
     <button type="button" className={ghost} disabled={busy} onClick={()=>{load();setRefreshRequests(x=>x+1);}}>Yenile</button>
     {canCreate&&!editing&&<button type="button" className={button} onClick={()=>{setSelected(null);startEdit(null);}}>+ Yeni sipariş</button>}</div>
@@ -246,7 +253,7 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
     Kalem {r.line_no} · <span className="font-mono">{r.gkk_number}</span> · Lot {r.lot_no}{r.heat_no?' / Heat '+r.heat_no:''} · {qty(r.quantity)} adet · {day(r.received_on)}{r.waybill_no?' · İrs. '+r.waybill_no:''}
     {' · '}{({quarantine:'karantinada (GKK bekliyor)',released:'serbest',rejected:'ret'})[r.status]}</li>)}</ul></div>}
   </article>}
-  {!items?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:!items.length?<p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Sipariş yok.</p>:
+  {!items?(busy?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:null):!items.length?<p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Sipariş yok.</p>:
   <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2.5 pr-3">Sipariş</th><th className="py-2.5 pr-3">Tedarikçi</th><th className="py-2.5 pr-3">Kalem</th>
 <th className="py-2.5 pr-3">Beklenen teslim</th><th className="py-2.5 pr-3">Mal kabul</th><th className="py-2.5">Durum</th></tr></thead>

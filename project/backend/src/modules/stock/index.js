@@ -37,6 +37,6 @@ export function buildStockRouter({db,guard,authenticate,requirePermission,secret
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: stock modülü / public arayüz. Durum: stok kartı, mal kabul (lot), GKK, iş emrine tahsis, çıkış fişi, iade ve sayım düzeltmesi UYGULANDI
- * (firma mimari belgesi Bölüm 07–08; K-079…K-082); yarı mamul depo (dış proses dönüşü → depo girişi → üretime ver; K-078, K-088) UYGULANDI. Depo/raf tanımı, transfer, sayım fişi, ölçüm aleti / kalibrasyon, takım PLANLANDI (501).
+ * (firma mimari belgesi Bölüm 07–08; K-079…K-082); yarı mamul depo (dış proses dönüşü → depo girişi → üretime ver; K-078, K-088) UYGULANDI. Depo/raf tanımı, transfer, sayım fişi ve cihaz kartı üzerinden kalibrasyon uygulanmıştır.
  * Atölye, iş emrinin tahsislerini production tarafında SQL ile okur (ilk talaşlı adım çıkış fişi ister); bu modül production'a yalnız iş emri kilidi için erişir.
  */

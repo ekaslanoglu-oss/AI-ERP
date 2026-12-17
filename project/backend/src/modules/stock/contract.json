@@ -22,7 +22,7 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "stock",
@@ -33,7 +33,7 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "stock",
@@ -100,7 +100,7 @@
         "count",
         "approve"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "stock",
@@ -112,7 +112,7 @@
         "dispatch",
         "receive"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "stock",
@@ -133,7 +133,7 @@
       "actions": [
         "record"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "stock",
@@ -144,7 +144,7 @@
         "issue",
         "return"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "stock",
@@ -154,7 +154,7 @@
       "actions": [
         "record"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     }
   ],
   "endpoints": [
@@ -216,7 +216,7 @@
       "module": "stock",
       "resource": "units",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -225,7 +225,7 @@
       "module": "stock",
       "resource": "units",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -235,8 +235,8 @@
       "resource": "units",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -246,8 +246,8 @@
       "resource": "units",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -256,7 +256,7 @@
       "module": "stock",
       "resource": "warehouses",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -265,7 +265,7 @@
       "module": "stock",
       "resource": "warehouses",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -275,8 +275,8 @@
       "resource": "warehouses",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -286,8 +286,8 @@
       "resource": "warehouses",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -496,7 +496,7 @@
       "module": "stock",
       "resource": "stocktakes",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -505,7 +505,7 @@
       "module": "stock",
       "resource": "stocktakes",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -515,8 +515,8 @@
       "resource": "stocktakes",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -526,8 +526,8 @@
       "resource": "stocktakes",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -537,8 +537,8 @@
       "resource": "stocktakes",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -547,7 +547,7 @@
       "module": "stock",
       "resource": "transfers",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -556,7 +556,7 @@
       "module": "stock",
       "resource": "transfers",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -566,8 +566,8 @@
       "resource": "transfers",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -577,8 +577,8 @@
       "resource": "transfers",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -588,8 +588,8 @@
       "resource": "transfers",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -638,7 +638,7 @@
       "module": "stock",
       "resource": "calibrations",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -647,7 +647,7 @@
       "module": "stock",
       "resource": "calibrations",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -657,8 +657,8 @@
       "resource": "calibrations",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -667,7 +667,7 @@
       "module": "stock",
       "resource": "tool-loans",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -676,7 +676,7 @@
       "module": "stock",
       "resource": "tool-loans",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -686,8 +686,8 @@
       "resource": "tool-loans",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -697,8 +697,8 @@
       "resource": "tool-loans",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -707,7 +707,7 @@
       "module": "stock",
       "resource": "tool-life",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -716,7 +716,7 @@
       "module": "stock",
       "resource": "tool-life",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -726,8 +726,8 @@
       "resource": "tool-life",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     }
   ],
   "permissions": [

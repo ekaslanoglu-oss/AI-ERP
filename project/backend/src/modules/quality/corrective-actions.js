@@ -171,7 +171,13 @@ export function createCorrectiveActions(db) {
    return {item:found(await transaction(t=>detail(t,value)))};
   },
   // Sorumlu seçimi için etkin kullanıcılar (yalnız ad).
-  owners:()=>transaction(t=>query(`SELECT id::text AS id,full_name FROM system.users WHERE active ORDER BY full_name,id LIMIT 500`,{},t)).then(items=>({items})),
+  async owners(raw={}) {
+   onlyQuery(raw,['limit','offset']);
+   const {limit,offset}=paging(raw);
+   const items=await transaction(t=>query(`SELECT id::text AS id,full_name FROM system.users
+    WHERE active ORDER BY full_name,id LIMIT :limit OFFSET :offset`,{limit:limit+1,offset},t));
+   return {items:items.slice(0,limit),has_more:items.length>limit,offset,limit};
+  },
   // UYG raporundan DÖF açar: adımlar yöntemden kopyalanır, D2 rapor tanımıyla başlar (tamamlanmamış).
   async create(context,body) {
    const input=createInput(body);

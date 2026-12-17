@@ -1,5 +1,6 @@
+import {visibleQueues,qualityData} from '../../../lib/page-data.js';
 // React kancaları.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 // Backend istek yardımcısı.
 import { api } from '../../../lib/api.js';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
@@ -11,26 +12,23 @@ const SOURCE={production:'Üretim',first_piece:'İlk parça',inspection:'Kontrol
 // Kalite ana ekranı: kalite bölümünün bekleyen işleri tek yerde. Her bölüm yalnız yetkisi olan kullanıcıya görünür; veri ilgili modülün kendi ucundan
 // okunur (salt okuma; karar ve onaylar kendi ekranlarında verilir).
 export default function QualityDashboardPage({user,onSessionExpired,onOpen}) {
- const can=code=>user.permissions.includes(code);
  const [data,setData]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const sources=[
-  ['inbox',can('production.shop-floor.use')||can('quality.inspections.decide'),'/production/shop-floor/inbox'],
-  ['receipts',can('external.dispatches.read')||can('external.receipts.decide-quality'),'/external/receipts?status=pending&limit=100'],
-  ['lots',can('stock.items.read')||can('stock.lots.decide-quality'),'/stock/lots?status=quarantine&limit=100'],
-  ['instruments',can('stock.instruments.read'),'/stock/instruments'],
-  ['shipments',can('sales.shipments.read')||can('quality.inspections.decide'),'/sales/shipments?status=open&limit=100'],
-  ['nonconformances',can('quality.nonconformances.read'),'/quality/nonconformances?status=open&limit=100'],
- ].filter(([,allowed])=>allowed);
- async function load() {
-  setBusy(true);setError('');
-  const results=await Promise.allSettled(sources.map(([,,path])=>api(path)));
-  if(results.some(r=>r.status==='rejected'&&r.reason?.status===401)) {setBusy(false);onSessionExpired();return;}
-  const next={};
-  results.forEach((r,i)=>{next[sources[i][0]]=r.status==='fulfilled'?r.value:{error:r.reason?.message??'Yüklenemedi.'};});
-  setData(next);setBusy(false);
-  if(results.every(r=>r.status==='rejected')) setError('Kalite bilgileri yüklenemedi.');
+ const seq=useRef(0);
+ const rights=JSON.stringify(user.permissions);
+ const sources=visibleQueues(user.permissions);
+ async function load(){
+  const id=++seq.current;
+  setBusy(true);setData({});setError('');
+  try{
+   const result=await qualityData(api,sources);
+   if(id!==seq.current)return;
+   setData(result.data);
+   if(result.failed.length)setError('Yüklenemeyen bölümler · '+result.failed.join(', ')+'. Yenile düğmesini kullanın.');
+  }catch(e){
+   if(id===seq.current){if(e.status===401)onSessionExpired();else setError('Kalite bilgileri yüklenemedi.');}
+  }finally{if(id===seq.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load();return ()=>{seq.current++;};},[rights,user.id]);
  const nc=data.nonconformances?.items??data.inbox?.nonconformances??null;
  const entries=data.inbox?.entries??null, setups=data.inbox?.setups??null, receipts=data.receipts?.items??null, lots=data.lots?.items??null;
  const instruments=data.instruments?.items?.filter(i=>CAL[i.calibration_state])??null;

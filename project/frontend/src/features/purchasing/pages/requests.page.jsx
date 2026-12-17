@@ -1,3 +1,4 @@
+import {allChoices} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
@@ -24,11 +25,16 @@ export default function PurchaseRequestsPanel({user,onSessionExpired,onCreateOrd
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
- async function load(value=status) {
-  setBusy(true);setError('');
-  try {const list=(await listPurchaseRequests({status:value,limit:100})).items;setItems(list);setPicked(p=>p.filter(id=>list.some(r=>r.id===id&&orderable(r))));}
-  catch(e){fail(e);}
-  finally{setBusy(false);}
+ const listSequence=useRef(0);
+ useEffect(()=>()=>{listSequence.current++;},[]);
+ async function load(value=status){
+  const ticket=++listSequence.current;
+  setBusy(true);setError('');setItems(null);
+  try{
+   const result=await allChoices(listPurchaseRequests,{status:value});
+   if(ticket===listSequence.current){setItems(result.items);setPicked(p=>p.filter(id=>result.items.some(r=>r.id===id&&orderable(r))));}
+  }catch(e){if(ticket===listSequence.current)fail(e);}
+  finally{if(ticket===listSequence.current)setBusy(false);}
  }
  useEffect(()=>{load();},[refresh]);// ilk yükleme ve sipariş kaydından sonra
  // Siparişe eklenebilir: açık ve henüz bir satın alma siparişi kalemine bağlı değil.
@@ -43,18 +49,23 @@ export default function PurchaseRequestsPanel({user,onSessionExpired,onCreateOrd
   finally{setBusy(false);}
  }
  const waiting=(items??[]).filter(orderable).length;
+ const open=waiting,late=(items??[]).filter(r=>r.overdue||r.order?.late).length;
  return <div className="mt-6 rounded-2xl border border-stone-200 p-4">
   <div className="flex flex-wrap items-end justify-between gap-3">
    <div><h3 className="font-semibold">Satın alma talepleri {status==='open'&&waiting>0&&<span className="ml-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-300">{waiting}</span>}</h3>
     <p className="mt-1 max-w-3xl text-xs text-slate-500">Depoda yetmeyen malzeme için açılan talepler (çıkış isteğinde stok yetmezse kendiliğinden, ya da depodan "Satın almaya aktar"). Talepleri işaretleyip
      "Seçilenlerle sipariş oluştur" deyin; fiyat bilinmiyorsa boş bırakılır, sonradan girilir. Mal kabulde sipariş kalemi seçilince talep kapanır.</p></div>
-   <div className="flex items-end gap-2"><Field label="Göster"><select className="field !py-2" value={status} onChange={e=>{setStatus(e.target.value);setPicked([]);load(e.target.value);}}>
+   <div className="flex items-end gap-2"><Field label="Göster"><select className="field !py-2" value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);setPicked([]);load(e.target.value);}}>
     <option value="open">Sipariş bekleyen</option><option value="active">Bekleyen ve siparişte</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>
     {canOrder&&onCreateOrder&&<button type="button" className={button} disabled={busy||!picked.length}
      onClick={()=>onCreateOrder((items??[]).filter(r=>picked.includes(r.id)))}>Seçilenlerle sipariş oluştur{picked.length?` (${picked.length})`:''}</button>}</div>
   </div>
   {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-3 rounded-xl bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
+    <div className="mt-6 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
+   {[['Listelenen talep',items?.length??'…'],['Sipariş bekleyen',items?open:'…',open?'text-amber-400':''],['Geciken',items?late:'…',late?'text-orange-400':'']].map(([label,value,tone])=>
+    <div key={label} className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3"><p className="text-xs text-slate-500">{label}</p><p className={'font-display mt-1 text-2xl font-semibold '+(tone??'')}>{value}</p></div>)}
+  </div>
   {!items?<p className="mt-4 text-sm text-slate-500">Yükleniyor…</p>:!items.length?<p role="status" className="mt-4 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-4 text-center text-sm text-slate-500">
    {status==='open'?'Sipariş bekleyen talep yok.':'Talep yok.'}</p>:
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[960px] text-left text-sm">

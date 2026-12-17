@@ -40,7 +40,7 @@ export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged});};
 // external modülü için: dış proses / fason adımları, iş emri kilidi ve adımın ilerletilmesi (K-077; çağıranın transaction'ında). PIN kullanılmaz.
-export const buildExternalStepOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForExternal:shop.lockForExternal,externalSteps:shop.externalSteps,externalChanged:shop.externalChanged});};
+export const buildExternalStepOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForExternal:shop.lockForExternal,externalSteps:shop.externalSteps,externalStepsForOrders:shop.externalStepsForOrders,externalChanged:shop.externalChanged});};
 // stock modülü için: iş emri satır kilidi (tahsis / çıkış iş emri kilidi altında; başlığı döner, yoksa null).
 export const buildWorkOrderLock=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockWorkOrder:shop.lockForExternal});};
 // stock modülü için yarı mamul köprüsü (K-088): iş emri kilidi, dış proses adımının sonraki adımı ve depodan verilince adımların yeniden değerlendirilmesi.

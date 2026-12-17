@@ -1,3 +1,5 @@
+import {taxProps} from '../../../lib/tax-input.js';
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici ve istek yardımcısı.
@@ -37,11 +39,15 @@ export default function SuppliersPage({user,onSessionExpired}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await listSuppliers({...current,offset,limit:50}));}
-  catch(e){fail(e);}
-  finally{setBusy(false);}
+  try {const response=await listSuppliers({...current,offset,limit:50});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;fail(e);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{load();api('/settings/process-types').then(d=>setTypes(d.items.filter(x=>x.active))).catch(()=>setTypes(null));},[]);// ilk yükleme
  const open=id=>getSupplier(id).then(d=>{setItem(d.item);setCreating(false);setError('');setNotice('');}).catch(fail);
@@ -82,7 +88,12 @@ export default function SuppliersPage({user,onSessionExpired}) {
      <td className="py-2.5 text-xs">{!s.certificate_summary.count?<span className="text-slate-400">—</span>:<span className="flex flex-wrap gap-1">{s.certificate_summary.count} belge
       {s.certificate_summary.expired>0&&<span className="rounded-full bg-red-400/15 px-2 py-0.5 font-semibold text-red-300">{s.certificate_summary.expired} süresi geçti</span>}
       {s.certificate_summary.expiring>0&&<span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-semibold text-amber-300">{s.certificate_summary.expiring} bitiyor</span>}</span>}</td></tr>)}</tbody></table></div>}
-   {page&&page.total>page.items.length&&<p className="mt-3 text-xs text-slate-500">İlk {page.items.length} kayıt gösteriliyor ({page.total}). Aramayı daraltın.</p>}
+   {page&&(page.offset>0||page.total>page.limit)&&<div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+    {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button type="button" className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(0,page.offset-page.limit))}>Önceki</button>
+    <span>{page.items.length?page.offset+1:0}–{page.items.length?page.offset+page.items.length:0} / {page.total}</span>
+    <button type="button" className={ghost} disabled={busy||pendingFilters||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button>
+   </div>}
   </>}
  </section>;
 }
@@ -107,7 +118,7 @@ function CreateSupplier({types,busy,keys,run,onCancel}) {
   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
    <Field label="Unvan" className="sm:col-span-2"><input className="field" required maxLength={200} value={form.legal_name} onChange={e=>set('legal_name',e.target.value)}/></Field>
    <Field label={'Kod (3 harf)'+(preview?.code?` · öneri ${preview.code}`:'')}><input className="field uppercase" maxLength={3} placeholder={preview?.code??'Otomatik'} value={form.code} onChange={e=>set('code',e.target.value)}/></Field>
-   <Field label="Vergi no"><input className="field" inputMode="numeric" maxLength={11} value={form.tax_id} onChange={e=>set('tax_id',e.target.value)}/></Field>
+   <Field label="Vergi no"><input className="field" {...taxProps({kind:'company',country_code:'TR'},{value:form.tax_id,onChange:e=>set('tax_id',e.target.value)})}/></Field>
    <Field label="Vergi dairesi"><input className="field" maxLength={100} value={form.tax_office} onChange={e=>set('tax_office',e.target.value)}/></Field>
    <Field label="Adres" className="sm:col-span-2"><input className="field" maxLength={500} value={form.address} onChange={e=>set('address',e.target.value)}/></Field>
    <Field label="Şehir"><input className="field" maxLength={100} value={form.city} onChange={e=>set('city',e.target.value)}/></Field>

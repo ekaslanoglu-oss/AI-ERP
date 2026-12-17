@@ -1,52 +1,34 @@
-/** TASARIM_ADAYI: Depolar.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import {DataTypes} from 'sequelize';
+import {commonAttributes} from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "stock",
   "table": "warehouses",
-  "model": "Warehouses",
-  "purpose": "Depolar",
+  "model": "StockWarehouse",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
-  "immutable": false,
-  "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by",
-    "version"
-  ],
+  "status": "MODEL_UYGULANDI",
+  "migration": "20261214000200-stock-documents.js",
   "fields": [
     {
       "name": "code",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     },
     {
       "name": "name",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     },
     {
       "name": "allow_negative",
-      "type": "bool",
+      "type": "BOOLEAN",
       "nullable": false
     }
-  ],
-  "relations": [],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
-  "modelPath": "backend/src/models/stock-warehouses.model.js",
-  "ownerModules": [
-    "stock"
   ]
 });
-export function defineModel() { throw new PlannedFeatureError("stock.warehouses Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize){
+ return sequelize.models.StockWarehouse??sequelize.define('StockWarehouse',{...commonAttributes(),
+  code:{type:DataTypes.TEXT,allowNull:false},
+  name:{type:DataTypes.TEXT,allowNull:false},
+  allow_negative:{type:DataTypes.BOOLEAN,allowNull:false},
+ },{schema:'stock',tableName:'warehouses',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

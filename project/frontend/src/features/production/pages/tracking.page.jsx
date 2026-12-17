@@ -1,5 +1,5 @@
 // React kancaları.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 // Takip tablosu isteği.
 import { listTracking } from '../api.js';
 
@@ -109,15 +109,19 @@ function exportCsv(items) {
 // Üretim / Parça Takip Tablosu: her iş emri bir satır; sola kaydırınca sıra ve iş emri sütunları sabit kalır.
 export default function TrackingPage({onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',status:'open',urgent:false}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const request=useRef(0);
+ const changed=page && Object.keys(filters).some(key=>filters[key]!==page.applied[key]);
  async function load(current=filters,offset=0) {
+  const token=++request.current;
   setBusy(true);setError('');
   try {
    const result=await listTracking({q:current.q.trim()||undefined,status:current.status,urgent:current.urgent?'true':undefined,offset:offset||undefined});
-   setPage(prev=>offset&&prev?{...result,items:[...prev.items,...result.items]}:result);
-  } catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
-  finally{setBusy(false);}
+   if(token!==request.current) return;
+   setPage(prev=>({...result,applied:current,items:offset&&prev?[...prev.items,...result.items]:result.items}));
+  } catch(e){if(token!==request.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{if(token===request.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load();return ()=>{request.current++;};},[]);// ilk yükleme
  const head='border-b border-r border-stone-200 px-2 py-1.5 text-left text-[11px] font-semibold whitespace-nowrap';
  const cell='border-b border-r border-stone-100 px-2 py-2 whitespace-nowrap';
  // Sabit sütunlar opak zemin ister (kayan hücreler altından görünmesin); tema rengi index.css'ten.
@@ -140,6 +144,7 @@ export default function TrackingPage({onSessionExpired}) {
    <button className="rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60" disabled={busy}>Listele</button>
   </form>
   {error&&<p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+  {changed&&<p role="status">Yeni filtreleri uygulamak için Listele düğmesine basın.</p>}
   {page&&!page.items.length&&!busy&&<p role="status" className="mt-6 text-sm text-slate-500">Süzgeçlere uyan iş emri yok.</p>}
   {page&&page.items.length>0&&<div className="mt-5 max-h-[70vh] overflow-auto rounded-xl border border-stone-200">
    <table className="border-separate border-spacing-0 text-[12px] text-slate-700">
@@ -158,7 +163,7 @@ export default function TrackingPage({onSessionExpired}) {
   </div>}
   {page&&page.items.length>0&&<div className="mt-3 flex items-center justify-between text-xs text-slate-500">
    <span>{page.items.length} / {page.total} iş emri</span>
-   {page.items.length<page.total&&<button type="button" disabled={busy} onClick={()=>load(filters,page.items.length)} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50">Daha fazla</button>}
+   {page.items.length<page.total&&<button type="button" disabled={busy||changed} onClick={()=>load(page.applied,page.items.length)} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50">Daha fazla</button>}
   </div>}
  </section>;
 }

@@ -1,5 +1,6 @@
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
-import { useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 // Backend'e istek atan ortak yardımcı.
 import { api } from '../../../lib/api.js';
 // Firma logosu (rapor başlığı).
@@ -20,11 +21,15 @@ const query=filters=>{const params=new URLSearchParams(Object.entries(filters).f
 // onOpenCapa(id): DÖF ekranında o DÖF'ü açar.
 export default function NonconformancesPage({user,onSessionExpired,onOpenCapa}) {
  const [filters,setFilters]=useState({q:'',status:'open'}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[report,setReport]=useState(null);
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await api('/quality/nonconformances'+query({...current,offset})));}
-  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
-  finally{setBusy(false);}
+  try {const response=await api('/quality/nonconformances'+query({...current,offset}));if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
  async function open(id) {
@@ -59,9 +64,10 @@ export default function NonconformancesPage({user,onSessionExpired,onOpenCapa}) 
     <td className="py-2 pr-3 text-xs">{n.corrective_action?<span className="font-mono">{n.corrective_action.number}<span className="block font-sans text-slate-500">{CAPA_STATUS[n.corrective_action.status]}</span></span>:'—'}</td>
     <td className="py-2 text-xs">{n.detected_by.name}<span className="block text-slate-500">{time(n.detected_at)}</span></td></tr>)}</tbody></table></div>}
   {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
-   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
    <span>{page.offset+1}–{Math.min(page.offset+page.limit,page.total)} / {page.total}</span>
-   <button className={ghost} disabled={busy||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+   <button className={ghost} disabled={busy||pendingFilters||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
  </section>;
 }
 const cell='border border-stone-500 px-2 py-1.5 align-top';

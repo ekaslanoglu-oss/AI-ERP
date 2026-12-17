@@ -18,7 +18,7 @@ const OPERATION_STATE=`op.id::text AS id,op.work_order_id::text AS work_order_id
  sh.measurement_ratio::text AS sheet_ratio,
  (COALESCE(e.good,0)+CASE WHEN ot.code='shipping' THEN COALESCE(sv.shipped,0) ELSE 0 END+COALESCE(xr.accepted,0))::text AS good_entries,COALESCE(sv.shipped,0)::text AS shipped_quantity,(COALESCE(e.nc,0)+COALESCE(xr.rejected,0))::text AS nc_entries,
  op.process_type_id::text AS process_type_id,op.process_standard,COALESCE(xd.sent,0)::text AS external_sent,COALESCE(xr.accepted,0)::text AS external_accepted,
- COALESCE(xr.rejected,0)::text AS external_rejected,COALESCE(xw.forwarded,0)::text AS external_forwarded,(COALESCE(xd.sent,0)-COALESCE(xr.accepted,0)-COALESCE(xr.rejected,0))::text AS external_open,COALESCE(e.pending,0)::int AS pending_entries,COALESCE(e.active,0)::int AS entry_count,
+ COALESCE(xr.rejected,0)::text AS external_rejected,COALESCE(xw.forwarded,0)::text AS external_forwarded,COALESCE(xd.lost,0)::text AS external_lost,(COALESCE(xd.sent,0)-COALESCE(xd.lost,0)-COALESCE(xr.accepted,0)-COALESCE(xr.rejected,0))::text AS external_open,COALESCE(e.pending,0)::int AS pending_entries,COALESCE(e.active,0)::int AS entry_count,
  ls.id::text AS last_setup_id,ls.setup_no AS last_setup_no,ls.first_piece_status AS last_first_piece,lm.code AS last_machine_code,
  COALESCE(ps.pending,0)::int AS pending_setups`;
 // Planlanan tezgâh (pm): planlamada elle sıraya konmuş planlı adımda o tezgâh (K-108), yoksa iş emri planındaki tezgâh. Atölyede farklı tezgâh seçmek gerekçe ister.
@@ -34,7 +34,7 @@ const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.o
  LEFT JOIN system.machines lm ON lm.id=ls.machine_id
  LEFT JOIN LATERAL (SELECT count(*) AS pending FROM production.operation_setups s WHERE s.operation_id=op.id AND s.first_piece_status='pending') ps ON true
  LEFT JOIN LATERAL (SELECT sum(sh2.quantity) AS shipped FROM sales.shipments sh2 WHERE sh2.work_order_id=op.work_order_id AND sh2.status='shipped') sv ON true
- LEFT JOIN LATERAL (SELECT sum(d.quantity) AS sent FROM external.dispatches d WHERE d.operation_id=op.id AND d.status<>'cancelled') xd ON true
+ LEFT JOIN LATERAL (SELECT sum(d.quantity) AS sent,sum(d.lost_quantity) AS lost FROM external.dispatches d WHERE d.operation_id=op.id AND d.status<>'cancelled') xd ON true
  LEFT JOIN LATERAL (SELECT sum(r.accepted_quantity) AS accepted,sum(r.rejected_quantity) AS rejected FROM external.receipts r JOIN external.dispatches d ON d.id=r.dispatch_id
   WHERE d.operation_id=op.id AND r.status='decided') xr ON true
  LEFT JOIN LATERAL (SELECT sum(y.issued_quantity) AS forwarded FROM stock.wip_lots y WHERE y.operation_id=op.id) xw ON true`;
@@ -72,12 +72,12 @@ export function createShopFloorRepository(db) {
   operationStates:(workOrderIds,transaction)=>workOrderIds.length?query(`SELECT ${OPERATION_STATE} FROM ${OPERATION_FROM} WHERE op.work_order_id IN (:workOrderIds)
    ORDER BY op.work_order_id,op.step_no`,{workOrderIds},transaction).then(rows=>rows.map(r=>({...r,started_at:iso(r.started_at),completed_at:iso(r.completed_at)}))):Promise.resolve([]),
   // Atölye panosu: üretimdeki iş emirleri (acil önce, sonra termin); isteğe bağlı tezgâh grubu ve arama.
-  async board({machineGroupId,q},transaction) {
+  async board({machineGroupId,q,offset=0},transaction) {
    const where=[`w.status='released'`],replacements={};
    if(machineGroupId){where.push(`EXISTS (SELECT 1 FROM production.work_order_operations x WHERE x.work_order_id=w.id AND x.status<>'completed' AND x.machine_group_id=CAST(:group AS bigint))`);replacements.group=machineGroupId;}
    if(q){where.push('(w.number ILIKE :q OR l.part_no ILIKE :q OR l.lot_no ILIKE :q OR c.code ILIKE :q)');replacements.q=likePattern(q);}
    return query(`SELECT ${WORK_ORDER_HEAD} FROM ${WORK_ORDER_FROM} WHERE ${where.join(' AND ')}
-    ORDER BY w.is_urgent DESC,COALESCE(l.due_date,o.due_date) ASC NULLS LAST,w.number LIMIT 100`,replacements,transaction);
+    ORDER BY w.is_urgent DESC,COALESCE(l.due_date,o.due_date) ASC NULLS LAST,w.number LIMIT 101 OFFSET :offset`,{...replacements,offset},transaction);
   },
   // Adımın föyü ve ölçüleri.
   sheet:(operationId,transaction)=>query(`SELECT sequence_label,fixture_no,vise_no,cam_program_no,cam_program_revision,cycle_minutes::text AS cycle_minutes,
@@ -150,21 +150,21 @@ export function createShopFloorRepository(db) {
     updated_by=:actorId WHERE id=CAST(:id AS bigint) AND check_status<>'cancelled' RETURNING id`,{id,reason,actorId},transaction);
   },
   // Kalite kutusu: kontrol bekleyen kayıtlar ve ilk parça kararı bekleyen ayarlar (üretimdeki iş emirleri).
-  pendingEntries:transaction=>query(`SELECT e.id::text AS id,e.entry_no,e.operation_id::text AS operation_id,op.step_no,COALESCE(ot.name,pt.name) AS operation_name,
+  pendingEntries:(transaction,offset=0)=>query(`SELECT e.id::text AS id,e.entry_no,e.operation_id::text AS operation_id,op.step_no,COALESCE(ot.name,pt.name) AS operation_name,
    w.id::text AS work_order_id,w.number AS work_order_number,l.part_no,ps.full_name AS performed_by_name,e.performed_by_staff_id::text AS performed_by_staff_id,
    e.good_quantity::text AS good_quantity,e.nonconforming_quantity::text AS nonconforming_quantity,e.recorded_at
    FROM production.operation_entries e JOIN production.work_order_operations op ON op.id=e.operation_id JOIN production.work_orders w ON w.id=op.work_order_id
    JOIN sales.order_lines l ON l.id=w.order_line_id LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
-   JOIN system.staff ps ON ps.id=e.performed_by_staff_id WHERE e.check_status='pending' AND w.status='released' ORDER BY e.recorded_at LIMIT 200`,{},transaction)
+   JOIN system.staff ps ON ps.id=e.performed_by_staff_id WHERE e.check_status='pending' AND w.status='released' ORDER BY e.recorded_at,e.id LIMIT 201 OFFSET :offset`,{offset},transaction)
    .then(rows=>rows.map(r=>({...r,recorded_at:iso(r.recorded_at)}))),
-  pendingSetups:transaction=>query(`SELECT s.id::text AS id,s.setup_no,s.operation_id::text AS operation_id,op.step_no,COALESCE(ot.name,pt.name) AS operation_name,
+  pendingSetups:(transaction,offset=0)=>query(`SELECT s.id::text AS id,s.setup_no,s.operation_id::text AS operation_id,op.step_no,COALESCE(ot.name,pt.name) AS operation_name,
    w.id::text AS work_order_id,w.number AS work_order_number,l.part_no,m.code AS machine_code,pm.code AS planned_machine_code,s.reason,st.full_name AS started_by_name,s.started_at,
    (SELECT count(*)::int FROM quality.measurements q WHERE q.setup_id=s.id) AS measurement_count,
    (SELECT count(*)::int FROM quality.measurements q WHERE q.setup_id=s.id AND q.result='fail') AS failed_count
    FROM production.operation_setups s JOIN production.work_order_operations op ON op.id=s.operation_id JOIN production.work_orders w ON w.id=op.work_order_id
    JOIN sales.order_lines l ON l.id=w.order_line_id LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
    LEFT JOIN system.machines m ON m.id=s.machine_id LEFT JOIN system.machines pm ON pm.id=op.machine_id JOIN system.staff st ON st.id=s.started_by_staff_id
-   WHERE s.first_piece_status='pending' AND w.status='released' ORDER BY s.started_at LIMIT 200`,{},transaction).then(rows=>rows.map(r=>({...r,started_at:iso(r.started_at)}))),
+   WHERE s.first_piece_status='pending' AND w.status='released' ORDER BY s.started_at,s.id LIMIT 201 OFFSET :offset`,{offset},transaction).then(rows=>rows.map(r=>({...r,started_at:iso(r.started_at)}))),
   // Herhangi bir adımı başlamış iş emirleri (iptal kısıtı).
   startedWorkOrders:(workOrderIds,transaction)=>workOrderIds.length?query(`SELECT DISTINCT work_order_id::text AS id FROM production.work_order_operations
    WHERE work_order_id IN (:workOrderIds) AND status<>'planned'`,{workOrderIds},transaction):Promise.resolve([]),

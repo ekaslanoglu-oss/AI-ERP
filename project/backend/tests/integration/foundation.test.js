@@ -51,7 +51,7 @@ function cli(command) {
   // CLI bitince çözülen Promise.
   return new Promise((resolve, reject) => {
     // CLI ayrı süreçte, backend klasöründe başlatılır.
-    const child = spawn(process.execPath, ['node_modules/sequelize-cli/lib/sequelize', command], {
+    const child = spawn(process.execPath, ['node_modules/sequelize-cli/lib/sequelize','--options-path','./sequelize-options.cjs', command], {
       // Test modu; gerçek DB adresleri boşaltılır; çıktı toplanır.
       cwd: backend, env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: '', MIGRATION_DATABASE_URL: '' }, stdio: ['ignore','pipe','pipe'],
     // spawn sonu.

@@ -114,15 +114,19 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   ok(await command('/settings/company-profile/actions/update',{version:0,legal_name:'Örnek Havacılık Ltd. Şti.',short_name:'ÖRNEK',address:'Sanayi Mah. No:1 Ankara',
    wo_form_code:'FRM-10',wo_form_published_on:'2023-05-22',wo_form_revision:'00',bank_accounts:[{currency:'TRY',bank_name:'Örnek Bank',iban:iban('TR','0001001000000000000001')}]}));
   const customer=ok(await command('/sales/customers',{code_prefix:'TST',party:{legal_name:'Test Savunma A.Ş.',tax_id:'2222222222',addresses:[{kind:'billing',address:'Örnek Cad. 1',city:'Ankara'}]}}),201).item;
+  await prepareOrder(customer,'PO-EXT-1','LOT-9');
+ });
+
+ async function prepareOrder(customer,po,lot){
   const created=ok(await command('/sales/quotes',{customer_id:customer.id}),201).item, detail=(await get('/sales/quotes/'+created.id)).data.item;
   const updated=ok(await command(`/sales/quotes/${created.id}/actions/update`,{version:detail.version,currency:'TRY',vat_rate:'20',validity_days:30,lead_time_value:null,lead_time_unit:null,
    delivery_place:null,freight_by:null,payment_terms:null,customer_rfq_no:null,contact_name:null,contact_email:null,notes:null,lines:[{part_no:'PRT-700',description:'Kapak',drawing_revision:'B',quantity:'100',unit_price:'5'}]}));
   const sent=ok(await command(`/sales/quotes/${created.id}/actions/send`,{version:updated.item.version}));
   ok(await command(`/sales/quotes/${created.id}/actions/accept`,{version:sent.item.version}));
-  const converted=ok(await command(`/sales/quotes/${created.id}/actions/convert-to-order`,{customer_po:'PO-EXT-1'}),201);
+  const converted=ok(await command(`/sales/quotes/${created.id}/actions/convert-to-order`,{customer_po:po}),201);
   let order=(await get('/sales/orders/'+converted.item.id)).data.item;
-  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:'PO-EXT-1',order_date:order.order_date,due_date:'2031-06-01',delivery_place:null,
-   freight_by:null,payment_terms:null,notes:null,lines:[{id:order.lines[0].id,quote_line_id:order.lines[0].quote_line_id,quantity:'100',due_date:null,lot_no:'LOT-9',
+  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:po,order_date:order.order_date,due_date:'2031-06-01',delivery_place:null,
+   freight_by:null,payment_terms:null,notes:null,lines:[{id:order.lines[0].id,quote_line_id:order.lines[0].quote_line_id,quantity:'100',due_date:null,lot_no:lot,
     material_grade:'AL 7075',material_size:null,processes:[{process_type_id:coating.id,stage:'post',standard:'MIL-A-8625 Tip II'}]}]}));
   order=(await get('/sales/orders/'+order.id)).data.item;
   ok(await command(`/sales/orders/${order.id}/actions/confirm`,{version:order.version}));
@@ -138,7 +142,7 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   ok(await command(`/production/work-orders/${wo.id}/actions/release`,{version:ready.version,material_ready:true}));
   ops=(await get(`/production/work-orders/${wo.id}/plan`)).data.item.operations;
   assert.deepEqual(ops.map(op=>op.execution),['external_process','in_house']);
- });
+ }
 
  await t.test('Dispatch rules: approval, capability, quantity, tablet blocked, concurrency, idempotency, cancel',async()=>{
   const body=(changes={})=>({operation_id:ops[0].id,supplier_id:plating.id,quantity:'60',sent_on:'2026-11-24',expected_return_on:'2026-12-04',waybill_no:'IRS-G-1',notes:null,...changes});
@@ -315,4 +319,30 @@ test('Suppliers, external dispatches, receipts, GKK and semi-finished stock brid
   assert.deepEqual([m.receipts,m.delivery,m.quality],[{material:0,external:3,pending_quality:0},{deliveries:3,on_time:3,late:0,rate:'100.00'},
    {decided_quantity:'100',accepted_quantity:'95',rejected_quantity:'5',rate:'95.00'}]);
  });
+ await t.test('Kesin kayıp: yetki, bakiye, tekrar, GKK ve stok ayrımı',async()=>{
+  const customer=ok(await command('/sales/customers',{code_prefix:'LST',party:{legal_name:'Kayıp test Ltd.',tax_id:'1234509876',addresses:[{kind:'billing',address:'Test',city:'Ankara'}]}}),201).item;
+  await prepareOrder(customer,'PO-EXT-2','LOT-10');
+  const d=ok(await command('/external/dispatches',{operation_id:ops[0].id,supplier_id:plating.id,quantity:'100',sent_on:'2026-11-24',expected_return_on:'2026-12-04'}),201).item;
+  const path='/external/dispatches/'+d.id+'/actions/';
+  const received=ok(await command(path+'receive',{version:d.version,quantity:'98',received_on:'2026-11-28'}),201).item;
+  const body={version:received.version,quantity:'2',reason:'Tutanak T-02'};
+  const reader=await userWith('loss_reader',['external.dispatches.read','external.dispatches.create']);
+  fails(await command(path+'close-loss',body,{as:reader.cookie}),'FORBIDDEN',403);
+  fails(await command(path+'close-loss',{...body,quantity:'1'}),'LOSS_BALANCE_CHANGED',409);
+  fails(await command(path+'close-loss',{...body,version:d.version}),'VERSION_CONFLICT',409);
+  const key=randomUUID();
+  const closed=ok(await command(path+'close-loss',body,{key})).item;
+  assert.deepEqual([closed.status,closed.received_quantity,closed.outstanding_quantity,closed.lost_quantity,closed.receipts.length],['closed','98','0','2',1]);
+  assert.deepEqual(ok(await command(path+'close-loss',body,{key})).item,closed);
+  fails(await command(path+'receive',{version:closed.version,quantity:'2',received_on:'2026-11-29'}),'DISPATCH_STATUS_INVALID',409);
+  assert.equal((await operation(ops[0].id)).status,'started');
+  const receipt=(await get('/external/receipts?status=pending')).data.items.find(r=>r.id===closed.receipts[0].id);
+  ok(await command('/external/receipts/'+receipt.id+'/actions/decide-quality',{version:receipt.version,accepted_quantity:'98',rejected_quantity:'0',note:null}));
+  const current=await operation(ops[0].id), next=await operation(ops[1].id);
+  assert.deepEqual([current.status,current.good,current.nonconforming,current.lost_quantity,current.remaining],['started','98','0','2','0']);
+  assert.deepEqual([next.available,next.held_in_stock],['0','98']);
+  const audit=await rows("SELECT reason FROM core.audit_logs WHERE action='external.dispatch.loss-closed' AND entity_id=:id",{id:d.id});
+  assert.deepEqual(audit,[{reason:body.reason}]);
+ });
+
 });

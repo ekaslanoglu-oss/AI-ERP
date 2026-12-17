@@ -1,5 +1,5 @@
 {
-  "migration": "20261214000300-purchase-order-line-kinds.js",
+  "migration": "20261214000300-stock-tools.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -52,6 +52,15 @@
     "external.receipts",
     "stock.items",
     "stock.item_kinds",
+    "stock.units",
+    "stock.tool_loans",
+    "stock.tool_loan_lines",
+    "stock.tool_life_events",
+    "stock.warehouses",
+    "stock.stocktakes",
+    "stock.stocktake_lines",
+    "stock.transfers",
+    "stock.transfer_lines",
     "stock.locations",
     "stock.lots",
     "stock.reservations",

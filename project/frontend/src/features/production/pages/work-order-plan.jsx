@@ -1,3 +1,4 @@
+import RouteHistory from './routings.page.jsx';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // İş emri planı istekleri.
@@ -129,6 +130,7 @@ function MachinePicker({op,type,options,machines,disabled,onChange}) {
 }
 
 export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
+ const [history,setHistory]=useState(false);
  const [plan,setPlan]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[options,setOptions]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reason,setReason]=useState(''),[material,setMaterial]=useState(false),[printing,setPrinting]=useState(null),[template,setTemplate]=useState('in_house');
  const keys=useRef(commandKeys()), optionsRef=useRef(null);
@@ -164,20 +166,23 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  const setOp=(index,op)=>set('operations',form.operations.map((row,i)=>i===index?op:row));
  const move=(index,delta)=>{const list=[...form.operations];const [row]=list.splice(index,1);list.splice(index+delta,0,row);set('operations',list);};
  // Şablon: seçilen türe göre (İmalat / Hazır alım / Fason) veya önceki iş emrinden; mevcut satırlar varsa onay istenir.
- async function applyTemplate(source) {
-  if(form.operations.length && !window.confirm('İşlem sırası şablonla değiştirilecek. Kaydetmeden önce kontrol edebilirsiniz. Devam edilsin mi?')) return;
+ const prepare=result=>withOrderProcesses(result.operations.map(operationForm),plan,types);
+ function applySequence(result,merged){
+  if(busy&&result.source==='previous')return;
+  if(!editable||startedCount)return;
+  if(!result.operations.length||merged.operations.length>60){setError('Şablon boş veya 60 adım sınırını aşıyor.');return;}
+  if(form.operations.length&&!window.confirm('Formdaki işlem sırası değiştirilecek. Devam edilsin mi?'))return;
+  setForm({...form,...(result.source==='previous'?{first_article_required:result.first_article_required}:{}),operations:merged.operations});
+  setHistory(false);setError('');
+  setNotice((result.source==='previous'?result.work_order_number+' işlem sırası forma alındı.':'Şablon uygulandı. Talaşlı operasyonları ekleyin.')
+   +(merged.added.length?' Eklenen dış prosesler · '+merged.added.join(', ')+'.':'')+' Kontrol edip kaydedin.');
+ }
+ async function applyTemplate(){
   setBusy(true);setError('');setNotice('');
-  try {
-   const query=source==='previous'?{source}:{source,method:template,first_article:String(form.first_article_required)};
-   const result=(await getPlanTemplate(id,query)).item;
-   if(source==='previous'&&!result.work_order_number){setNotice('Bu parça revizyonunun işlem sırası olan başka iş emri yok.');return;}
-   // Şablonda / önceki iş emrinde olmayan sipariş dış prosesleri de eklenir (K-070).
-   const merged=withOrderProcesses(result.operations.map(operationForm),plan,types);
-   setForm({...form,...(source==='previous'&&result.first_article_required!==undefined?{first_article_required:result.first_article_required}:{}),
-    operations:merged.operations});
-   setNotice((source==='previous'?`${result.work_order_number} iş emrinin işlem sırası getirildi.`:'Şablon uygulandı. Talaşlı operasyonları ekleyin.')
-    +(merged.added.length?' Siparişteki dış prosesler eklendi: '+merged.added.join(', ')+'.':'')+' Kontrol edip kaydedin.');
-  } catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+  try{
+   const result=(await getPlanTemplate(id,{source:'method',method:template,first_article:String(form.first_article_required)})).item;
+   applySequence(result,prepare(result));
+  }catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{setBusy(false);}
  }
  const addOperation=()=>set('operations',[...form.operations,{key:crypto.randomUUID(),execution:'in_house',operation_type_id:'',process_type_id:'',
@@ -215,8 +220,9 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
     {/* Şablon türü burada seçilir; iş emrine kaydedilmez. */}
     <select className={small+' !w-auto'} value={template} disabled={busy} aria-label="Şablon türü" onChange={e=>setTemplate(e.target.value)}>
      {Object.entries(TEMPLATES).map(([v,l])=><option key={v} value={v}>{l} şablonu</option>)}</select>
-    <button type="button" className={ghost} disabled={busy} onClick={()=>applyTemplate('method')}>Şablonu uygula</button>
-    <button type="button" className={ghost} disabled={busy} onClick={()=>applyTemplate('previous')}>Önceki iş emrinden kopyala</button></div>}</div>
+    <button type="button" className={ghost} disabled={busy} onClick={()=>applyTemplate()}>Şablonu uygula</button>
+    <button type="button" className={ghost} disabled={busy} aria-expanded={history} onClick={()=>setHistory(v=>!v)}>Önceki iş emrinden kopyala</button></div>}</div>
+   {history&&editable&&!startedCount&&<RouteHistory key={id} {...{id,plan,form,options,busy,prepare,onSessionExpired}} apply={applySequence} close={()=>setHistory(false)}/>}
    {(()=>{
     // İlk ürünlerin kafileye katılacağı adım (K-054): ilk ürün üretiminden sonraki seri adımlar arasından seçilir.
     const code=op=>types.get(op.operation_type_id)?.code, start=form.operations.findIndex(op=>code(op)==='first_article_production');

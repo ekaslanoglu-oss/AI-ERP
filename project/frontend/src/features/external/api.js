@@ -1,3 +1,4 @@
+import { collectPages } from '../../lib/collect-pages.js';
 // Backend'e istek atan ortak yardımcı.
 import { api } from '../../lib/api.js';
 // Sorgu metni: boş alanlar gönderilmez.
@@ -6,15 +7,15 @@ const queryString=values=>{
  return params.size?'?'+params:'';
 };
 // Dış proses gönderimleri, dönüş ve GKK (K-076, K-077).
-export const listDispatches=filters=>api('/external/dispatches'+queryString(filters));
-export const readyDispatches=()=>api('/external/dispatches/ready');
+export const listDispatches=filters=>collectPages(offset=>api('/external/dispatches'+queryString({...filters,offset})));
+export const readyDispatches=()=>collectPages(offset=>api('/external/dispatches/ready?offset='+offset),row=>row.operation.id);
 export const getDispatch=id=>api('/external/dispatches/'+encodeURIComponent(id));
 export const createDispatch=(body,key)=>api('/external/dispatches',{method:'POST',body,idempotencyKey:key});
 export const dispatchAction=(id,action,body,key)=>api('/external/dispatches/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
-export const listReceipts=filters=>api('/external/receipts'+queryString(filters));
+export const listReceipts=filters=>collectPages(offset=>api('/external/receipts'+queryString({...filters,offset})));
 export const decideReceipt=(id,body,key)=>api('/external/receipts/'+encodeURIComponent(id)+'/actions/decide-quality',{method:'POST',body,idempotencyKey:key});
 // Gönderimde seçilebilir tedarikçiler (etkin + geçerli onaylı).
-export const usableSuppliers=()=>api('/purchasing/suppliers?usable=true&limit=100');
+export const usableSuppliers=()=>collectPages(offset=>api('/purchasing/suppliers?usable=true&limit=100&offset='+offset));
 // Form çıktısı için firma bilgileri.
 export const companyProfile=()=>api('/settings/company-profile');
 
