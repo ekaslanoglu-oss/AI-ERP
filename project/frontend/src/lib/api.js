@@ -4,6 +4,9 @@ const configured=import.meta.env.VITE_API_BASE_URL?.trim();
 const base=(configured||(import.meta.env.DEV?'http://localhost:3000/api/v1':'')).replace(/\/$/,'');
 // Backend hata kodlarının kullanıcıya gösterilecek Türkçe karşılıkları.
 const messages={
+ BACKUP_CONFIG:'Yedekleme için kalıcı dizin ve anahtar dosyası tanımlanmalı.',
+ BACKUP_FAILED:'İşlem başarısız. Yedekleme ayarlarını, araçları ve olay kaydını kontrol edin.',
+ BACKUP_BUSY:'Başka bir yedek işlemi devam ediyor.',
  QUOTE_MAIL_NOT_CONFIGURED:'E-posta servisi yapılandırılmamış. Sistem yöneticinize bildirin.',
  QUOTE_MAIL_RECIPIENT_REQUIRED:'Dondurulmuş teklifin geçerli bir müşteri e-posta adresi yok. Yeni revizyonda iletişim adresini kaydedin.',
  QUOTE_MAIL_REVISION_UNAVAILABLE:'Yalnız güncel ve süresi dolmamış dondurulmuş teklif sürümü gönderilebilir.',
@@ -485,7 +488,7 @@ const messages={
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.
 // idempotencyKey: veri değiştiren komutlarda tekrar koruması anahtarı (aynı işlem tekrar gönderilirse aynı anahtar).
-export async function api(path,{method='GET',body,idempotencyKey}={}) {
+export async function api(path,{method='GET',body,idempotencyKey,binary=false}={}) {
  // API adresi yoksa istek atılmaz.
  if(!base)throw new Error('Uygulamanın API adresi ayarlanmamış. Sistem yöneticinize bildirin.');
  // Sunucu yanıtı.
@@ -502,7 +505,7 @@ export async function api(path,{method='GET',body,idempotencyKey}={}) {
     // Tekrar koruması başlığı.
     ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},
     // Gövde JSON'a çevrilir; 30 sn'de yanıt gelmezse istek iptal edilir.
-    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)});
+    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(path.startsWith('/backups')?3600000:30000)});
   // Sunucuya ulaşılamadı veya zaman aşımı.
   }catch{throw new Error('Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');}
   if(!edgeRejected(response)||attempt>=waits.length) break;
@@ -512,6 +515,10 @@ export async function api(path,{method='GET',body,idempotencyKey}={}) {
  if(edgeRejected(response)) throw new Error('Sunucu bağlantısı şu an kurulamıyor (ara katman engeli). Bir iki dakika sonra tekrar deneyin; veriniz kaybolmadı.');
  // 204 İçerik Yok (ör. çıkış) → null.
  if(response.status===204)return null;
+ if(binary&&response.ok){
+  if(!response.headers.get('content-disposition')?.startsWith('attachment'))throw Error('Geçersiz dosya yanıtı.');
+  return response.blob();
+ }
  // Yanıt gövdesi.
  let data;
  // JSON olmayan yanıt (ör. proxy hata sayfası) anlaşılır mesaja çevrilir.

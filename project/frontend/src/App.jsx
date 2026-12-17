@@ -11,6 +11,7 @@ import workspaceLight from './assets/workspace-bg-light.jpg';
 // Firma logosu (kenar menüsü): açık temada koyu mavi yazılı; koyu temada giriş ekranındaki beyaz yazılı sürüm (loginLogo).
 import companyLogo from './assets/admasol-logo.png';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
+import BackupPage from './features/backups/BackupPage.jsx';
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
 import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
@@ -208,7 +209,7 @@ function Workspace({user,onLogout,onRefresh}) {
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   // Müşteriler ve tedarikçiler de Tanımlar altında (ekran anahtarları değişmedi).
   ['definitions','Tanımlar',[['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
-  ['admin','Yönetim',[['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
+  ['admin','Yönetim',[['backups','Yedekleme ve geri yükleme',user.roles.includes('system_admin')&&canReadAuditLogs(user)],['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
    ['access','Hassas okumalar',canReadAccessLogs(user)],['deliveries','Teslim hataları',canReadFailedDeliveries(user)]]],
   ['account','Hesabım',[['account','Hesap & erişim',true]]],
  ].map(([key,label,items])=>[key,label,items.filter(([,,visible])=>visible)]).filter(([,,items])=>items.length);
@@ -338,6 +339,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='home'&&<HomePage user={user} onSessionExpired={expired} onNavigate={key=>{if(tabs.some(([k])=>k===key))open(key);}}/>}
    {view==='home'&&error&&<p role="alert" className="mt-4 rounded-xl bg-red-950/60 p-4 text-sm text-red-100">{error}</p>}
    {/* Denetim kayıtları sekmesi. */}
+   {view==='backups'&&<BackupPage user={user} onSessionExpired={expired}/>}
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
    {/* Hassas okuma kayıtları sekmesi. */}
    {view==='access'&&<AccessLogsPage onSessionExpired={expired}/>}
