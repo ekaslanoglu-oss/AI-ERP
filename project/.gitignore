@@ -12,3 +12,8 @@ Thumbs.db
 *.sqlite-shm
 uploads/
 backups/
+
+# Backup source directories (archives remain excluded)
+!/backend/src/modules/backups/
+!/frontend/src/features/backups/
+*.erp
