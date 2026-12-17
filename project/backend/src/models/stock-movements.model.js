@@ -90,7 +90,7 @@ export function defineModel(sequelize) {
  if(sequelize.models.StockMovement) return sequelize.models.StockMovement;
  const t=allowNull=>({type:DataTypes.TEXT,allowNull}), i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
  return sequelize.define('StockMovement',{id:{type:DataTypes.BIGINT,primaryKey:true,autoIncrement:true},created_by:i(true),
-  lot_id:i(false),item_id:i(false),kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['receipt','issue','return','adjustment']]}},quantity:d(false),
+  lot_id:i(false),item_id:i(false),kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['receipt','issue','return','adjustment','transfer_out','transfer_in']]}},quantity:d(false),
   work_order_id:i(true),issue_id:i(true),reason:t(true),
  },{sequelize,schema:'stock',tableName:'movements',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:false});
 }

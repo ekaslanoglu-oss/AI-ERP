@@ -1,3 +1,4 @@
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
@@ -27,11 +28,15 @@ export default function ShipmentsPage({user,onSessionExpired}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(null),[printing,setPrinting]=useState(false),[labels,setLabels]=useState(false);
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await listShipments({...current,offset}));if(manage)setReady((await readyShipments()).items);}
-  catch(e){fail(e);}
-  finally{setBusy(false);}
+  try {const response=await listShipments({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});if(manage){setReady(null);const result=await readyShipments();if(ticket===pageTicket.current)setReady(result.items);}}
+  catch(e){if(ticket!==pageTicket.current)return;fail(e);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
  const open=id=>getShipment(id).then(d=>{setItem(d.item);setError('');setNotice('');}).catch(fail);
@@ -91,8 +96,9 @@ export default function ShipmentsPage({user,onSessionExpired}) {
      <td className="py-2 pr-3">{s.customer.code}<span className="block text-xs text-slate-500">PO {s.order.customer_po??'bekleniyor'}</span></td>
      <td className="py-2 pr-3">{qty(s.quantity)}</td><td className="py-2 pr-3 font-mono">{s.coc_number??'—'}</td><td className="py-2 pr-3">{STATUS[s.status]}</td><td className="py-2">{day(s.shipped_on)}</td></tr>)}</tbody></table></div>}
    {page&&(page.offset>0||page.has_more)&&<div className="mt-5 flex items-center gap-3 text-sm">
-    <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
-    <button className={ghost} disabled={busy||!page.has_more} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+    {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+    <button className={ghost} disabled={busy||pendingFilters||!page.has_more} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
   </>}
  </section>;
 }

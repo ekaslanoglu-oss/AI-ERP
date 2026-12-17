@@ -13,6 +13,9 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.use(guard,authenticate);
  // Parça kartı (Adım 09). Oluşturma sipariş onayında otomatik; silme yok.
  router.get('/parts',requirePermission(P.partsRead),controller.listParts);
+ router.get('/parts/:id/orders',requirePermission(P.partsRead),controller.orderHistory);
+ router.get(['/part-revisions','/part-revisions/:id'],requirePermission(P.partsRead),controller.listRevisions);
+ router.get(['/operations','/operations/:id'],requirePermission(P.workOrdersRead),controller.listOperations);
  router.get('/parts/:id',requirePermission(P.partsRead),controller.getPart);
  router.post('/parts/:id/actions/update',requirePermission(P.partsUpdate),controller.updatePart);
  // İş emri (Adım 09): gruplu liste, ayrıntı, acil işareti.
@@ -27,6 +30,7 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  // İş emri planı (Adım 10). plan-options, :id'den önce.
  router.get('/work-orders/plan-options',requirePermission(P.workOrdersRead),controller.planOptions);
  router.get('/work-orders/:id/plan',requirePermission(P.workOrdersRead),controller.getPlan);
+ router.get('/work-orders/:id/route-history',requirePermission(P.workOrdersUpdate),controller.routeHistory);
  router.get('/work-orders/:id/plan-template',requirePermission(P.workOrdersUpdate),controller.planTemplate);
  router.get('/work-orders/:id/document',requirePermission(P.workOrdersRead),controller.planDocument);
  router.post('/work-orders/:id/actions/update-plan',requirePermission(P.workOrdersUpdate),controller.updatePlan);

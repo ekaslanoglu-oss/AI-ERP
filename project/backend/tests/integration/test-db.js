@@ -24,7 +24,7 @@ export function migrate(){
  // CLI bitince çözülen Promise.
  return new Promise((resolve,reject)=>{
   // sequelize-cli db:migrate ayrı süreçte, backend klasöründe; test modu; çıktı gizlenir.
-  const child=spawn(process.execPath,['node_modules/sequelize-cli/lib/sequelize','db:migrate'],{cwd:backend,
+  const child=spawn(process.execPath,['node_modules/sequelize-cli/lib/sequelize','--options-path','./sequelize-options.cjs','db:migrate'],{cwd:backend,
    // Uygulama/migration adresleri boşaltılır ki yanlışlıkla gerçek DB'ye gidilmesin.
    env:{...process.env,NODE_ENV:'test',DATABASE_URL:'',MIGRATION_DATABASE_URL:''},stdio:'ignore'});
   // Süreç başlatılamazsa veya hata koduyla biterse test başarısız.

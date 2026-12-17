@@ -1,60 +1,58 @@
-/** TASARIM_ADAYI: Sayım başlığı.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import {DataTypes} from 'sequelize';
+import {commonAttributes} from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "stock",
   "table": "stocktakes",
-  "model": "Stocktakes",
-  "purpose": "Sayım başlığı",
+  "model": "Stocktake",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
-  "immutable": false,
-  "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by",
-    "version"
-  ],
+  "status": "MODEL_UYGULANDI",
+  "migration": "20261214000200-stock-documents.js",
   "fields": [
     {
       "name": "number",
-      "type": "text",
+      "type": "TEXT",
       "nullable": false
     },
     {
       "name": "status",
-      "type": "text",
+      "type": "TEXT",
+      "nullable": false
+    },
+    {
+      "name": "warehouse_id",
+      "type": "BIGINT REFERENCES stock.warehouses(id) ON DELETE RESTRICT",
       "nullable": false
     },
     {
       "name": "counted_at",
-      "type": "time",
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    {
+      "name": "counted_by",
+      "type": "BIGINT REFERENCES system.users(id) ON DELETE RESTRICT",
+      "nullable": true
+    },
+    {
+      "name": "approved_at",
+      "type": "TIMESTAMPTZ",
+      "nullable": true
+    },
+    {
+      "name": "reason",
+      "type": "TEXT",
       "nullable": true
     }
-  ],
-  "relations": [
-    {
-      "field": "warehouse_id",
-      "target": "stock.warehouses",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    }
-  ],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
-  "modelPath": "backend/src/models/stock-stocktakes.model.js",
-  "ownerModules": [
-    "stock"
   ]
 });
-export function defineModel() { throw new PlannedFeatureError("stock.stocktakes Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize){
+ return sequelize.models.Stocktake??sequelize.define('Stocktake',{...commonAttributes(),
+  number:{type:DataTypes.TEXT,allowNull:false},
+  status:{type:DataTypes.TEXT,allowNull:false},
+  warehouse_id:{type:DataTypes.BIGINT,allowNull:false},
+  counted_at:{type:DataTypes.DATE,allowNull:true},
+  counted_by:{type:DataTypes.BIGINT,allowNull:true},
+  approved_at:{type:DataTypes.DATE,allowNull:true},
+  reason:{type:DataTypes.TEXT,allowNull:true},
+ },{schema:'stock',tableName:'stocktakes',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

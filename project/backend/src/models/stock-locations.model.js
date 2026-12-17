@@ -59,6 +59,7 @@ export const modelPlan = Object.freeze({
 export function defineModel(sequelize) {
  if(sequelize.models.StockLocation) return sequelize.models.StockLocation;
  return sequelize.define('StockLocation',{...commonAttributes(),
+  warehouse_id:{type:DataTypes.BIGINT,allowNull:true},
   code:{type:DataTypes.TEXT,allowNull:false},name:{type:DataTypes.TEXT,allowNull:true},capacity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
  },{sequelize,schema:'stock',tableName:'locations',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});

@@ -1,3 +1,5 @@
+import {allChoices} from '../../../lib/page-data.js';
+import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Teklif ve müşteri istekleri.
@@ -389,7 +391,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
 function NewQuote({onCreated,onCancel,onSessionExpired}) {
  const [customers,setCustomers]=useState(null),[customerId,setCustomerId]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const keys=useRef(commandKeys());
- useEffect(()=>{listCustomers({active:'true',limit:100}).then(page=>setCustomers(page.items)).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});},[]);// ilk yükleme
+ useEffect(()=>{allChoices(listCustomers,{active:'true'}).then(page=>setCustomers(page.items)).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});},[]);// ilk yükleme
  async function submit(event) {
   event.preventDefault();if(busy||!customerId)return;
   const body={customer_id:customerId};setBusy(true);setError('');
@@ -509,11 +511,15 @@ function QuoteDocument({result,onClose}) {
 export default function QuotesPage({user,onSessionExpired,onOpenOrder}) {
  const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
  const [printing,setPrinting]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const pendingFilters=filtersPending(page,filters);
+ const pageTicket=useRef(0);
+ useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
+  const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {setPage(await listQuotes({...current,offset}));}
-  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
-  finally{setBusy(false);}
+  try {const response=await listQuotes({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{if(ticket===pageTicket.current)setBusy(false);}
  }
  useEffect(()=>{load();},[]);// ilk yükleme
  // Çıktı: belge isteği tamamlanınca yazdırma görünümü açılır.
@@ -552,9 +558,10 @@ export default function QuotesPage({user,onSessionExpired,onOpenOrder}) {
    </tr>)}</tbody>
   </table></div>}
   {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
-   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   {pendingFilters&&<span role="status">Filtreler değişti. Yeniden listeleyin.</span>}
+    <button className={ghost} disabled={busy||pendingFilters||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
    <span>{page.offset+1}–{Math.min(page.offset+page.limit,page.total)} / {page.total}</span>
-   <button className={ghost} disabled={busy||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+   <button className={ghost} disabled={busy||pendingFilters||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
   {busy&&<p role="status" className="mt-5 text-sm text-slate-500">Teklifler getiriliyor…</p>}
  </section>;
 }

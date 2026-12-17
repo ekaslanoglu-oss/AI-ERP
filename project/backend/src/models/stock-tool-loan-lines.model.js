@@ -1,69 +1,46 @@
-/** TASARIM_ADAYI: Zimmet takım kalemi.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
- * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
- */
-import { PlannedFeatureError } from "../core/planned-feature.js";
-export const modelPlan = Object.freeze({
+import {DataTypes} from 'sequelize';
+import {commonAttributes} from './identity-common.js';
+export const modelPlan=Object.freeze({
   "schema": "stock",
   "table": "tool_loan_lines",
-  "model": "ToolLoanLines",
-  "purpose": "Zimmet takım kalemi",
+  "model": "ToolLoanLine",
   "phase": "V1",
-  "status": "TASARIM_ADAYI",
-  "immutable": false,
-  "primaryKey": "id BIGINT identity",
-  "commonFields": [
-    "id",
-    "created_at",
-    "created_by",
-    "updated_at",
-    "updated_by",
-    "version"
-  ],
+  "status": "MODEL_UYGULANDI",
+  "migration": "20261214000300-stock-tools.js",
   "fields": [
     {
+      "name": "loan_id",
+      "type": "BIGINT",
+      "nullable": false
+    },
+    {
+      "name": "item_id",
+      "type": "BIGINT",
+      "nullable": false
+    },
+    {
+      "name": "lot_id",
+      "type": "BIGINT",
+      "nullable": false
+    },
+    {
       "name": "quantity",
-      "type": "decimal",
+      "type": "DECIMAL",
       "nullable": false
     },
     {
       "name": "return_condition",
-      "type": "text",
+      "type": "TEXT",
       "nullable": true
     }
-  ],
-  "relations": [
-    {
-      "field": "loan_id",
-      "target": "stock.tool_loans",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "item_id",
-      "target": "stock.items",
-      "nullable": false,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    },
-    {
-      "field": "asset_id",
-      "target": "stock.serialized_assets",
-      "nullable": true,
-      "onDelete": "RESTRICT",
-      "cardinality": "many-to-one"
-    }
-  ],
-  "constraints": [
-    "FK alanları migration ile kurulacak",
-    "Kaynak işlem tekilliği kaynak-kısıt kataloğuna göre",
-    "Miktar/para doğrulaması domain sözleşmesine göre"
-  ],
-  "source": "M83 s.32–39; P38 s.24–28; inceleme raporu §7",
-  "modelPath": "backend/src/models/stock-tool-loan-lines.model.js",
-  "ownerModules": [
-    "stock"
   ]
 });
-export function defineModel() { throw new PlannedFeatureError("stock.tool_loan_lines Model.init henüz uygulanmadı"); }
+export function defineModel(sequelize){
+ return sequelize.models.ToolLoanLine??sequelize.define('ToolLoanLine',{...commonAttributes(),
+  loan_id:{type:DataTypes.BIGINT,allowNull:false},
+  item_id:{type:DataTypes.BIGINT,allowNull:false},
+  lot_id:{type:DataTypes.BIGINT,allowNull:false},
+  quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  return_condition:{type:DataTypes.TEXT,allowNull:true}
+ },{schema:'stock',tableName:'tool_loan_lines',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
+}

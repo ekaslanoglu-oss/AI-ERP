@@ -218,6 +218,12 @@ test('Work order planning, definitions and staff: SQL and HTTP integration',asyn
  });
 
  await t.test('Previous work order template copies the plan; purchase work order releases without machines',async()=>{
+  const history=ok(await get('/production/work-orders/'+wo2.id+'/route-history?limit=10'));
+  assert.ok(history.items.some(w=>w.id===wo1.id&&w.steps===11));
+  assert.ok(!history.items.some(w=>w.id===wo2.id));
+  const pick='/production/work-orders/'+wo2.id+'/plan-template?source=previous&source_id=';
+  assert.equal(ok(await get(pick+wo1.id)).item.source_id,wo1.id);
+  assert.equal((await get(pick+wo2.id)).res.status,404);
   const previous=(await get(`/production/work-orders/${wo2.id}/plan-template?source=previous`)).data.item;
   assert.equal(previous.work_order_number,wo1.number);assert.equal('method' in previous,false);
   assert.equal(previous.operations.length,11);assert.equal(previous.operations[5].sheet.vise_no,'MNG-02');

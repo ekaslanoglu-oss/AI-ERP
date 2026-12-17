@@ -7,6 +7,7 @@ import { commandKeys } from '../../../lib/api.js';
 // İzinler.
 import { PRODUCTION_PERMISSIONS as P,can } from '../permissions.js';
 // İş emri ayrıntısı (Adım 10).
+import Operations from './operations.page.jsx';
 import WorkOrderPlan from './work-order-plan.jsx';
 // Eski iş emirlerindeki imalat yöntemi (K-069'dan önce kapakta seçilirdi; yeni iş emirlerinde boş).
 const METHODS={purchase:'Hazır alım',in_house:'İmalat',subcontract:'Fason'};
@@ -27,10 +28,12 @@ function dueStyle(value,status) {
 export default function WorkOrdersPage({user,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',status:'open',urgent:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[urgent,setUrgent]=useState(null);
  const keys=useRef(commandKeys());
+ const [operations,setOperations]=useState(false);
+ const changed=page&&JSON.stringify(page.applied)!==JSON.stringify(filters);
  const [open,setOpen]=useState(null);
  async function load(current=filters,offset=0) {
   setBusy(true);setError('');
-  try {setPage(await listWorkOrders({...current,offset}));}
+  try {setPage({...await listWorkOrders({...current,offset}),applied:current});}
   catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{setBusy(false);}
  }
@@ -38,16 +41,19 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
  async function mark(workOrder,value,note) {
   const body={version:workOrder.version,urgent:value,note:value?(note.trim()||null):null};
   setBusy(true);setError('');
-  try {await markWorkOrderUrgent(workOrder.id,body,keys.current.keyFor({id:workOrder.id,body}));keys.current.reset();setUrgent(null);await load(filters,page?.offset??0);}
-  catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')load(filters,page?.offset??0);}}
+  try {await markWorkOrderUrgent(workOrder.id,body,keys.current.keyFor({id:workOrder.id,body}));keys.current.reset();setUrgent(null);await load(page?.applied??filters,page?.offset??0);}
+  catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')load(page?.applied??filters,page?.offset??0);}}
   finally{setBusy(false);}
  }
  const canMark=can(user,P.workOrdersMarkUrgent);
- if(open) return <WorkOrderPlan id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>{setOpen(null);load(filters,page?.offset??0);}}/>;
+ if(open) return <WorkOrderPlan id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>{setOpen(null);load(page?.applied??filters,page?.offset??0);}}/>;
  return <section aria-labelledby="work-orders-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="work-orders-title" className="font-semibold">İş emirleri</h2>
   <p className="mt-2 text-sm text-slate-500">Her sipariş bir iş emri numarası (IE-yıl-sıra) alır; kalemleri bu numaranın altında -001, -002… olarak dizilir. Acil kalemi olan sipariş en üstte,
    sonra en yakın termin gelir. Üretimdeki iş emrinde sıradaki adım görünür; ayrıntıda üretim takibi ve FRM-10 çıktısı vardır.</p>
+  <button type="button" className={ghost+' mt-4'} aria-expanded={operations} onClick={()=>setOperations(v=>!v)}>{operations?'İş emirlerine dön':'Operasyonları listele'}</button>
+  {operations?<Operations onOpen={setOpen} onSessionExpired={onSessionExpired}/>:<>
+  {changed&&<p className="mt-3 text-sm">Filtreler değişti. Yeni sonuçlar için Listele düğmesine basın.</p>}
   <form onSubmit={event=>{event.preventDefault();load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-5">
    <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium">Ara (iş emri no, PO, parça no, kafile, müşteri)</span>
     <input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></label>
@@ -92,10 +98,11 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
    </tbody>)}
   </table></div>}
   {page&&page.total>page.limit&&<div className="mt-5 flex items-center gap-3 text-sm">
-   <button className={ghost} disabled={busy||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
+   <button className={ghost} disabled={busy||changed||page.offset===0} onClick={()=>load(filters,Math.max(page.offset-page.limit,0))}>Önceki</button>
    <span>{page.offset+1}–{Math.min(page.offset+page.limit,page.total)} / {page.total} sipariş</span>
-   <button className={ghost} disabled={busy||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
+   <button className={ghost} disabled={busy||changed||page.offset+page.limit>=page.total} onClick={()=>load(filters,page.offset+page.limit)}>Sonraki</button></div>}
   {busy&&<p role="status" className="mt-5 text-sm text-slate-500">İş emirleri getiriliyor…</p>}
+  </>}
  </section>;
 }
 

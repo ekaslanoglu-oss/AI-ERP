@@ -57,9 +57,28 @@ export function createStockRouter(controller,{guard,authenticate,requirePermissi
  router.post('/instruments',requirePermission(P.instrumentsManage),controller.createInstrument);
  router.post('/instruments/:id/actions/update',requirePermission(P.instrumentsManage),controller.updateInstrument);
  router.post('/instruments/:id/actions/calibrate',requirePermission(P.calibrationsRecord),controller.calibrateInstrument);
- // Planlanan kaynaklar 501 (sahte başarı yok).
- for(const path of ['/units','/warehouses','/stocktakes','/transfers','/calibrations','/tool-loans','/tool-life'])
-  router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Depo belgeleri, ayrı okuma ve işlem izinleriyle.
+ for(const [type,permissions] of Object.entries(P.documents)){
+  const base='/'+type,read=requirePermission(permissions.read);
+  router.get(base,read,controller.documentList(type));
+  router.get(base+'/:id',read,controller.documentDetail(type));
+  for(const [action,code] of Object.entries(permissions)){
+   if(action==='read')continue;
+   router.post(base+(action==='create'?'':'/:id/actions/'+action),read,requirePermission(code),controller.documentCommand(type,action));
+  }
+ }
+ for(const [type,rights] of Object.entries(P.tools)){
+  const base='/'+type,read=requirePermission(rights.read);
+  router.get(base,read,controller.toolList(type));
+  if(type==='tool-loans')router.get(base+'/recipients',read,requirePermission(rights.issue),controller.toolList('recipients'));
+  if(type==='tool-life')router.get(base+'/machines',read,requirePermission(rights.record),controller.toolList('machines'));
+  router.get(base+'/:id',read,controller.toolDetail(type));
+  for(const [action,code] of Object.entries(rights)){
+   if(action==='read')continue;
+   const path=base+(['create','record'].includes(action)?'':'/:id/actions/'+action);
+   router.post(path,read,requirePermission(code),...(type==='calibrations'?[requirePermission(P.instrumentsRead)]:[]),controller.toolCommand(type,action));
+  }
+ }
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  return router;
 }

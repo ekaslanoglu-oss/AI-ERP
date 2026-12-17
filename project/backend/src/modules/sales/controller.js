@@ -51,7 +51,7 @@ export function createSalesController(service,quotes,orders,shipments=null,quote
   cancelOrderLine:asyncHandler(async(req,res)=>send(res,await orders.cancelLine(context(req),req.params.id,req.params.lineId,req.body))),
   // Sevkiyat (Adım 12).
   listShipments:asyncHandler(async(req,res)=>res.json(await shipments.list(req.query))),
-  readyShipments:asyncHandler(async(_req,res)=>res.json(await shipments.ready())),
+  readyShipments:asyncHandler(async(req,res)=>res.json(await shipments.ready(req.query))),
   getShipment:asyncHandler(async(req,res)=>res.json(await shipments.detail(req.params.id))),
   createShipment:asyncHandler(async(req,res)=>send(res,await shipments.create(context(req),req.body))),
   approveShipment:asyncHandler(async(req,res)=>send(res,await shipments.approve(context(req),req.params.id,req.body))),

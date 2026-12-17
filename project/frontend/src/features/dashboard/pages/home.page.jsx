@@ -1,6 +1,7 @@
 // React durum ve yan etki kancaları.
 import { useEffect, useState } from 'react';
 // Backend istek yardımcısı (oturum çerezi, hata mesajları).
+import { collectPages } from '../../../lib/collect-pages.js';
 import { api } from '../../../lib/api.js';
 // Çizgi ikonlar (kenar menüsüyle ortak).
 import { Icon } from '../../../shell/icons.jsx';
@@ -42,6 +43,17 @@ const job=j=>`${j.work_order_number} · ${j.step_no}. adım`;
 // Durum ışığı renkleri (tasarımdaki tezgâh kartı: yeşil çalışıyor, sarı ayar, gri boşta).
 const STATUS_COLOR={running:'#34d399',setup:'#fbbf24',down:'#f87171',idle:'#64748b'};
 // Kart başlığındaki durum sayıları (tasarım: "Çalışıyor 6 · Ayar 1 …").
+function Weekly({rows}){
+ const max=Math.max(1,...rows.flatMap(r=>[Number(r.due),Number(r.produced)]));
+ return <div className="space-y-2 text-xs">
+  {rows.map((r,i)=><div key={r.day} className="grid grid-cols-[5rem_1fr_auto] items-center gap-2">
+   <span>{['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][i]} {r.day.slice(8)}.{r.day.slice(5,7)}</span>
+   <div className="space-y-1" aria-hidden="true">{['produced','due'].map(k=><div key={k} className="h-2 rounded" style={{width:100*Number(r[k])/max+'%',background:k==='due'?'var(--track)':'var(--accent)'}}/>)}</div>
+   <span className="tabular-nums"><span className="sr-only">Onaylı iyi adet </span>{qty(r.produced)} / <span className="sr-only">Termini gelen </span>{qty(r.due)}</span>
+  </div>)}
+  <p className="text-[var(--muted)]">Son iç operasyonun onaylı iyi adedi / o gün terminli iş emri adedi. Terminler günlük üretim planını göstermez.</p>
+ </div>;
+}
 function MachineLegend({board}) {
  const counts=board.machines.reduce((all,m)=>({...all,[m.status]:(all[m.status]??0)+1}),{});
  return <div className="flex flex-wrap gap-3 text-xs text-[var(--muted)]">{Object.keys(STATUS).filter(s=>counts[s]).map(s=><span key={s} className="flex items-center gap-1.5">
@@ -89,9 +101,9 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
    ['machines',access.workOrders,()=>api('/production/machine-board')],
    ['quotes',access.quotes,()=>api('/sales/quotes?status=sent&limit=1')],
    ['ncr',access.ncr,()=>api('/quality/nonconformances?status=open&limit=5')],
-   ['ready',access.ready,()=>api('/sales/shipments/ready')],
+   ['ready',access.ready,()=>collectPages(offset=>api('/sales/shipments/ready?offset='+offset))],
    // Depo ve dış proses uyarıları: kritik stok, kalibrasyon (7 gün kala / süresi geçmiş), dönüşü geciken gönderim.
-   ['lowStock',access.stock,()=>api('/stock/items?below_min=true&limit=100')],
+   ['lowStock',access.stock,()=>collectPages(offset=>api('/stock/items?below_min=true&limit=100&offset='+offset))],
    ['instruments',access.instruments,()=>api('/stock/instruments?state=due')],
    ['lateDispatches',access.dispatches,()=>api('/external/dispatches?status=open&overdue=true&limit=20')],
   ].filter(([, allowed])=>allowed);
@@ -106,9 +118,9 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
  },[reload]);
 
  // Açık iş emirleri: gruplu listeden düz satırlar; acil önce, sonra termin.
- const workOrders=(state.workOrders?.data?.items??[]).flatMap(group=>group.work_orders.map(wo=>({...wo,customer:group.order.customer})))
+ const workOrders=(state.workOrders?.data?.items??[]).flatMap(group=>group.work_orders.filter(wo=>['planned','released'].includes(wo.status)).map(wo=>({...wo,customer:group.order.customer})))
   .sort((a,b)=>(b.is_urgent-a.is_urgent)||String(a.due_date??'9999').localeCompare(String(b.due_date??'9999')));
- const moreGroups=(state.workOrders?.data?.total??0)>(state.workOrders?.data?.items?.length??0);
+ const activeCount=state.workOrders?.data?.active_count, overdueCount=state.workOrders?.data?.overdue_count;
  const overdue=workOrders.filter(wo=>wo.due_date&&daysUntil(wo.due_date)<0);
  const ncrs=state.ncr?.data?.items??[];
  // Sevke hazır iş emirleri (sevk edilebilir adedi olan; termine göre sıralı gelir).
@@ -117,16 +129,18 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
  // Gösterge kartları (yalnız sunucudan gelen sayılar).
  const value=(key,pick)=>state[key]?.loading?'…':state[key]?.data?pick(state[key].data):'—';
  const kpis=[
-  {label:'Aktif iş emri',icon:'orders',show:access.workOrders,value:value('workOrders',()=>String(workOrders.length)+(moreGroups?'+':'')),
-   note:overdue.length?`${overdue.length} iş emrinin termini geçti`:'Termini geçen iş emri yok',tone:overdue.length?'down':'up',go:'work-orders'},
+  {label:'Aktif iş emri',icon:'orders',show:access.workOrders,value:value('workOrders',()=>String(activeCount??'—')),
+   note:overdueCount==null?'Gecikme sayısı alınamadı':overdueCount?`${overdueCount} iş emrinin termini geçti`:'Termini geçen iş emri yok',tone:overdueCount?'down':'up',go:'work-orders'},
   {label:'Müşteri kararı bekleyen teklif',icon:'sales',show:access.quotes,value:value('quotes',d=>String(d.total)),note:'Gönderilmiş, kabul/ret bekliyor',tone:'muted',go:'quotes'},
   {label:'Sevke hazır iş emri',icon:'ship',show:access.ready,value:value('ready',d=>String(d.items.length)),note:'Sevk edilebilir adedi olan',tone:'muted',go:'shipments'},
-  {label:'Açık uygunsuzluk (NCR)',icon:'alert',show:access.ncr,value:value('ncr',d=>String(d.total)),note:(state.ncr?.data?.total??0)>0?'Kalite kararı bekleyen kayıt var':'Açık kayıt yok',
+  {label:'Açık uygunsuzluk (NCR)',icon:'alert',show:access.ncr,value:value('ncr',d=>String(d.total)),note:!state.ncr?.data?'Kayıt sayısı alınamadı':state.ncr.data.total>0?'Kalite kararı bekleyen kayıt var':'Açık kayıt yok',
    tone:(state.ncr?.data?.total??0)>0?'down':'up',go:'nonconformances'},
  ].filter(k=>k.show);
 
  // Uyarılar: termin ve uygunsuzluk (gerçek kayıtlardan).
  const alerts=[
+  ...(Object.values(state).some(source=>source.error)?[{level:'warn',title:'Bazı veriler alınamadı',text:'Uyarı listesi eksik olabilir. Yenileyerek tekrar deneyin.'}]:[]),
+  ...(overdueCount>overdue.length?[{level:'danger',title:'Diğer geciken işler',text:'Tüm gecikmeler için iş emirlerini inceleyin.'}]:[]),
   ...overdue.slice(0,3).map(wo=>({level:'danger',title:`${wo.number} termini geçti`,text:`${wo.part_no} · ${wo.customer?.code??''} · termin ${trDate(wo.due_date)}`})),
   ...(state.lateDispatches?.data?.items??[]).slice(0,3).map(d=>({level:'danger',title:`${d.number} dönüşü gecikti`,text:`${d.work_order.part_no} · ${d.operation.name} · ${d.supplier.code} · beklenen ${trDate(d.expected_return_on)}`})),
   ...(state.instruments?.data?.items??[]).filter(i=>['expired','failed'].includes(i.calibration_state)).slice(0,3).map(i=>({level:'danger',title:`${i.code} kalibrasyonu ${i.calibration_state==='failed'?'uygun değil':'geçti'}`,text:`${i.name}${i.last_calibration?' · geçerlilik '+trDate(i.last_calibration.valid_until):''}`})),
@@ -159,9 +173,9 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
      :<MachineStatus board={state.machines.data}/>}
    </Card>}
    <Card id="home-production" title="Haftalık üretim (adet)"
-    right={<div className="flex gap-3 text-xs text-[var(--muted)]"><span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--accent)]"/>Üretilen</span>
-     <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--track)]"/>Planlanan</span></div>}>
-    <Empty>Planlanan / üretilen adet grafiği, atölye adet kayıtlarından rapor hazırlanınca eklenecek.</Empty>
+    right={<div className="flex gap-3 text-xs text-[var(--muted)]"><span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--accent)]"/>Onaylı iyi adet</span>
+     <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--track)]"/>Termini gelen</span></div>}>
+    {state.machines?.loading?<Empty>Yükleniyor…</Empty>:state.machines?.data?.weekly?.length?<Weekly rows={state.machines.data.weekly}/>:state.machines?.data?<Empty>Haftalık veri alınamadı.</Empty>:<Unavailable state={state.machines}/>}
    </Card>
   </div>
 
@@ -194,7 +208,7 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
         <small className="mt-1 block text-[11px] text-[var(--muted)]">{wo.current_step?`${wo.current_step.step_no}. ${wo.current_step.name??''}`:wo.status==='released'?'—':'Plan hazırlanıyor'}</small></td>
        <td className="border-b border-[var(--line)] px-2 py-3">{shipped<=0?<span className="text-[var(--muted)]">Sevk edilmedi</span>:shipped>=Number(wo.quantity)?<span className="text-emerald-300">Sevk edildi</span>:<span className="text-orange-300">Kısmi {qty(wo.shipped_quantity)}/{qty(wo.quantity)}</span>}</td>
       </tr>;})}</tbody>
-     </table>{workOrders.length>8&&<p className="mt-3 text-xs text-[var(--muted)]">İlk 8 iş emri gösteriliyor ({workOrders.length}{moreGroups?'+':''} açık).</p>}</div>}
+     </table>{workOrders.length>8&&<p className="mt-3 text-xs text-[var(--muted)]">İlk 8 iş emri gösteriliyor ({activeCount??'—'} açık).</p>}</div>}
    </Card>
 
    <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4">
@@ -223,6 +237,6 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
  * ve tarih App.jsx üst çubuğunda; kartlar index.css .glass).
  * Yalnız mevcut API'lerden okur: açık iş emirleri, gönderilmiş teklifler, açık uygunsuzluklar, sevke hazır iş emirleri.
  * Her istek kullanıcının izniyle sınırlıdır (asıl denetim backend'de); izni olmayan bölüm istek atmaz.
- * Tasarımdaki tezgâh canlı durumu, OEE, zamanında teslim, haftalık üretim ve vardiya verileri için backend yoktur: sahte sayı
+ * Tasarımdaki tezgâh canlı durumu, OEE, zamanında teslim ve vardiya verileri için backend yoktur: sahte sayı
  * gösterilmez, boş durum açıklaması yazılır. Üst çubuktaki arama yalnız ekran bulur; kayıt araması ve bildirim ilgili modüller yazılınca eklenecek.
  */

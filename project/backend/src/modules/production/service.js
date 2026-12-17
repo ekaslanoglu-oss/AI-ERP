@@ -3,17 +3,39 @@ import { HttpError } from '../../core/http-error.js';
 // Ortak komut çatısı.
 import { runCommand,found } from '../../core/command.js';
 // Kimlik doğrulaması.
-import { recordId } from '../../core/validation.js';
+import { recordId,onlyQuery,paging,searchText,bad,bodyId } from '../../core/validation.js';
 // Belge numarası sayacı.
 import { nextNumber } from '../../core/numbering/index.js';
 // Girdi şemaları ve numara biçimleri.
 import { partListQuery,partUpdateInput,workOrderListQuery,markUrgentInput,formatOrderWorkOrderNumber,formatWorkOrderNumber } from './schemas.js';
 // Yanıt biçimleri.
-import { presentPart,presentPartOrder,presentWorkOrder,presentWorkOrderGroups } from './presenter.js';
+import { productionRow,presentPart,presentPartOrder,presentWorkOrder,presentWorkOrderGroups } from './presenter.js';
 // Parça kartı ve iş emri uçlarının servisi.
 export function createProductionService(repository) {
  const audit=(transaction,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},transaction);
  return {
+  async productionRows(type,raw,id){
+   const rev=type==='part-revisions';
+   onlyQuery(raw,id!==undefined?[]:['limit','offset','q',...(rev?['part_id']:['work_order_id','status'])]);
+   if(raw.status!==undefined&&!['planned','started','completed'].includes(raw.status))throw bad('INVALID_FILTER');
+   const filter={...paging(raw),q:searchText(raw.q),status:raw.status};
+   if(id!==undefined)filter.id=recordId(id);
+   if(raw.part_id!==undefined)filter.part=bodyId(raw.part_id,'INVALID_FILTER');
+   if(raw.work_order_id!==undefined)filter.work=bodyId(raw.work_order_id,'INVALID_FILTER');
+   const rows=await repository.transaction(t=>repository.productionRows(type,filter,t));
+   if(filter.id)return {item:productionRow(type,found(rows[0]))};
+   return {items:rows.slice(0,filter.limit).map(r=>productionRow(type,r)),limit:filter.limit,offset:filter.offset,has_more:rows.length>filter.limit};
+  },
+  async orderHistory(id,raw){
+   onlyQuery(raw,['limit','offset','revision_id']);
+   const part=recordId(id),{offset,limit}=paging(raw),revision=raw.revision_id===undefined?null:bodyId(raw.revision_id,'INVALID_FILTER');
+   return repository.transaction(async t=>{
+    const item=found(await repository.getPart(part,t));
+    if(revision&&!item.revisions.some(r=>String(r.id)===revision))throw bad('INVALID_FILTER');
+    const rows=await repository.partOrders(part,t,{revision,limit:limit+1,offset});
+    return {items:rows.slice(0,limit).map(presentPartOrder),limit,offset,has_more:rows.length>limit};
+   });
+  },
   // Parça listesi.
   async listParts(query) {
    const filter=partListQuery(query);
@@ -21,10 +43,13 @@ export function createProductionService(repository) {
    return {items:page.items.map(presentPart),total:page.total,limit:filter.limit,offset:filter.offset};
   },
   // Parça ayrıntısı ve sipariş geçmişi.
-  async getPart(id) {
+  async getPart(id,params={}) {
+   onlyQuery(params,['history']);
+   if(params.history!==undefined&&params.history!=='separate')throw bad('INVALID_FILTER');
    const value=recordId(id);
    return repository.transaction(async t=>{
     const part=found(await repository.getPart(value,t));
+    if(params.history==='separate')return {item:presentPart(part)};
     return {item:{...presentPart(part),orders:(await repository.partOrders(value,t)).map(presentPartOrder)}};
    });
   },
@@ -47,7 +72,7 @@ export function createProductionService(repository) {
   async listWorkOrders(query) {
    const filter=workOrderListQuery(query);
    const page=await repository.transaction(t=>repository.listWorkOrderGroups(filter,t));
-   return {items:presentWorkOrderGroups(page),total:page.total,limit:filter.limit,offset:filter.offset};
+   return {items:presentWorkOrderGroups(page),active_count:page.active_count,overdue_count:page.overdue_count,total:page.total,limit:filter.limit,offset:filter.offset};
   },
   // İş emri ayrıntısı.
   async getWorkOrder(id) {

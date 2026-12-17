@@ -22,6 +22,9 @@ export const modelPlan = Object.freeze({
     "version"
   ],
   "fields": [
+    {"name":"lost_quantity","type":"numeric(18,4)","nullable":false},
+    {"name":"loss_reason","type":"text","nullable":true},
+    {"name":"loss_by","type":"bigint","nullable":true},
     {
       "name": "number",
       "type": "text",
@@ -145,6 +148,7 @@ export function defineModel(sequelize) {
   number:text(false),work_order_id:id(false),operation_id:id(false),supplier_id:id(false),quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   sent_on:{type:DataTypes.DATEONLY,allowNull:false},expected_return_on:{type:DataTypes.DATEONLY,allowNull:true},waybill_no:text(true),notes:text(true),
   status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'open',validate:{isIn:[['open','closed','cancelled']]}},
+  lost_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false,defaultValue:'0'},loss_reason:text(true),loss_by:id(true),
   closed_at:{type:DataTypes.DATE,allowNull:true},cancelled_at:{type:DataTypes.DATE,allowNull:true},cancelled_by:id(true),cancel_reason:text(true),
   purchase_order_line_id:id(true),material_from:{type:DataTypes.TEXT,allowNull:false,defaultValue:'ours',validate:{isIn:[['ours','supplier']]}},
  },{sequelize,schema:'external',tableName:'dispatches',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});

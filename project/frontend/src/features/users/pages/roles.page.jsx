@@ -1,3 +1,4 @@
+import {allChoices} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici (tekrar koruması).
@@ -124,7 +125,7 @@ export default function RolesPage({user,onSessionExpired,onSelfChanged}) {
  async function load(search=q) {
   // Kilit.
   setBusy(true);setError('');
-  try {setRoles((await listRoles({q:search,limit:100})).items);} catch(e){handle(e);} finally{setBusy(false);}
+  try {setRoles((await allChoices(listRoles,{q:search})).items);} catch(e){handle(e);} finally{setBusy(false);}
  // load sonu.
  }
  // İlk açılış: roller ve (izin varsa) katalog.

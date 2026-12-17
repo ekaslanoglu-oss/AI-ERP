@@ -1,3 +1,4 @@
+import { collectPages,collectInbox } from '../../lib/collect-pages.js';
 // Backend'e istek atan ortak yardımcı.
 import { api } from '../../lib/api.js';
 // Sorgu metni: boş alanlar gönderilmez.
@@ -20,8 +21,8 @@ export const updateWorkOrderPlan=(id,body,key)=>api('/production/work-orders/'+e
 export const releaseWorkOrder=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/release',{method:'POST',body,idempotencyKey:key});
 // Atölye (Adım 11): pano, adım, kalite kutusu, personel; PIN'li komutlar (gövdede staff_id + pin).
 export const shopStaff=()=>api('/production/shop-floor/staff');
-export const shopBoard=filters=>api('/production/shop-floor/work-orders'+queryString(filters));
-export const shopInbox=()=>api('/production/shop-floor/inbox');
+export const shopBoard=filters=>collectPages(offset=>api('/production/shop-floor/work-orders'+queryString({...filters,offset})));
+export const shopInbox=()=>collectInbox(offset=>api('/production/shop-floor/inbox?offset='+offset));
 export const shopOperation=id=>api('/production/shop-floor/operations/'+encodeURIComponent(id));
 export const shopCommand=(path,body,key)=>api('/production/shop-floor'+path,{method:'POST',body,idempotencyKey:key});
 // Ofis: iş emri ilerlemesi ve adet kaydı iptali.

@@ -89,7 +89,12 @@ export default function ShopFloorPage({user,onSessionExpired}) {
 // İş listesi: üretimdeki iş emirleri, adımlar renkli düğme olarak.
 function Board({openOperation,fail}) {
  const [data,setData]=useState(null),[group,setGroup]=useState(''),[q,setQ]=useState('');
- const load=(next={machine_group_id:group,q})=>shopBoard(next).then(setData).catch(fail);
+ const latest=useRef(0);
+ const load=async(next={machine_group_id:group,q})=>{
+  const token=++latest.current;
+  try{const result=await shopBoard(next);if(token===latest.current)setData(result);}
+  catch(error){if(token===latest.current)fail(error);}
+ };
  useEffect(()=>{load();},[]);// ilk yükleme
  const groups=[...new Map((data?.items??[]).flatMap(w=>w.operations).filter(o=>o.machine_group_id).map(o=>[o.machine_group_id,o.machine_group_name])).entries()];
  return <div className="space-y-4">
@@ -113,6 +118,7 @@ function Board({openOperation,fail}) {
     <span className="block text-xs text-slate-600">{STATUS[op.status]}{op.quantity_step&&op.status!=='planned'?` · ${qty(op.good)}/${qty(op.available)}`:''}{op.machine_code?` · ${op.machine_code}`:''}</span>
      {op.schedule&&<span className="block text-xs text-slate-500" title="Planlama sırası (yalnız bilgi; başka iş de başlatılabilir)">Plan: {op.schedule.machine_code} · {op.schedule.position}. sıra</span>}
     {op.first_piece_status&&FIRST_PIECE[op.first_piece_status]&&op.status==='started'&&<span className={'block text-xs '+(op.first_piece_status==='approved'?'text-teal-800':'text-amber-800')}>{FIRST_PIECE[op.first_piece_status]}</span>}
+    {Number(op.lost_quantity)>0&&<span className="block text-xs font-semibold text-amber-800">{qty(op.lost_quantity)} adet kayıp</span>}
     {Number(op.held_in_stock??0)>0&&op.status!=='completed'&&<span className="block text-xs font-semibold text-amber-800">{qty(op.held_in_stock)} adet yarı mamul depoda</span>}
     {(op.pending_entries>0||op.open_nonconformances>0)&&<span className="block text-xs text-red-700">{op.pending_entries?`${op.pending_entries} kontrol bekliyor `:''}{op.open_nonconformances?`${op.open_nonconformances} UYG açık`:''}</span>}
    </button>)}</div>
@@ -150,6 +156,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
   </div>
   {op.quantity_step&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[['Gelen (kullanılabilir)',op.available],['Sağlam',op.good],['Hatalı',op.nonconforming],['Kalan',op.remaining]].map(([l,v])=>
    <div key={l} className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-slate-500">{l}</p><p className="text-2xl font-semibold">{qty(v)}</p></div>)}</div>}
+  {Number(op.lost_quantity)>0&&<p className="rounded-xl border border-amber-500 p-3">Kesinleşen dış proses kaybı · {qty(op.lost_quantity)} adet</p>}
   {sheet&&<details className="rounded-xl border border-stone-200 p-3 text-sm"><summary className="cursor-pointer font-medium">Operasyon föyü</summary>
    <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-3">{[['Sıra',sheet.sequence_label],['Kalıp no',sheet.fixture_no],['Mengene no',sheet.vise_no],['CAM / program',[sheet.cam_program_no,sheet.cam_program_revision].filter(Boolean).join(' rev. ')],
     ['Birim süre (dk)',num(sheet.cycle_minutes)],['Ayar süresi (dk)',num(sheet.setup_minutes)],['Ham malzeme',sheet.raw_material_size],['Ölçüm oranı',sheet.measurement_ratio?num(sheet.measurement_ratio)+'%':'']]

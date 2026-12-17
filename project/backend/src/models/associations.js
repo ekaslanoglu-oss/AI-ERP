@@ -1,6 +1,6 @@
 // Yalnız uygulanmış modeller ilişkilendirilir. Taslakların glob ile yüklenmesi yok.
 // Kimlik modelleri arasındaki ilişkileri tek noktada kaydeder.
-export function registerAssociations({ User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent,
+export function registerAssociations({ ToolLoan,ToolLoanLine,ToolLifeEvent,StockWarehouse,StockLocation,StockTransfer,StockTransferLine,Stocktake,StocktakeLine,Lot,StockItem,User, Role, Permission, UserRole, RolePermission, Session, LoginAttempt, AuditLog, AccessLog, IdempotencyRecord, OutboxEvent, EventDelivery, ProcessedEvent,
   NumberCounter, Party, PartyAddress, PartyContact, Customer, CustomerRequirement,
   CompanyProfile, CompanyBankAccount, Quote, QuoteLine, QuoteCostComponent, QuoteRevision, QuoteEmailDelivery,
   ProcessType, Part, PartRevision, Order, OrderLine, OrderLineProcess, WorkOrder,
@@ -9,6 +9,17 @@ export function registerAssociations({ User, Role, Permission, UserRole, RolePer
   WorkCalendar, CalendarShift, CalendarException, MachineSchedule, ScheduleSlot }) {
   // İlişkiler zaten kaydedilmişse tekrar kaydedilmez (çift çağrıya karşı koruma).
   if (User.associations.roles) return;
+  for(const [source,target,as,foreignKey] of [
+   [ToolLoan,User,'recipient','user_id'],[ToolLoanLine,ToolLoan,'loan','loan_id'],
+   [ToolLoanLine,StockItem,'item','item_id'],[ToolLoanLine,Lot,'lot','lot_id'],
+   [ToolLifeEvent,StockItem,'item','item_id'],[ToolLifeEvent,Machine,'machine','machine_id'],
+   [StockLocation,StockWarehouse,'warehouse','warehouse_id'],[Stocktake,StockWarehouse,'warehouse','warehouse_id'],
+   [StockTransfer,StockWarehouse,'source','from_warehouse_id'],[StockTransfer,StockWarehouse,'destination','to_warehouse_id'],
+   [StocktakeLine,Stocktake,'stocktake','stocktake_id'],[StocktakeLine,StockItem,'item','item_id'],
+   [StocktakeLine,Lot,'lot','lot_id'],[StocktakeLine,StockLocation,'location','location_id'],
+   [StockTransferLine,StockTransfer,'transfer','transfer_id'],[StockTransferLine,Lot,'lot','lot_id'],
+   [StockTransferLine,StockLocation,'source','from_location_id'],[StockTransferLine,StockLocation,'destination','to_location_id']
+  ])source.belongsTo(target,{as,foreignKey,onDelete:'RESTRICT'});
   // Her oturum bir kullanıcıya aittir; oturumu olan kullanıcının silinmesi engellenir.
   Session.belongsTo(User,{as:'user',foreignKey:'user_id',onDelete:'RESTRICT'});
   // Bir kullanıcının birden çok oturumu olabilir.

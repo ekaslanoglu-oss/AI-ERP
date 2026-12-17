@@ -1,3 +1,4 @@
+import {allChoices} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici (tekrar koruması).
@@ -188,7 +189,7 @@ export default function UsersPage({user,onSessionExpired,onSelfChanged}) {
   // Rol görme izni yoksa istenmez.
   if(!can(user,P.rolesRead)) return;
   // En çok 100 rol (rol sayısı küçüktür).
-  try {setRoles((await listRoles({limit:100})).items);} catch(e){handle(e);}
+  try {setRoles((await allChoices(listRoles)).items);} catch(e){handle(e);}
  // loadRoles sonu.
  }
  // İlk açılışta liste ve roller.

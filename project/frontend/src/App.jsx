@@ -11,6 +11,7 @@ import workspaceLight from './assets/workspace-bg-light.jpg';
 // Firma logosu (kenar menüsü): açık temada koyu mavi yazılı; koyu temada giriş ekranındaki beyaz yazılı sürüm (loginLogo).
 import companyLogo from './assets/admasol-logo.png';
 // Denetim izi ekranları ve menü görünürlüğü yardımcıları.
+import BackupPage from './features/backups/BackupPage.jsx';
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
 import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
@@ -20,7 +21,8 @@ import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDe
 // Müşteriler ekranı ve sekme görünürlüğü.
 import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments } from './features/sales/index.js';
 // İş emirleri ekranı (Adım 09).
-import { WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor,PlanningPage,canUsePlanning } from './features/production/index.js';
+import { PartiesPage } from './features/accounting/index.js';
+import { PartsPage,WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor,PlanningPage,canUsePlanning } from './features/production/index.js';
 // Tezgâh bakımı (K-106).
 import { MaintenancePage,canReadMaintenance } from './features/machines/index.js';
 // Uygunsuzluk raporları (Adım 11).
@@ -207,8 +209,11 @@ function Workspace({user,onLogout,onRefresh}) {
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   // Müşteriler ve tedarikçiler de Tanımlar altında (ekran anahtarları değişmedi).
-  ['definitions','Tanımlar',[['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
-  ['admin','Yönetim',[['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
+  ['definitions','Tanımlar',[
+   ['parties','Cari kartlar',user.permissions.includes('accounting.parties.read')],
+   ['parts','Parça kartları',user.permissions.includes('production.parts.read')],
+   ['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
+  ['admin','Yönetim',[['backups','Yedekleme ve geri yükleme',user.roles.includes('system_admin')&&canReadAuditLogs(user)],['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
    ['access','Hassas okumalar',canReadAccessLogs(user)],['deliveries','Teslim hataları',canReadFailedDeliveries(user)]]],
   ['account','Hesabım',[['account','Hesap & erişim',true]]],
  ].map(([key,label,items])=>[key,label,items.filter(([,,visible])=>visible)]).filter(([,,items])=>items.length);
@@ -338,11 +343,14 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='home'&&<HomePage user={user} onSessionExpired={expired} onNavigate={key=>{if(tabs.some(([k])=>k===key))open(key);}}/>}
    {view==='home'&&error&&<p role="alert" className="mt-4 rounded-xl bg-red-950/60 p-4 text-sm text-red-100">{error}</p>}
    {/* Denetim kayıtları sekmesi. */}
+   {view==='backups'&&<BackupPage user={user} onSessionExpired={expired}/>}
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
    {/* Hassas okuma kayıtları sekmesi. */}
    {view==='access'&&<AccessLogsPage onSessionExpired={expired}/>}
    {/* Teslim hataları sekmesi; yeniden deneme formu izne göre. */}
    {/* Müşteriler sekmesi. */}
+   {view==='parties'&&<PartiesPage user={user} onSessionExpired={expired}/>}
+   {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
    {view==='customers'&&<CustomersPage user={user} onSessionExpired={expired}/>}
    {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}
    {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired} onOpenOrder={id=>{open('orders');setOrderFocus(id);}}/>}

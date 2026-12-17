@@ -48,11 +48,18 @@ export function createPlanRepository(db) {
   },
   operations:(workOrderId,transaction)=>query(`SELECT ${OPERATION_COLUMNS} FROM ${OPERATION_FROM} WHERE op.work_order_id=CAST(:workOrderId AS bigint) ORDER BY op.step_no`,
    {workOrderId},transaction),
+  routeHistory:(workOrderId,partRevisionId,{offset,limit},t)=>query(`SELECT w.id::text AS id,w.number,w.status,
+   w.version,w.quantity::text AS quantity,to_char(w.created_at AT TIME ZONE 'Europe/Istanbul','YYYY-MM-DD') AS created_on,
+   (SELECT count(*)::int FROM production.work_order_operations a WHERE a.work_order_id=w.id) AS steps
+   FROM production.work_orders w WHERE w.part_revision_id=CAST(:partRevisionId AS bigint)
+   AND w.id<>CAST(:workOrderId AS bigint) AND EXISTS(SELECT 1 FROM production.work_order_operations a WHERE a.work_order_id=w.id)
+   ORDER BY w.id DESC LIMIT :limit OFFSET :offset`,{workOrderId,partRevisionId,offset,limit:limit+1},t),
   // Aynı parça revizyonunun en son (bu iş emri dışındaki) işlem sırası olan iş emri.
-  async previousWorkOrder(workOrderId,partRevisionId,transaction) {
-   const [row]=await query(`SELECT w.id::text AS id,w.number,w.method,w.first_article_required FROM production.work_orders w
+  async previousWorkOrder(workOrderId,partRevisionId,transaction,sourceId=null) {
+   const [row]=await query(`SELECT w.id::text AS id,w.number,w.method,w.status,w.version,w.first_article_required FROM production.work_orders w
     WHERE w.part_revision_id=CAST(:partRevisionId AS bigint) AND w.id<>CAST(:workOrderId AS bigint)
-     AND EXISTS (SELECT 1 FROM production.work_order_operations op WHERE op.work_order_id=w.id) ORDER BY w.id DESC LIMIT 1`,{workOrderId,partRevisionId},transaction);
+     AND (CAST(:sourceId AS bigint) IS NULL OR w.id=CAST(:sourceId AS bigint))
+     AND EXISTS (SELECT 1 FROM production.work_order_operations op WHERE op.work_order_id=w.id) ORDER BY w.id DESC LIMIT 1`,{workOrderId,partRevisionId,sourceId},transaction);
    return row??null;
   },
   // Sistem işlem türleri (kod → kayıt).
