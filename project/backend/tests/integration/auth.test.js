@@ -19,7 +19,7 @@ import { hashPassword } from '../../src/modules/auth/password.js';
 // İlk yöneticiye verilen izin listesi.
 import { ADMIN_PERMISSIONS } from '../../src/modules/auth/bootstrap.js';
 // Test DB adresi (güvenlik kilidi yardımcıda), sıfırlama ve migration yardımcısı.
-import { url,resetTestDatabase } from './test-db.js';
+import { url,resetTestDatabase,seededPermissionCodes } from './test-db.js';
 // Ana test: altı kimlik doğrulama özelliği, gerçek SQL ve HTTP ile.
 test('Six authentication features: SQL and HTTP integration',async t=>{
  // Test DB'si sıfırlanır ve migration'lar baştan uygulanır (denetim izi satır silmeye izin vermez).
@@ -44,8 +44,8 @@ test('Six authentication features: SQL and HTTP integration',async t=>{
  // Rol tablosu boş olmalı.
  assert.equal(await models.Role.count(),0,'Boş test rol tablosu gerekli.');
  // İzin tablosu boş olmalı.
- // Tek istisna: 20261209000100-quote-email-deliveries migration'ı iki e-posta iznini yönetici rolü olmasa da ekler (geçmiş migration değişmez).
- assert.deepEqual((await models.Permission.findAll()).map(x=>x.code).sort(),['sales.quotes.email','sales.quotes.email.resolve'],'Boş test izin tablosu gerekli.');
+ // İstisnalar: MIGRATION_SEEDED_PERMISSIONS (test-db.js) izinleri yönetici rolü olmasa da ekleyen geçmiş migration'lar.
+ assert.deepEqual((await models.Permission.findAll()).map(x=>x.code).sort(),seededPermissionCodes(),'Boş test izin tablosu gerekli.');
  // Oluşturulacak yönetici.
  let admin;
  // Alt test: ilk yönetici hesap/rol/izni tek seferde oluşturur; ikinci çağrı reddedilir.

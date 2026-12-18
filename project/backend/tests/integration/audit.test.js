@@ -19,7 +19,7 @@ import { hashPassword } from '../../src/modules/auth/password.js';
 // İlk yöneticiye verilen izin listesi (kurulum kaydı sayısı buna bağlı).
 import { ADMIN_PERMISSIONS } from '../../src/modules/auth/bootstrap.js';
 // Test DB adresi (güvenlik kilidi yardımcıda) ve sıfırlama.
-import { url,resetTestDatabase } from './test-db.js';
+import { url,resetTestDatabase,seededPermissionCodes,seededAuditRequestIds } from './test-db.js';
 // Ana test: denetim izinin gerçek PostgreSQL ve HTTP davranışı.
 test('Audit trail: SQL immutability, atomicity and HTTP read API',async t=>{
  // Test DB'si sıfırlanır ve migration'lar uygulanır.
@@ -35,10 +35,10 @@ test('Audit trail: SQL immutability, atomicity and HTTP read API',async t=>{
  // Satır okuma yardımcısı.
  const rows=(sql,replacements={})=>db.query(sql,{replacements,type:Sequelize.QueryTypes.SELECT});
  // Temiz DB'de migration yönetici rolü olmadığı için izin eklememeli (Q13 geçici izni yalnız mevcut role).
- // Tek istisna: 20261209000100-quote-email-deliveries migration'ı iki e-posta iznini yönetici rolü olmasa da ekler (geçmiş migration değişmez).
- const seeded=['sales.quotes.email','sales.quotes.email.resolve'];
+ // İstisnalar: MIGRATION_SEEDED_PERMISSIONS (test-db.js) izinleri yönetici rolü olmasa da ekleyen geçmiş migration'lar.
+ const seeded=seededPermissionCodes();
  assert.deepEqual((await models.Permission.findAll()).map(x=>x.code).sort(),seeded);
- assert.deepEqual((await rows("SELECT request_id FROM core.audit_logs")).map(x=>x.request_id),seeded.map(()=>'migration:20261209000100-quote-email-deliveries'));
+ assert.deepEqual((await rows("SELECT request_id FROM core.audit_logs")).map(x=>x.request_id).sort(),seededAuditRequestIds());
  // Yönetici.
  let admin;
  // Alt test: ilk kurulum her adımı sistem aktörüyle yazar; parola özeti kayda girmez.

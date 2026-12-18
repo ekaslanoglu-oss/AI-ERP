@@ -19,7 +19,7 @@ import { buildAuditRouter } from '../../src/modules/audit/index.js';
 // Users router'ı ve izin kodları.
 import { buildUsersRouter,USERS_PERMISSIONS } from '../../src/modules/users/index.js';
 // Test DB adresi (güvenlik kilidi yardımcıda) ve sıfırlama.
-import { url,resetTestDatabase } from './test-db.js';
+import { url,resetTestDatabase,seededPermissionCodes } from './test-db.js';
 // Ana test: kullanıcı/rol yönetimi gerçek PostgreSQL ve HTTP ile.
 test('Users module: SQL and HTTP integration',async t=>{
  // Test DB'si sıfırlanır ve migration'lar (20261102000100 dahil) baştan uygulanır.
@@ -35,8 +35,8 @@ test('Users module: SQL and HTTP integration',async t=>{
  // Ortak parolalar (en az 12 karakter).
  const adminPassword='Users-admin-password-2026!',temporary='Gecici-parola-2026!',personal='Kisisel-parola-2026!';
  // Yönetici kurulur (boş DB'de migration izin eklemez; bootstrap ekler).
- // Tek istisna: 20261209000100-quote-email-deliveries migration'ı iki e-posta iznini yönetici rolü olmasa da ekler (geçmiş migration değişmez).
- assert.deepEqual((await models.Permission.findAll()).map(x=>x.code).sort(),['sales.quotes.email','sales.quotes.email.resolve']);
+ // İstisnalar: MIGRATION_SEEDED_PERMISSIONS (test-db.js) izinleri yönetici rolü olmasa da ekleyen geçmiş migration'lar.
+ assert.deepEqual((await models.Permission.findAll()).map(x=>x.code).sort(),seededPermissionCodes());
  const admin=await bootstrapAdmin(db,models,{email:'users-admin@example.test',fullName:'Kullanıcı yöneticisi',password:adminPassword});
  // İzinli köken ve gizli anahtar.
  const origin='http://localhost:5173',secret='users-integration-secret-'.repeat(3);
