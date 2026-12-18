@@ -4,7 +4,8 @@ import {filtersPending,openJobs} from '../../../lib/page-data.js';
 import { Fragment, useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
 import {collectPages} from '../../../lib/collect-pages.js';
-const allRows=(load,filters)=>collectPages(offset=>load({...filters,limit:100,offset}));
+// Depoya henüz konmamış yarı mamul satırının kimliği yoktur (id null); o satır GKK kaydıyla tanınır.
+const allRows=(load,filters)=>collectPages(offset=>load({...filters,limit:100,offset}),row=>row.id??(row.receipt?.id!=null?'receipt:'+row.receipt.id:null));
 import Tools from './tools.jsx';
 import Documents from './documents.jsx';
 import { commandKeys } from '../../../lib/api.js';
