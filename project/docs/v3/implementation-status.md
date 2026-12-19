@@ -1,3 +1,42 @@
+# 18 Aralık 2026 — Adım 31: Personel yetkinlikleri, duruş / hurda nedenleri (K-117)
+Migration `20261218000600-skills-reasons`: `system.operator_skills`, `system.downtime_reasons`, `system.scrap_reasons`; `quality.nonconformances.reason_id`, `system.maintenance_orders.downtime_reason_id`; izinler `users.skills.read|manage`, `settings.definitions.read|update`.
+`users/skills.js` (`/users/skills`: liste + süre durumu, ekle, güncelle, geri al); atölye personel listesinde yetkinlikler ve hurda nedenleri (tablette uyarı, işlem durmaz). `/settings/definitions/downtime-reasons|scrap-reasons`; UYG kararında `reason_id`, arıza bildiriminde `downtime_reason_id`.
+`/settings/settings` ve `/settings/retention-policies` bilinçli olarak 501 (kullanıcı: gerek yok). Ekran: Tanımlar → "Personel yetkinlikleri", "Duruş nedenleri", "Hurda nedenleri".
+Testler: `tests/integration/shop-floor.test.js` (K-117 alt testi). Ayrıntı: [031](../implementation/031-yetkinlik-neden-listeleri.md).
+
+# 18 Aralık 2026 — Adım 30: Parça revizyonu, standart rota, reçete (K-116)
+Migration `20261218000500-part-revisions-routings-boms`: `production.part_revisions` durum (taslak / yayında / geçersiz); `production.routings`, `production.boms`, `production.bom_lines`; izinler `production.part-revisions.manage`, `production.routings.manage`, `production.boms.manage`.
+`production/engineering.js`: revizyon aç / düzenle / yayınla (öncekini geçersiz kılar) / geçersiz kıl; rota (iş emri planından kopya) ve reçete; `GET /work-orders/:id/material-requirements`. Şablon kaynağı `source=routing`. Taslak / geçersiz revizyonla sipariş onaylanmaz.
+`/part-revisions`, `/routings`, `/boms` 501'den çıktı; `/operations` atla / aktar 501 (Q15). Ekran: Tanımlar → "Revizyon, rota, reçete"; iş emri planında standart rota ve malzeme ihtiyacı.
+Testler: `tests/unit/part-engineering.test.js`, `tests/integration/shop-floor.test.js` (K-116 alt testi). Ayrıntı: [030](../implementation/030-parca-revizyon-rota-recete.md).
+
+# 18 Aralık 2026 — Adım 29: Müşteri iadesi (K-115)
+Migration `20261218000400-sales-returns`: `sales.returns`; `quality.nonconformances` kaynağına `customer_return`; izinler `sales.returns.read|create|receive`.
+`sales/returns.js`: liste, ayrıntı, `GET /sales/returns/shipments` (iade edilebilir sevkiyatlar), kayıt, `receive` (UYG açar, satırı yeniden açar), `close`, `cancel`; `/sales/returns` 501'den çıktı.
+`production` `buildShippingOperations().returnStep`. Ekran: Kalite → "Müşteri iadeleri". Testler: `tests/integration/shop-floor.test.js` (iade alt testi).
+Ayrıntı: [029](../implementation/029-musteri-iadesi.md).
+
+# 18 Aralık 2026 — Adım 28: Dış proses siparişleri, proses türleri, tedarikçiye e-posta (K-114)
+`/external/orders` (+ `/:id`): fason / dış proses / hazır parça kalemli SAS siparişleri, fiyatsız (`purchasing` `buildExternalOrderReader`). `/external/process-types`: settings servisi
+(`buildProcessTypesService`). Migration `20261218000300-supplier-emails`: `external.process_emails`; izinler `external.emails.read|send`. `external/process-emails.js`:
+`GET /external/emails` (belge geçmişi), `GET /external/emails/preview`, `POST /external/emails`, `POST /external/emails/:id/actions/resolve`. `/external/unmatched-emails` 501 (Q11).
+Ekran: Dış proses → "Siparişler" sekmesi; sipariş ayrıntısı, teklif karşılaştırması ve gönderim ayrıntısında "Tedarikçiye e-posta". Testler: `tests/unit/process-emails.test.js`,
+`tests/integration/external-orders-emails.test.js`. Ayrıntı: [028](../implementation/028-dis-proses-siparis-eposta.md).
+
+# 18 Aralık 2026 — Adım 27: Tedarikçi proses onay kayıtları (K-113)
+Migration `20261218000200-supplier-approvals`: `purchasing.supplier_approvals`; izinler `purchasing.supplier-approvals.read|create|revoke` (onay / ret mevcut `.approve`).
+`purchasing/supplier-approvals.js`: liste (`status`, `supplier_id`, `process_type_id`), ayrıntı, talep, `approve`, `reject`, `revoke`; `/purchasing/supplier-approvals` 501'den çıktı.
+Tedarikçi kartında proses türü başına `approval` (`state`: approved / expiring / missing, `valid_until`, `pending`). Gönderimi engellemez (Q14).
+Ekran: tedarikçi ayrıntısında "Proses onayları" bölümü. Testler: `tests/integration/supplier-approvals.test.js`. Ayrıntı: [027](../implementation/027-tedarikci-proses-onaylari.md).
+
+# 18 Aralık 2026 — Adım 26: Tedarikçi teklifleri (K-112; PDF Paket 07)
+Migration `20261218000100-supplier-quotes`: `purchasing.supplier_quotes` (`TT-YYYY-NNNN`, `group_no`, durum, cevap alanları, `order_id`) ve `purchasing.supplier_quote_lines`
+(sipariş kalemiyle aynı türler + `unit_price` / `lead_days`); izinler `purchasing.supplier-quotes.read|create|select`. `purchasing/supplier-quotes.js`: liste, ayrıntı,
+`compare?group=`, `:id/document`, oluşturma (tedarikçi başına teklif), `add-supplier`, `request`, `answer`, `select` (fiyatsız taslak SAS; `purchase-orders.js`
+`createDraftInTransaction` / `checkLinesInTransaction`), `cancel`. `/purchasing/supplier-quotes` 501'den çıktı. Sipariş ayrıntısında `supplier_quote`.
+Ekran: Talepler ve siparişler içinde "Tedarikçi teklifleri" bölümü (karşılaştırma tablosu), taleplerde "Seçilenlerle teklif iste", "+ Teklif iste".
+Testler: `tests/unit/supplier-quotes.test.js`, `tests/integration/supplier-quotes.test.js`. Ayrıntı: [026](../implementation/026-tedarikci-teklifleri.md).
+
 # 14 Aralık 2026 — Satın alma kalem türleri: fason, dış proses, hizmet (K-111, 1. aşama)
 Migration `20261214000300-purchase-order-line-kinds`: `purchasing.order_lines` kind / work_order_id / operation_id / description / material_from / completed_at,
 `external.dispatches.purchase_order_line_id` + `material_from`. `GET /purchasing/orders/step-options`, `POST /purchasing/orders/:id/actions/complete-service`;

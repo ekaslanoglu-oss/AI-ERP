@@ -22,11 +22,15 @@ export const buildStaffAccountReader=db=>Object.freeze({
 // Atölye PIN'i (Adım 11): doğrulama ve kendi PIN'ini belirleme production atölye uçlarında kullanılır.
 import { createStaffPins } from './pin.js';
 export const buildStaffPins=(db,options)=>createStaffPins(db,options);
+// Personel yetkinlikleri (K-117): atölye personel listesine uyarı verisi (production).
+import { createSkills } from './skills.js';
+export { SKILL_LEVELS,SKILL_STATES,EXPIRING_DAYS,skillCreateInput,skillUpdateInput,skillRevokeInput } from './skills.js';
+export const buildSkillReader=db=>{const skills=createSkills(db);return Object.freeze({forStaff:skills.forStaff});};
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → controller → router.
 export function buildUsersRouter({db,secret,guard,authenticate,requirePermission}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir.
  return createUsersRouter(createUsersController(createUsersService(createUsersRepository(db),{secret})),{guard,authenticate,requirePermission},
-  {staff:buildStaff(db),jobTitles:buildJobTitles(db),pins:createStaffPins(db,{secret})});
+  {staff:buildStaff(db),jobTitles:buildJobTitles(db),pins:createStaffPins(db,{secret}),skills:createSkills(db)});
 // buildUsersRouter sonu.
 }
 
@@ -35,7 +39,7 @@ export function buildUsersRouter({db,secret,guard,authenticate,requirePermission
  * --------------------------
  * Katman: users modülü / public arayüz (modülün tek giriş kapısı) — Kullanıcı, rol ve izin yönetimi.
  * Mimari kural: modüller arası erişim yalnız public index.js üzerinden. app.js buildUsersRouter ile /api/v1/users'ı kurar.
- * Durum: UYGULANDI (2 Kasım 2026, Adım 05) — users, roles, permissions. skills (operatör yetkinlikleri) PLANLANDI; 501 döner.
+ * Durum: UYGULANDI (2 Kasım 2026, Adım 05) — users, roles, permissions. skills (personel yetkinlikleri) K-117.
  * Tablolar "system" şemasındadır (sahibi bu modül); yazma komutları core.idempotency_records ve core.audit_logs'u aynı
  * transaction'da kullanır. secret: geçici parola parmak izi için auth gizli anahtarı.
  */

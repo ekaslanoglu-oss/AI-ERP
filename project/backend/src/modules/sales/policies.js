@@ -13,6 +13,8 @@ export const SALES_PERMISSIONS=Object.freeze({
  ordersCancel:'sales.orders.cancel',ordersChangeDue:'sales.orders.change-due',
  // Sevkiyat (Adım 12; migration 20261116000400). Kalite onayı ve denetim sonucu quality.inspections.decide ister.
  shipmentsRead:'sales.shipments.read',shipmentsManage:'sales.shipments.manage',
+ // Müşteri iadesi (K-115).
+ returnsRead:'sales.returns.read',returnsCreate:'sales.returns.create',returnsReceive:'sales.returns.receive',
 // İzin kodları sonu.
 });
 

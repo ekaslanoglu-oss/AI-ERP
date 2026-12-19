@@ -46,8 +46,15 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
   router.post('/staff/:id/actions/set-pin',requirePermission(S.staffPin),asyncHandler(async(req,res)=>sendCommand(res,await staff.pins.set(commandContext(req),req.params.id,req.body))));
   router.post('/staff/:id/actions/unlock-pin',requirePermission(S.staffPin),asyncHandler(async(req,res)=>sendCommand(res,await staff.pins.unlock(commandContext(req),req.params.id,req.body))));
  }
- // Operatör yetkinlikleri henüz uygulanmadı (MES ile gelecek): sahte başarı yok.
- router.use('/skills',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Personel yetkinlikleri (K-117): kayıt ve süre takibi; atölyede yalnız uyarı.
+ if(staff?.skills) {
+  const skills=staff.skills;
+  router.get('/skills',requirePermission(S.skillsRead),asyncHandler(async(req,res)=>res.json(await skills.list(req.query))));
+  router.get('/skills/:id',requirePermission(S.skillsRead),asyncHandler(async(req,res)=>res.json(await skills.detail(req.params.id))));
+  router.post('/skills',requirePermission(S.skillsManage),asyncHandler(async(req,res)=>sendCommand(res,await skills.create(commandContext(req),req.body))));
+  router.post('/skills/:id/actions/update',requirePermission(S.skillsManage),asyncHandler(async(req,res)=>sendCommand(res,await skills.update(commandContext(req),req.params.id,req.body))));
+  router.post('/skills/:id/actions/revoke',requirePermission(S.skillsManage),asyncHandler(async(req,res)=>sendCommand(res,await skills.revoke(commandContext(req),req.params.id,req.body))));
+ } else router.use('/skills',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her yöntem ve adres 404 (ör. DELETE yok: kullanıcı/rol silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.
@@ -62,6 +69,6 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
  * Sıra: no-store → CSRF (X-ERP-Request + Origin) → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
  * Komutlar contract.json'daki "POST .../actions/<eylem>" biçimindedir ve Idempotency-Key başlığı ister.
  * DELETE ucu yoktur: kullanıcı ve roller denetim izine FK ile bağlıdır; silinmez, pasife alınır.
- * /skills (operatör yetkinlikleri) bilinçli olarak 501 döner; MES modülüyle uygulanacak.
+ * /skills: personel yetkinlikleri (K-117).
  * Ara katmanlar auth modülünden enjekte edilir; böylece testlerde sahteleriyle kurulabilir.
  */

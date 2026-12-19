@@ -21,6 +21,17 @@ export const listOrderStepOptions=q=>api('/purchasing/orders/step-options'+query
 export const getPurchaseOrderDocument=id=>api('/purchasing/orders/'+encodeURIComponent(id)+'/document');
 export const createPurchaseOrder=(body,key)=>api('/purchasing/orders',{method:'POST',body,idempotencyKey:key});
 export const purchaseOrderAction=(id,action,body,key)=>api('/purchasing/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Tedarikçi teklifleri (K-112): istek → cevap (fiyat) → karşılaştırma → seçilen teklif taslak siparişe.
+export const listSupplierQuotes=filters=>api('/purchasing/supplier-quotes'+queryString(filters));
+export const getSupplierQuote=id=>api('/purchasing/supplier-quotes/'+encodeURIComponent(id));
+export const compareSupplierQuotes=group=>api('/purchasing/supplier-quotes/compare'+queryString({group}));
+export const getSupplierQuoteDocument=id=>api('/purchasing/supplier-quotes/'+encodeURIComponent(id)+'/document');
+export const createSupplierQuote=(body,key)=>api('/purchasing/supplier-quotes',{method:'POST',body,idempotencyKey:key});
+export const supplierQuoteAction=(id,action,body,key)=>api('/purchasing/supplier-quotes/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
+// Tedarikçi proses onay kayıtları (K-113).
+export const listSupplierApprovals=filters=>api('/purchasing/supplier-approvals'+queryString(filters));
+export const createSupplierApproval=(body,key)=>api('/purchasing/supplier-approvals',{method:'POST',body,idempotencyKey:key});
+export const supplierApprovalAction=(id,action,body,key)=>api('/purchasing/supplier-approvals/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 // Sipariş kalemi için malzeme kartları ve açık talepler (izin yoksa boş liste gösterilir).
 export const listStockItems=(filters={limit:100})=>api('/stock/items'+queryString(filters));
 // Tedarikçi sertifikaları (K-100).

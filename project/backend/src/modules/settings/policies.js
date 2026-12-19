@@ -10,6 +10,8 @@ export const SETTINGS_PERMISSIONS=Object.freeze({
  machinesRead:'settings.machines.read',machinesUpdate:'settings.machines.update',operationTypesRead:'settings.operation-types.read',operationTypesUpdate:'settings.operation-types.update',
  // Malzeme fiyat listesi (migration 20261201000200).
  materialPricesRead:'settings.material-prices.read',materialPricesUpdate:'settings.material-prices.update',
+ // Duruş ve hurda nedeni listeleri (K-117; migration 20261218000600).
+ definitionsRead:'settings.definitions.read',definitionsUpdate:'settings.definitions.update',
 // İzin kodları sonu.
 });
 
@@ -20,5 +22,5 @@ export const SETTINGS_PERMISSIONS=Object.freeze({
  * Uygulanmış uçların izin kodları burada tek yerde tutulur; routes.js bunları auth modülünün requirePermission ara
  * katmanıyla uygular (zorunlu parola değişikliği de orada denetlenir). Rol adına göre kısa yol yoktur.
  * Teslim kayıtları platform verisidir; kayıt bazlı (satır) izin yoktur: okuma izni olan bütün teslimleri görür.
- * settings, definitions ve retention-policies kaynakları PLANLANDI; izinleri henüz DB'ye eklenmedi.
+ * definitions: duruş / hurda nedenleri (K-117). settings ve retention-policies bilinçli olarak 501 (K-117: gerek görülmedi).
  */

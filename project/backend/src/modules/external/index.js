@@ -5,29 +5,37 @@ import { createExternalController } from './controller.js';
 import { createExternalRouter } from './routes.js';
 // Modüller arası: adım akışı (production), tedarikçi (purchasing), UYG (quality), hesaba bağlı personel (users).
 import { buildExternalStepOperations } from '../production/index.js';
-import { buildSupplierReader,buildPurchaseOrderOperations } from '../purchasing/index.js';
+import { buildSupplierReader,buildPurchaseOrderOperations,buildExternalOrderReader,buildSupplierDocumentReader } from '../purchasing/index.js';
+// Tedarikçiye giden e-posta (K-114).
+import { createProcessEmails } from './process-emails.js';
+import { createBrevoProvider } from '../../core/mail/index.js';
+// Dış proses türleri settings modülündedir; /external/process-types aynı servise yönlenir.
+import { buildProcessTypesService,buildCompanyProfileReader } from '../settings/index.js';
 import { buildNonconformanceOperations } from '../quality/index.js';
 import { buildStaffAccountReader } from '../users/index.js';
 // Uç izinleri.
 export { EXTERNAL_PERMISSIONS } from './policies.js';
 // Numara biçimleri ve doğrulayıcılar (ekran ve testler).
+export { EMAIL_DOCUMENTS,supplierEmailTemplate,emailSendInput } from './process-emails.js';
 export { formatDispatchNumber,formatReceiptNumber,DISPATCH_STATUSES,dispatchCreateInput,receiveInput,decideInput } from './dispatches.js';
 // Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.
-export function buildExternalRouter({db,guard,authenticate,requirePermission}) {
+export function buildExternalRouter({db,guard,authenticate,requirePermission,mailConfig,mailProvider}) {
  const dispatches=createDispatches(db,{production:buildExternalStepOperations(db),suppliers:buildSupplierReader(db),purchaseOrders:buildPurchaseOrderOperations(db),
   nonconformances:buildNonconformanceOperations(db),staffAccounts:buildStaffAccountReader(db)});
- return createExternalRouter(createExternalController(dispatches),{guard,authenticate,requirePermission});
+ const emails=createProcessEmails(db,{documents:buildSupplierDocumentReader(db),dispatches,companyProfile:buildCompanyProfileReader(db),provider:mailProvider??createBrevoProvider(mailConfig)});
+ return createExternalRouter(createExternalController(dispatches,{orders:buildExternalOrderReader(db),processTypes:buildProcessTypesService(db),emails}),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: external modülü / public arayüz (modülün tek giriş kapısı). Durum: dış proses gönderimi, dönüş ve GKK kararı UYGULANDI (K-076, K-077);
- * dış proses siparişi (external.orders), e-posta takibi ve eşleşmeyen e-postalar PLANLANDI (501). Dış proses türleri settings modülündedir.
+ * dış proses siparişleri satın alma siparişinin görünümüdür (fason / dış proses / hazır parça kalemleri, fiyatsız; ayrı tablo yok);
+ * /process-types settings servisine yönlenir. Tedarikçiye giden e-posta UYGULANDI (K-114); gelen e-posta eşleştirme (unmatched-emails) PLANLANDI (501; Q11).
  * Tablolar external şemasındadır. Diğer modüllere yalnız public index'leri üzerinden erişir; adımın ilerlemesi production'da, UYG quality'de yazılır
  * (aynı transaction).
  */

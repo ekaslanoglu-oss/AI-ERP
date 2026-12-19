@@ -3,6 +3,10 @@ export const EXTERNAL_PERMISSIONS=Object.freeze({
  closeLoss:'external.dispatches.close-loss',
  dispatchesRead:'external.dispatches.read',dispatchesCreate:'external.dispatches.create',
  receiptsReceive:'external.receipts.receive',receiptsDecide:'external.receipts.decide-quality',
+ // Tedarikçiye giden e-posta (K-114). Belgenin kendi okuma izni de gerekir (servis denetler).
+ emailsRead:'external.emails.read',emailsSend:'external.emails.send',
+ // Dış proses türleri settings izinleriyle (aynı kaynak).
+ processTypesRead:'settings.process-types.read',processTypesUpdate:'settings.process-types.update',
 });
 
 /*

@@ -46,10 +46,14 @@ test('Plan input: interval 1–3650 days, real calendar date, partial update, un
 
 test('Order input: breakdown needs machine and description; planned comes from a plan; completion needs work done and minutes; cancel needs a reason',()=>{
  assert.deepEqual(orderCreateInput({kind:'breakdown',machine_id:'3',description:'İş mili titriyor'}),
-  {kind:'breakdown',machineId:'3',planId:null,description:'İş mili titriyor'});
+  {kind:'breakdown',machineId:'3',planId:null,description:'İş mili titriyor',downtimeReasonId:null});
  assert.throws(()=>orderCreateInput({kind:'breakdown',machine_id:'3'}),e=>code(e)==='INVALID_DESCRIPTION');
  assert.throws(()=>orderCreateInput({kind:'breakdown',machine_id:'3',plan_id:'1',description:'x'}),e=>code(e)==='PLAN_NOT_ALLOWED');
  assert.deepEqual(orderCreateInput({kind:'planned',plan_id:'7'}),{kind:'planned',machineId:null,planId:'7',description:null});
+ // Duruş nedeni (K-117): yalnız arızada, isteğe bağlı.
+ assert.equal(orderCreateInput({kind:'breakdown',machine_id:'3',description:'x',downtime_reason_id:'4'}).downtimeReasonId,'4');
+ assert.throws(()=>orderCreateInput({kind:'planned',plan_id:'7',downtime_reason_id:'4'}),e=>code(e)==='INVALID_REASON_CODE');
+ assert.throws(()=>orderCreateInput({kind:'breakdown',machine_id:'3',description:'x',downtime_reason_id:'abc'}),e=>code(e)==='INVALID_REASON_CODE');
  assert.throws(()=>orderCreateInput({kind:'planned',plan_id:'7',machine_id:'3'}),e=>code(e)==='MACHINE_FROM_PLAN');
  assert.throws(()=>orderCreateInput({kind:'repair',machine_id:'3',description:'x'}),e=>code(e)==='INVALID_KIND');
  assert.deepEqual(orderCompleteInput({version:1,work_done:'Rulman değişti',duration_minutes:90}),{version:1,workDone:'Rulman değişti',durationMinutes:90});

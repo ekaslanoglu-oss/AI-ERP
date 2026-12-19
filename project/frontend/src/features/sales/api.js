@@ -50,6 +50,12 @@ export const readyShipments=()=>collectPages(offset=>api('/sales/shipments/ready
 export const getShipment=id=>api('/sales/shipments/'+encodeURIComponent(id));
 export const createShipment=(body,key)=>api('/sales/shipments',{method:'POST',body,idempotencyKey:key});
 // Sevkiyat eylemleri: approve (kalite onayı), inspect (denetim), ship, cancel.
+// Müşteri iadesi (K-115).
+export const listReturns=filters=>api('/sales/returns'+queryString(filters));
+export const getReturn=id=>api('/sales/returns/'+encodeURIComponent(id));
+export const returnableShipments=q=>api('/sales/returns/shipments'+queryString({q}));
+export const createReturn=(body,key)=>api('/sales/returns',{method:'POST',body,idempotencyKey:key});
+export const returnAction=(id,action,body,key)=>api('/sales/returns/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 export const shipmentAction=(id,action,body,key)=>api('/sales/shipments/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 export const updateRequirement=(id,body,key)=>api('/sales/customer-requirements/'+encodeURIComponent(id)+'/actions/update',{method:'POST',body,idempotencyKey:key});
 

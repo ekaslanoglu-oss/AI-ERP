@@ -2,7 +2,7 @@ import RouteHistory from './routings.page.jsx';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // İş emri planı istekleri.
-import { getPlanOptions,getWorkOrderPlan,getPlanTemplate,getWorkOrderDocument,updateWorkOrderPlan,releaseWorkOrder,getWorkOrderProgress,cancelOperationEntry } from '../api.js';
+import { getPlanOptions,getWorkOrderPlan,getPlanTemplate,getWorkOrderDocument,updateWorkOrderPlan,releaseWorkOrder,getWorkOrderProgress,cancelOperationEntry,saveRouting,getMaterialRequirements } from '../api.js';
 // Komut anahtarı üretici.
 import { api,commandKeys } from '../../../lib/api.js';
 // Firma logosu (FRM-10 başlığı).
@@ -168,13 +168,13 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
  // Şablon: seçilen türe göre (İmalat / Hazır alım / Fason) veya önceki iş emrinden; mevcut satırlar varsa onay istenir.
  const prepare=result=>withOrderProcesses(result.operations.map(operationForm),plan,types);
  function applySequence(result,merged){
-  if(busy&&result.source==='previous')return;
+  if(busy&&result.source!=='method')return;
   if(!editable||startedCount)return;
   if(!result.operations.length||merged.operations.length>60){setError('Şablon boş veya 60 adım sınırını aşıyor.');return;}
   if(form.operations.length&&!window.confirm('Formdaki işlem sırası değiştirilecek. Devam edilsin mi?'))return;
   setForm({...form,...(result.source==='previous'?{first_article_required:result.first_article_required}:{}),operations:merged.operations});
   setHistory(false);setError('');
-  setNotice((result.source==='previous'?result.work_order_number+' işlem sırası forma alındı.':'Şablon uygulandı. Talaşlı operasyonları ekleyin.')
+  setNotice((result.source==='previous'?result.work_order_number+' işlem sırası forma alındı.':result.source==='routing'?'Standart rota forma alındı'+(result.warnings?.length?' ('+result.warnings.join(' ')+')':'')+'.':'Şablon uygulandı. Talaşlı operasyonları ekleyin.')
    +(merged.added.length?' Eklenen dış prosesler · '+merged.added.join(', ')+'.':'')+' Kontrol edip kaydedin.');
  }
  async function applyTemplate(){
@@ -182,6 +182,16 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   try{
    const result=(await getPlanTemplate(id,{source:'method',method:template,first_article:String(form.first_article_required)})).item;
    applySequence(result,prepare(result));
+  }catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{setBusy(false);}
+ }
+ // Parçanın standart rotası (K-116).
+ async function applyRouting(){
+  setBusy(true);setError('');setNotice('');
+  try{
+   const result=(await getPlanTemplate(id,{source:'routing'})).item;
+   if(!result.operations.length){setError('Standart rotada aktarılabilecek etkin adım yok.');return;}
+   setBusy(false);applySequence(result,prepare(result));
   }catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{setBusy(false);}
  }
@@ -221,7 +231,9 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
     <select className={small+' !w-auto'} value={template} disabled={busy} aria-label="Şablon türü" onChange={e=>setTemplate(e.target.value)}>
      {Object.entries(TEMPLATES).map(([v,l])=><option key={v} value={v}>{l} şablonu</option>)}</select>
     <button type="button" className={ghost} disabled={busy} onClick={()=>applyTemplate()}>Şablonu uygula</button>
-    <button type="button" className={ghost} disabled={busy} aria-expanded={history} onClick={()=>setHistory(v=>!v)}>Önceki iş emrinden kopyala</button></div>}</div>
+    <button type="button" className={ghost} disabled={busy} aria-expanded={history} onClick={()=>setHistory(v=>!v)}>Önceki iş emrinden kopyala</button>
+    {plan.routing&&<button type="button" className={ghost} disabled={busy} onClick={applyRouting} title={'Kaynak '+plan.routing.source_work_order_number}>Standart rotayı uygula</button>}</div>}</div>
+   {plan.part_revision?.status==='obsolete'&&<p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Bu iş emrinin parça revizyonu geçersiz kılınmış. Açık iş emri sürer; yeni siparişte güncel revizyonu kullanın.</p>}
    {history&&editable&&!startedCount&&<RouteHistory key={id} {...{id,plan,form,options,busy,prepare,onSessionExpired}} apply={applySequence} close={()=>setHistory(false)}/>}
    {(()=>{
     // İlk ürünlerin kafileye katılacağı adım (K-054): ilk ürün üretiminden sonraki seri adımlar arasından seçilir.
@@ -310,6 +322,16 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
    <button type="button" className={button} disabled={busy||!dirty||(released&&!reason.trim())} onClick={()=>{const body=toBody(form,plan.version,released?reason.trim():null);
     run(()=>updateWorkOrderPlan(id,body,keys.current.keyFor(body)),'İş emri kaydedildi.');}}>{busy?'Kaydediliyor…':'Kaydet'}</button>
   </div>}
+  {/* Standart rota (K-116): kaydedilmiş işlem sırası parça revizyonunun rotası olur. */}
+  {can(user,P.routingsManage)&&plan.part_revision?.status!=='obsolete'&&!['cancelled'].includes(plan.status)&&saved&&JSON.parse(saved).operations.length>0&&
+   <div className="flex flex-wrap items-center gap-3 text-sm">
+    <button type="button" className={ghost} disabled={busy||dirty} title={dirty?'Önce kaydedin':''} onClick={()=>{
+     if(plan.routing&&!window.confirm('Parçanın standart rotası ('+plan.routing.source_work_order_number+' kaynaklı) bu iş emrinin kayıtlı işlem sırasıyla değiştirilecek. Devam edilsin mi?'))return;
+     const body=plan.routing?{version:plan.routing.version,work_order_id:id,notes:null}:{part_revision_id:plan.part_revision.id,work_order_id:id,notes:null};
+     run(()=>saveRouting(plan.routing?.id,body,keys.current.keyFor({routing:plan.routing?.id,body})),'Standart rota kaydedildi.');}}>Standart rota olarak kaydet</button>
+    <span className="text-xs text-slate-500">{plan.routing?'Mevcut standart rota: '+plan.routing.source_work_order_number+' · '+plan.routing.steps+' adım':'Bu revizyonun standart rotası yok.'}</span>
+   </div>}
+  {plan.part_revision?.bom_id&&<Requirements id={id} user={user} plan={plan} onSessionExpired={onSessionExpired}/>}
   {['released','completed'].includes(plan.status)&&<Progress id={id} user={user} onSessionExpired={onSessionExpired}/>}
   {plan.status==='planned'&&can(user,P.workOrdersRelease)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
    <div className="min-w-64 flex-1"><StockCheck grade={plan.line.material_grade} onSessionExpired={onSessionExpired}/></div>
@@ -318,6 +340,36 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
    <span className="text-xs text-slate-500">İşlem sırası, tezgâh grupları ve kafile no tamam olmalı.</span>
   </div>}
  </section>;
+}
+// Malzeme ihtiyacı (K-116): reçete × iş emri adedi; açılmış malzeme istekleri düşülür. Kalan için malzeme isteği açılabilir (stock.requests.create).
+function Requirements({id,user,plan,onSessionExpired}) {
+ const [data,setData]=useState(null),[error,setError]=useState(''),[open,setOpen]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const keys=useRef(commandKeys());
+ const load=()=>getMaterialRequirements(id).then(d=>{setData(d.item);setError('');}).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});
+ useEffect(()=>{load();},[id,plan.version]);
+ const canRequest=user.permissions.includes('stock.requests.create')&&['planned','released'].includes(plan.status);
+ async function request(e){
+  e.preventDefault();setBusy(true);setError('');setNotice('');
+  const body={work_order_id:id,item_id:open.item_id,quantity:toDecimal(open.quantity),needed_by:open.needed_by,notes:'Reçeteden'};
+  try{await api('/stock/requests',{method:'POST',body,idempotencyKey:keys.current.keyFor(body)});keys.current.reset();setOpen(null);setNotice('Malzeme isteği açıldı.');await load();}
+  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
+  finally{setBusy(false);}
+ }
+ if(!data) return <p className="text-sm text-slate-500">{error||'Malzeme ihtiyacı getiriliyor…'}</p>;
+ return <div className="space-y-2"><h3 className="text-sm font-semibold">Malzeme ihtiyacı (reçete)</h3>
+  <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-xs text-slate-500">{['Malzeme','Parça başı','Gereken','İstenen','Kalan',''].map(h=><th key={h} className="p-2">{h}</th>)}</tr></thead>
+   <tbody>{data.lines.map(l=><tr key={l.line_no} className="border-t border-stone-100"><td className="p-2"><span className="font-mono">{l.item.code}</span> · {l.item.name}</td>
+    <td className="p-2">{quantity(l.quantity_per_part)}</td><td className="p-2">{quantity(l.required)} {l.item.unit}</td><td className="p-2">{quantity(l.requested)}</td><td className="p-2">{quantity(l.to_request)}</td>
+    <td className="p-2">{canRequest&&Number(l.to_request)>0&&l.item.active&&<button type="button" className={ghost+' !py-1'} onClick={()=>setOpen({item_id:l.item.id,code:l.item.code,quantity:toInput(l.to_request),
+     needed_by:plan.planned_start_date||new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'})})}>Malzeme isteği aç</button>}</td></tr>)}</tbody></table></div>
+  {open&&<form className="flex flex-wrap items-end gap-3 rounded-lg border border-stone-200 p-3" onSubmit={request}>
+   <span className="text-sm font-mono">{open.code}</span>
+   <Field label="Miktar"><input className="field" inputMode="decimal" value={open.quantity} onChange={e=>setOpen({...open,quantity:e.target.value})}/></Field>
+   <Field label="İhtiyaç tarihi"><input type="date" className="field" value={open.needed_by} onChange={e=>setOpen({...open,needed_by:e.target.value})}/></Field>
+   <button className={button} disabled={busy}>İstek aç</button><button type="button" className={ghost} onClick={()=>setOpen(null)}>Vazgeç</button></form>}
+  {notice&&<p role="status" className="text-sm text-teal-900">{notice}</p>}
+  {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
+ </div>;
 }
 // Stok durumu (malzeme beyanı yerine): iş emrinin malzeme cinsindeki hammadde stok kartları ve kullanılabilir miktarları (stock.items.read).
 function StockCheck({grade,onSessionExpired}) {

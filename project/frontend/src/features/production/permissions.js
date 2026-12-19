@@ -5,6 +5,8 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
  workOrdersUpdate:'production.work-orders.update',workOrdersRelease:'production.work-orders.release',
  // Atölye (Adım 11).
  shopFloorUse:'production.shop-floor.use',operationsCorrect:'production.operations.correct',
+ // Revizyon, standart rota, reçete (K-116).
+ revisionsManage:'production.part-revisions.manage',routingsManage:'production.routings.manage',bomsManage:'production.boms.manage',
 });
 // İzin var mı? (yalnız arayüz; asıl denetim backend'de)
 export const can=(user,code)=>user.permissions.includes(code);

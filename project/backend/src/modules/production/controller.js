@@ -1,7 +1,7 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Parça ve iş emri uçlarının controller fonksiyonları.
-export function createProductionController(service,plan,shop,machines=null,tracking=null,planning=null) {
+export function createProductionController(service,plan,shop,machines=null,tracking=null,planning=null,engineering=null) {
  return {
   // Planlama (Adım 25, K-108): çizelge ve tezgâh sırası.
   schedule:asyncHandler(async(_req,res)=>res.json(await planning.schedule())),
@@ -37,6 +37,20 @@ export function createProductionController(service,plan,shop,machines=null,track
   release:asyncHandler(async(req,res)=>send(res,await plan.release(context(req),req.params.id,req.body))),
   listParts:asyncHandler(async(req,res)=>res.json(await service.listParts(req.query))),
   listRevisions:asyncHandler(async(req,res)=>res.json(await service.productionRows('part-revisions',req.query,req.params.id))),
+  // K-116: revizyon / rota / reçete.
+  createRevision:asyncHandler(async(req,res)=>send(res,await engineering.createRevision(context(req),req.body))),
+  updateRevision:asyncHandler(async(req,res)=>send(res,await engineering.updateRevision(context(req),req.params.id,req.body))),
+  releaseRevision:asyncHandler(async(req,res)=>send(res,await engineering.releaseRevision(context(req),req.params.id,req.body))),
+  obsoleteRevision:asyncHandler(async(req,res)=>send(res,await engineering.obsoleteRevision(context(req),req.params.id,req.body))),
+  listRoutings:asyncHandler(async(req,res)=>res.json(await engineering.listRoutings(req.query))),
+  getRouting:asyncHandler(async(req,res)=>res.json(await engineering.routing(req.params.id))),
+  createRouting:asyncHandler(async(req,res)=>send(res,await engineering.createRouting(context(req),req.body))),
+  updateRouting:asyncHandler(async(req,res)=>send(res,await engineering.updateRouting(context(req),req.params.id,req.body))),
+  listBoms:asyncHandler(async(req,res)=>res.json(await engineering.listBoms(req.query))),
+  getBom:asyncHandler(async(req,res)=>res.json(await engineering.bom(req.params.id))),
+  createBom:asyncHandler(async(req,res)=>send(res,await engineering.createBom(context(req),req.body))),
+  updateBom:asyncHandler(async(req,res)=>send(res,await engineering.updateBom(context(req),req.params.id,req.body))),
+  materialRequirements:asyncHandler(async(req,res)=>res.json(await engineering.requirements(req.params.id))),
   listOperations:asyncHandler(async(req,res)=>res.json(await service.productionRows('operations',req.query,req.params.id))),
   orderHistory:asyncHandler(async(req,res)=>res.json(await service.orderHistory(req.params.id,req.query))),
   getPart:asyncHandler(async(req,res)=>res.json(await service.getPart(req.params.id,req.query))),

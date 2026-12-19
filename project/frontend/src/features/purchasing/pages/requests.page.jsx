@@ -19,8 +19,10 @@ function Field({label,children,className=''}) {
 // Satın alma talepleri bölümü (K-087, K-110): "Satın alma siparişleri" ekranının üstünde. Depoda yetmeyen malzeme talepleri; işaretlenen talepler
 // "Seçilenlerle sipariş oluştur" ile satın alma siparişi formuna kalem olarak gelir (fiyat isteğe bağlı). Eski fiyatsız "Siparişe çevir" kısa yolu ekrandan kaldırıldı;
 // o yolla sipariş verilmiş talepler listede görünür ve mal kabulü sürer.
-export default function PurchaseRequestsPanel({user,onSessionExpired,onCreateOrder,refresh=0}) {
- const can=code=>user.permissions.includes(code), approve=can('purchasing.requests.approve'), canOrder=can('purchasing.orders.create');
+export default function PurchaseRequestsPanel({user,onSessionExpired,onCreateOrder,onRequestQuote=null,refresh=0}) {
+ const can=code=>user.permissions.includes(code), approve=can('purchasing.requests.approve');
+ // İşaretleme: sipariş oluşturma veya teklif isteme (K-112) için.
+ const canOrder=(can('purchasing.orders.create')&&Boolean(onCreateOrder))||Boolean(onRequestQuote);
  const [status,setStatus]=useState('open'),[items,setItems]=useState(null),[picked,setPicked]=useState([]),[cancel,setCancel]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
@@ -54,10 +56,12 @@ export default function PurchaseRequestsPanel({user,onSessionExpired,onCreateOrd
   <div className="flex flex-wrap items-end justify-between gap-3">
    <div><h3 className="font-semibold">Satın alma talepleri {status==='open'&&waiting>0&&<span className="ml-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-300">{waiting}</span>}</h3>
     <p className="mt-1 max-w-3xl text-xs text-slate-500">Depoda yetmeyen malzeme için açılan talepler (çıkış isteğinde stok yetmezse kendiliğinden, ya da depodan "Satın almaya aktar"). Talepleri işaretleyip
-     "Seçilenlerle sipariş oluştur" deyin; fiyat bilinmiyorsa boş bırakılır, sonradan girilir. Mal kabulde sipariş kalemi seçilince talep kapanır.</p></div>
+     "Seçilenlerle teklif iste" (birden çok tedarikçiden fiyat) ya da "Seçilenlerle sipariş oluştur" deyin; fiyat bilinmiyorsa boş bırakılır, sonradan girilir. Mal kabulde sipariş kalemi seçilince talep kapanır.</p></div>
    <div className="flex items-end gap-2"><Field label="Göster"><select className="field !py-2" value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);setPicked([]);load(e.target.value);}}>
     <option value="open">Sipariş bekleyen</option><option value="active">Bekleyen ve siparişte</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>
-    {canOrder&&onCreateOrder&&<button type="button" className={button} disabled={busy||!picked.length}
+    {onRequestQuote&&<button type="button" className={ghost} disabled={busy||!picked.length}
+     onClick={()=>onRequestQuote((items??[]).filter(r=>picked.includes(r.id)))}>Seçilenlerle teklif iste{picked.length?` (${picked.length})`:''}</button>}
+    {can('purchasing.orders.create')&&onCreateOrder&&<button type="button" className={button} disabled={busy||!picked.length}
      onClick={()=>onCreateOrder((items??[]).filter(r=>picked.includes(r.id)))}>Seçilenlerle sipariş oluştur{picked.length?` (${picked.length})`:''}</button>}</div>
   </div>
   {error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -70,11 +74,11 @@ export default function PurchaseRequestsPanel({user,onSessionExpired,onCreateOrd
    {status==='open'?'Sipariş bekleyen talep yok.':'Talep yok.'}</p>:
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[960px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr>
-    <th className="w-8 py-2 pr-2">{canOrder&&onCreateOrder&&selectable.length>0&&<input type="checkbox" aria-label="Tümünü seç" checked={selectable.every(r=>picked.includes(r.id))}
+    <th className="w-8 py-2 pr-2">{canOrder&&selectable.length>0&&<input type="checkbox" aria-label="Tümünü seç" checked={selectable.every(r=>picked.includes(r.id))}
      onChange={e=>setPicked(e.target.checked?selectable.map(r=>r.id):[])}/>}</th>
     <th className="py-2 pr-3">Talep</th><th className="py-2 pr-3">Malzeme</th><th className="py-2 pr-3">Adet</th><th className="py-2 pr-3">İhtiyaç</th><th className="py-2 pr-3">Sipariş</th><th className="py-2">Durum</th></tr></thead>
    <tbody>{items.map(r=>{const [label,tone]=STATUS[r.status];return <tr key={r.id} className={'border-b border-stone-100 align-top'+(picked.includes(r.id)?' bg-teal-50':'')}>
-    <td className="py-2.5 pr-2">{canOrder&&onCreateOrder&&orderable(r)&&<input type="checkbox" aria-label={r.number+' seç'} checked={picked.includes(r.id)} onChange={()=>toggle(r.id)}/>}</td>
+    <td className="py-2.5 pr-2">{canOrder&&orderable(r)&&<input type="checkbox" aria-label={r.number+' seç'} checked={picked.includes(r.id)} onChange={()=>toggle(r.id)}/>}</td>
     <td className="py-2.5 pr-3"><span className="font-mono font-semibold">{r.number}</span><span className="block text-xs text-slate-500">{r.source==='auto'?'Otomatik':'Depodan aktarıldı'} · {time(r.created_at)}</span>
      {r.work_order&&<span className="block font-mono text-xs text-teal-800">{r.work_order.number}</span>}</td>
     <td className="py-2.5 pr-3"><span className="font-mono font-semibold">{r.item.code}</span><span className="block text-xs text-slate-500">{[r.item.name,r.item.material_grade,r.item.dimensions].filter(Boolean).join(' · ')}</span></td>

@@ -114,7 +114,8 @@ const ORDER_COLUMNS=`o.id::text AS id,o.number,o.status,o.currency,o.supplier_re
  (SELECT count(*) FROM purchasing.order_lines l WHERE l.order_id=o.id AND l.unit_price IS NULL)::int AS unpriced_count,
  (SELECT COALESCE(sum(round(l.quantity*l.unit_price,2)),0) FROM purchasing.order_lines l WHERE l.order_id=o.id)::text AS total,
  (SELECT COALESCE(sum(l.quantity),0) FROM purchasing.order_lines l WHERE l.order_id=o.id)::text AS ordered_quantity,
- (SELECT COALESCE(sum(LEAST(${RECEIVED},l.quantity)),0) FROM purchasing.order_lines l WHERE l.order_id=o.id)::text AS received_quantity`;
+ (SELECT COALESCE(sum(LEAST(${RECEIVED},l.quantity)),0) FROM purchasing.order_lines l WHERE l.order_id=o.id)::text AS received_quantity,
+ (SELECT jsonb_build_object('id',q.id::text,'number',q.number) FROM purchasing.supplier_quotes q WHERE q.order_id=o.id) AS supplier_quote`;
 const ORDER_FROM=`purchasing.orders o JOIN purchasing.suppliers s ON s.id=o.supplier_id JOIN accounting.parties sp ON sp.id=s.party_id
  LEFT JOIN system.users cu ON cu.id=o.created_by LEFT JOIN system.users au ON au.id=o.approved_by LEFT JOIN system.users su ON su.id=o.sent_by`;
 const LINE_COLUMNS=`l.id::text AS id,l.order_id::text AS order_id,l.line_no,l.quantity::text AS quantity,l.unit_price::text AS unit_price,round(l.quantity*l.unit_price,2)::text AS line_total,
@@ -149,6 +150,8 @@ export const presentOrder=(row,lines=null)=>({id:row.id,number:row.number,status
  ordered_on:row.ordered_on??null,sent_at:iso(row.sent_at),sent_by:row.sent_by_name??null,received_at:iso(row.received_at),
  cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,line_count:row.line_count,total:money(row.total),unpriced_line_count:row.unpriced_count??0,
  receipt:receiptState(row),late:row.status==='sent'&&Boolean(row.expected_on)&&row.expected_on<today(),
+ // Sipariş bir tedarikçi teklifinden açıldıysa (K-112).
+ supplier_quote:row.supplier_quote??null,
  ...(lines?{lines}:{})});
 // Kalem karşılandıktan sonra (mal kabul, dönüş, hizmet tamamlandı): bütün kalemler karşılandıysa sipariş teslim alındı olur.
 async function markOrderReceived(write,t,meta,lineId) {
@@ -226,7 +229,25 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
  const auditHeader=input=>({supplier_id:input.supplierId,currency:input.currency,supplier_reference:input.supplierReference,expected_on:input.expectedOn,
   payment_terms:input.paymentTerms,delivery_terms:input.deliveryTerms});
  const COMMAND_CONFLICTS={purchase_order_lines_request_unique:'PURCHASE_REQUEST_ON_ORDER'};
+ // Taslak sipariş açar (çağıranın transaction'ında): HTTP oluşturma ve tedarikçi teklifinin seçimi (K-112) ortak kullanır.
+ // source: siparişin açıldığı teklif ({number}); audit'e yazılır.
+ async function createDraft(t,context,input,{source=null}={}) {
+  await supplierFor(t,input.supplierId,{approved:false});
+  await checkLines(t,input);
+  const value=await year(t), number=formatPurchaseOrderNumber(value,await nextNumber(t,{kind:'purchasing.order',year:value,actorId:context.actor.id}));
+  const [row]=await write(`INSERT INTO purchasing.orders(created_by,updated_by,number,supplier_id,currency,supplier_reference,expected_on,payment_terms,delivery_terms,notes)
+   VALUES(:actorId,:actorId,:number,CAST(:supplierId AS bigint),:currency,:supplierReference,CAST(:expectedOn AS date),:paymentTerms,:deliveryTerms,:notes) RETURNING id::text AS id`,
+   {actorId:context.actor.id,number,...input},t);
+  await insertLines(t,context,row.id,input);
+  await audit(t,context,{action:'purchasing.order.created',entityId:row.id,after:{number,status:'draft',...auditHeader(input),lines:auditLines(input),...(source?{supplier_quote:source.number}:{})}});
+  return {id:row.id,number};
+ }
  return Object.freeze({
+  // Tedarikçi teklifi seçimi için (K-112; HTTP ucu değil): çağıranın transaction'ında taslak sipariş açar.
+  createDraftInTransaction:createDraft,
+  // Teklif isteği kalemleri için aynı denetim (K-112): malzeme etkin, adım uygun, talep açık ve başka etkin sipariş kalemine bağlı değil.
+  // Kalemlere work_order_id ve (hazır parça açıklaması boşsa) açıklama yazılır.
+  checkLinesInTransaction:(t,input)=>checkLines(t,input),
   async list(rawQuery) {
    onlyQuery(rawQuery,['status','supplier_id','limit','offset']);
    if(rawQuery.status!==undefined && ![...PURCHASE_ORDER_STATUSES,'active','all'].includes(rawQuery.status)) throw bad('INVALID_FILTER');
@@ -302,15 +323,8 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
   async create(context,body) {
    const input=orderInput(body);
    return runCommand(transaction,context,{name:'purchasing.orders.create',parts:{body:input},conflicts:COMMAND_CONFLICTS},async t=>{
-    await supplierFor(t,input.supplierId,{approved:false});
-    await checkLines(t,input);
-    const value=await year(t), number=formatPurchaseOrderNumber(value,await nextNumber(t,{kind:'purchasing.order',year:value,actorId:context.actor.id}));
-    const [row]=await write(`INSERT INTO purchasing.orders(created_by,updated_by,number,supplier_id,currency,supplier_reference,expected_on,payment_terms,delivery_terms,notes)
-     VALUES(:actorId,:actorId,:number,CAST(:supplierId AS bigint),:currency,:supplierReference,CAST(:expectedOn AS date),:paymentTerms,:deliveryTerms,:notes) RETURNING id::text AS id`,
-     {actorId:context.actor.id,number,...input},t);
-    await insertLines(t,context,row.id,input);
-    await audit(t,context,{action:'purchasing.order.created',entityId:row.id,after:{number,status:'draft',...auditHeader(input),lines:auditLines(input)}});
-    return {status:201,body:{id:row.id,number,status:'draft',version:0}};
+    const {id:orderId,number}=await createDraft(t,context,input);
+    return {status:201,body:{id:orderId,number,status:'draft',version:0}};
    });
   },
   // Taslak güncelleme: üst bilgi ve kalemlerin tamamı yeniden yazılır (taslakta mal kabul olamaz).
@@ -498,6 +512,47 @@ export function createPurchaseOrderOperations(db) {
  });
 }
 // purchase-requests.js için: talep etkin bir sipariş kalemine bağlı mı (bağlıysa hızlı sipariş / iptal yapılmaz).
+// Dış proses ekranı için (PDF Bölüm 4 "dış proses siparişleri"; ayrı tablo yok): fason / dış proses / hazır parça kalemi olan SAS siparişleri, yalnız bu kalemlerle
+// ve fiyatsız. Gönderilen / dönen / kalan adet, termin. Sipariş Satın alma'dan açılır ve yönetilir.
+const EXTERNAL_KINDS=['subcontract','external_process','part'];
+const stripPrices=({total,unpriced_line_count,currency,...order})=>order;
+export function createExternalOrderReader(db) {
+ const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
+ const transaction=work=>db.transaction(work);
+ const linesOf=(ids,t)=>ids.length?query(`SELECT ${LINE_COLUMNS} FROM ${LINE_FROM} WHERE l.order_id IN (:ids) AND l.kind IN (:kinds) ORDER BY l.order_id,l.line_no`,{ids,kinds:EXTERNAL_KINDS},t):[];
+ return Object.freeze({
+  async list(rawQuery) {
+   onlyQuery(rawQuery,['status','supplier_id','work_order_id','limit','offset']);
+   if(rawQuery.status!==undefined && ![...PURCHASE_ORDER_STATUSES,'active','all'].includes(rawQuery.status)) throw bad('INVALID_FILTER');
+   const page=paging(rawQuery), status=rawQuery.status??'active';
+   const where=[`EXISTS (SELECT 1 FROM purchasing.order_lines x WHERE x.order_id=o.id AND x.kind IN (:kinds))`], values={kinds:EXTERNAL_KINDS,limit:page.limit+1,offset:page.offset};
+   if(status==='active') where.push(`o.status IN ('draft','approved','sent')`); else if(status!=='all'){where.push('o.status=:status');values.status=status;}
+   if(rawQuery.supplier_id!==undefined){where.push('o.supplier_id=CAST(:supplierId AS bigint)');values.supplierId=bodyId(rawQuery.supplier_id,'INVALID_FILTER');}
+   if(rawQuery.work_order_id!==undefined){where.push(`EXISTS (SELECT 1 FROM purchasing.order_lines x WHERE x.order_id=o.id AND x.kind IN (:kinds) AND x.work_order_id=CAST(:workOrderId AS bigint))`);
+    values.workOrderId=bodyId(rawQuery.work_order_id,'INVALID_FILTER');}
+   return transaction(async t=>{
+    const rows=await query(`SELECT ${ORDER_COLUMNS} FROM ${ORDER_FROM} WHERE ${where.join(' AND ')}
+     ORDER BY array_position(ARRAY['sent','approved','draft','received','cancelled'],o.status),o.expected_on NULLS LAST,o.id DESC LIMIT :limit OFFSET :offset`,values,t);
+    const page_rows=rows.slice(0,page.limit), lines=await linesOf(page_rows.map(r=>r.id),t);
+    return {items:page_rows.map(row=>stripPrices(presentOrder(row,lines.filter(l=>l.order_id===row.id).map(l=>presentOrderLine(l,{prices:false}))))),
+     has_more:rows.length>page.limit,limit:page.limit,offset:page.offset};
+   });
+  },
+  async detail(id) {
+   const value=recordId(id);
+   return transaction(async t=>{
+    const [row]=await query(`SELECT ${ORDER_COLUMNS} FROM ${ORDER_FROM} WHERE o.id=CAST(:id AS bigint)`,{id:value},t);
+    const lines=row?await linesOf([row.id],t):[];
+    if(!row || !lines.length) throw new HttpError(404,'NOT_FOUND');
+    // Bağlı gönderimler (numara, adet, durum).
+    const dispatches=await query(`SELECT d.id::text AS id,d.number,d.quantity::text AS quantity,d.status,to_char(d.sent_on,'YYYY-MM-DD') AS sent_on,
+     to_char(d.expected_return_on,'YYYY-MM-DD') AS expected_return_on,l.line_no
+     FROM external.dispatches d JOIN purchasing.order_lines l ON l.id=d.purchase_order_line_id WHERE l.order_id=CAST(:id AS bigint) ORDER BY d.id`,{id:value},t);
+    return {item:{...stripPrices(presentOrder(row,lines.map(l=>presentOrderLine(l,{prices:false})))),dispatches:dispatches.map(d=>({...d,quantity:trimDecimal(d.quantity)}))}};
+   });
+  },
+ });
+}
 export const activeOrderForRequest=async(query,t,requestId)=>(await query(`SELECT o.number FROM purchasing.order_lines l JOIN purchasing.orders o ON o.id=l.order_id
  WHERE l.request_id=CAST(:id AS bigint) AND l.request_link_active LIMIT 1`,{id:requestId},t))[0]?.number??null;
 

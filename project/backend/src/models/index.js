@@ -68,6 +68,19 @@ import { defineModel as definePurchaseOrder } from './purchasing-orders.model.js
 import { defineModel as definePurchaseOrderLine } from './purchasing-order-lines.model.js';
 import { defineModel as defineSupplierEvaluation } from './purchasing-supplier-evaluations.model.js';
 import { defineModel as defineSupplierCertificate } from './purchasing-supplier-certificates.model.js';
+// Tedarikçi teklifi (migration 20261218000100).
+import { defineModel as defineSupplierQuote } from './purchasing-supplier-quotes.model.js';
+import { defineModel as defineSupplierQuoteLine } from './purchasing-supplier-quote-lines.model.js';
+// Tedarikçi proses onayı (migration 20261218000200).
+import { defineModel as defineSupplierApproval } from './purchasing-supplier-approvals.model.js';
+import { defineModel as defineProcessEmail } from './external-process-emails.model.js';
+import { defineModel as defineSalesReturn } from './sales-returns.model.js';
+import { defineModel as defineRouting } from './production-routings.model.js';
+import { defineModel as defineBom } from './production-boms.model.js';
+import { defineModel as defineBomLine } from './production-bom-lines.model.js';
+import { defineModel as defineOperatorSkill } from './system-operator-skills.model.js';
+import { defineModel as defineDowntimeReason } from './system-downtime-reasons.model.js';
+import { defineModel as defineScrapReason } from './system-scrap-reasons.model.js';
 // Tezgâh bakımı (migration 20261213000100).
 import { defineModel as defineMaintenancePlan } from './system-maintenance-plans.model.js';
 import { defineModel as defineMaintenanceOrder } from './system-maintenance-orders.model.js';
@@ -192,6 +205,19 @@ export function initModels(sequelize) {
     // Tedarikçi değerlendirme ve sertifikaları (migration 20261208000100).
     SupplierEvaluation: defineSupplierEvaluation(sequelize),
     SupplierCertificate: defineSupplierCertificate(sequelize),
+    // Tedarikçi teklifi (migration 20261218000100).
+    SupplierQuote: defineSupplierQuote(sequelize),
+    SupplierQuoteLine: defineSupplierQuoteLine(sequelize),
+    // Tedarikçi proses onayı (migration 20261218000200).
+    SupplierApproval: defineSupplierApproval(sequelize),
+    ProcessEmail: defineProcessEmail(sequelize),
+    SalesReturn: defineSalesReturn(sequelize),
+    Routing: defineRouting(sequelize),
+    Bom: defineBom(sequelize),
+    BomLine: defineBomLine(sequelize),
+    OperatorSkill: defineOperatorSkill(sequelize),
+    DowntimeReason: defineDowntimeReason(sequelize),
+    ScrapReason: defineScrapReason(sequelize),
     // Tezgâh bakımı (migration 20261213000100).
     MaintenancePlan: defineMaintenancePlan(sequelize),
     MaintenanceOrder: defineMaintenanceOrder(sequelize),

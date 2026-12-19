@@ -98,7 +98,9 @@ export function definitionSections(user) {
  return [
   ['staff','Personel',can('users.staff.read')],['job-titles','Görevler (Atölye)',can('users.staff.read')],['machines','Makine ve ekipman',can('settings.machines.read')],
   ['machine-groups','Tezgâh grupları',can('settings.machines.read')],['operation-types','İşlem türleri',can('settings.operation-types.read')],
-  ['process-types','Dış proses türleri',can('settings.process-types.read')],['material-prices','Malzeme fiyatları',can('settings.material-prices.read')]].filter(([,,visible])=>visible);
+  ['process-types','Dış proses türleri',can('settings.process-types.read')],['material-prices','Malzeme fiyatları',can('settings.material-prices.read')],
+  // Neden listeleri (K-117).
+  ['downtime-reasons','Duruş nedenleri',can('settings.definitions.read')],['scrap-reasons','Hurda nedenleri',can('settings.definitions.read')]].filter(([,,visible])=>visible);
 // definitionSections sonu.
 }
 // Tek bir tanım listesi ekranı (section: definitionSections anahtarı); liste seçimi ana menüden yapılır.
@@ -154,6 +156,12 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
     description="Teklifte 'Fiyat oluştur' → Malzeme satırında seçilir: Çubuk (Ø çap x boy) veya Levha (kalınlık x en x boy) ölçüsünden hacim × yoğunluk = kg, kg × kg fiyatı = adet başı malzeme maliyeti. Kg fiyatı TL'dir. Fiyat değişince eski teklifler değişmez (fiyat teklife kopyalanır). Ondalık için virgül kullanabilirsiniz."
     blank={{name:'',standard:'',density:'',kg_price:''}}
     columns={[{key:'name',label:'Malzeme (cinsi)'},{key:'standard',label:'Standart'},{key:'density',label:'Yoğunluk (g/cm³)',max:12},{key:'kg_price',label:'Kg fiyatı (TL)',max:16}]}/>}
+   {section==='downtime-reasons'&&<DefinitionList key="dr" title="Duruş nedenleri" path="/settings/definitions/downtime-reasons" canUpdate={can('settings.definitions.update')} {...props}
+    description="Tezgâh duruş nedenleri (ör. elektrik arızası, takım bekleme). Bakım ekranında arıza bildirilirken seçilir."
+    blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}
+   {section==='scrap-reasons'&&<DefinitionList key="sr" title="Hurda nedenleri" path="/settings/definitions/scrap-reasons" canUpdate={can('settings.definitions.update')} {...props}
+    description="Hurda / uygunsuzluk nedenleri (ör. ölçü dışı, yüzey hatası, malzeme hatası). Kalite uygunsuzluk kararında seçilir; açıklama yine serbest metindir."
+    blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}
    {section==='process-types'&&<ProcessTypesPage canUpdate={can('settings.process-types.update')} onSessionExpired={onSessionExpired}/>}
   </div>
  </section>;

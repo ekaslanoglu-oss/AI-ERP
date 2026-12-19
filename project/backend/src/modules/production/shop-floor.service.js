@@ -86,7 +86,7 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null}) {
+export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,scrapReasons=null}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
@@ -306,6 +306,14 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    return result;
   },
   shipmentChanged,
+  // Müşteri iadesi (K-115): iade UYG'sinin bağlanacağı adım — sevkiyat adımından önceki (yoksa son) miktarlı, yan olmayan adım. Kurtarılan adet bu adımın
+  // sağlamına eklenir ve sevk edilebilir adede yeniden girer.
+  async returnStep(t,workOrder) {
+   const flow=(await state(t,workOrder)).operations, index=flow.findIndex(op=>op.type_code==='shipping');
+   const before=index<0?flow:flow.slice(0,index);
+   const op=[...before].reverse().find(row=>row.quantity_step&&!row.side_step);
+   return op?{id:op.id,step_no:op.step_no}:null;
+  },
   // --- Dış proses (K-077): external modülü çağırır, çağıranın transaction'ında. ---
   lockForExternal:(t,workOrderId)=>repository.lockWorkOrder(workOrderId,t),
   // İş emrinin ofisten yürüyen dış proses / fason adımları: kalan gönderilebilir adet (BigInt) ve engel (önceki miktarsız / ilk ürün adımı bitmemiş).
@@ -327,10 +335,14 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   },
   // Personel seçim listesi (PIN durumu ile; özet yok).
   async staffList() {
-   const rows=await repository.transaction(t=>staff.listActive(t));
-   return {items:rows.map(row=>({id:row.id,full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
+   // Yetkinlikler (K-117): tablet talaşlı adımda eksik / süresi geçmiş yetkinliği uyarı olarak gösterir; işlem durmaz.
+   const [rows,owned,reasons]=await repository.transaction(async t=>{const list=await staff.listActive(t);
+    return [list,skills?await skills.forStaff(t,list.map(row=>row.id)):[],scrapReasons?await scrapReasons.list(t,{activeOnly:true}):[]];});
+   return {items:rows.map(row=>({id:row.id,skills:owned.filter(k=>k.staff_id===row.id).map(({staff_id:_s,...k})=>k),full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
     starts_machining:row.starts_machining===true,works_machining:row.works_machining===true,works_manual:row.works_manual===true,works_lifecycle:row.works_lifecycle===true,
-    has_pin:row.has_pin===true,pin_temporary:row.pin_temporary===true,pin_locked:row.pin_locked===true}))};
+    has_pin:row.has_pin===true,pin_temporary:row.pin_temporary===true,pin_locked:row.pin_locked===true})),
+    // Hurda / uygunsuzluk nedenleri (K-117): kalite kararında seçilir.
+    scrap_reasons:reasons.map(r=>({id:r.id,code:r.code,name:r.name}))};
   },
   // Atölye panosu: üretimdeki iş emirleri ve adımlarının durumu.
   async board(query) {
@@ -573,7 +585,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    const input=dispositionInput(body);
    return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.disposition',input},async(t,{workOrder,person,targetId})=>{
     requireQuality(person);
-    const report=await nonconformances.decide(t,targetId,{disposition:input.disposition,note:input.note,deviationNo:input.deviationNo,staffId:person.id},meta(context));
+    const report=await nonconformances.decide(t,targetId,{disposition:input.disposition,note:input.note,deviationNo:input.deviationNo,staffId:person.id,reasonId:input.reasonId},meta(context));
     // GKK reddinin UYG'si kapanınca dış proses adımı bitebilir.
     await officeStepsChanged(t,meta(context),workOrder.id);
     return reply(workOrder,report.operation_id);

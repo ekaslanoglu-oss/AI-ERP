@@ -16,13 +16,14 @@
       "module": "purchasing",
       "resource": "supplier-approvals",
       "table": "purchasing.supplier_approvals",
-      "phase": "V2",
+      "phase": "V1",
       "actions": [
         "create",
         "approve",
+        "reject",
         "revoke"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "purchasing",
@@ -50,12 +51,16 @@
       "module": "purchasing",
       "resource": "supplier-quotes",
       "table": "purchasing.supplier_quotes",
-      "phase": "V2",
+      "phase": "V1",
       "actions": [
         "create",
-        "compare"
+        "add-supplier",
+        "request",
+        "answer",
+        "select",
+        "cancel"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "purchasing",
@@ -131,7 +136,7 @@
       "module": "purchasing",
       "resource": "supplier-approvals",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -140,7 +145,7 @@
       "module": "purchasing",
       "resource": "supplier-approvals",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -150,7 +155,7 @@
       "resource": "supplier-approvals",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
@@ -161,7 +166,18 @@
       "resource": "supplier-approvals",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchasing/supplier-approvals/:id/actions/reject",
+      "permission": "purchasing.supplier-approvals.approve",
+      "module": "purchasing",
+      "resource": "supplier-approvals",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
@@ -172,7 +188,7 @@
       "resource": "supplier-approvals",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
@@ -251,7 +267,16 @@
       "module": "purchasing",
       "resource": "supplier-quotes",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/purchasing/supplier-quotes/compare",
+      "permission": "purchasing.supplier-quotes.read",
+      "module": "purchasing",
+      "resource": "supplier-quotes",
+      "auth": "user",
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -260,7 +285,16 @@
       "module": "purchasing",
       "resource": "supplier-quotes",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/purchasing/supplier-quotes/:id/document",
+      "permission": "purchasing.supplier-quotes.read",
+      "module": "purchasing",
+      "resource": "supplier-quotes",
+      "auth": "user",
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
@@ -270,18 +304,62 @@
       "resource": "supplier-quotes",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
-      "path": "/api/v1/purchasing/supplier-quotes/:id/actions/compare",
-      "permission": "purchasing.supplier-quotes.compare",
+      "path": "/api/v1/purchasing/supplier-quotes/:id/actions/add-supplier",
+      "permission": "purchasing.supplier-quotes.create",
       "module": "purchasing",
       "resource": "supplier-quotes",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchasing/supplier-quotes/:id/actions/request",
+      "permission": "purchasing.supplier-quotes.create",
+      "module": "purchasing",
+      "resource": "supplier-quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchasing/supplier-quotes/:id/actions/answer",
+      "permission": "purchasing.supplier-quotes.create",
+      "module": "purchasing",
+      "resource": "supplier-quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchasing/supplier-quotes/:id/actions/select",
+      "permission": "purchasing.supplier-quotes.select",
+      "module": "purchasing",
+      "resource": "supplier-quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchasing/supplier-quotes/:id/actions/cancel",
+      "permission": "purchasing.supplier-quotes.create",
+      "module": "purchasing",
+      "resource": "supplier-quotes",
+      "auth": "user",
+      "idempotency": true,
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
@@ -413,7 +491,7 @@
     "purchasing.requests.approve",
     "purchasing.supplier-quotes.read",
     "purchasing.supplier-quotes.create",
-    "purchasing.supplier-quotes.compare",
+    "purchasing.supplier-quotes.select",
     "purchasing.orders.read",
     "purchasing.orders.create",
     "purchasing.orders.submit",

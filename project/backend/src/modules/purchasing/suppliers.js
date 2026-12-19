@@ -18,6 +18,8 @@ import { partyCreateInput,partyUpdateInput,presentParty,PARTY_CONFLICTS,logSensi
 import { customerCodeCandidates } from '../sales/index.js';
 // Onay kanıtı belgeleri (K-100): ayrıntıda liste, listede uyarı özeti.
 import { listCertificates,CERTIFICATE_SUMMARY_SQL } from './supplier-certificates.js';
+// Proses türü başına onay kaydı özeti (K-113; uyarı, gönderimi engellemez).
+import { PROCESS_APPROVAL_SQL,processApprovalState } from './supplier-approvals.js';
 // Onay durumları (K-075): onaylı ve şartlı onaylı tedarikçiye gönderim yapılır; onaysız veya geçerlilik tarihi geçmiş tedarikçiye yapılmaz.
 export const APPROVAL_STATUSES=Object.freeze(['approved','conditional','not_approved']);
 const CODE=/^[A-Z]{3}$/, DATE=/^\d{4}-\d{2}-\d{2}$/;
@@ -35,13 +37,14 @@ const CONFLICTS=Object.freeze({...PARTY_CONFLICTS,suppliers_party_unique:'PARTY_
 const COLUMNS=`s.id::text AS id,s.party_id::text AS party_id,s.code,s.active,s.performs_subcontract,s.notes,s.approval_status,
  to_char(s.approval_valid_until,'YYYY-MM-DD') AS approval_valid_until,s.approval_note,s.approval_changed_at,au.full_name AS approval_changed_by_name,s.version,s.created_at,s.updated_at,
  p.legal_name,p.kind AS party_kind,p.country_code,p.tax_id,
- COALESCE((SELECT jsonb_agg(jsonb_build_object('id',pt.id::text,'name',pt.name,'stage',pt.default_stage,'active',pt.active) ORDER BY lower(pt.name))
+ COALESCE((SELECT jsonb_agg(jsonb_build_object('id',pt.id::text,'name',pt.name,'stage',pt.default_stage,'active',pt.active,${PROCESS_APPROVAL_SQL}) ORDER BY lower(pt.name))
   FROM purchasing.supplier_process_types x JOIN external.process_types pt ON pt.id=x.process_type_id WHERE x.supplier_id=s.id),'[]'::jsonb) AS process_types,
  ${CERTIFICATE_SUMMARY_SQL}`;
 const FROM=`purchasing.suppliers s JOIN accounting.parties p ON p.id=s.party_id LEFT JOIN system.users au ON au.id=s.approval_changed_by`;
 // Yanıt biçimi (liste ve ayrıntı ortak alanları).
 export const presentSupplier=(row,today=todayIso())=>({id:row.id,code:row.code,legal_name:row.legal_name,active:row.active===true,performs_subcontract:row.performs_subcontract===true,
- notes:row.notes??null,process_types:row.process_types??[],
+ notes:row.notes??null,process_types:(row.process_types??[]).map(({approved_until,pending_approvals,...type})=>({...type,
+  approval:{state:processApprovalState({approved_until},today),valid_until:approved_until??null,pending:Number(pending_approvals??0)}})),
  approval:{status:row.approval_status,effective:effectiveApproval(row,today),valid_until:row.approval_valid_until??null,note:row.approval_note??null,
   changed_at:iso(row.approval_changed_at),changed_by:row.approval_changed_by_name??null},
  can_receive_work:canReceiveWork(row,today),

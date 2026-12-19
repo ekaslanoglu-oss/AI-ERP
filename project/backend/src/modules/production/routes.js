@@ -15,6 +15,20 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.get('/parts',requirePermission(P.partsRead),controller.listParts);
  router.get('/parts/:id/orders',requirePermission(P.partsRead),controller.orderHistory);
  router.get(['/part-revisions','/part-revisions/:id'],requirePermission(P.partsRead),controller.listRevisions);
+ // Revizyon durumu, standart rota ve reçete (K-116).
+ router.post('/part-revisions',requirePermission(P.revisionsManage),controller.createRevision);
+ router.post('/part-revisions/:id/actions/update',requirePermission(P.revisionsManage),controller.updateRevision);
+ router.post('/part-revisions/:id/actions/release',requirePermission(P.revisionsManage),controller.releaseRevision);
+ router.post('/part-revisions/:id/actions/obsolete',requirePermission(P.revisionsManage),controller.obsoleteRevision);
+ router.get('/routings',requirePermission(P.partsRead),controller.listRoutings);
+ router.get('/routings/:id',requirePermission(P.partsRead),controller.getRouting);
+ router.post('/routings',requirePermission(P.routingsManage),controller.createRouting);
+ router.post('/routings/:id/actions/update',requirePermission(P.routingsManage),controller.updateRouting);
+ router.get('/boms',requirePermission(P.partsRead),controller.listBoms);
+ router.get('/boms/:id',requirePermission(P.partsRead),controller.getBom);
+ router.post('/boms',requirePermission(P.bomsManage),controller.createBom);
+ router.post('/boms/:id/actions/update',requirePermission(P.bomsManage),controller.updateBom);
+ router.get('/work-orders/:id/material-requirements',requirePermission(P.workOrdersRead),controller.materialRequirements);
  router.get(['/operations','/operations/:id'],requirePermission(P.workOrdersRead),controller.listOperations);
  router.get('/parts/:id',requirePermission(P.partsRead),controller.getPart);
  router.post('/parts/:id/actions/update',requirePermission(P.partsUpdate),controller.updatePart);
@@ -58,8 +72,8 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.post('/shop-floor/entries/:id/actions/check',requirePermission(Q),controller.checkEntry);
  router.post('/shop-floor/nonconformances/:id/actions/disposition',requirePermission(Q),controller.disposition);
  router.post('/shop-floor/nonconformances/:id/actions/close-rework',requirePermission(Q),controller.closeRework);
- // Henüz uygulanmamış kaynaklar.
- for(const path of ['/part-revisions','/routings','/boms','/operations']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Henüz uygulanmamış: iş emri adımı atla / aktar (Q15, karar bekliyor).
+ for(const path of ['/operations']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  return router;
 }
@@ -68,7 +82,7 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: production modülü / route tanımları. app.js bunu /api/v1/production altına bağlar.
- * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. Rota, reçete, operasyon 501.
+ * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. Revizyon, rota, reçete K-116; adım atla / aktar 501 (Q15).
  * Atölye uçları (/shop-floor) production.shop-floor.use ile açılır; kalite kararı uçları ayrıca quality.inspections.decide ister (K-055).
  * İşlemi yapan kişi ve bölümü (kalite) PIN'le serviste belirlenir.
  */

@@ -4,6 +4,8 @@ import { iso } from '../../core/format.js';
 import { QueryTypes } from 'sequelize';
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
+// Etkin tanım kaydı denetimi (neden listesi).
+import { activeReference } from '../../core/definitions.js';
 // Komut çatısı (yalnız found).
 import { found } from '../../core/command.js';
 // Girdi doğrulayıcıları.
@@ -18,7 +20,8 @@ import { appendAudit } from '../../core/audit/append.js';
 export const NC_STATUSES=Object.freeze(['open','rework','closed']);
 export const DISPOSITIONS=Object.freeze(['scrap','rework','use_as_is','return']);
 // incoming: dış proses dönüşünde GKK reddi (K-077); kararı veren hesabın bağlı olduğu kalite personeli tespit eden olarak yazılır.
-export const NC_SOURCES=Object.freeze(['first_piece','production','inspection','incoming']);
+// customer_return: müşteri iadesi (K-115; sales modülü teslim almada açar).
+export const NC_SOURCES=Object.freeze(['first_piece','production','inspection','incoming','customer_return']);
 // UYG-YYYY-NNNN.
 export const formatNonconformanceNumber=(year,value)=>`UYG-${year}-${String(value).padStart(4,'0')}`;
 // Rapor satırı: iş emri, parça, adım, kişiler (fiyat yok).
@@ -27,16 +30,20 @@ const COLUMNS=`n.id::text AS id,n.number,n.source,n.quantity::text AS quantity,n
  n.work_order_id::text AS work_order_id,w.number AS work_order_number,w.quantity::text AS work_order_quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,
  c.code AS customer_code,n.operation_id::text AS operation_id,op.step_no,COALESCE(ot.name,pt.name) AS operation_name,op.description AS operation_description,
  n.setup_id::text AS setup_id,su.setup_no,m.code AS machine_code,n.entry_id::text AS entry_id,e.entry_no,
- ds.full_name AS detected_by_name,dj.name AS detected_by_title,ps.full_name AS disposition_by_name,cs.full_name AS closed_by_name`;
+ ds.full_name AS detected_by_name,dj.name AS detected_by_title,ps.full_name AS disposition_by_name,cs.full_name AS closed_by_name,
+ n.reason_id::text AS reason_id,sr.code AS reason_code,sr.name AS reason_name`;
 const FROM=`quality.nonconformances n JOIN production.work_orders w ON w.id=n.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id
  JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
  JOIN production.work_order_operations op ON op.id=n.operation_id LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
  LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN production.operation_setups su ON su.id=n.setup_id LEFT JOIN system.machines m ON m.id=su.machine_id
  LEFT JOIN production.operation_entries e ON e.id=n.entry_id JOIN system.staff ds ON ds.id=n.detected_by_staff_id JOIN system.job_titles dj ON dj.id=ds.job_title_id
- LEFT JOIN system.staff ps ON ps.id=n.disposition_by_staff_id LEFT JOIN system.staff cs ON cs.id=n.closed_by_staff_id`;
+ LEFT JOIN system.staff ps ON ps.id=n.disposition_by_staff_id LEFT JOIN system.staff cs ON cs.id=n.closed_by_staff_id
+ LEFT JOIN system.scrap_reasons sr ON sr.id=n.reason_id`;
 // Yanıt biçimi.
 export const presentNonconformance=row=>({id:row.id,number:row.number,source:row.source,quantity:row.quantity,description:row.description,status:row.status,
  disposition:row.disposition??null,disposition_note:row.disposition_note??null,customer_deviation_no:row.customer_deviation_no??null,recovered_quantity:row.recovered_quantity,
+ // Hurda / uygunsuzluk nedeni (K-117; listeden, isteğe bağlı).
+ reason:row.reason_id?{id:row.reason_id,code:row.reason_code,name:row.reason_name}:null,
  detected_at:iso(row.detected_at),disposition_at:iso(row.disposition_at),closed_at:iso(row.closed_at),close_note:row.close_note??null,version:row.version,
  work_order:{id:row.work_order_id,number:row.work_order_number,quantity:row.work_order_quantity,part_no:row.part_no,part_name:row.part_name,drawing_revision:row.drawing_revision??null,
   lot_no:row.lot_no??null,customer_code:row.customer_code},
@@ -82,18 +89,20 @@ export function createNonconformances(db,correctiveActions=null) {
   },
   get,
   // Karar: hurda/iade → kapanır; olduğu gibi kullan → kapanır, adet kurtarılır; yeniden işlem → beklemede (kontrol sonrası kapanır).
-  async decide(transaction,id,{disposition,note,deviationNo,staffId},meta) {
+  async decide(transaction,id,{disposition,note,deviationNo,staffId,reasonId=null},meta) {
    const row=found(await get(id,transaction,{lock:true}));
    if(row.status!=='open') throw new HttpError(409,'NONCONFORMANCE_NOT_OPEN');
+   // Neden listesi (K-117): etkin hurda / uygunsuzluk nedeni.
+   await activeReference(transaction,'system.scrap_reasons',reasonId,'INVALID_REASON_CODE');
    if(disposition==='use_as_is' && !deviationNo) throw new HttpError(422,'DEVIATION_NO_REQUIRED');
    const status=disposition==='rework'?'rework':'closed', recovered=disposition==='use_as_is'?row.quantity:'0';
-   await write(`UPDATE quality.nonconformances SET status=:status,disposition=:disposition,disposition_note=:note,customer_deviation_no=:deviationNo,
+   await write(`UPDATE quality.nonconformances SET status=:status,disposition=:disposition,disposition_note=:note,customer_deviation_no=:deviationNo,reason_id=CAST(:reasonId AS bigint),
     disposition_by_staff_id=CAST(:staffId AS bigint),disposition_at=now(),recovered_quantity=CAST(:recovered AS numeric),
     ${status==='closed'?'closed_at=now(),closed_by_staff_id=CAST(:staffId AS bigint),':''}
     version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
-    {id,status,disposition,note,deviationNo:disposition==='use_as_is'?deviationNo:null,staffId,recovered,actorId:meta.actorId},transaction);
+    {id,status,disposition,note,deviationNo:disposition==='use_as_is'?deviationNo:null,staffId,recovered,reasonId,actorId:meta.actorId},transaction);
    await audit(transaction,meta,{action:'quality.nonconformance.dispositioned',entityId:id,before:{status:'open'},
-    after:{number:row.number,status,disposition,customer_deviation_no:disposition==='use_as_is'?deviationNo:null,recovered_quantity:recovered,decided_by_staff_id:staffId}});
+    after:{number:row.number,status,disposition,customer_deviation_no:disposition==='use_as_is'?deviationNo:null,recovered_quantity:recovered,decided_by_staff_id:staffId,reason_id:reasonId}});
    return {...row,status,disposition};
   },
   // Yeniden işlem sonrası kalite kontrolü: kabul edilen adet sağlama döner, kalan hurda sayılır.

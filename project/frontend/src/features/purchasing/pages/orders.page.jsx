@@ -4,11 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // Satın alma siparişi, tedarikçi, talep ve malzeme istekleri.
-import { listPurchaseOrders,getPurchaseOrder,getPurchaseOrderDocument,createPurchaseOrder,purchaseOrderAction,listSuppliers,listPurchaseRequests,listStockItems,listOrderStepOptions } from '../api.js';
+import { listPurchaseOrders,getPurchaseOrder,getPurchaseOrderDocument,createPurchaseOrder,purchaseOrderAction,listSuppliers,listPurchaseRequests,listStockItems,listOrderStepOptions,createSupplierQuote } from '../api.js';
 // Yazdırılabilir sipariş formu.
 import PurchaseOrderDocument from './order-document.jsx';
 // Satın alma talepleri bölümü (aynı ekranda; K-110).
 import PurchaseRequestsPanel from './requests.page.jsx';
+// Tedarikçi teklifleri bölümü (aynı ekranda; K-112).
+import SupplierQuotesPanel from './supplier-quotes.page.jsx';
+// Tedarikçiye giden e-posta (K-114).
+import { SupplierEmail } from '../../external/index.js';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
@@ -34,14 +38,26 @@ export const MATERIAL_FROM={ours:'Malzeme bizden',supplier:'Malzeme tedarikçide
 export const lineLabel=l=>l.kind==='service'||l.kind==='part'?l.description:l.operation?`${l.work_order?.number??''} · ${l.operation.step_no}. adım ${l.operation.name??''}`:l.item?`${l.item.code} · ${l.item.name}`:'';
 const stepLabel=o=>`${o.work_order.number} · ${o.work_order.part_no} · ${o.step_no}. ${o.name??''} (${qty(o.work_order.quantity)} ad.${Number(o.ordered_quantity)>0?', siparişte '+qty(o.ordered_quantity):''})`;
 // Taslak formu: üst bilgi + kalemler. Kalem bir açık satın alma talebine bağlanabilir (talep malzemesi ve adedi gelir).
+// Teklif isteği (K-112; initial.mode 'quote'): aynı kalemler, üst bilgide birden çok tedarikçi (en çok 10) ve cevap için son tarih.
 function OrderForm({initial,suppliers,items,requests,steps,busy,onSubmit,onCancel}) {
  const [form,setForm]=useState(initial);
  const set=(key,value)=>setForm({...form,[key]:value});
  const setLine=(index,changes)=>setForm({...form,lines:form.lines.map((l,i)=>i===index?{...l,...changes}:l)});
  const used=new Set(form.lines.map(l=>l.request_id).filter(Boolean));
  const freeRequests=requests.filter(r=>!used.has(r.id));
- const supplier=suppliers.find(s=>s.id===form.supplier_id);
+ const supplier=suppliers.find(s=>s.id===form.supplier_id), quote=form.mode==='quote';
+ const toggleSupplier=id=>set('supplier_ids',form.supplier_ids.includes(id)?form.supplier_ids.filter(x=>x!==id):[...form.supplier_ids,id]);
  return <form className="mt-6 space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();onSubmit(form);}}>
+  {quote?<><h3 className="font-semibold">Teklif isteği <span className="text-sm font-normal text-slate-500">— her tedarikçiye aynı kalemlerle ayrı teklif talebi (fiyatı tedarikçi verir)</span></h3>
+  <div className="grid gap-3 sm:grid-cols-3">
+   <div className="sm:col-span-3"><span className="mb-1 block text-sm font-medium">Teklif istenecek tedarikçiler ({form.supplier_ids.length}/10)</span>
+    <div className="flex max-h-48 flex-wrap gap-2 overflow-auto">{suppliers.filter(s=>s.active).map(s=>{const on=form.supplier_ids.includes(s.id);
+     return <label key={s.id} className={'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm '+(on?'border-teal-700 bg-teal-50':'border-stone-300')}>
+      <input type="checkbox" checked={on} disabled={!on&&form.supplier_ids.length>=10} onChange={()=>toggleSupplier(s.id)}/>{s.code} · {s.legal_name}{s.can_receive_work?'':' (onaysız)'}</label>;})}</div>
+    {!suppliers.length&&<span className="text-xs text-amber-800">Tedarikçi listesi okunamadı (Tedarikçiler ekranını görme izni gerekir).</span>}</div>
+   <Field label="Cevap için son tarih"><input type="date" className="field" min={today()} value={form.reply_by} onChange={e=>set('reply_by',e.target.value)}/></Field>
+   <Field label="Not (forma basılır)" className="sm:col-span-2"><textarea className="field" rows={2} maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field>
+  </div></>:
   <div className="grid gap-3 sm:grid-cols-3">
    <Field label="Tedarikçi"><select className="field" required value={form.supplier_id} onChange={e=>set('supplier_id',e.target.value)}><option value="">Seçin…</option>
     {suppliers.map(s=><option key={s.id} value={s.id}>{s.code} · {s.legal_name}{s.can_receive_work?'':' (onaysız)'}</option>)}</select>
@@ -51,7 +67,7 @@ function OrderForm({initial,suppliers,items,requests,steps,busy,onSubmit,onCance
    <Field label="Ödeme şartı"><input className="field" maxLength={200} placeholder="ör. 30 gün" value={form.payment_terms} onChange={e=>set('payment_terms',e.target.value)}/></Field>
    <Field label="Teslim şartı"><input className="field" maxLength={200} placeholder="ör. Fabrikamıza teslim" value={form.delivery_terms} onChange={e=>set('delivery_terms',e.target.value)}/></Field>
    <Field label="Not" className="sm:col-span-3"><textarea className="field" rows={2} maxLength={1000} value={form.notes} onChange={e=>set('notes',e.target.value)}/></Field>
-  </div>
+  </div>}
   <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Tür</th><th className="py-2 pr-2">Satın alma talebi / iş emri adımı</th><th className="py-2 pr-2">Malzeme / açıklama</th>
     <th className="py-2 pr-2">Adet</th><th className="py-2 pr-2">Teslim</th><th className="py-2 pr-2">Not</th><th/></tr></thead>
@@ -88,14 +104,16 @@ function OrderForm({initial,suppliers,items,requests,steps,busy,onSubmit,onCance
    </div>
   </div>
   {!items.length&&form.lines.some(l=>l.kind==='material')&&<p className="text-xs text-amber-800">Malzeme listesi okunamadı; kalem eklemek için stok kartlarını görme izni gerekir (Depo).</p>}
-  <div className="flex gap-2"><button className={button} disabled={busy}>Taslağı kaydet</button><button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
+  <div className="flex gap-2"><button className={button} disabled={busy||(quote&&!form.supplier_ids.length)}>{quote?`Teklif iste${form.supplier_ids.length?` (${form.supplier_ids.length} tedarikçi)`:''}`:'Taslağı kaydet'}</button>
+   <button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
  </form>;
 }
 // Satın alma siparişleri (K-099; admasol-erp-mes aktarımı): taslak → onay → gönderim → mal kabul (Depo) → teslim alındı.
 export default function PurchaseOrdersPage({user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code), canCreate=can('purchasing.orders.create'), canApprove=can('purchasing.orders.approve');
  const [status,setStatus]=useState('active'),[items,setItems]=useState(null),[selected,setSelected]=useState(null),[editing,setEditing]=useState(null),[action,setAction]=useState(null);
- const [refreshRequests,setRefreshRequests]=useState(0),[prices,setPrices]=useState(null);
+ const [refreshRequests,setRefreshRequests]=useState(0),[prices,setPrices]=useState(null),[refreshQuotes,setRefreshQuotes]=useState(0),[quoteGroup,setQuoteGroup]=useState(null);
+ const canQuote=can('purchasing.supplier-quotes.create');
  const [steps,setSteps]=useState([]),[suppliers,setSuppliers]=useState([]),[stockItems,setStockItems]=useState([]),[requests,setRequests]=useState([]),[printing,setPrinting]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
@@ -129,12 +147,14 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
  useEffect(()=>{load();},[]);// ilk yükleme
  async function run(work,message,{reopen=null}={}) {
   setBusy(true);setError('');setNotice('');
-  try {const result=await work();keys.current.reset();setNotice(message);setAction(null);setEditing(null);setPrices(null);setRefreshRequests(x=>x+1);await load();
+  try {const result=await work();keys.current.reset();setNotice(typeof message==='function'?message(result):message);setAction(null);setEditing(null);setPrices(null);setRefreshRequests(x=>x+1);
+   if(result?.group_no){setRefreshQuotes(x=>x+1);setQuoteGroup(result.group_no);return;}
+   await load();
    const id=reopen??result?.id;if(id) setSelected((await getPurchaseOrder(id)).item);}
   catch(e){fail(e);}
   finally{setBusy(false);}
  }
- async function startEdit(order,fromRequests=null) {
+ async function startEdit(order,fromRequests=null,mode='order') {
   setBusy(true);setNotice('');setError('');
   try{await loadFormLists();}catch(e){fail(e);return;}finally{setBusy(false);}
   window.scrollTo?.({top:0,behavior:'smooth'});
@@ -142,15 +162,18 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
    payment_terms:order.payment_terms??'',delivery_terms:order.delivery_terms??'',notes:order.notes??'',
    lines:order.lines.map(l=>({...emptyLine(l.kind),item_id:l.item?.id??'',item_label:l.item?l.item.code+' · '+l.item.name:'',request_id:l.request?.id??'',request:l.request,
     operation_id:l.operation?.id??'',step_label:l.operation?lineLabel(l):'',material_from:l.material_from??'',description:l.description??'',quantity:l.quantity,expected_on:l.expected_on??'',notes:l.notes??''}))}
-   :{supplier_id:'',currency:'TRY',supplier_reference:'',expected_on:'',payment_terms:'',delivery_terms:'',notes:'',
+   :{mode,supplier_id:'',supplier_ids:[],reply_by:'',currency:'TRY',supplier_reference:'',expected_on:'',payment_terms:'',delivery_terms:'',notes:'',
     lines:fromRequests?.length?fromRequests.map(r=>({...emptyLine(),request_id:r.id,request:{id:r.id,number:r.number},item_id:r.item.id,item_label:r.item.code+' · '+r.item.name,quantity:r.quantity,
      expected_on:r.needed_by&&r.needed_by>=today()?r.needed_by:''})):[emptyLine()]});
  }
  function save(form) {
+  const lines=form.lines.map(l=>({kind:l.kind,...(l.kind==='material'?{item_id:l.item_id,request_id:l.request_id||null}:l.kind==='service'?{description:text(l.description)}
+    :{operation_id:l.operation_id,...(l.kind==='subcontract'?{material_from:l.material_from}:l.kind==='part'?{description:text(l.description)}:{})}),quantity:decimal(l.quantity),expected_on:l.expected_on||null,notes:text(l.notes)}));
+  // Teklif isteği (K-112): tedarikçi başına ayrı teklif, aynı kalemler; fiyat yok.
+  if(form.mode==='quote') {const body={supplier_ids:form.supplier_ids,reply_by:form.reply_by||null,notes:text(form.notes),lines};
+   run(()=>createSupplierQuote(body,keys.current.keyFor({quote:body})),r=>`Teklif isteği ${r.group_no} açıldı (${r.items.length} tedarikçi). Teklif talebi formlarını basıp tedarikçilere iletin.`);return;}
   const body={supplier_id:form.supplier_id,currency:form.currency,supplier_reference:text(form.supplier_reference),expected_on:form.expected_on||null,
-   payment_terms:text(form.payment_terms),delivery_terms:text(form.delivery_terms),notes:text(form.notes),
-   lines:form.lines.map(l=>({kind:l.kind,...(l.kind==='material'?{item_id:l.item_id,request_id:l.request_id||null}:l.kind==='service'?{description:text(l.description)}
-    :{operation_id:l.operation_id,...(l.kind==='subcontract'?{material_from:l.material_from}:l.kind==='part'?{description:text(l.description)}:{})}),quantity:decimal(l.quantity),expected_on:l.expected_on||null,notes:text(l.notes)}))};
+   payment_terms:text(form.payment_terms),delivery_terms:text(form.delivery_terms),notes:text(form.notes),lines};
   if(editing.id) {const payload={version:editing.version,...body};run(()=>purchaseOrderAction(editing.id,'update',payload,keys.current.keyFor({id:editing.id,payload})),'Taslak güncellendi.',{reopen:editing.id});}
   else run(()=>createPurchaseOrder(body,keys.current.keyFor({create:body})),'Taslak sipariş açıldı.');
  }
@@ -170,19 +193,23 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
  return <section aria-labelledby="po-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="po-title" className="font-semibold">Satın alma</h2>
-    <p className="mt-2 max-w-3xl text-sm text-slate-500">Üstte depodan gelen satın alma talepleri, altta tedarikçiye verilen siparişler. Talepleri işaretleyip sipariş oluşturun; siparişte fiyat yoktur,
+    <p className="mt-2 max-w-3xl text-sm text-slate-500">Üstte depodan gelen satın alma talepleri, ortada tedarikçi teklifleri, altta tedarikçiye verilen siparişler. Talepleri işaretleyip birden çok tedarikçiden
+     teklif isteyin (cevapları karşılaştırıp seçilen teklifi siparişe çevirin) ya da doğrudan sipariş oluşturun; siparişte fiyat yoktur,
      fiyatı tedarikçi kendi teklifinde verir; satın alma tamamlanınca (teslim alındı) "Gerçekleşen fiyat" ile yazılır. Taslak onaylanır (tedarikçi onaylı olmalı), sipariş tarihiyle gönderilir; bağlı talepler
      "sipariş verildi" olur. Kalem malzeme, fason, dış proses veya hizmet olabilir: malzemenin mal kabulü Depo ekranında, hazır parçanın gelişi ile fason / dış prosesin gönderimi ve dönüşü
      Dış proses ekranında sipariş kalemi seçilerek yapılır (GKK → yarı mamul depo → Üretime ver); hizmet "Tamamlandı" ile kapanır. Tüm kalemler karşılanınca sipariş teslim alındı olur.</p></div>
    <div className="flex items-end gap-2">{readOrders&&<Field label="Siparişleri göster"><select className="field" value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
     <option value="active">Açık (taslak, onaylı, gönderilmiş)</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>}
     <button type="button" className={ghost} disabled={busy} onClick={()=>{load();setRefreshRequests(x=>x+1);}}>Yenile</button>
+    {canQuote&&!editing&&<button type="button" className={ghost} onClick={()=>{setSelected(null);startEdit(null,null,'quote');}}>+ Teklif iste</button>}
     {canCreate&&!editing&&<button type="button" className={button} onClick={()=>{setSelected(null);startEdit(null);}}>+ Yeni sipariş</button>}</div>
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
   {can('purchasing.requests.read')&&!editing&&<PurchaseRequestsPanel user={user} onSessionExpired={onSessionExpired} refresh={refreshRequests}
-   onCreateOrder={canCreate?list=>{setSelected(null);startEdit(null,list);}:null}/>}
+   onCreateOrder={canCreate?list=>{setSelected(null);startEdit(null,list);}:null} onRequestQuote={canQuote?list=>{setSelected(null);startEdit(null,list,'quote');}:null}/>}
+  {can('purchasing.supplier-quotes.read')&&!editing&&<SupplierQuotesPanel user={user} onSessionExpired={onSessionExpired} refresh={refreshQuotes} openGroup={quoteGroup}
+   onOrderCreated={id=>{setRefreshRequests(x=>x+1);load();openOrder(id);}}/>}
   {editing&&<OrderForm key={editing.id??'new'} initial={editing} suppliers={suppliers} items={stockItems} requests={requests} steps={steps} busy={busy} onSubmit={save} onCancel={()=>setEditing(null)}/>}
   {readOrders&&<><h3 className="mt-8 font-semibold">Satın alma siparişleri</h3>
   <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
@@ -192,7 +219,7 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
   {o&&!editing&&<article key={o.id} className="mt-6 rounded-2xl border border-stone-200 p-4" aria-label={'Sipariş '+o.number}>
    <div className="flex flex-wrap items-start justify-between gap-3">
     <div><h3 className="font-mono text-lg font-semibold">{o.number} <Chip tone={STATUS[o.status][1]}>{STATUS[o.status][0]}</Chip></h3>
-     <p className="mt-1 text-sm">{o.supplier.code} · {o.supplier.name}{o.supplier_reference?' · Teklif '+o.supplier_reference:''}</p>
+     <p className="mt-1 text-sm">{o.supplier.code} · {o.supplier.name}{o.supplier_reference?' · Teklif '+o.supplier_reference:''}{o.supplier_quote?' · Kaynak '+o.supplier_quote.number:''}</p>
      <p className="mt-1 text-xs text-slate-500">{[`Açan ${o.created_by??'—'} ${time(o.created_at)}`,o.approved_at&&`Onay ${o.approved_by} ${time(o.approved_at)}`,o.sent_at&&`Gönderim ${o.sent_by} (sipariş tarihi ${day(o.ordered_on)})`,
       o.received_at&&`Teslim alındı ${time(o.received_at)}`,o.cancelled_at&&`İptal ${time(o.cancelled_at)}: ${o.cancel_reason}`].filter(Boolean).join(' · ')}</p></div>
     <div className="flex flex-wrap gap-2">
@@ -215,6 +242,8 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
     <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button>
     {action.name==='send'&&<span className="w-full text-xs text-slate-500">Sipariş formunu yazdırıp / PDF alıp tedarikçiye iletin. Gönderimden sonra kalemler değişmez.</span>}
    </form>}
+   {['approved','sent'].includes(o.status)&&(can('external.emails.read')||can('external.emails.send'))&&
+    <SupplierEmail user={user} documentType="purchase_order" documentId={o.id} onSessionExpired={onSessionExpired}/>}
    {prices&&<form className="mt-4 space-y-3 rounded-xl border-2 border-teal-700 p-3" onSubmit={e=>{e.preventDefault();
      act(o,'set-prices',{currency:prices.currency,lines:prices.lines.map(l=>({id:l.id,unit_price:decimal(l.unit_price)||null}))},'Gerçekleşen fiyatlar kaydedildi.');}}>
     <div className="flex flex-wrap items-end gap-3"><h4 className="text-sm font-semibold">Gerçekleşen fiyat <span className="font-normal text-slate-500">(bu fiyata alındı; tedarikçinin faturası / irsaliyesi)</span></h4>

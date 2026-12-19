@@ -1,5 +1,5 @@
 {
-  "migration": "20261214000300-stock-tools.js",
+  "migration": "20261218000600-skills-reasons.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -83,6 +83,9 @@
     "purchasing.order_lines",
     "purchasing.supplier_evaluations",
     "purchasing.supplier_certificates",
+    "purchasing.supplier_quotes",
+    "purchasing.supplier_quote_lines",
+    "purchasing.supplier_approvals",
     "sales.quote_email_deliveries",
     "system.maintenance_plans",
     "system.maintenance_orders",
@@ -91,6 +94,14 @@
     "system.calendar_shifts",
     "system.calendar_exceptions",
     "production.machine_schedules",
-    "production.schedule_slots"
+    "production.schedule_slots",
+    "external.process_emails",
+    "sales.returns",
+    "production.routings",
+    "production.boms",
+    "production.bom_lines",
+    "system.operator_skills",
+    "system.downtime_reasons",
+    "system.scrap_reasons"
   ]
 }

@@ -1,7 +1,7 @@
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
-import { commandKeys } from '../../../lib/api.js';
+import { api,commandKeys } from '../../../lib/api.js';
 // Bakım istekleri ve yetkiler.
 import { machineStatus,listPlans,getPlan,createPlan,updatePlan,listOrders,getOrder,createOrder,orderAction } from '../api.js';
 import { maintenanceAbilities } from '../permissions.js';
@@ -111,10 +111,12 @@ function Orders({busy,keys,run,fail,can,machines,version}) {
 }
 // Arıza bildirimi: tezgâh + açıklama. Kayıt anında tezgâh durur.
 function ReportBreakdown({busy,keys,run,machines,onDone,onCancel}) {
- const [form,setForm]=useState({machine_id:'',description:''});
+ const [form,setForm]=useState({machine_id:'',description:'',downtime_reason_id:''}),[reasons,setReasons]=useState([]);
+ // Duruş nedenleri (K-117): liste okuma izni yoksa seçim gösterilmez.
+ useEffect(()=>{api('/settings/definitions/downtime-reasons').then(d=>setReasons(d.items.filter(r=>r.active))).catch(()=>setReasons([]));},[]);
  async function submit(e) {
   e.preventDefault();
-  const body={kind:'breakdown',machine_id:form.machine_id,description:form.description};
+  const body={kind:'breakdown',machine_id:form.machine_id,description:form.description,downtime_reason_id:form.downtime_reason_id||null};
   const data=await run(()=>createOrder(body,keys.current.keyFor({create:body})),'Arıza bildirildi; tezgâh durduruldu.');
   if(data?.id) onDone(data.id);
  }
@@ -123,6 +125,8 @@ function ReportBreakdown({busy,keys,run,machines,onDone,onCancel}) {
   <p className="text-sm text-amber-800">Kayıt anında tezgâh durur: emir tamamlanana ya da iptal edilene kadar atölyede bu tezgâhta iş başlatılamaz.</p>
   <Field label="Tezgâh"><select className="field" required value={form.machine_id} onChange={e=>setForm({...form,machine_id:e.target.value})}>
    <option value="">Seçin</option>{machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' · '+m.name:''}{m.available?'':' (durdu)'}</option>)}</select></Field>
+  {reasons.length>0&&<Field label="Duruş nedeni"><select className="field" value={form.downtime_reason_id} onChange={e=>setForm({...form,downtime_reason_id:e.target.value})}>
+   <option value="">Seçilmedi</option>{reasons.map(r=><option key={r.id} value={r.id}>{r.code} · {r.name}</option>)}</select></Field>}
   <Field label="Arıza açıklaması"><textarea className="field" required rows={4} maxLength={2000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></Field>
   <div className="flex gap-2"><button className={button} disabled={busy}>Bildir</button><button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
  </form>;
@@ -137,6 +141,7 @@ function OrderDetail({item,busy,keys,run,can,onBack}) {
    <h3 className="mt-2 flex flex-wrap items-center gap-3 text-xl font-semibold"><span className="font-mono">{o.number}</span><span>{KIND[o.kind]}</span>
     <span className="font-mono">· {o.machine.code}</span><StatusBadge status={o.status}/>{o.blocks_machine&&<span className="text-sm font-semibold text-red-700">Tezgâh durdu</span>}</h3></div>
   <dl className="grid gap-4 text-sm sm:grid-cols-3">
+   {o.downtime_reason&&<div className="sm:col-span-3"><dt className="text-xs text-slate-500">Duruş nedeni</dt><dd className="mt-0.5">{o.downtime_reason.label}</dd></div>}
    <div className="sm:col-span-3"><dt className="text-xs text-slate-500">Açıklama</dt><dd className="mt-0.5 whitespace-pre-line">{o.description}</dd></div>
    {o.plan&&<div><dt className="text-xs text-slate-500">Plan</dt><dd className="mt-0.5">{o.plan.name} · plan tarihi {day(o.due_on)}</dd></div>}
    <div><dt className="text-xs text-slate-500">Açan</dt><dd className="mt-0.5">{o.opened_by??'—'} · {time(o.opened_at)}</dd></div>

@@ -38,13 +38,14 @@ function Head({children,className=''}) {
 // Taslak / onaylı (gönderilmemiş) sipariş tedarikçiden fiyat istemek için "teklif talebi" olarak basılır (filigransız); gönderilmiş sipariş "sipariş".
 export default function PurchaseOrderDocument({doc,onClose}) {
  const {item:o,supplier:s,company}=doc, c=company??{}, contact=s.contact??{};
- const inquiry=['draft','approved'].includes(o.status), stamp=o.status==='cancelled'?'İPTAL':null;
+ // Tedarikçi teklifi (K-112; kind 'quote') her durumda teklif talebi olarak basılır; tarih istek tarihidir.
+ const quote=o.kind==='quote', inquiry=quote||['draft','approved'].includes(o.status), stamp=o.status==='cancelled'?'İPTAL':null;
  const workOrders=unique(o.lines.map(l=>l.work_order?.number)).join(', ');
  const grades=unique(o.lines.map(l=>l.item?.material_grade)).join(', ');
  const lines=[...o.lines,...Array.from({length:Math.max(0,MIN_LINES-o.lines.length)},()=>null)];
  // Sistemden gelen kalite / izlenebilirlik şartı: malzeme sertifikası ve lot / heat izlenebilirliği her siparişte istenir.
  const checkValues={0:['Evet','Teslimatla birlikte','Sevkiyatta'],8:['Evet',`İrsaliyede ${o.number} ve lot / heat no`,'Sevkiyatta']};
- const special=[o.supplier_reference&&`Tedarikçi teklif no: ${o.supplier_reference}`,o.expected_on&&`Beklenen teslim: ${day(o.expected_on)}`,
+ const special=[quote&&o.reply_by&&`Teklifinizi ${day(o.reply_by)} tarihine kadar birim fiyat ve teslim süresiyle bildiriniz.`,o.supplier_reference&&`Tedarikçi teklif no: ${o.supplier_reference}`,o.expected_on&&`Beklenen teslim: ${day(o.expected_on)}`,
   o.payment_terms&&`Ödeme: ${o.payment_terms}`].filter(Boolean).join('\n');
  const signer=upper(o.approved_by??o.created_by);
  return <div className="print-area fixed inset-0 z-50 overflow-auto bg-stone-200 p-6">
@@ -59,7 +60,7 @@ export default function PurchaseOrderDocument({doc,onClose}) {
     <p className="text-right text-[6.5px]" style={{color:GREY}}>{FORM_CODE}</p>
    </header>
    <section className="mt-2 grid grid-cols-4" style={{background:NAVY}}>
-    {[['Talep / sipariş no',o.number],['Talep / sipariş tarihi',day(inquiry?o.created_at:o.ordered_on??o.created_at)],['Proje / iş paketi adı',workOrders],['Gizlilik sınıfı','']].map(([label,value])=>
+    {[['Talep / sipariş no',o.number],['Talep / sipariş tarihi',day(quote?o.requested_on??o.created_at:inquiry?o.created_at:o.ordered_on??o.created_at)],['Proje / iş paketi adı',workOrders],['Gizlilik sınıfı','']].map(([label,value])=>
      <div key={label} className="px-2.5 py-1.5"><p className="text-[6.5px] font-bold uppercase" style={{color:'#9fb6cc'}}>{label}</p><p className="mt-0.5 min-h-[12px] text-[10px] font-bold text-white">{value}</p></div>)}
    </section>
    <section className="mt-2.5 grid grid-cols-2 gap-3 break-inside-avoid">
