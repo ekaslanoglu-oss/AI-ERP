@@ -37,7 +37,7 @@ const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.o
  LEFT JOIN LATERAL (SELECT sum(d.quantity) AS sent,sum(d.lost_quantity) AS lost FROM external.dispatches d WHERE d.operation_id=op.id AND d.status<>'cancelled') xd ON true
  LEFT JOIN LATERAL (SELECT sum(r.accepted_quantity) AS accepted,sum(r.rejected_quantity) AS rejected FROM external.receipts r JOIN external.dispatches d ON d.id=r.dispatch_id
   WHERE d.operation_id=op.id AND r.status='decided') xr ON true
- LEFT JOIN LATERAL (SELECT sum(y.issued_quantity) AS forwarded FROM stock.wip_lots y WHERE y.operation_id=op.id) xw ON true`;
+ LEFT JOIN LATERAL (SELECT sum(y.issued_quantity+y.rejected_quantity) AS forwarded FROM stock.wip_lots y WHERE y.operation_id=op.id) xw ON true`;
 // İş emri başlığı (atölye: fiyat ve müşteri adı yok; müşteri kodu var).
 const WORK_ORDER_HEAD=`w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,w.measurement_ratio::text AS measurement_ratio,w.is_urgent,w.urgent_note,
  w.first_article_required,w.completed_at,w.completed_quantity::text AS completed_quantity,w.version,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.material_standard,l.material_size,
@@ -64,6 +64,9 @@ export function createShopFloorRepository(db) {
    await write('SELECT id FROM production.work_orders WHERE id=CAST(:id AS bigint) FOR UPDATE',{id},transaction);
    return one(await query(`SELECT ${WORK_ORDER_HEAD} FROM ${WORK_ORDER_FROM} WHERE w.id=CAST(:id AS bigint)`,{id},transaction));
   },
+  // Kalite blokajı (K-121): iş emri başına sevk edilecek parçalardaki etkin blokaj adedi.
+  shippingHolds:(workOrderIds,transaction)=>workOrderIds.length?query(`SELECT work_order_id::text AS id,sum(quantity)::text AS quantity FROM quality.quality_holds
+   WHERE target_type='shipping' AND status='active' AND work_order_id IN (:workOrderIds) GROUP BY work_order_id`,{workOrderIds},transaction):Promise.resolve([]),
   workOrderHead:(id,transaction)=>query(`SELECT ${WORK_ORDER_HEAD} FROM ${WORK_ORDER_FROM} WHERE w.id=CAST(:id AS bigint)`,{id},transaction).then(one),
   // İş emirlerinin adım durumları (sıralı).
   // Depo (K-081): iş emrinin çıkışı tamamlanmamış etkin malzeme tahsisi sayısı (stock şeması; salt okuma).

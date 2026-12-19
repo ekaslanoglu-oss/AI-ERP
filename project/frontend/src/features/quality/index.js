@@ -23,6 +23,9 @@ export const canReadCmmPrograms=user=>user.permissions.includes('quality.cmm-pro
 // CMM sütun eşleme (K-120).
 export { default as ColumnMappingsPage } from './pages/column-mappings.page.jsx';
 export const canReadColumnMappings=user=>user.permissions.includes('quality.column-mappings.read');
+// Kalite blokajı (K-121).
+export { default as HoldsPage } from './pages/holds.page.jsx';
+export const canReadHolds=user=>user.permissions.includes('quality.holds.read');
 // Özellik durumu: uygunsuzluk raporu, balon listesi, DÖF, FAI, denetimler ve CMM programları uygulandı; diğer kalite ekranları taslak.
 export const featureStatus = "KISMEN_UYGULANDI";
 

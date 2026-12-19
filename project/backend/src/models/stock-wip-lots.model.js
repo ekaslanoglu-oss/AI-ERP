@@ -18,6 +18,7 @@ export const modelPlan = Object.freeze({
     {"name": "operation_id","type": "bigint","nullable": false},
     {"name": "quantity","type": "decimal","nullable": false},
     {"name": "issued_quantity","type": "decimal","nullable": false},
+    {"name": "rejected_quantity","type": "decimal","nullable": false},
     {"name": "location_id","type": "bigint","nullable": true},
     {"name": "stored_on","type": "date","nullable": true},
     {"name": "notes","type": "text","nullable": true},
@@ -42,7 +43,7 @@ export function defineModel(sequelize) {
  if(sequelize.models.WipLot) return sequelize.models.WipLot;
  const i=allowNull=>({type:DataTypes.BIGINT,allowNull}), d=allowNull=>({type:DataTypes.DECIMAL(18,4),allowNull});
  return sequelize.define('WipLot',{...commonAttributes(),
-  receipt_id:i(false),work_order_id:i(false),operation_id:i(false),quantity:d(false),issued_quantity:{...d(false),defaultValue:'0'},location_id:i(true),
+  receipt_id:i(false),work_order_id:i(false),operation_id:i(false),quantity:d(false),issued_quantity:{...d(false),defaultValue:'0'},rejected_quantity:{...d(false),defaultValue:'0'},location_id:i(true),
   stored_on:{type:DataTypes.DATEONLY,allowNull:true},notes:{type:DataTypes.TEXT,allowNull:true},legacy:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
  },{sequelize,schema:'stock',tableName:'wip_lots',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

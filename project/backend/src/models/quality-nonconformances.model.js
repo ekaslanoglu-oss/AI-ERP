@@ -159,7 +159,7 @@ export function defineModel(sequelize) {
   operation_id:{...idField('operation_id')},
   setup_id:{...idField('setup_id'),allowNull:true},
   entry_id:{...idField('entry_id'),allowNull:true},
-  source:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['first_piece','production','inspection','incoming','customer_return']]}},
+  source:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['first_piece','production','inspection','incoming','customer_return','quality_hold']]}},
   quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   description:{type:DataTypes.TEXT,allowNull:false},
   detected_by_staff_id:{...idField('detected_by_staff_id')},

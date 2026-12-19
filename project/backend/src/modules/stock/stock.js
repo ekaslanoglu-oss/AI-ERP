@@ -26,7 +26,8 @@ export const ITEM_KIND_USAGES=Object.freeze(['raw_material','tool','other']);
 export const ITEM_CODE_PREFIXES=Object.freeze({raw_material:'HM',cutting_tool:'KT',holder:'TT',consumable:'SM'});
 export const formatItemCode=(prefix,value)=>`${ITEM_CODE_PREFIXES[prefix]??prefix}-${String(value).padStart(4,'0')}`;
 const KIND_KEY=/^[a-z][a-z_]{1,39}$/;
-export const LOT_STATUSES=Object.freeze(['quarantine','released','rejected']);
+// held: kalite blokajı (K-121); serbest değildir, çıkış / ayırma yapılmaz.
+export const LOT_STATUSES=Object.freeze(['quarantine','released','rejected','held']);
 // Hareket defteri olay türleri (K-103).
 export const LEDGER_KINDS=Object.freeze(['item_created','receipt','gkk_released','gkk_rejected','reserved','reservation_released','issue','return','adjustment',
  'transfer_out','transfer_in','semi_stored','semi_issued','calibration']);
@@ -46,7 +47,7 @@ const LEDGER_SQL=`
   LEFT JOIN production.work_orders w ON w.id=m.work_order_id LEFT JOIN purchasing.suppliers s ON s.id=l.supplier_id LEFT JOIN accounting.parties sp ON sp.id=s.party_id
   LEFT JOIN purchasing.order_lines pol ON pol.id=l.purchase_order_line_id LEFT JOIN purchasing.orders po ON po.id=pol.order_id LEFT JOIN purchasing.requests pr ON pr.id=l.purchase_request_id
  UNION ALL
- SELECT l.decided_at,CASE WHEN l.status='released' THEN 'gkk_released' ELSE 'gkk_rejected' END,l.id,l.item_id,i.code,i.name,concat_ws(' · ',l.gkk_number,'lot '||l.lot_no),
+ SELECT l.decided_at,CASE WHEN l.status='rejected' AND NOT EXISTS(SELECT 1 FROM quality.quality_holds h WHERE h.lot_id=l.id AND h.status='rejected') THEN 'gkk_rejected' ELSE 'gkk_released' END,l.id,l.item_id,i.code,i.name,concat_ws(' · ',l.gkk_number,'lot '||l.lot_no),
   l.received_quantity,NULL,NULL,l.decided_by,ds.full_name,concat_ws(' · ',CASE WHEN l.certificate_no IS NOT NULL THEN 'Sertifika '||l.certificate_no END,l.decision_note)
  FROM stock.lots l JOIN stock.items i ON i.id=l.item_id LEFT JOIN system.staff ds ON ds.id=l.decided_by_staff_id WHERE l.decided_at IS NOT NULL
  UNION ALL
@@ -188,9 +189,9 @@ export const presentLot=row=>{const balance=units(row.balance), reserved=units(r
 // Raf (K-083): doluluk = raftaki (reddedilmemiş) lotların bakiyesi + raftaki yarı mamulün kalanı (K-088) / kapasite.
 const LOCATION_COLUMNS=`c.id::text AS id,c.code,c.name,c.warehouse_id::text AS warehouse_id,c.capacity::text AS capacity,c.active,c.version,
  (COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE l.location_id=c.id AND l.status<>'rejected'),0)
-  +COALESCE((SELECT sum(y.quantity-y.issued_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0))::text AS used,
+  +COALESCE((SELECT sum(y.quantity-y.issued_quantity-y.rejected_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0))::text AS used,
  ((SELECT count(*) FROM stock.lots l WHERE l.location_id=c.id AND l.status<>'rejected' AND (SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=l.id)>0)
-  +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity<y.quantity))::int AS lot_count`;
+  +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity+y.rejected_quantity<y.quantity))::int AS lot_count`;
 const presentLocation=row=>{const used=units(row.used), capacity=units(row.capacity);
  return {id:row.id,warehouse_id:row.warehouse_id??null,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,
   free:unitsText(capacity-used<0n?0n:capacity-used),percent:capacity>0n?Number((used*10000n)/capacity)/100:0};};
@@ -199,7 +200,7 @@ const ITEM_COLUMNS=`i.id::text AS id,i.code,i.name,i.kind,
  (SELECT k.name FROM stock.item_kinds k WHERE k.key=i.kind) AS kind_name,(SELECT k.usage FROM stock.item_kinds k WHERE k.key=i.kind) AS kind_usage,i.material_grade,i.dimensions,i.unit,i.min_quantity::text AS min_quantity,i.notes,i.active,i.version,i.created_at,i.updated_at,
  EXISTS (SELECT 1 FROM stock.lots hl WHERE hl.item_id=i.id) AS has_receipts,
  COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status='released'),0)::text AS released,
- COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status='quarantine'),0)::text AS quarantine,
+ COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status IN ('quarantine','held')),0)::text AS quarantine,
  (${loans('z.item_id=i.id')}+COALESCE((SELECT sum(r.quantity-r.issued_quantity) FROM stock.reservations r JOIN stock.lots l ON l.id=r.lot_id JOIN production.work_orders rw ON rw.id=r.work_order_id
   WHERE l.item_id=i.id AND r.status='active' AND rw.status NOT IN ('cancelled','completed')),0))::text AS reserved`;
 export const presentItem=row=>{const released=units(row.released), reserved=units(row.reserved), available=released-reserved;
@@ -360,10 +361,10 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
     const location=presentLocation(found((await query(`SELECT ${LOCATION_COLUMNS} FROM stock.locations c WHERE c.id=CAST(:id AS bigint)`,{id:value},t))[0]));
     const lots=(await query(`SELECT ${LOT_COLUMNS} FROM ${LOT_FROM} WHERE t.location_id=CAST(:id AS bigint) AND t.status<>'rejected' AND ${BALANCE}>0
      ORDER BY i.code,t.received_on,t.id LIMIT 500`,{id:value},t)).map(presentLot);
-    const semi=(await query(`SELECT y.id::text AS id,r.number AS gkk_number,y.quantity::text AS quantity,y.issued_quantity::text AS issued_quantity,to_char(y.stored_on,'YYYY-MM-DD') AS stored_on,
+    const semi=(await query(`SELECT y.id::text AS id,r.number AS gkk_number,y.quantity::text AS quantity,(y.issued_quantity+y.rejected_quantity)::text AS issued_quantity,to_char(y.stored_on,'YYYY-MM-DD') AS stored_on,
       w.id::text AS work_order_id,w.number AS work_order_number,w.is_urgent,l.part_no,l.description AS part_name,l.lot_no
      FROM stock.wip_lots y JOIN external.receipts r ON r.id=y.receipt_id JOIN production.work_orders w ON w.id=y.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id
-     WHERE y.location_id=CAST(:id AS bigint) AND y.issued_quantity<y.quantity ORDER BY y.stored_on,y.id LIMIT 500`,{id:value},t)).map(row=>({id:row.id,gkk_number:row.gkk_number,
+     WHERE y.location_id=CAST(:id AS bigint) AND y.issued_quantity+y.rejected_quantity<y.quantity ORDER BY y.stored_on,y.id LIMIT 500`,{id:value},t)).map(row=>({id:row.id,gkk_number:row.gkk_number,
       quantity:n(row.quantity),issued_quantity:n(row.issued_quantity),remaining:unitsText(units(row.quantity)-units(row.issued_quantity)),stored_on:row.stored_on??null,
       work_order:{id:row.work_order_id,number:row.work_order_number,is_urgent:row.is_urgent===true,part_no:row.part_no,part_name:row.part_name??null,lot_no:row.lot_no??null}}));
     return {location,lots,semi_finished:semi};

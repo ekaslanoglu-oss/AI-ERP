@@ -156,6 +156,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['quality.cmm-programs.manage','CMM programı kaydetme, düzeltme ve geçersiz yapma'],
  ['quality.column-mappings.read','CMM rapor sütun eşleme şablonlarını görüntüleme'],
  ['quality.column-mappings.manage','CMM rapor sütun eşleme şablonu ekleme ve düzenleme'],
+ ['quality.holds.read','Kalite blokajlarını görüntüleme'],
+ ['quality.holds.create','Kalite blokajı koyma (lot, yarı mamul, sevk edilecek parça)'],
+ ['quality.holds.release','Kalite blokajı kararı (serbest / red)'],
  // Planlama (K-108; migration 20261213000300 ile aynı kod ve açıklamalar).
  ['machines.calendars.read','Çalışma takvimini (vardiyalar, tatil ve özel günler) görüntüleme'],
  ['machines.calendars.update','Çalışma takvimini değiştirme: haftalık vardiyalar, tatil ve özel günler'],

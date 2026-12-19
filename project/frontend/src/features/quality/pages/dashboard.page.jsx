@@ -8,7 +8,7 @@ const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleStr
 const day=value=>value?new Date(value+'T00:00:00').toLocaleDateString('tr-TR'):'—';
 const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'—';
 const CAL={expired:'Süresi geçti',due_soon:'7 gün içinde doluyor',none:'Kalibrasyon yok',failed:'Uygun değil'};
-const SOURCE={production:'Üretim',first_piece:'İlk parça',inspection:'Kontrol',incoming:'Girdi kontrol',customer_return:'Müşteri iadesi'};
+const SOURCE={production:'Üretim',first_piece:'İlk parça',inspection:'Kontrol',incoming:'Girdi kontrol',customer_return:'Müşteri iadesi',quality_hold:'Kalite blokajı'};
 // Kalite ana ekranı: kalite bölümünün bekleyen işleri tek yerde. Her bölüm yalnız yetkisi olan kullanıcıya görünür; veri ilgili modülün kendi ucundan
 // okunur (salt okuma; karar ve onaylar kendi ekranlarında verilir).
 export default function QualityDashboardPage({user,onSessionExpired,onOpen}) {

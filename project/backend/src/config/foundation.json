@@ -1,5 +1,5 @@
 {
-  "migration": "20261219000300-column-mappings.js",
+  "migration": "20261219000400-quality-holds.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -94,6 +94,7 @@
     "quality.audit_findings",
     "quality.cmm_programs",
     "quality.column_mappings",
+    "quality.quality_holds",
     "system.work_calendars",
     "system.calendar_shifts",
     "system.calendar_exceptions",

@@ -627,7 +627,8 @@
   {
     "name": "quality.quality_holds",
     "file": "./quality-quality-holds.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000400-quality-holds.js"
   },
   {
     "name": "quality.scrap_records",

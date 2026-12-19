@@ -44,8 +44,10 @@ export function computeFlow(workOrderQuantity,operations,nonconformances) {
   const waiting=units(op.external_accepted??'0')-units(op.external_forwarded??'0');
   const list=byOperation.get(op.id)??[], quantityStep=!NON_QUANTITY_CODES.includes(op.type_code), side=FIRST_ARTICLE_CODES.includes(op.type_code);
   const recovered=sum(list.map(n=>units(n.recovered_quantity))), firstPiece=sum(list.filter(n=>n.source==='first_piece').map(n=>units(n.quantity)));
+  // Kalite blokajı reddi (K-121): sağlam sayılmış parçadan hatalı bulunan adet sağlamdan düşer, hatalıya geçer; kurtarılırsa (recovered) yeniden sağlam olur.
+  const holdRejected=sum(list.filter(n=>n.source==='quality_hold').map(n=>units(n.quantity)));
   // Dış proses / fason adımında gönderilip GKK kararı bekleyen (yolda veya karantinada) adet de tüketilmiş sayılır (K-077): yeniden gönderilemez, sonraki adıma geçmez.
-  const good=units(op.good_entries)+recovered, nonconforming=units(op.nc_entries)+firstPiece, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece+units(op.external_open??'0')+units(op.external_lost??'0');
+  const good=units(op.good_entries)+recovered-holdRejected, nonconforming=units(op.nc_entries)+firstPiece+holdRejected, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece+units(op.external_open??'0')+units(op.external_lost??'0');
   const lot=previousGood??units(workOrderQuantity), planned=op.planned_quantity===null||op.planned_quantity===undefined?lot:units(op.planned_quantity);
   let available=null, held=0n;
   if(op.type_code==='first_article_production') {
@@ -303,6 +305,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     const shipping=flow.find(op=>op.type_code==='shipping'), last=[...flow].reverse().find(op=>op.quantity_step&&!op.side_step);
     result.set(workOrder.id,shipping?shipping.available-(shipping.consumed-units(shipping.shipped_quantity)):(last?last.passed:0n));
    }
+   // Kalite blokajı (K-121): sevk edilecek parçalarda etkin blokaj adedi sevk edilemez.
+   for(const row of await repository.shippingHolds(workOrders.map(w=>w.id),t)) result.set(row.id,(result.get(row.id)??0n)-units(row.quantity));
    return result;
   },
   shipmentChanged,

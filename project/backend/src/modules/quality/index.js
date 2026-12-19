@@ -38,16 +38,23 @@ import { createColumnMappings,createColumnMappingReader } from './column-mapping
 export { DELIMITERS,DECIMAL_SEPARATORS } from './column-mappings.js';
 // production modülü için: tabletteki etkin şablonlar (çağıranın transaction'ında).
 export const buildColumnMappingReader=_db=>createColumnMappingReader();
+// Kalite blokajı (K-121): production (iş emri kilidi, sevk edilebilir adet) ve users (kalite personeli) public index'lerinden.
+import { createHolds } from './holds.js';
+import { buildShippingOperations,buildExternalStepOperations } from '../production/index.js';
+import { buildStaffAccountReader } from '../users/index.js';
+export { HOLD_TARGETS,HOLD_STATUSES } from './holds.js';
+const buildHolds=db=>{const shipping=buildShippingOperations(db), external=buildExternalStepOperations(db);
+ return createHolds(db,{production:{...shipping,externalChanged:external.externalChanged},nonconformances:createNonconformances(db),staffAccounts:buildStaffAccountReader(db)});};
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildQualityRouter({db,guard,authenticate,requirePermission}) {
  const correctiveActions=createCorrectiveActions(db);
- return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db),createCmmPrograms(db),createColumnMappings(db),{guard,authenticate,requirePermission});
+ return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db),createCmmPrograms(db),createColumnMappings(db),buildHolds(db),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: quality modülü / public arayüz (modülün tek giriş kapısı). Durum: uygunsuzluk (UYG) raporu UYGULANDI (Adım 11);
- * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu (K-107) denetimler (K-118) CMM programları (K-119) ve CMM sütun eşleme (K-120) UYGULANDI; hold, doküman ve diğer kaynaklar PLANLANDI (501).
+ * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu (K-107) denetimler (K-118) CMM programları (K-119), CMM sütun eşleme (K-120) ve kalite blokajı (K-121) UYGULANDI; hold, doküman ve diğer kaynaklar PLANLANDI (501).
  * Ölçüm değerleri (quality.measurements) atölye akışının parçası olarak production modülünün transaction'ında yazılır.
  */

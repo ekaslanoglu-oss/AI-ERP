@@ -31,7 +31,8 @@ export function semiIssueInput(body) {
 }
 // --- Sorgu parçaları ---
 // Kaynak GKK kaydıdır (kabul adedi > 0); yarı mamul lotu depo girişiyle açılır. Sonraki adım: dış proses adımından sonraki ilk miktarlı ana adım (gösterim için).
-const STATUS=`CASE WHEN y.id IS NULL THEN 'awaiting' WHEN y.issued_quantity<y.quantity THEN 'stored' ELSE 'issued' END`;
+// Kalite blokajı reddi (K-121): reddedilen adet (rejected_quantity) raftan düşer; verilen + reddedilen = adet ise lot biter.
+const STATUS=`CASE WHEN y.id IS NULL THEN 'awaiting' WHEN y.issued_quantity+y.rejected_quantity<y.quantity THEN 'stored' ELSE 'issued' END`;
 const COLUMNS=`r.id::text AS receipt_id,r.number AS gkk_number,r.accepted_quantity::text AS accepted_quantity,to_char(r.received_on,'YYYY-MM-DD') AS received_on,r.decided_at,
  r.certificate_no,d.number AS dispatch_number,s.code AS supplier_code,sp.legal_name AS supplier_name,
  w.id::text AS work_order_id,w.number AS work_order_number,w.status AS work_order_status,w.is_urgent,l.part_no,l.description AS part_name,l.lot_no,
@@ -41,7 +42,8 @@ const COLUMNS=`r.id::text AS receipt_id,r.number AS gkk_number,r.accepted_quanti
   WHERE n.work_order_id=op.work_order_id AND n.step_no>op.step_no
    AND COALESCE(nt.code,'') NOT IN ('raw_material_order','part_order','subcontract_order','first_article_production','first_article_inspection')
   ORDER BY n.step_no LIMIT 1) AS next_step,
- ${STATUS} AS status,y.id::text AS id,y.version,y.quantity::text AS quantity,y.issued_quantity::text AS issued_quantity,y.location_id::text AS location_id,lc.code AS location_code,
+ ${STATUS} AS status,y.id::text AS id,y.version,y.quantity::text AS quantity,y.issued_quantity::text AS issued_quantity,y.rejected_quantity::text AS rejected_quantity,y.location_id::text AS location_id,
+ (SELECT jsonb_build_object('id',h.id::text,'number',h.number,'reason',h.reason) FROM quality.quality_holds h WHERE h.wip_lot_id=y.id AND h.status='active') AS hold,lc.code AS location_code,
  to_char(y.stored_on,'YYYY-MM-DD') AS stored_on,y.notes,y.legacy,su.full_name AS stored_by_name,
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.id::text,'quantity',x.quantity::text,'issued_on',to_char(x.issued_on,'YYYY-MM-DD'),'received_by',x.received_by,
   'notes',x.notes,'created_by',xu.full_name) ORDER BY x.id) FROM stock.wip_issues x LEFT JOIN system.users xu ON xu.id=x.created_by WHERE x.wip_lot_id=y.id),'[]'::jsonb) AS issues`;
@@ -52,14 +54,16 @@ const FROM=`external.receipts r JOIN external.dispatches d ON d.id=r.dispatch_id
 const BASE=`r.status='decided' AND r.accepted_quantity>0`;
 const n=value=>trimDecimal(value);
 export const presentSemiFinished=row=>{
- const quantity=row.id?units(row.quantity):units(row.accepted_quantity), issued=row.id?units(row.issued_quantity):0n;
+ const quantity=row.id?units(row.quantity):units(row.accepted_quantity), issued=row.id?units(row.issued_quantity):0n, rejected=row.id?units(row.rejected_quantity):0n;
  return {id:row.id??null,status:row.status,version:row.version??null,legacy:row.legacy===true,
   receipt:{id:row.receipt_id,gkk_number:row.gkk_number,accepted_quantity:n(row.accepted_quantity),received_on:row.received_on,decided_at:iso(row.decided_at),certificate_no:row.certificate_no??null},
   dispatch:{number:row.dispatch_number},supplier:{code:row.supplier_code,name:row.supplier_name},
   work_order:{id:row.work_order_id,number:row.work_order_number,status:row.work_order_status,is_urgent:row.is_urgent===true,part_no:row.part_no,part_name:row.part_name??null,lot_no:row.lot_no??null},
   operation:{id:row.operation_id,step_no:row.step_no,name:row.operation_name??null,execution:row.execution,process_standard:row.process_standard??null},
   next_step:row.next_step??null,
-  quantity:unitsText(quantity),issued_quantity:unitsText(issued),remaining:unitsText(quantity-issued),
+  quantity:unitsText(quantity),issued_quantity:unitsText(issued),rejected_quantity:unitsText(rejected),remaining:unitsText(quantity-issued-rejected),
+  // Etkin kalite blokajı (K-121): varken üretime verilemez.
+  hold:row.hold??null,
   location:row.location_id?{id:row.location_id,code:row.location_code}:null,stored_on:row.stored_on??null,stored_by:row.stored_by_name??null,notes:row.notes??null,
   issues:(row.issues??[]).map(x=>({...x,quantity:n(x.quantity),received_by:x.received_by??null,notes:x.notes??null,created_by:x.created_by??null}))};
 };
@@ -123,7 +127,8 @@ export function createSemiFinished(db,{production,pins}) {
     if(row.version!==input.version) throw new HttpError(409,'VERSION_CONFLICT');
     if(row.legacy) throw new HttpError(409,'SEMI_FINISHED_LEGACY');
     if(workOrder.status!=='released') throw new HttpError(409,'WORK_ORDER_NOT_RELEASED');
-    const remaining=units(row.quantity)-units(row.issued_quantity);
+    if(row.hold) throw new HttpError(409,'QUALITY_HOLD');
+    const remaining=units(row.quantity)-units(row.issued_quantity)-units(row.rejected_quantity);
     if(units(input.quantity)>remaining) throw new HttpError(409,'QUANTITY_EXCEEDS_STOCK');
     if(input.issuedOn<row.stored_on) throw new HttpError(422,'INVALID_DATE');
     const target=await production.semiFinishedTarget(t,workOrder,row.operation_id);

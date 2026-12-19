@@ -93,6 +93,8 @@ import { defineModel as defineQualityAuditFinding } from './quality-audit-findin
 import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
 // CMM sütun eşleme (migration 20261219000300).
 import { defineModel as defineColumnMapping } from './quality-column-mappings.model.js';
+// Kalite blokajı (migration 20261219000400).
+import { defineModel as defineQualityHold } from './quality-quality-holds.model.js';
 // Planlama: takvim ve tezgâh sırası (migration 20261213000300).
 import { defineModel as defineWorkCalendar } from './system-work-calendars.model.js';
 import { defineModel as defineCalendarShift } from './system-calendar-shifts.model.js';
@@ -236,6 +238,7 @@ export function initModels(sequelize) {
     // CMM programları (migration 20261219000200).
     CmmProgram: defineCmmProgram(sequelize),
     ColumnMapping: defineColumnMapping(sequelize),
+    QualityHold: defineQualityHold(sequelize),
     // Planlama (migration 20261213000300).
     WorkCalendar: defineWorkCalendar(sequelize),
     CalendarShift: defineCalendarShift(sequelize),

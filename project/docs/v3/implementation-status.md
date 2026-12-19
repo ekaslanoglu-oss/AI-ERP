@@ -1,3 +1,8 @@
+# 19 Aralık 2026 — Adım 35: Kalite blokajı (K-121)
+Migration `20261219000400-quality-holds`: `quality.quality_holds` (`BLK-YYYY-NNNN`); `stock.lots.status` 'held'; `stock.wip_lots.rejected_quantity`; UYG kaynağı 'quality_hold'; izinler `quality.holds.read|create|release`.
+`quality/holds.js` (`/quality/holds`: liste, adaylar, ayrıntı, kilitle, karar). Lot blokajında lot serbest değildir (çıkış / ayırma yok); yarı mamul blokajında üretime verilmez (`QUALITY_HOLD`); sevk blokajında adet sevk edilebilirden düşer (production `shippableTotals`). Red: lot reddedilir (açık ayırma varsa `LOT_RESERVED`); yarı mamul / sevkte hatalı adet için UYG açılır, adet sağlamdan düşer (`computeFlow`). Ekran: Kalite → "Kalite blokajları"; Depo ekranında lot durumu ve yarı mamul rozeti.
+Testler: `tests/integration/quality-holds.test.js`, birim `quality-holds`. Ayrıntı: [035](../implementation/035-kalite-blokaji.md).
+
 # 19 Aralık 2026 — Adım 34: CMM sütun eşleme (K-120)
 Migration `20261219000300-column-mappings`: `quality.column_mappings`; izinler `quality.column-mappings.read|manage`.
 `quality/column-mappings.js` (`/quality/column-mappings`: liste, ayrıntı, ekle, düzenle / pasife al). Atölye personel listesi etkin şablonları taşır (`cmm_mappings`). Tablet: ilk parça ölçümü ve adet kaydında "CMM raporundan doldur" (CSV / TXT dosyası ya da Excel'den yapıştırma, tarayıcıda okunur, sunucuya gitmez; balon no'dan eşleşir; bir rapor bir parça). Ekran: Kalite → "CMM sütun eşleme" (örnek raporla deneme).
