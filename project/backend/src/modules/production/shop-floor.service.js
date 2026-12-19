@@ -1,7 +1,7 @@
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
 // Kalite kararı izni (K-055): kontrol adımının kaydı da kalite kararıdır.
-import { QUALITY_PERMISSIONS } from '../quality/index.js';
+import { QUALITY_PERMISSIONS,isCmmStepName } from '../quality/index.js';
 // Atölye terminali izni (K-063).
 import { PRODUCTION_PERMISSIONS } from './policies.js';
 // Ortak komut çatısı.
@@ -86,7 +86,7 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,scrapReasons=null}) {
+export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
@@ -336,13 +336,16 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   // Personel seçim listesi (PIN durumu ile; özet yok).
   async staffList() {
    // Yetkinlikler (K-117): tablet talaşlı adımda eksik / süresi geçmiş yetkinliği uyarı olarak gösterir; işlem durmaz.
-   const [rows,owned,reasons]=await repository.transaction(async t=>{const list=await staff.listActive(t);
-    return [list,skills?await skills.forStaff(t,list.map(row=>row.id)):[],scrapReasons?await scrapReasons.list(t,{activeOnly:true}):[]];});
+   const [rows,owned,reasons,mappings]=await repository.transaction(async t=>{const list=await staff.listActive(t);
+    return [list,skills?await skills.forStaff(t,list.map(row=>row.id)):[],scrapReasons?await scrapReasons.list(t,{activeOnly:true}):[],
+     columnMappings?await columnMappings.active(t):[]];});
    return {items:rows.map(row=>({id:row.id,skills:owned.filter(k=>k.staff_id===row.id).map(({staff_id:_s,...k})=>k),full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
     starts_machining:row.starts_machining===true,works_machining:row.works_machining===true,works_manual:row.works_manual===true,works_lifecycle:row.works_lifecycle===true,
     has_pin:row.has_pin===true,pin_temporary:row.pin_temporary===true,pin_locked:row.pin_locked===true})),
     // Hurda / uygunsuzluk nedenleri (K-117): kalite kararında seçilir.
-    scrap_reasons:reasons.map(r=>({id:r.id,code:r.code,name:r.name}))};
+    scrap_reasons:reasons.map(r=>({id:r.id,code:r.code,name:r.name})),
+    // CMM rapor sütun eşleme şablonları (K-120): tablette rapordan ölçü doldurma.
+    cmm_mappings:mappings};
   },
   // Atölye panosu: üretimdeki iş emirleri ve adımlarının durumu.
   async board(query) {
@@ -407,6 +410,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     forbidShipping(op);
     if(op.status!=='planned') throw new HttpError(409,'OPERATION_ALREADY_STARTED');
     checkCanStart(flow.operations,index);
+    // CMM ölçüm adımı (adında "CMM" geçen kontrol adımı) parça revizyonunun geçerli CMM programı olmadan başlamaz (K-119).
+    if(cmmPrograms && op.category==='inspection' && isCmmStepName(op.type_name)) await cmmPrograms.assertProgramForWorkOrder(workOrder.id,t);
     // Depo (K-081): iş emrine malzeme tahsis edildiyse ilk talaşlı adım, tahsisler çıkış fişiyle verilmeden başlamaz.
     const firstMachining=op.category==='machining'&&!flow.operations.slice(0,index).some(row=>row.category==='machining'&&row.status!=='planned');
     if(firstMachining && await repository.unissuedMaterials(workOrder.id,t)) throw new HttpError(409,'MATERIAL_NOT_ISSUED');

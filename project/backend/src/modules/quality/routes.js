@@ -7,10 +7,10 @@ import { asyncHandler,commandContext as context,sendCommand as send } from '../.
 // Uç izinleri.
 import { QUALITY_PERMISSIONS as P } from './policies.js';
 // contract.json'da tanımlı ama henüz uygulanmamış kalite kaynakları (501); bunların dışındaki bilinmeyen adresler 404.
-const PLANNED=['/audits','/cmm-programs','/column-mappings','/documents','/holds','/inspections',
+const PLANNED=['/documents','/holds','/inspections',
  '/management-reviews','/risks','/scrap','/suspect-material'];
 // /api/v1/quality altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,{guard,authenticate,requirePermission}) {
+export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,{guard,authenticate,requirePermission}) {
  const router=Router();
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.use(guard,authenticate);
@@ -48,6 +48,32 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  fai('submit',P.faiSubmit,faiReports.submit);
  fai('approve',P.faiApprove,faiReports.approve);
  fai('reject',P.faiApprove,faiReports.reject);
+ // Denetimler (K-118): liste, denetçi seçenekleri, ayrıntı, planlama ve komutlar. auditors, :id'den önce tanımlanır.
+ router.get('/audits',requirePermission(P.auditsRead),asyncHandler(async(req,res)=>res.json(await audits.list(req.query))));
+ router.get('/audits/auditors',requirePermission(P.auditsRead),asyncHandler(async(_req,res)=>res.json(await audits.auditors())));
+ router.get('/audits/:id',requirePermission(P.auditsRead),asyncHandler(async(req,res)=>res.json(await audits.detail(req.params.id))));
+ router.post('/audits',requirePermission(P.auditsCreate),asyncHandler(async(req,res)=>send(res,await audits.create(context(req),req.body))));
+ const auditAction=(name,permission,work)=>router.post('/audits/:id/actions/'+name,requirePermission(permission),
+  asyncHandler(async(req,res)=>send(res,await work(context(req),req.params.id,req.body))));
+ auditAction('update',P.auditsCreate,audits.update);
+ auditAction('cancel',P.auditsCreate,audits.cancel);
+ auditAction('perform',P.auditsRecord,audits.perform);
+ auditAction('record-finding',P.auditsRecord,audits.recordFinding);
+ auditAction('update-finding',P.auditsRecord,audits.updateFinding);
+ auditAction('close-finding',P.auditsRecord,audits.closeFinding);
+ auditAction('close',P.auditsClose,audits.close);
+ // CMM programları (K-119): liste, seçenekler, ayrıntı, kayıt, düzeltme, geçersiz yapma. options, :id'den önce tanımlanır.
+ router.get('/cmm-programs',requirePermission(P.cmmRead),asyncHandler(async(req,res)=>res.json(await cmmPrograms.list(req.query))));
+ router.get('/cmm-programs/options',requirePermission(P.cmmManage),asyncHandler(async(req,res)=>res.json(await cmmPrograms.options(req.query))));
+ router.get('/cmm-programs/:id',requirePermission(P.cmmRead),asyncHandler(async(req,res)=>res.json(await cmmPrograms.detail(req.params.id))));
+ router.post('/cmm-programs',requirePermission(P.cmmManage),asyncHandler(async(req,res)=>send(res,await cmmPrograms.create(context(req),req.body))));
+ router.post('/cmm-programs/:id/actions/update',requirePermission(P.cmmManage),asyncHandler(async(req,res)=>send(res,await cmmPrograms.update(context(req),req.params.id,req.body))));
+ router.post('/cmm-programs/:id/actions/obsolete',requirePermission(P.cmmManage),asyncHandler(async(req,res)=>send(res,await cmmPrograms.obsolete(context(req),req.params.id,req.body))));
+ // CMM rapor sütun eşleme şablonları (K-120).
+ router.get('/column-mappings',requirePermission(P.mappingsRead),asyncHandler(async(req,res)=>res.json(await columnMappings.list(req.query))));
+ router.get('/column-mappings/:id',requirePermission(P.mappingsRead),asyncHandler(async(req,res)=>res.json(await columnMappings.detail(req.params.id))));
+ router.post('/column-mappings',requirePermission(P.mappingsManage),asyncHandler(async(req,res)=>send(res,await columnMappings.create(context(req),req.body))));
+ router.post('/column-mappings/:id/actions/update',requirePermission(P.mappingsManage),asyncHandler(async(req,res)=>send(res,await columnMappings.update(context(req),req.params.id,req.body))));
  // Planlanan kalite kaynakları henüz uygulanmadı (sahte başarı yok); diğer modüllerle aynı biçimde tanımsız adres 404.
  for(const path of PLANNED) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));

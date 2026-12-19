@@ -86,6 +86,13 @@ import { defineModel as defineMaintenancePlan } from './system-maintenance-plans
 import { defineModel as defineMaintenanceOrder } from './system-maintenance-orders.model.js';
 // FAI raporu (migration 20261213000200).
 import { defineModel as defineFaiReport } from './quality-fai-reports.model.js';
+// Denetimler (migration 20261219000100).
+import { defineModel as defineQualityAudit } from './quality-audits.model.js';
+import { defineModel as defineQualityAuditFinding } from './quality-audit-findings.model.js';
+// CMM programları (migration 20261219000200).
+import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
+// CMM sütun eşleme (migration 20261219000300).
+import { defineModel as defineColumnMapping } from './quality-column-mappings.model.js';
 // Planlama: takvim ve tezgâh sırası (migration 20261213000300).
 import { defineModel as defineWorkCalendar } from './system-work-calendars.model.js';
 import { defineModel as defineCalendarShift } from './system-calendar-shifts.model.js';
@@ -223,6 +230,12 @@ export function initModels(sequelize) {
     MaintenanceOrder: defineMaintenanceOrder(sequelize),
     // FAI raporu (migration 20261213000200).
     FaiReport: defineFaiReport(sequelize),
+    // Denetimler (migration 20261219000100).
+    QualityAudit: defineQualityAudit(sequelize),
+    QualityAuditFinding: defineQualityAuditFinding(sequelize),
+    // CMM programları (migration 20261219000200).
+    CmmProgram: defineCmmProgram(sequelize),
+    ColumnMapping: defineColumnMapping(sequelize),
     // Planlama (migration 20261213000300).
     WorkCalendar: defineWorkCalendar(sequelize),
     CalendarShift: defineCalendarShift(sequelize),

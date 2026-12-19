@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { shopStaff,shopBoard,shopInbox,shopOperation,shopCommand } from '../api.js';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
+// CMM raporundan ölçü doldurma (K-120).
+import CmmImportPanel from '../../quality/cmm-import-panel.jsx';
 // Ortak sınıflar (dokunmatik ekran için büyük).
 const big='rounded-xl bg-teal-800 px-5 py-3 text-base font-semibold text-white disabled:opacity-50';
 const danger='rounded-xl bg-red-700 px-5 py-3 text-base font-semibold text-white disabled:opacity-50';
@@ -79,7 +81,7 @@ export default function ShopFloorPage({user,onSessionExpired}) {
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='PIN_CHANGE_REQUIRED')setView({name:'pin'});}};
  // Neden listesi (K-117) personel dizisine eklenir; formlar staff'ı zaten alıyor.
- const loadStaff=()=>shopStaff().then(d=>setStaff(Object.assign(d.items,{scrapReasons:d.scrap_reasons??[]}))).catch(fail);
+ const loadStaff=()=>shopStaff().then(d=>setStaff(Object.assign(d.items,{scrapReasons:d.scrap_reasons??[],cmmMappings:d.cmm_mappings??[]}))).catch(fail);
  useEffect(()=>{loadStaff();},[]);// ilk yükleme
  // Komut: başarıda anahtar sıfırlanır, adım ekranı güncellenir.
  async function run(path,body,message) {
@@ -219,6 +221,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
     {deviates(form.values.machine_id)&&<p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Planlanan tezgâh <strong>{op.planned_machine_code}</strong>; farklı tezgâh seçtiniz. Nedeni aşağıya yazın.</p>}
     <Field label="Neden?"><input className={input} required maxLength={500} value={form.values.reason??''} onChange={e=>setForm({...form,values:{...form.values,reason:e.target.value}})}/></Field></>}
    {form.name==='measure'&&<><h4 className="text-lg font-semibold">İlk parça ölçümü (ayar {op.last_setup.setup_no})</h4>
+    <CmmImportPanel mappings={staff.cmmMappings??[]} characteristics={op.characteristics} onApply={values=>setForm(f=>({...f,values:{...f.values,...values}}))}/>
     <div className="space-y-2">{op.characteristics.map(ch=><div key={ch.id} className="grid items-end gap-2 sm:grid-cols-[1fr_12rem]">
      <p className="text-base"><strong>{ch.balloon_no}</strong> {ch.description} <span className="text-sm text-slate-500">{limits(ch)}{ch.instrument?' · '+ch.instrument:''}</span></p>
      <MeasureInput ch={ch} value={form.values[ch.id]} onChange={v=>setForm({...form,values:{...form.values,[ch.id]:v}})}/></div>)}</div></>}
@@ -229,7 +232,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
     {form.values.decision==='rejected'&&<Field label="Uygunsuzluk açıklaması (rapor açılır)"><textarea className={input} rows={3} required maxLength={2000} value={form.values.description??''}
      onChange={e=>setForm({...form,values:{...form.values,description:e.target.value}})}/></Field>}
     <Field label="Not (isteğe bağlı)"><input className={input} maxLength={1000} value={form.values.note??''} onChange={e=>setForm({...form,values:{...form.values,note:e.target.value}})}/></Field></>}
-   {form.name==='record'&&<RecordForm op={op} form={form} setForm={setForm}/>}
+   {form.name==='record'&&<RecordForm op={op} form={form} setForm={setForm} mappings={staff.cmmMappings??[]}/>}
    {form.name==='complete'&&<><h4 className="text-lg font-semibold">Adımı bitir</h4>
     <p className="text-base">{op.quantity_step?`Sağlam ${qty(op.good)} · hatalı ${qty(op.nonconforming)}. Bütün kayıtlar onaylı ve uygunsuzluklar kapalı olmalı.`:'Bu adım miktarsızdır.'}</p>
     {op.quantity_step&&Number(op.remaining)>0&&<><p className="rounded-xl bg-red-50 p-3 text-base text-red-800">Kalan {qty(op.remaining)} adet işlenmedi. Adım <strong>eksik kapatılacak</strong>; sonraki adımlar {qty(op.good)} adetle devam eder.</p>
@@ -271,7 +274,7 @@ function FirstPieceSummary({op}) {
    <td>{list.length?list.map(m=><span key={m.id} className={'mr-2 '+(m.result==='fail'?'font-semibold text-red-700':'text-teal-800')}>{m.value!==null?num(m.value):(m.attribute_ok?'Uygun':'Uygun değil')}</span>):<span className="text-amber-700">ölçülmedi</span>}</td></tr>;})}</tbody></table>;
 }
 // Adet kaydı formu: sağlam, hatalı, açıklama, örnek ölçümleri.
-function RecordForm({op,form,setForm}) {
+function RecordForm({op,form,setForm,mappings=[]}) {
  const v=form.values, set=(key,value)=>setForm({...form,values:{...v,[key]:value}});
  const pieces=v.pieces??[], need=Math.max(0,op.sampling.required-op.sampling.measured);
  const setPiece=(index,piece)=>set('pieces',pieces.map((p,i)=>i===index?piece:p));
@@ -290,7 +293,9 @@ function RecordForm({op,form,setForm}) {
     <Field label="Parça no" className="w-24"><input className={input} inputMode="numeric" value={piece.piece_no} onChange={e=>setPiece(index,{...piece,piece_no:e.target.value.replace(/\D/g,'')})}/></Field>
     {op.characteristics.map(ch=><Field key={ch.id} label={`${ch.balloon_no} ${limits(ch)}`} className="w-44"><MeasureInput ch={ch} value={piece.values[ch.id]} onChange={x=>setPiece(index,{...piece,values:{...piece.values,[ch.id]:x}})}/></Field>)}
     <button type="button" className={ghost} onClick={()=>set('pieces',pieces.filter((_,i)=>i!==index))} aria-label="Parçayı kaldır">×</button></div>)}
-   <button type="button" className={ghost} onClick={()=>set('pieces',[...pieces,{piece_no:String(pieces.length+1),values:{}}])}>+ Ölçülen parça</button>
+   <div className="flex flex-wrap items-start gap-2"><button type="button" className={ghost} onClick={()=>set('pieces',[...pieces,{piece_no:String(pieces.length+1),values:{}}])}>+ Ölçülen parça</button>
+    {/* CMM raporu (K-120): bir rapor bir parça; yeni parça satırı olarak eklenir, parça no düzeltilebilir. */}
+    <CmmImportPanel mappings={mappings} characteristics={op.characteristics} label="+ CMM raporundan parça" onApply={values=>set('pieces',[...pieces,{piece_no:String(pieces.length+1),values}])}/></div>
   </div>}
  </>;
 }

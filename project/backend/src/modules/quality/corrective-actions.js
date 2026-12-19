@@ -8,6 +8,7 @@ import { bad,plainBody,versionValue,requiredText,optionalText,booleanValue,recor
 import { requireTransaction } from '../../core/transaction.js';
 import { nextNumber } from '../../core/numbering/index.js';
 import { appendAudit } from '../../core/audit/append.js';
+import { findingForCapa,closeFindingByCapa } from './audits.js';
 
 // Yöntemler (adım listeleri). Yeni yöntem veya adım buraya eklenir; açılmış DÖF'ün adımları açılıştaki listenin kopyasıdır, sonraki değişiklik onları bozmaz.
 // beforeReview: etkinlik kararından önce tamamlanmış olmalı. reopenFrom: "etkin değil" kararında bu adımdan sonrası yeniden açılır.
@@ -23,8 +24,8 @@ export const CAPA_METHODS=Object.freeze({
   {code:'D8',title:'Kapanış ve ekibin takdiri',hint:'Sonuç özeti, öğrenilenler, ekibe teşekkür.',beforeReview:false},
  ])}),
 });
-// Kaynak türleri: şimdilik yalnız UYG raporu (27 Kasım kararı); müşteri şikâyeti, iç denetim vb. sonradan eklenebilir.
-export const CAPA_SOURCES=Object.freeze(['nonconformance']);
+// Kaynak türleri: UYG raporu (27 Kasım kararı) ve denetim bulgusu (K-118); müşteri şikâyeti vb. sonradan eklenebilir.
+export const CAPA_SOURCES=Object.freeze(['nonconformance','audit_finding']);
 export const CAPA_STATUSES=Object.freeze(['open','closed','cancelled']);
 export const EFFECTIVENESS=Object.freeze(['effective','not_effective']);
 // DÖF-YYYY-NNNN.
@@ -43,11 +44,15 @@ const longText=(value,max,code)=>value===undefined||value===null||(typeof value=
 const stepCode=value=>{if(typeof value!=='string'||!STEP_CODE.test(value)) throw bad('INVALID_STEP');return value;};
 
 // Gövde doğrulayıcıları (DB gerektirmez; birim testli).
+// Kaynak: nonconformance_id ya da audit_finding_id (tam biri).
 export function createInput(body) {
- plainBody(body,['nonconformance_id','title','owner_user_id','due_date','method']);
+ plainBody(body,['nonconformance_id','audit_finding_id','title','owner_user_id','due_date','method']);
  const method=body.method??'8d';
  if(!Object.hasOwn(CAPA_METHODS,method)) throw bad('INVALID_METHOD');
- return {nonconformanceId:bodyId(body.nonconformance_id,'INVALID_NONCONFORMANCE'),title:requiredText(body.title,200,'INVALID_TITLE'),
+ const given=value=>value!==undefined&&value!==null;
+ if(given(body.nonconformance_id)===given(body.audit_finding_id)) throw bad('INVALID_SOURCE');
+ return {nonconformanceId:given(body.nonconformance_id)?bodyId(body.nonconformance_id,'INVALID_NONCONFORMANCE'):null,
+  auditFindingId:given(body.audit_finding_id)?bodyId(body.audit_finding_id,'INVALID_FINDING'):null,title:requiredText(body.title,200,'INVALID_TITLE'),
   ownerUserId:bodyId(body.owner_user_id,'INVALID_OWNER'),dueDate:dueDateValue(body.due_date),method};
 }
 export function assignInput(body) {
@@ -91,11 +96,14 @@ const COLUMNS=`a.id::text AS id,a.number,a.source_type,a.method,a.title,a.status
  clu.full_name AS closed_by_name,cau.full_name AS cancelled_by_name,
  (a.status='open' AND a.due_date IS NOT NULL AND a.due_date<(now() AT TIME ZONE 'Europe/Istanbul')::date) AS overdue,
  n.id::text AS nc_id,n.number AS nc_number,n.status AS nc_status,n.quantity::text AS nc_quantity,n.description AS nc_description,n.disposition AS nc_disposition,n.detected_at AS nc_detected_at,
- w.number AS work_order_number,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,c.code AS customer_code`;
+ w.number AS work_order_number,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,c.code AS customer_code,
+ af.id::text AS af_id,af.sequence AS af_sequence,af.kind AS af_kind,af.clause AS af_clause,af.description AS af_description,af.status AS af_status,
+ au.id::text AS au_id,au.number AS au_number,au.audit_type AS au_type,au.organization AS au_organization`;
 const FROM=`quality.corrective_actions a JOIN system.users ow ON ow.id=a.owner_user_id LEFT JOIN system.users cu ON cu.id=a.created_by
  LEFT JOIN system.users eu ON eu.id=a.effectiveness_by LEFT JOIN system.users clu ON clu.id=a.closed_by LEFT JOIN system.users cau ON cau.id=a.cancelled_by
  LEFT JOIN quality.nonconformances n ON n.id=a.nonconformance_id LEFT JOIN production.work_orders w ON w.id=n.work_order_id
- LEFT JOIN sales.order_lines l ON l.id=w.order_line_id LEFT JOIN sales.orders o ON o.id=w.order_id LEFT JOIN sales.customers c ON c.id=o.customer_id`;
+ LEFT JOIN sales.order_lines l ON l.id=w.order_line_id LEFT JOIN sales.orders o ON o.id=w.order_id LEFT JOIN sales.customers c ON c.id=o.customer_id
+ LEFT JOIN quality.audit_findings af ON af.id=a.audit_finding_id LEFT JOIN quality.audits au ON au.id=af.audit_id`;
 const present=row=>({id:row.id,number:row.number,source_type:row.source_type,method:row.method,title:row.title,status:row.status,due_date:row.due_date??null,overdue:row.overdue===true,
  version:row.version,effectiveness:row.effectiveness_result?{result:row.effectiveness_result,at:iso(row.effectiveness_at),by:row.effectiveness_by_name??null}:null,
  owner:{id:row.owner_id,name:row.owner_name},created_by:row.created_by_name??null,created_at:iso(row.created_at),updated_at:iso(row.updated_at),
@@ -104,6 +112,8 @@ const present=row=>({id:row.id,number:row.number,source_type:row.source_type,met
  nonconformance:row.nc_id?{id:row.nc_id,number:row.nc_number,status:row.nc_status,quantity:row.nc_quantity,description:row.nc_description,disposition:row.nc_disposition??null,
   detected_at:iso(row.nc_detected_at),work_order_number:row.work_order_number,part_no:row.part_no,part_name:row.part_name??null,drawing_revision:row.drawing_revision??null,
   lot_no:row.lot_no??null,customer_code:row.customer_code}:null,
+ audit_finding:row.af_id?{id:row.af_id,sequence:row.af_sequence,kind:row.af_kind,clause:row.af_clause??null,description:row.af_description,status:row.af_status,
+  audit:{id:row.au_id,number:row.au_number,audit_type:row.au_type,organization:row.au_organization??null}}:null,
  ...(row.steps_done!==undefined?{progress:{done:row.steps_done,total:row.steps_total}}:{})});
 
 export function createCorrectiveActions(db) {
@@ -134,8 +144,8 @@ export function createCorrectiveActions(db) {
  }
  // Kilitli başlık: yoksa 404, kapalı/iptal ise 409, sürüm farklıysa 409.
  async function locked(t,id,version) {
-  const [row]=await write(`SELECT id::text AS id,number,status,version,method,effectiveness_result,title,owner_user_id::text AS owner_id,due_date::text AS due_date
-   FROM quality.corrective_actions WHERE id=CAST(:id AS bigint) FOR UPDATE`,{id},t);
+  const [row]=await write(`SELECT id::text AS id,number,status,version,method,effectiveness_result,title,owner_user_id::text AS owner_id,due_date::text AS due_date,
+   audit_finding_id::text AS audit_finding_id FROM quality.corrective_actions WHERE id=CAST(:id AS bigint) FOR UPDATE`,{id},t);
   if(!row) throw new HttpError(404,'NOT_FOUND');
   if(row.status!=='open') throw new HttpError(409,'CAPA_NOT_OPEN');
   if(version!==undefined && row.version!==version) throw new HttpError(409,'VERSION_CONFLICT');
@@ -156,7 +166,7 @@ export function createCorrectiveActions(db) {
    if(filter.status!=='all'){where.push('a.status=:status');values.status=filter.status;}
    if(filter.mine){where.push('a.owner_user_id=CAST(:me AS bigint)');values.me=actor.id;}
    if(filter.q){where.push(`(a.number ILIKE :q ESCAPE '\\' OR a.title ILIKE :q ESCAPE '\\' OR n.number ILIKE :q ESCAPE '\\' OR w.number ILIKE :q ESCAPE '\\'
-    OR l.part_no ILIKE :q ESCAPE '\\' OR c.code ILIKE :q ESCAPE '\\' OR ow.full_name ILIKE :q ESCAPE '\\')`);values.q=likePattern(filter.q);}
+    OR l.part_no ILIKE :q ESCAPE '\\' OR c.code ILIKE :q ESCAPE '\\' OR ow.full_name ILIKE :q ESCAPE '\\' OR au.number ILIKE :q ESCAPE '\\')`);values.q=likePattern(filter.q);}
    const sql=where.length?'WHERE '+where.join(' AND '):'';
    return transaction(async t=>{
     const rows=await query(`SELECT ${COLUMNS},(SELECT count(*)::int FROM quality.corrective_action_steps s WHERE s.action_id=a.id AND s.completed_at IS NOT NULL) AS steps_done,
@@ -178,26 +188,35 @@ export function createCorrectiveActions(db) {
     WHERE active ORDER BY full_name,id LIMIT :limit OFFSET :offset`,{limit:limit+1,offset},t));
    return {items:items.slice(0,limit),has_more:items.length>limit,offset,limit};
   },
-  // UYG raporundan DÖF açar: adımlar yöntemden kopyalanır, D2 rapor tanımıyla başlar (tamamlanmamış).
+  // UYG raporundan ya da denetim bulgusundan DÖF açar: adımlar yöntemden kopyalanır, D2 rapor / bulgu tanımıyla başlar (tamamlanmamış).
   async create(context,body) {
    const input=createInput(body);
-   return runCommand(transaction,context,{name:'quality.corrective-actions.create',parts:{body:input},conflicts:{corrective_actions_nonconformance_unique:'CAPA_EXISTS'}},async t=>{
-    const [nc]=await write(`SELECT n.id::text AS id,n.number,n.description FROM quality.nonconformances n WHERE n.id=CAST(:id AS bigint) FOR SHARE`,{id:input.nonconformanceId},t);
-    if(!nc) throw new HttpError(422,'NONCONFORMANCE_NOT_FOUND');
-    const [existing]=await query(`SELECT number FROM quality.corrective_actions WHERE nonconformance_id=CAST(:id AS bigint) AND status<>'cancelled'`,{id:nc.id},t);
+   return runCommand(transaction,context,{name:'quality.corrective-actions.create',parts:{body:input},
+    conflicts:{corrective_actions_nonconformance_unique:'CAPA_EXISTS',corrective_actions_audit_finding_unique:'CAPA_EXISTS'}},async t=>{
+    let source;
+    if(input.nonconformanceId) {
+     const [nc]=await write(`SELECT n.id::text AS id,n.number,n.description FROM quality.nonconformances n WHERE n.id=CAST(:id AS bigint) FOR SHARE`,{id:input.nonconformanceId},t);
+     if(!nc) throw new HttpError(422,'NONCONFORMANCE_NOT_FOUND');
+     source={type:'nonconformance',ncId:nc.id,findingId:null,description:nc.description,column:'nonconformance_id',id:nc.id,audit:{nonconformance_number:nc.number}};
+    } else {
+     const f=await findingForCapa(t,input.auditFindingId);
+     source={type:'audit_finding',ncId:null,findingId:f.id,description:f.description,column:'audit_finding_id',id:f.id,
+      audit:{audit_number:f.audit_number,audit_finding_id:f.id,finding_sequence:f.sequence}};
+    }
+    const [existing]=await query(`SELECT number FROM quality.corrective_actions WHERE ${source.column}=CAST(:id AS bigint) AND status<>'cancelled'`,{id:source.id},t);
     if(existing) throw new HttpError(409,'CAPA_EXISTS');
     const owner=await activeUser(t,input.ownerUserId);
     const [{year}]=await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year`,{},t);
     const number=formatCapaNumber(year,await nextNumber(t,{kind:'quality.corrective_action',year,actorId:context.actor.id}));
-    const [{id}]=await write(`INSERT INTO quality.corrective_actions(created_by,updated_by,number,source_type,nonconformance_id,method,title,owner_user_id,due_date)
-     VALUES(:actorId,:actorId,:number,'nonconformance',CAST(:ncId AS bigint),:method,:title,CAST(:owner AS bigint),CAST(:dueDate AS date)) RETURNING id::text AS id`,
-     {actorId:context.actor.id,number,ncId:nc.id,method:input.method,title:input.title,owner:owner.id,dueDate:input.dueDate},t);
-    const list=CAPA_METHODS[input.method].steps.map((s,i)=>({code:s.code,title:s.title,sort_order:i+1,content:s.code==='D2'?nc.description.slice(0,4000):null}));
+    const [{id}]=await write(`INSERT INTO quality.corrective_actions(created_by,updated_by,number,source_type,nonconformance_id,audit_finding_id,method,title,owner_user_id,due_date)
+     VALUES(:actorId,:actorId,:number,:sourceType,CAST(:ncId AS bigint),CAST(:findingId AS bigint),:method,:title,CAST(:owner AS bigint),CAST(:dueDate AS date)) RETURNING id::text AS id`,
+     {actorId:context.actor.id,number,sourceType:source.type,ncId:source.ncId,findingId:source.findingId,method:input.method,title:input.title,owner:owner.id,dueDate:input.dueDate},t);
+    const list=CAPA_METHODS[input.method].steps.map((s,i)=>({code:s.code,title:s.title,sort_order:i+1,content:s.code==='D2'?source.description.slice(0,4000):null}));
     await write(`INSERT INTO quality.corrective_action_steps(created_by,updated_by,action_id,code,title,sort_order,content)
      SELECT :actorId,:actorId,CAST(:id AS bigint),x.code,x.title,x.sort_order,x.content FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(code text,title text,sort_order int,content text) RETURNING id`,
      {actorId:context.actor.id,id,rows:JSON.stringify(list)},t);
     await audit(t,context,{action:'quality.corrective-action.opened',entityId:id,
-     after:{number,source_type:'nonconformance',nonconformance_number:nc.number,method:input.method,title:input.title,owner_user_id:owner.id,due_date:input.dueDate}});
+     after:{number,source_type:source.type,...source.audit,method:input.method,title:input.title,owner_user_id:owner.id,due_date:input.dueDate}});
     return result(t,id,201);
    });
   },
@@ -279,6 +298,12 @@ export function createCorrectiveActions(db) {
     if((await steps(t,targetId)).some(s=>s.completed_at===null)) throw new HttpError(422,'STEPS_INCOMPLETE');
     await bump(t,targetId,context.actor.id,`status='closed',closed_at=now(),closed_by=:actorId,close_note=:note,`,{note:input.note});
     await audit(t,context,{action:'quality.corrective-action.closed',entityId:targetId,before:{status:'open'},after:{number:row.number,status:'closed',close_note:input.note}});
+    // Denetim bulgusu kaynaklıysa bulgu da kapanır (K-118).
+    if(row.audit_finding_id) {
+     const closed=await closeFindingByCapa(t,{findingId:row.audit_finding_id,capaNumber:row.number,actorId:context.actor.id});
+     if(closed) await appendAudit(t,{entityType:'quality.audits',entityId:closed.auditId,actorId:context.actor.id,requestId:context.requestId,action:'quality.audit.finding-closed',
+      before:{finding_id:closed.findingId,status:'open'},after:{number:closed.auditNumber,finding_id:closed.findingId,sequence:closed.sequence,status:'closed',close_note:closed.note,capa_number:row.number}});
+    }
     return result(t,targetId);
    });
   },
@@ -301,7 +326,8 @@ export function createCorrectiveActions(db) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: quality modülü / DÖF (CAPA) doğrulama + veri erişimi + komutlar (K-094). DÖF yalnız UYG raporundan açılır (raporda iptal edilmemiş tek DÖF;
+ * Katman: quality modülü / DÖF (CAPA) doğrulama + veri erişimi + komutlar (K-094). DÖF UYG raporundan ya da denetim bulgusundan (K-118) açılır
+ * (kaynakta iptal edilmemiş tek DÖF; bulgu kaynaklı DÖF kapanınca bulgu da kapanır;
  * eşzamanlı açılışta kısmi tekil indeks kazananı seçer, kaybeden 409 CAPA_EXISTS). Adımlar yöntemden (8D: D1–D8) kopyalanır; yöntem, kaynak türü ve
  * adım listesi bu dosyadadır, sonradan genişletilir. Adım kaydı içerik + tamamlanma; etkinlik kararı etkinlik öncesi adımlar (D1–D7) tamamken verilir,
  * "etkin değil" D4'ten itibaren adımları yeniden açar (içerik kalır, geçmiş quality.corrective_action_reviews'da), "etkin" o adımları kilitler.

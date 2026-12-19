@@ -7,7 +7,7 @@ import { HttpError } from '../../core/http-error.js';
 
 // Üretim / Parça Takip Tablosu: her iş emri bir satır; hücreler iş emri adımlarından, kalite ölçümlerinden ve sevkiyatlardan türetilir.
 // Dış proses firması gönderimlerden (iptal hariç), malzemenin alındığı firma ve GKK no iş emrine tahsis edilen depo lotlarından gelir.
-// CMM programlama ve fatura modülleri gelene kadar o hücreler null döner (ekranda "—").
+// CMM programlama hücresi parça revizyonunun geçerli CMM programlarından (K-119); fatura modülü gelene kadar o hücre null döner (ekranda "—").
 const STATUSES=Object.freeze({open:`w.status IN ('planned','released')`,completed:`w.status='completed'`,all:`w.status<>'cancelled'`});
 const WORK_ORDERS_SQL=where=>`SELECT w.id::text AS id,w.number,w.status,w.is_urgent,w.quantity::text AS quantity,w.released_at,w.completed_at,
  o.customer_po,o.work_order_number,c.code AS customer_code,pa.legal_name AS customer_name,l.part_no,l.description AS part_name,l.drawing_revision,
@@ -58,8 +58,8 @@ function stepCell(ops,extra={}) {
   end:done?iso(ops.map(op=>op.completed_at).filter(Boolean).sort().at(-1)):null,names:unique(ops.map(op=>op.name)),
   by:unique(ops.flatMap(op=>[op.started_by,...(op.performers??[])])),steps:ops.map(op=>({step_no:op.step_no,name:op.name,state:stepState(op)})),...extra};
 }
-// Bir iş emrinin takip satırı (adımlar step_no sıralı). lots: tahsisli depo lotları ({gkk_number, supplier}).
-export function trackingRow(wo,ops,shipments,lots=[]) {
+// Bir iş emrinin takip satırı (adımlar step_no sıralı). lots: tahsisli depo lotları ({gkk_number, supplier}); programs: geçerli CMM programları.
+export function trackingRow(wo,ops,shipments,lots=[],programs=[]) {
  const machining=ops.filter(op=>op.category==='machining'&&op.execution!=='purchase');
  const firstMachining=machining.length?Math.min(...machining.map(op=>op.step_no)):Infinity;
  const external=ops.filter(op=>op.execution==='external_process');
@@ -92,7 +92,9 @@ export function trackingRow(wo,ops,shipments,lots=[]) {
   deburring:stepCell(ops.filter(op=>op.code==='deburring')),
   post_process:stepCell(post,{supplier:viaSuppliers(post)}),
   final_check:stepCell(inspections.filter(op=>op.code==='final_inspection')),
-  cmm_programming:null,
+  // Program varsa tamam; yoksa ve iş emrinde CMM adımı varsa "program yok" (atölyede CMM adımı başlatılamaz, K-119).
+  cmm_programming:programs.length?{state:'done',start:null,end:null,names:programs.map(g=>`${g.program_name} rev. ${g.program_revision}`),by:[]}
+   :inspections.some(isCmm)?{state:'missing',start:null,end:null,names:[],by:[]}:null,
   cmm:stepCell(inspections.filter(isCmm)),
   manual_measurement:manual?{state:'done',count:manual}:null,
   inspection:inspected.length?{state:inspected.at(-1).inspection_result==='accepted'?'done':'rejected',end:inspected.at(-1).inspected_on}:null,
@@ -110,7 +112,7 @@ function filterOf(query) {
  if(query.urgent!==undefined&&!['true','false'].includes(query.urgent)) throw new HttpError(400,'INVALID_URGENT');
  return {status,limit,offset,q,urgent:query.urgent==='true'};
 }
-export function createTracking(db) {
+export function createTracking(db,{cmmPrograms=null}={}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  return {
   async list(raw={}) {
@@ -122,8 +124,9 @@ export function createTracking(db) {
     const orders=await query(WORK_ORDERS_SQL(where.join(' AND ')),{limit:filter.limit,offset:filter.offset,q:likePattern(filter.q)},t);
     const ids=orders.map(w=>w.id);
     const [ops,shipments,lots]=ids.length?await Promise.all([query(OPERATIONS_SQL,{ids},t),query(SHIPMENTS_SQL,{ids},t),query(LOTS_SQL,{ids},t)]):[[],[],[]];
+    const programs=cmmPrograms?await cmmPrograms.programsForWorkOrders(ids,t):[];
     const by=(list,id)=>list.filter(x=>x.work_order_id===id);
-    return {items:orders.map(w=>trackingRow(w,by(ops,w.id),by(shipments,w.id),by(lots,w.id))),total:Number(orders[0]?.total??0),limit:filter.limit,offset:filter.offset};
+    return {items:orders.map(w=>trackingRow(w,by(ops,w.id),by(shipments,w.id),by(lots,w.id),by(programs,w.id))),total:Number(orders[0]?.total??0),limit:filter.limit,offset:filter.offset};
    });
   },
  };

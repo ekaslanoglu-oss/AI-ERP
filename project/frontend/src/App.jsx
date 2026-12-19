@@ -26,7 +26,7 @@ import { PartsPage,PartEngineeringPage,WorkOrdersPage,ShopFloorPage,TrackingPage
 // Tezgâh bakımı (K-106).
 import { MaintenancePage,canReadMaintenance } from './features/machines/index.js';
 // Uygunsuzluk raporları (Adım 11).
-import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports } from './features/quality/index.js';
+import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports,AuditsPage,canReadAudits,CmmProgramsPage,canReadCmmPrograms,ColumnMappingsPage,canReadColumnMappings } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
 import { clearUnsavedDrafts } from './shared/unsaved-drafts.js';
 import { SuppliersPage,PurchaseOrdersPage,SupplierEvaluationsPage,canReadSuppliers,canReadPurchaseRequests,canReadPurchaseOrders,canReadEvaluations } from './features/purchasing/index.js';
@@ -204,7 +204,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['planning','Planlama',canUsePlanning(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['maintenance','Bakım',canReadMaintenance(user)]]],
-  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)]]],
+  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['column-mappings','CMM sütun eşleme',canReadColumnMappings(user)]]],
   ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
@@ -370,6 +370,9 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='planning'&&<PlanningPage user={user} onSessionExpired={expired}/>}
    {view==='maintenance'&&<MaintenancePage user={user} onSessionExpired={expired}/>}
    {view==='fai-reports'&&<FaiReportsPage user={user} onSessionExpired={expired}/>}
+   {view==='cmm-programs'&&<CmmProgramsPage user={user} onSessionExpired={expired}/>}
+   {view==='column-mappings'&&<ColumnMappingsPage user={user} onSessionExpired={expired}/>}
+   {view==='audits'&&<AuditsPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='quality-home'&&<QualityDashboardPage user={user} onSessionExpired={expired} onOpen={open}/>}
    {view==='returns'&&<ReturnsPage user={user} onSessionExpired={expired} onOpenNonconformances={canReadNonconformances(user)?()=>open('nonconformances'):null}/>}
    {view==='nonconformances'&&<NonconformancesPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}

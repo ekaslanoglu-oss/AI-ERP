@@ -25,16 +25,29 @@ import { createFaiReports,createFaiGate } from './fai-reports.js';
 export { FAI_TYPES,FAI_REASONS,FAI_STATUSES,FORM1_FIELDS,formatFaiNumber,form1Input,form2Input,form3Input,faiCreateInput,faiUpdateInput,submitProblems,mergeForm3 } from './fai-reports.js';
 // sales modülü için: sevkiyat FAI kapısı (çağıranın transaction'ında; ilk ürün işaretli iş emrinde onaylı FAI yoksa 409).
 export const buildFaiGate=db=>createFaiGate(db);
+// Denetimler (K-118).
+import { createAudits } from './audits.js';
+export { AUDIT_TYPES,AUDIT_STATUSES,FINDING_KINDS,DEPARTMENTS,formatAuditNumber } from './audits.js';
+// CMM programları (K-119).
+import { createCmmPrograms,createCmmProgramGuard } from './cmm-programs.js';
+export { CMM_PROGRAM_STATUSES,isCmmStepName } from './cmm-programs.js';
+// production modülü için: atölyede CMM adımı başlatılırken geçerli program kontrolü ve takip tablosu (çağıranın transaction'ında).
+export const buildCmmProgramGuard=_db=>createCmmProgramGuard();
+// CMM rapor sütun eşleme şablonları (K-120).
+import { createColumnMappings,createColumnMappingReader } from './column-mappings.js';
+export { DELIMITERS,DECIMAL_SEPARATORS } from './column-mappings.js';
+// production modülü için: tabletteki etkin şablonlar (çağıranın transaction'ında).
+export const buildColumnMappingReader=_db=>createColumnMappingReader();
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildQualityRouter({db,guard,authenticate,requirePermission}) {
  const correctiveActions=createCorrectiveActions(db);
- return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),{guard,authenticate,requirePermission});
+ return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db),createCmmPrograms(db),createColumnMappings(db),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: quality modülü / public arayüz (modülün tek giriş kapısı). Durum: uygunsuzluk (UYG) raporu UYGULANDI (Adım 11);
- * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu, hold, doküman, denetim ve diğer kaynaklar PLANLANDI (501).
+ * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu (K-107) denetimler (K-118) CMM programları (K-119) ve CMM sütun eşleme (K-120) UYGULANDI; hold, doküman ve diğer kaynaklar PLANLANDI (501).
  * Ölçüm değerleri (quality.measurements) atölye akışının parçası olarak production modülünün transaction'ında yazılır.
  */

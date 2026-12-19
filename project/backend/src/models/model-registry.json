@@ -672,12 +672,14 @@
   {
     "name": "quality.cmm_programs",
     "file": "./quality-cmm-programs.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000200-cmm-programs.js"
   },
   {
     "name": "quality.column_mappings",
     "file": "./quality-column-mappings.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000300-column-mappings.js"
   },
   {
     "name": "quality.documents",
@@ -697,12 +699,14 @@
   {
     "name": "quality.audits",
     "file": "./quality-audits.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000100-quality-audits.js"
   },
   {
     "name": "quality.audit_findings",
     "file": "./quality-audit-findings.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000100-quality-audits.js"
   },
   {
     "name": "quality.signatures",

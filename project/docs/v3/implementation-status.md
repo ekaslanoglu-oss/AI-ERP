@@ -1,3 +1,18 @@
+# 19 Aralık 2026 — Adım 34: CMM sütun eşleme (K-120)
+Migration `20261219000300-column-mappings`: `quality.column_mappings`; izinler `quality.column-mappings.read|manage`.
+`quality/column-mappings.js` (`/quality/column-mappings`: liste, ayrıntı, ekle, düzenle / pasife al). Atölye personel listesi etkin şablonları taşır (`cmm_mappings`). Tablet: ilk parça ölçümü ve adet kaydında "CMM raporundan doldur" (CSV / TXT dosyası ya da Excel'den yapıştırma, tarayıcıda okunur, sunucuya gitmez; balon no'dan eşleşir; bir rapor bir parça). Ekran: Kalite → "CMM sütun eşleme" (örnek raporla deneme).
+Testler: `tests/integration/column-mappings.test.js`, birim `column-mappings`; frontend `tests/cmm-import.test.js`. Ayrıntı: [034](../implementation/034-cmm-sutun-esleme.md).
+
+# 19 Aralık 2026 — Adım 33: CMM programları (K-119)
+Migration `20261219000200-cmm-programs`: `quality.cmm_programs`; izinler `quality.cmm-programs.read|manage`.
+`quality/cmm-programs.js` (`/quality/cmm-programs`: liste, seçenekler, ayrıntı, kaydet, düzelt, geçersiz yap). Atölye: adında "CMM" geçen kontrol adımı, parça revizyonunun geçerli programı yoksa başlamaz (`CMM_PROGRAM_MISSING`). Takip tablosu "CMM programlama" sütunu dolar. Dosya yükleme yok (Q08 bekliyor). Ekran: Kalite → "CMM programları".
+Testler: `tests/integration/cmm-programs.test.js`, birim `cmm-programs`, `tracking`. Ayrıntı: [033](../implementation/033-cmm-programlari.md).
+
+# 19 Aralık 2026 — Adım 32: İç ve dış denetimler (K-118)
+Migration `20261219000100-quality-audits`: `quality.audits`, `quality.audit_findings`; `quality.corrective_actions.audit_finding_id` (DÖF kaynağı UYG ya da bulgu); izinler `quality.audits.read|create|record-finding|close`.
+`quality/audits.js` (`/quality/audits`: liste, denetçi seçenekleri, ayrıntı, planla / düzelt / iptal, yapıldı, bulgu ekle / düzelt / notla kapat, kapat). DÖF bulgudan açılır (`audit_finding_id`), kapanınca bulgu kapanır. Ekran: Kalite → "Denetimler".
+Testler: `tests/integration/quality-audits.test.js`, birim `quality-audits`, `corrective-actions`. Ayrıntı: [032](../implementation/032-denetimler.md).
+
 # 18 Aralık 2026 — Adım 31: Personel yetkinlikleri, duruş / hurda nedenleri (K-117)
 Migration `20261218000600-skills-reasons`: `system.operator_skills`, `system.downtime_reasons`, `system.scrap_reasons`; `quality.nonconformances.reason_id`, `system.maintenance_orders.downtime_reason_id`; izinler `users.skills.read|manage`, `settings.definitions.read|update`.
 `users/skills.js` (`/users/skills`: liste + süre durumu, ekle, güncelle, geri al); atölye personel listesinde yetkinlikler ve hurda nedenleri (tablette uyarı, işlem durmaz). `/settings/definitions/downtime-reasons|scrap-reasons`; UYG kararında `reason_id`, arıza bildiriminde `downtime_reason_id`.

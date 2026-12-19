@@ -28,7 +28,7 @@ import { createShopFloorService } from './shop-floor.service.js';
 import { createMachineBoard } from './machine-board.js';
 // Üretim / Parça Takip Tablosu.
 import { createTracking } from './tracking.js';
-import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader } from '../quality/index.js';
+import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader,buildCmmProgramGuard,buildColumnMappingReader } from '../quality/index.js';
 // Tezgâh kilidi (machines, K-106) ve çizelge girdisi: takvim + bakım (K-108).
 import { buildMaintenanceGuard,buildScheduleInputs } from '../machines/index.js';
 // Planlama (Adım 25, K-108).
@@ -38,7 +38,8 @@ export { sequenceInput,compatible } from './planning.js';
 // secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
 export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db),maintenance:buildMaintenanceGuard(db),
- schedule:createPlanning(db,{inputs:buildScheduleInputs(db)}),skills:buildSkillReader(db),scrapReasons:buildDefinitionReaders(db).scrapReasons});
+ schedule:createPlanning(db,{inputs:buildScheduleInputs(db)}),skills:buildSkillReader(db),scrapReasons:buildDefinitionReaders(db).scrapReasons,
+ cmmPrograms:buildCmmProgramGuard(db),columnMappings:buildColumnMappingReader(db)});
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged,returnStep:shop.returnStep});};
 // external modülü için: dış proses / fason adımları, iş emri kilidi ve adımın ilerletilmesi (K-077; çağıranın transaction'ında). PIN kullanılmaz.
@@ -57,7 +58,7 @@ export function buildProductionRouter({db,guard,authenticate,requirePermission,s
   companyProfile:buildCompanyProfileReader(db),progress:shop,balloonList:buildBalloonListReader(db)});
  const planRepository=createPlanRepository(db);
  const engineering=createEngineering(db).useOperations((workOrderId,t)=>planRepository.operations(workOrderId,t));
- return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db,{inputs:buildScheduleInputs(db)}),createTracking(db),
+ return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db,{inputs:buildScheduleInputs(db)}),createTracking(db,{cmmPrograms:buildCmmProgramGuard(db)}),
   createPlanning(db,{inputs:buildScheduleInputs(db)}),engineering),{guard,authenticate,requirePermission});
 }
 

@@ -8,7 +8,7 @@ const day=value=>value?new Date(value.length===10?value+'T00:00:00Z':value).toLo
 const quantity=value=>value==null?'':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const list=values=>(values??[]).filter(Boolean).join(', ');
 const FILTERS={open:'Açık',completed:'Tamamlanan',all:'Tümü'};
-const STATE={done:['Tamam','text-teal-700'],active:['Devam ediyor','text-amber-700'],pending:['Bekliyor','text-slate-400'],rejected:['Red','text-red-700'],partial:['Kısmi','text-amber-700']};
+const STATE={done:['Tamam','text-teal-700'],active:['Devam ediyor','text-amber-700'],pending:['Bekliyor','text-slate-400'],rejected:['Red','text-red-700'],partial:['Kısmi','text-amber-700'],missing:['Program yok','text-red-700']};
 // Adım hücresi: durum + (varsa) bitiş/başlangıç tarihi.
 const stateText=cell=>!cell?'':cell.state==='done'?(cell.end?day(cell.end):'Tamam'):cell.state==='active'?`Devam ediyor${cell.start?' ('+day(cell.start)+')':''}`:STATE[cell.state]?.[0]??'';
 const State=({cell})=>!cell?<Dash/>:<span className={'whitespace-nowrap '+(STATE[cell.state]?.[1]??'')}>{cell.state==='done'?'✓ ':''}{stateText(cell)}</span>;
@@ -70,7 +70,9 @@ const GROUPS=[
   C('Geldiği tarih',r=><Text value={day(r.post_process?.end)}/>,r=>day(r.post_process?.end),'post_process')]],
  ['Kalite',[
   C('Son kontrol',r=><State cell={r.final_check}/>,r=>stateText(r.final_check),'final_check'),
-  C('CMM programlama',r=><State cell={r.cmm_programming}/>,r=>stateText(r.cmm_programming),'cmm_programming'),
+  // CMM programı (K-119): geçerli programların adı + revizyonu; CMM adımı olup programı olmayanda "Program yok".
+  C('CMM programlama',r=>r.cmm_programming?.state==='done'?<span className="text-teal-700">✓ {r.cmm_programming.names.join(', ')}</span>:<State cell={r.cmm_programming}/>,
+   r=>r.cmm_programming?.state==='done'?r.cmm_programming.names.join(', '):stateText(r.cmm_programming),'cmm_programming'),
   C('CMM ölçümü',r=><State cell={r.cmm}/>,r=>stateText(r.cmm),'cmm'),
   C('Manuel ölçüm',r=>r.manual_measurement?<span className="text-teal-700">✓ {r.manual_measurement.count} ölçüm</span>:<Dash/>,r=>r.manual_measurement?`${r.manual_measurement.count} ölçüm`:'','manual_measurement'),
   C('Denetim',r=><State cell={r.inspection}/>,r=>stateText(r.inspection),'inspection')]],

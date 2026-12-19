@@ -1,5 +1,5 @@
 {
-  "migration": "20261218000600-skills-reasons.js",
+  "migration": "20261219000300-column-mappings.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -90,6 +90,10 @@
     "system.maintenance_plans",
     "system.maintenance_orders",
     "quality.fai_reports",
+    "quality.audits",
+    "quality.audit_findings",
+    "quality.cmm_programs",
+    "quality.column_mappings",
     "system.work_calendars",
     "system.calendar_shifts",
     "system.calendar_exceptions",

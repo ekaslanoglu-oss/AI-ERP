@@ -34,7 +34,9 @@ test('Tracking row: cells from steps (material, GKK, pre/post process, machining
  // Manuel ölçüm CMM ölçümlerini saymaz.
  assert.equal(row.manual_measurement.count,6);
  assert.deepEqual([row.inspection.state,row.shipping.state,row.shipping.shipped],['done','partial','20']);
- assert.equal(row.invoice,null);assert.equal(row.cmm_programming,null);
+ assert.equal(row.invoice,null);assert.deepEqual(row.cmm_programming,{state:'missing',start:null,end:null,names:[],by:[]});
+ // Geçerli CMM programı varsa tamam (K-119).
+ assert.deepEqual(trackingRow(wo,ops,[],[],[{program_name:'ABC-123',program_revision:'B'}]).cmm_programming.names,['ABC-123 rev. B']);
 });
 
 test('Tracking row: work order without steps has empty cells and pending shipping',()=>{
