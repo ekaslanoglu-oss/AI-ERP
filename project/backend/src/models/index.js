@@ -60,6 +60,8 @@ import { defineModel as defineOperationEntry } from './production-operation-entr
 import { defineModel as defineMeasurement } from './quality-measurements.model.js';
 import { defineModel as defineNonconformance } from './quality-nonconformances.model.js';
 import { defineModel as defineShipment } from './sales-shipments.model.js';
+// Sevkiyat denetim ölçüleri (migration 20261221000100, K-122).
+import { defineModel as defineShipmentMeasurement } from './sales-shipment-measurements.model.js';
 // Tedarikçi, dış proses gönderimi ve dönüş / GKK (migration 20261124000100).
 import { defineModel as defineSupplier } from './purchasing-suppliers.model.js';
 import { defineModel as defineSupplierProcessType } from './purchasing-supplier-process-types.model.js';
@@ -204,6 +206,7 @@ export function initModels(sequelize) {
     Nonconformance: defineNonconformance(sequelize),
     // sales.shipments (migration 20261116000400).
     Shipment: defineShipment(sequelize),
+    ShipmentMeasurement: defineShipmentMeasurement(sequelize),
     // Tedarikçi ve dış proses (migration 20261124000100).
     Supplier: defineSupplier(sequelize),
     SupplierProcessType: defineSupplierProcessType(sequelize),

@@ -811,6 +811,12 @@
     "status": "MODEL_UYGULANDI"
   },
   {
+    "name": "sales.shipment_measurements",
+    "file": "./sales-shipment-measurements.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261221000100-customer-inspection.js"
+  },
+  {
     "name": "sales.shipment_lines",
     "file": "./sales-shipment-lines.model.js",
     "status": "TASARIM_ADAYI"

@@ -22,7 +22,8 @@ export const DISPOSITIONS=Object.freeze(['scrap','rework','use_as_is','return'])
 // incoming: dış proses dönüşünde GKK reddi (K-077); kararı veren hesabın bağlı olduğu kalite personeli tespit eden olarak yazılır.
 // customer_return: müşteri iadesi (K-115; sales modülü teslim almada açar).
 // quality_hold: kalite blokajı reddi (K-121; ayar / adet kaydı yok); adet adımın sağlamından düşer.
-export const NC_SOURCES=Object.freeze(['first_piece','production','inspection','incoming','customer_return','quality_hold']);
+// customer_inspection: sevkiyatta müşteri / denetçi muayenesi reddi (K-122; sales modülü denetim kaydında açar); adet adımın sağlamından düşer.
+export const NC_SOURCES=Object.freeze(['first_piece','production','inspection','incoming','customer_return','quality_hold','customer_inspection']);
 // UYG-YYYY-NNNN.
 export const formatNonconformanceNumber=(year,value)=>`UYG-${year}-${String(value).padStart(4,'0')}`;
 // Rapor satırı: iş emri, parça, adım, kişiler (fiyat yok).

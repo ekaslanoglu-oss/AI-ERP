@@ -1,3 +1,8 @@
+# 21 Aralık 2026 — Adım 36: Müşteri / denetçi muayenesi (K-122)
+Migration `20261221000100-customer-inspection`: `sales.order_lines.customer_inspection_required`; `sales.shipments.presented_quantity|rejected_quantity|nonconformance_id`; `sales.shipment_measurements`; UYG kaynağı 'customer_inspection'. İzin eklenmedi.
+`sales/shipments.js`: denetim örnek parça ölçüleri ve reddedilen adet alır, reddedilen adet için UYG açar (sağlamdan düşer; kabulde sevk adedi azalır); şartsız kalemde kalite onaylı sevkiyat doğrudan sevk edilir, şartlıda `INSPECTION_REQUIRED`. Ayrıntıda muayene formu balonları ve kaydedilen ölçüler. Ekran: Siparişler (kalem kutusu), Sevkiyat (muayene formu).
+Testler: `tests/integration/customer-inspection.test.js`, birim `customer-inspection`. Ayrıntı: [036](../implementation/036-musteri-muayenesi.md).
+
 # 19 Aralık 2026 — Adım 35: Kalite blokajı (K-121)
 Migration `20261219000400-quality-holds`: `quality.quality_holds` (`BLK-YYYY-NNNN`); `stock.lots.status` 'held'; `stock.wip_lots.rejected_quantity`; UYG kaynağı 'quality_hold'; izinler `quality.holds.read|create|release`.
 `quality/holds.js` (`/quality/holds`: liste, adaylar, ayrıntı, kilitle, karar). Lot blokajında lot serbest değildir (çıkış / ayırma yok); yarı mamul blokajında üretime verilmez (`QUALITY_HOLD`); sevk blokajında adet sevk edilebilirden düşer (production `shippableTotals`). Red: lot reddedilir (açık ayırma varsa `LOT_RESERVED`); yarı mamul / sevkte hatalı adet için UYG açılır, adet sağlamdan düşer (`computeFlow`). Ekran: Kalite → "Kalite blokajları"; Depo ekranında lot durumu ve yarı mamul rozeti.

@@ -1,5 +1,5 @@
 {
-  "migration": "20261219000400-quality-holds.js",
+  "migration": "20261221000100-customer-inspection.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -95,6 +95,7 @@
     "quality.cmm_programs",
     "quality.column_mappings",
     "quality.quality_holds",
+    "sales.shipment_measurements",
     "system.work_calendars",
     "system.calendar_shifts",
     "system.calendar_exceptions",

@@ -11,7 +11,7 @@ const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-whit
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const STATUS={open:'Karar bekliyor',rework:'Yeniden işlemde',closed:'Kapandı'};
 const FILTERS={open:'Açık',closed:'Kapanan',all:'Tümü'};
-const SOURCES={first_piece:'İlk parça kontrolü',production:'Üretim',inspection:'Kontrol',incoming:'Giriş kontrolü (GKK)',customer_return:'Müşteri iadesi',quality_hold:'Kalite blokajı'};
+const SOURCES={first_piece:'İlk parça kontrolü',production:'Üretim',inspection:'Kontrol',incoming:'Giriş kontrolü (GKK)',customer_return:'Müşteri iadesi',quality_hold:'Kalite blokajı',customer_inspection:'Müşteri muayenesi'};
 const DISPOSITIONS={scrap:'Hurda',rework:'Yeniden işlem',use_as_is:'Olduğu gibi kullan (sapma)',return:'İade'};
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'—';

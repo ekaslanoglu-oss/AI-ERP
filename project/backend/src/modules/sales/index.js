@@ -48,7 +48,9 @@ export function buildSalesRouter({db,guard,authenticate,requirePermission,mailCo
  // Ara katmanlar auth modülünden.
  const orders=createOrdersService(createOrdersRepository(db),{production:buildProductionOperations(db),processTypes:buildProcessTypeReader(db),
   parties,companyProfile:buildCompanyProfileReader(db)});
- const shipments=createShipments(db,{production:buildShippingOperations(db),companyProfile:buildCompanyProfileReader(db),fai:buildFaiGate(db)});
+ // Denetimde reddedilen adet için UYG (quality) ve kaydedenin personeli (users), K-122.
+ const shipments=createShipments(db,{production:buildShippingOperations(db),companyProfile:buildCompanyProfileReader(db),fai:buildFaiGate(db),
+  nonconformances:buildNonconformanceOperations(db),staffAccounts:buildStaffAccountReader(db)});
  const quoteMail=createQuoteMailService(mailRepository,{quotes:quoteRepository,provider:mailProvider??createBrevoProvider(mailConfig),logoUrl:mailConfig?.logoUrl||null});
  const returns=createReturns(db,{production:buildShippingOperations(db),nonconformances:buildNonconformanceOperations(db),staffAccounts:buildStaffAccountReader(db)});
  return createSalesRouter(createSalesController(service,quotes,orders,shipments,quoteMail,returns),{guard,authenticate,requirePermission});

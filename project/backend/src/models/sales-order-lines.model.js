@@ -1,4 +1,4 @@
-/** UYGULANDI: sales.order_lines Model.init eşdeğeri. Tabloyu yalnız migration 20261109000100-orders oluşturur; malzeme standardı 20261119000300. */
+/** UYGULANDI: sales.order_lines Model.init eşdeğeri. Tabloyu yalnız migration 20261109000100-orders oluşturur; malzeme standardı 20261119000300; müşteri muayenesi şartı 20261221000100 (K-122). */
 // Sequelize veri tipleri.
 import { DataTypes } from 'sequelize';
 // Ortak alanlar.
@@ -88,6 +88,11 @@ export const modelPlan = Object.freeze({
       "nullable": true
     },
     {
+      "name": "customer_inspection_required",
+      "type": "boolean",
+      "nullable": false
+    },
+    {
       "name": "status",
       "type": "text",
       "nullable": false
@@ -173,6 +178,7 @@ export function defineModel(sequelize) {
   material_size:{type:DataTypes.TEXT,allowNull:true},
   material_standard:{type:DataTypes.TEXT,allowNull:true},
   material_standard:{type:DataTypes.TEXT,allowNull:true},
+  customer_inspection_required:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
   status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'open',validate:{isIn:[['open','completed','cancelled']]}},
   cancelled_at:{type:DataTypes.DATE,allowNull:true},
   cancelled_by:{...idField('cancelled_by'),allowNull:true},

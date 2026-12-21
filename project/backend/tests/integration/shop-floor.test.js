@@ -405,7 +405,9 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'1',notes:null},{as:desk}),'FORBIDDEN',403);
   first=ok(await command(`/sales/shipments/${first.id}/actions/approve`,{version:first.version,note:null},{as:desk})).item;
   assert.deepEqual([first.status,first.coc_number],['approved','COC-001']);
-  fails(await command(`/sales/shipments/${first.id}/actions/ship`,{version:first.version,shipped_on:'2026-11-21',waybill_no:null,carrier:null}),'SHIPMENT_STATUS_INVALID',409);
+  // K-122: kalemde müşteri muayenesi şartı varsa denetim kabulü olmadan sevk yok.
+  await db.query(`UPDATE sales.order_lines SET customer_inspection_required=true WHERE id=CAST(:id AS bigint)`,{replacements:{id:first.line.id}});
+  fails(await command(`/sales/shipments/${first.id}/actions/ship`,{version:first.version,shipped_on:'2026-11-21',waybill_no:null,carrier:null}),'INSPECTION_REQUIRED',409);
   fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'rejected',inspected_on:'2026-11-20',inspector_name:null,note:null}),'REASON_REQUIRED',400);
   fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version+1,result:'accepted',inspected_on:'2026-11-20',inspector_name:null,note:null}),'VERSION_CONFLICT',409);
   first=ok(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'accepted',inspected_on:'2026-11-20',inspector_name:'Denetçi Örnek',note:null})).item;
