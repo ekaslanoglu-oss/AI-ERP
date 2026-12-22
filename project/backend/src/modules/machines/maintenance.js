@@ -139,7 +139,10 @@ const presentOrder=row=>({id:row.id,number:row.number,kind:row.kind,status:row.s
 const brief=row=>({id:row.id,number:row.number,status:row.status,version:row.version});
 const planBrief=row=>({id:row.id,version:row.version,next_due_on:row.next_due_on,active:row.active});
 // Tezgâh bakımı servisi.
-export function createMaintenance(db) {
+// downtime: mes modülünün duruş işlemleri (K-123). Arıza bildirimi ve planlı bakımın başlaması tezgâha bakım duruşu açar,
+// emrin tamamlanması / iptali kapatır (aynı transaction; tezgâh satırı bu modülde FOR UPDATE kilitli).
+export function createMaintenance(db,{downtime}) {
+ if(!downtime) throw new Error('createMaintenance: downtime (mes) işlemleri gerekli.');
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const transaction=work=>db.transaction(work);
@@ -165,6 +168,34 @@ export function createMaintenance(db) {
   }
   const [row]=await query(`SELECT ${ORDER_COLUMNS} FROM ${ORDER_FROM} WHERE o.id=CAST(:id AS bigint)`,{id},t);
   return row??null;
+ }
+ // Emir kaydı (tezgâh kilitli). Arıza emri tezgâhı hemen durdurur: aynı transaction'da bakım duruşu açılır (K-123).
+ // staff: tabletten bildiren personel (PIN'li; audit'e ve duruşa yazılır), ofiste null.
+ async function insertOrder(t,context,{input,machine,machineId,source,staff=null}) {
+  const [{year}]=await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year`,{},t);
+  const number=formatMaintenanceNumber(year,await nextNumber(t,{kind:'machines.maintenance-order',year,actorId:context.actor.id}));
+  const description=input.description??source.name;
+  const reasonRow=await activeReference(t,'system.downtime_reasons',input.downtimeReasonId??null,'INVALID_REASON_CODE');
+  // Planlı bakım sistem nedeni arıza bildiriminde seçilemez (planlı bakım duruşu emrin başlamasıyla açılır).
+  if(reasonRow) {
+   const [role]=await query('SELECT system_role FROM system.downtime_reasons WHERE id=CAST(:id AS bigint)',{id:reasonRow.id},t);
+   if(role?.system_role==='maintenance') throw new HttpError(422,'INVALID_REASON_CODE');
+  }
+  const [row]=await write(`INSERT INTO system.maintenance_orders(created_by,updated_by,number,kind,machine_id,plan_id,due_on,description,downtime_reason_id)
+   VALUES(:actorId,:actorId,:number,:kind,CAST(:machineId AS bigint),CAST(:planId AS bigint),CAST(:due AS date),:description,CAST(:reasonId AS bigint))
+   RETURNING id::text AS id,number,status,version`,
+   {actorId:context.actor.id,number,kind:input.kind,machineId,planId:input.planId,due:source?.next_due_on??null,description,reasonId:input.downtimeReasonId??null},t);
+  await audit(t,context,{action:input.kind==='breakdown'?'machines.maintenance-order.breakdown-reported':'machines.maintenance-order.opened',entityId:row.id,
+   after:{number,kind:input.kind,status:'open',machine:machine.code,plan:source?.name??null,due_on:source?.next_due_on??null,description,blocks_machine:blocksMachine({kind:input.kind,status:'open'}),
+   downtime_reason_id:input.downtimeReasonId??null,...(staff?{reported_by_staff_id:staff.id,reported_by_staff_name:staff.full_name,source:'shop_floor'}:{})}});
+  if(input.kind==='breakdown') await downtime.maintenanceStarted(t,context,{machineId,order:{id:row.id,kind:'breakdown'},reasonId:input.downtimeReasonId??null,staff});
+  return row;
+ }
+ // Emir tezgâhı serbest bıraktı (tamamlandı / iptal): bağlı duruş kapanır; tezgâhı durduran başka emir kaldıysa onun duruşu açılır.
+ async function released(t,context,current) {
+  const [next]=await query(`SELECT o.id::text AS id,o.kind,o.downtime_reason_id::text AS downtime_reason_id FROM system.maintenance_orders o
+   WHERE o.machine_id=CAST(:machineId AS bigint) AND o.id<>CAST(:id AS bigint) AND ${BLOCKING} ORDER BY o.opened_at,o.id LIMIT 1`,{machineId:current.machine_id,id:current.id},t);
+  await downtime.maintenanceEnded(t,context,{machineId:current.machine_id,orderId:current.id,next:next??null});
  }
  const orderAudit=row=>({number:row.number,kind:row.kind,status:row.status,machine:row.machine_code,plan:row.plan_name??null});
  // Durum geçişi: kilit, sürüm, izinli önceki durum, güncelleme, audit.
@@ -272,17 +303,7 @@ export function createMaintenance(db) {
      if(!source.active) throw new HttpError(422,'PLAN_INACTIVE');
      if(source.open_order_id) throw new HttpError(409,'PLAN_HAS_OPEN_ORDER');
     }
-    const [{year}]=await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year`,{},t);
-    const number=formatMaintenanceNumber(year,await nextNumber(t,{kind:'machines.maintenance-order',year,actorId:context.actor.id}));
-    const description=input.description??source.name;
-    await activeReference(t,'system.downtime_reasons',input.downtimeReasonId??null,'INVALID_REASON_CODE');
-    const [row]=await write(`INSERT INTO system.maintenance_orders(created_by,updated_by,number,kind,machine_id,plan_id,due_on,description,downtime_reason_id)
-     VALUES(:actorId,:actorId,:number,:kind,CAST(:machineId AS bigint),CAST(:planId AS bigint),CAST(:due AS date),:description,CAST(:reasonId AS bigint))
-     RETURNING id::text AS id,number,status,version`,
-     {actorId:context.actor.id,number,kind:input.kind,machineId,planId:input.planId,due:source?.next_due_on??null,description,reasonId:input.downtimeReasonId??null},t);
-    await audit(t,context,{action:input.kind==='breakdown'?'machines.maintenance-order.breakdown-reported':'machines.maintenance-order.opened',entityId:row.id,
-     after:{number,kind:input.kind,status:'open',machine:machine.code,plan:source?.name??null,due_on:source?.next_due_on??null,description,blocks_machine:blocksMachine({kind:input.kind,status:'open'}),
-     downtime_reason_id:input.downtimeReasonId??null}});
+    const row=await insertOrder(t,context,{input,machine,machineId,source});
     return {status:201,body:brief(row)};
    });
   },
@@ -290,8 +311,10 @@ export function createMaintenance(db) {
   async start(context,id,body) {
    const targetId=recordId(id), input=versionOnly(body);
    return runCommand(transaction,context,{name:'machines.maintenance-orders.start',parts:{id:targetId,body:input}},async t=>{
-    const {row}=await transition(t,context,targetId,input,{from:['open'],to:'in_progress',set:'started_at=now(),started_by=:actorId,',
+    const {current,row}=await transition(t,context,targetId,input,{from:['open'],to:'in_progress',set:'started_at=now(),started_by=:actorId,',
      action:'machines.maintenance-order.started',extra:()=>({blocks_machine:true})});
+    // Planlı bakım bu andan itibaren tezgâhı durdurur: bakım duruşu açılır (arızanın duruşu bildirimde açıldı; tekrar açılmaz).
+    await downtime.maintenanceStarted(t,context,{machineId:current.machine_id,order:{id:current.id,kind:current.kind},reasonId:current.downtime_reason_id??null});
     return {status:200,body:brief(row)};
    });
   },
@@ -302,6 +325,7 @@ export function createMaintenance(db) {
     const {current,row}=await transition(t,context,targetId,input,{from:['in_progress'],to:'completed',
      set:'completed_at=now(),completed_by=:actorId,work_done=:workDone,duration_minutes=:minutes,',values:{workDone:input.workDone,minutes:input.durationMinutes},
      action:'machines.maintenance-order.completed',extra:()=>({work_done:input.workDone,duration_minutes:input.durationMinutes,blocks_machine:false})});
+    await released(t,context,current);
     if(current.plan_id) {
      const source=found(await plan(t,current.plan_id,{lock:true})), next=addDays(await today(t),source.interval_days);
      await write(`UPDATE system.maintenance_plans SET next_due_on=CAST(:next AS date),version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint)`,
@@ -325,11 +349,21 @@ export function createMaintenance(db) {
   async cancel(context,id,body) {
    const targetId=recordId(id), input=orderCancelInput(body);
    return runCommand(transaction,context,{name:'machines.maintenance-orders.cancel',parts:{id:targetId,body:input}},async t=>{
-    const {row}=await transition(t,context,targetId,input,{from:['open','in_progress'],to:'cancelled',
+    const {current,row}=await transition(t,context,targetId,input,{from:['open','in_progress'],to:'cancelled',
      set:'cancelled_at=now(),cancelled_by=:actorId,cancel_reason=:reason,',values:{reason:input.reason},reason:input.reason,
      action:'machines.maintenance-order.cancelled',extra:()=>({blocks_machine:false})});
+    await released(t,context,current);
     return {status:200,body:brief(row)};
    });
+  },
+  // Tabletten arıza bildirimi (K-123; production modülü çağırır, çağıranın transaction'ında; PIN'i production doğruladı).
+  // Ofisteki arıza bildirimiyle aynı kayıt: BKM numarası, tezgâh kilidi, bakım duruşu. Tezgâhta açık başka duruş varsa arızaya devredilir.
+  async reportBreakdown(t,context,{machineId,description,downtimeReasonId=null,staff}) {
+   requireTransaction(t);
+   const machine=await lockMachine(t,machineId);
+   if(!machine || !machine.active) throw new HttpError(422,'INVALID_MACHINE');
+   const row=await insertOrder(t,context,{input:{kind:'breakdown',planId:null,description,downtimeReasonId},machine,machineId,source:null,staff});
+   return brief(row);
   },
   // Tezgâh durumu: etkin tezgâhlar; durduran emir, açık emir sayısı ve en yakın plan tarihi.
   async machineStatus(rawQuery={}) {
@@ -360,6 +394,13 @@ export function createMaintenanceGuard(db) {
    const [row]=await db.query(`SELECT o.number FROM system.maintenance_orders o WHERE o.machine_id=CAST(:id AS bigint) AND ${BLOCKING} LIMIT 1`,
     {replacements:{id:machineId},transaction,type:QueryTypes.SELECT});
    if(row) throw new HttpError(409,'MACHINE_UNDER_MAINTENANCE');
+  },
+  // Tablet tezgâh listesi için (salt okuma): tezgâhı durduran emir, tezgâh kimliği → {number, kind, status}.
+  async blockingByMachine(transaction) {
+   requireTransaction(transaction);
+   const rows=await db.query(`SELECT DISTINCT ON (o.machine_id) o.machine_id::text AS machine_id,o.id::text AS id,o.number,o.kind,o.status FROM system.maintenance_orders o
+    WHERE ${BLOCKING} ORDER BY o.machine_id,o.opened_at,o.id`,{transaction,type:QueryTypes.SELECT});
+   return new Map(rows.map(({machine_id,...order})=>[machine_id,order]));
   },
  });
 }

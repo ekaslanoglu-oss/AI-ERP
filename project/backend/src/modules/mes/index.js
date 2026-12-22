@@ -1,17 +1,33 @@
 /** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
+// Tezgâh duruşu (Adım 37, K-123).
+import { createDowntimeOperations,createDowntimeOffice } from './downtime.js';
+import { createMesController } from './controller.js';
+import { createMesRouter } from './routes.js';
+// Girdi kuralları ve sunum (ekran ve testler).
+export { recordInput,correctInput,listQuery,instantValue,noteValue,presentDowntime } from './downtime.js';
+// Uç izinleri.
+export { MES_PERMISSIONS } from './policies.js';
+// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// production ve machines modülleri için: tezgâh duruşu işlemleri (çağıranın transaction'ında; kilit kuralı downtime.js başında).
+// production: tablet duruş başlat / bitir, iş başlatma ve yeni ayarda açık duruş, pano ve tablet için açık duruşlar.
+// machines: arıza bildirimi / planlı bakım başlangıcı duruş açar, emrin tamamlanması / iptali kapatır.
+// settings: açık duruşu olan tezgâh pasife alınmaz.
+export const buildDowntimeOperations=db=>createDowntimeOperations(db);
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildMesRouter({db,guard,authenticate,requirePermission}) {
+ return createMesRouter(createMesController(createDowntimeOffice(db,createDowntimeOperations(db))),{guard,authenticate,requirePermission});
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: mes modülü / public arayüz (modülün tek giriş kapısı) — Operatör vardiya ve canlı üretim.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller mes modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "mes" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: shifts, assignments, operation-runs, production-reports, downtime, machine-state, oee, sync-conflicts.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller mes modülünün iç dosyalarını doğrudan import etmez.
+ * Durum: tezgâh duruşu UYGULANDI (Adım 37, K-123; mes.downtime_logs, nedenler system.downtime_reasons). Vardiya, atama, operasyon oturumu,
+ * üretim bildirimi, makine durumu, OEE ve çevrimdışı çakışma PLANLANDI: executeCommand (service.js) PlannedFeatureError fırlatır (fail-closed),
+ * uçları 404 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
+ * Bağımlılık yönü: production → machines → mes; mes başka modülü içe aktarmaz (döngü yok).
  */

@@ -110,6 +110,13 @@ export function createShopFloorRepository(db) {
   // Seçilebilecek makineler: etkin tezgâhlar (grup verilmişse o grup).
   machines:(groupId,transaction)=>query(`SELECT id::text AS id,code,name,machine_group_id::text AS machine_group_id FROM system.machines
    WHERE active AND kind='machine' ${groupId?'AND machine_group_id=CAST(:groupId AS bigint)':''} ORDER BY code`,{groupId},transaction),
+  // Tablet tezgâh listesi (K-123): etkin tezgâhlar ve üzerlerinde başlamış adım sayısı (adımın tezgâhı son ayardaki tezgâhtır).
+  downtimeMachines:(groupId,transaction)=>query(`SELECT m.id::text AS id,m.code,m.name,m.machine_group_id::text AS machine_group_id,g.name AS machine_group_name,
+    (SELECT count(*)::int FROM production.work_order_operations op JOIN production.work_orders w ON w.id=op.work_order_id
+      JOIN LATERAL (SELECT s.machine_id FROM production.operation_setups s WHERE s.operation_id=op.id ORDER BY s.setup_no DESC LIMIT 1) ls ON true
+     WHERE op.status='started' AND w.status='released' AND ls.machine_id=m.id) AS started_operations
+   FROM system.machines m LEFT JOIN system.machine_groups g ON g.id=m.machine_group_id
+   WHERE m.active AND m.kind='machine' ${groupId?'AND m.machine_group_id=CAST(:groupId AS bigint)':''} ORDER BY m.code`,{groupId},transaction),
   // Komutlar.
   async startOperation(id,{staffId,firstPiece,actorId},transaction) {
    await write(`UPDATE production.work_order_operations SET status='started',started_at=now(),started_by_staff_id=CAST(:staffId AS bigint),first_piece_required=:firstPiece,

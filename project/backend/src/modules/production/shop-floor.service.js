@@ -10,7 +10,7 @@ import { runCommand,found } from '../../core/command.js';
 import { recordId,onlyQuery,paging } from '../../core/validation.js';
 // Girdi şemaları.
 import { startInput,newSetupInput,firstPieceMeasureInput,firstPieceDecisionInput,recordInput,personInput,completeInput,dispositionInput,closeReworkInput,cancelEntryInput,
- boardQuery } from './shop-floor.schemas.js';
+ boardQuery,downtimeStartInput,downtimeEndInput,machineListQuery } from './shop-floor.schemas.js';
 // Miktarsız (yalnız başlat/bitir) yaşam döngüsü adımları: sipariş adımları.
 export const NON_QUANTITY_CODES=Object.freeze(['raw_material_order','part_order','subcontract_order']);
 // İlk ürün (FAI) adımları yan adımdır; ilk ürünler kafileye dahildir (K-052). Bitmeden seri adımlar başlamaz.
@@ -89,7 +89,10 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
+// downtime: tezgâh duruşu (mes, K-123; açık duruş kontrolü, tablet duruş komutları). breakdowns: tabletten arıza bildirimi (machines; BKM + bakım duruşu).
+export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,downtime,breakdowns=null,schedule=null,skills=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
+ // Duruş işlemleri verilmeden kurulan servis (yalnız okuma yapan birim testleri) tezgâhlı komutta durur: kontrol sessizce atlanmaz (fail-closed).
+ const needDowntime=()=>{if(!downtime) throw new Error('createShopFloorService: downtime (mes) işlemleri gerekli.');return downtime;};
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
@@ -170,12 +173,16 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     nonconformances:opReports.map(({operation_id:_o,...n})=>n)};
    if(single) {
     item.sheet=await repository.sheet(op.id,t);
-    item.machines=await repository.machines(op.machine_group_id,t);
+    // Başlat / yeni ayar formu seçilen tezgâhta açık duruş varsa uyarır (K-123).
+    const open=await needDowntime().openByMachine(t);
+    item.machines=(await repository.machines(op.machine_group_id,t)).map(m=>({...m,downtime:downtimeBrief(open.get(m.id))}));
    }
    result.push(item);
   }
   return result;
  }
+ // Tablette gösterilen duruş özeti (neden, başlangıç, süre; bakım emrine bağlıysa emir no).
+ const downtimeBrief=d=>d?{id:d.id,reason:d.reason,started_at:d.started_at,minutes:d.minutes,note:d.note,maintenance_order:d.maintenance_order}:null;
  const head=wo=>({id:wo.id,number:wo.number,status:wo.status,quantity:wo.quantity,measurement_ratio:wo.measurement_ratio??null,is_urgent:wo.is_urgent===true,
   urgent_note:wo.urgent_note??null,first_article_required:wo.first_article_required===true,part_no:wo.part_no,part_name:wo.part_name,
   completed_quantity:wo.completed_quantity??null,drawing_revision:wo.drawing_revision??null,lot_no:wo.lot_no??null,material:[wo.material_grade,wo.material_standard,wo.material_size].filter(Boolean).join(' · ')||null,
@@ -221,6 +228,29 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   // Tezgâh kilidi (K-106): açık / süren arıza emri veya süren planlı bakım varsa 409 MACHINE_UNDER_MAINTENANCE.
   await maintenance.assertMachineAvailable(machine.id,t);
   return machine;
+ }
+ // Tezgâhta açık duruş (K-123): iş başlatma ve yeni ayar onaysız 409 MACHINE_DOWNTIME_OPEN; onaylıysa (end_downtime) duruş aynı transaction'da kapanır.
+ // Tezgâh satırı bakım denetiminde FOR SHARE kilitli: aynı anda açılan duruş ya bu kontrolden önce görünür ya da başlatmadan sonra açılır.
+ // Adet kaydı, bitirme ve kalite kararları duruşa dokunmaz (duruştan önce üretilen parça kaydedilebilir).
+ async function closeDowntimeForWork(t,context,machine,{confirm,person}) {
+  if(!machine) return null;
+  const closed=await needDowntime().closeForWork(t,context,{machineId:machine.id,confirm,staff:person});
+  return closed?{id:closed.id,minutes:closed.minutes}:null;
+ }
+ // Tezgâh duruşu komutu (K-123): PIN (kendi transaction'ı) → idempotent komut → tezgâh kilidi (FOR UPDATE; bakım komutlarıyla aynı satır ve kip).
+ // İş emri kilitlenmez: atölye komutlarının sırası iş emri → tezgâh olduğu için kilitlenme (deadlock) oluşmaz.
+ // Yalnız atölye terminali hesabından (K-063) ve talaşlı adımda çalışan / başlatan personelle (K-062).
+ async function machineAct(context,{id,name,input},work) {
+  const targetId=recordId(id), {pin:_pin,...rest}=input;
+  const person=await pins.verify(context,input.staffId,input.pin);
+  return runCommand(repository.transaction,context,{name,parts:{id:targetId,body:rest}},async t=>{
+   if(!context.actor.permissions.includes(PRODUCTION_PERMISSIONS.shopFloorUse)) throw new HttpError(403,'SHOP_TERMINAL_REQUIRED');
+   if(person.starts_machining!==true && person.works_machining!==true) throw new HttpError(422,'STAFF_NOT_AUTHORIZED_FOR_DOWNTIME');
+   const machine=await needDowntime().lockMachine(t,targetId);
+   if(!machine) throw new HttpError(404,'NOT_FOUND');
+   if(!machine.active || machine.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE');
+   return work(t,{machine,person,targetId});
+  });
  }
  // Komut yanıtı kısadır: yalnız adım ve iş emri kimliği. Yanıt idempotency kaydına yazılır (en çok 64 KB); adımın bütün ayrıntısı
  // (ölçümler, kayıtlar) bu sınırı aşabildiği için ekran güncel hâli GET /shop-floor/operations/:id ile yeniden okur (teklifteki kural).
@@ -427,6 +457,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     const deviates=Boolean(machine&&op.machine_id&&machine.id!==op.machine_id);
     if(deviates && !input.machineReason) throw new HttpError(422,'MACHINE_CHANGE_REASON_REQUIRED');
     const machineReason=deviates?input.machineReason:null;
+    const downtimeClosed=await closeDowntimeForWork(t,context,machine,{confirm:input.endDowntime,person});
     // İlk parça onayı yalnız CNC (tezgâh gruplu) talaşlı adımda (K-051) ve planda kapatılmadıysa (K-053).
     const firstPiece=op.execution==='in_house'&&op.category==='machining'&&Boolean(op.machine_group_id||op.requires_machine_group)&&op.first_piece_waived!==true;
     await repository.startOperation(targetId,{staffId:person.id,firstPiece,actorId:context.actor.id},t);
@@ -434,7 +465,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     if(op.quantity_step && (firstPiece||machine)) setup=await repository.insertSetup(targetId,{machineId:machine?.id??null,reason:machineReason,staffId:person.id,
      firstPieceStatus:firstPiece?'pending':'not_required',actorId:context.actor.id},t);
     await audit(t,context,{action:'production.operation.started',entityType:'production.work_order_operations',entityId:targetId,before:{status:'planned'},reason:machineReason,
-     after:operationAudit(person,{status:'started',work_order:workOrder.number,step_no:op.step_no,machine:machine?.code??null,...(deviates?{planned_machine:op.planned_machine_code}:{}),first_piece_required:firstPiece,first_piece_waived:op.first_piece_waived===true,setup_no:setup?.setup_no??null})});
+     after:operationAudit(person,{status:'started',work_order:workOrder.number,step_no:op.step_no,machine:machine?.code??null,...(deviates?{planned_machine:op.planned_machine_code}:{}),first_piece_required:firstPiece,first_piece_waived:op.first_piece_waived===true,setup_no:setup?.setup_no??null,
+     ...(downtimeClosed?{downtime_closed:downtimeClosed}:{})})});
     return reply(workOrder,targetId);
    });
   },
@@ -449,11 +481,13 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     requireTerminal(context,op);
     requireStepRole(person,op,'start');
     const machine=await resolveMachine(t,op,input.machineId);
+    const downtimeClosed=await closeDowntimeForWork(t,context,machine,{confirm:input.endDowntime,person});
     const setup=await repository.insertSetup(targetId,{machineId:machine?.id??null,reason:input.reason,staffId:person.id,
      firstPieceStatus:op.first_piece_required?'pending':'not_required',actorId:context.actor.id},t);
     await audit(t,context,{action:'production.operation.setup-started',entityType:'production.operation_setups',entityId:setup.id,reason:input.reason,
      after:operationAudit(person,{work_order:workOrder.number,step_no:op.step_no,setup_no:setup.setup_no,machine:machine?.code??null,
-      ...(machine&&op.machine_id&&machine.id!==op.machine_id?{planned_machine:op.planned_machine_code}:{}),first_piece_required:op.first_piece_required===true})});
+      ...(machine&&op.machine_id&&machine.id!==op.machine_id?{planned_machine:op.planned_machine_code}:{}),first_piece_required:op.first_piece_required===true,
+      ...(downtimeClosed?{downtime_closed:downtimeClosed}:{})})});
     return reply(workOrder,targetId);
    });
   },
@@ -631,6 +665,47 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
      before:{check_status:entry.check_status},after:{check_status:'cancelled',work_order:workOrder.number,step_no:op.step_no,entry_no:entry.entry_no,
       good_quantity:entry.good_quantity,nonconforming_quantity:entry.nonconforming_quantity}});
     return reply(workOrder,op.id);
+   });
+  },
+  // --- Tezgâh duruşu (K-123) ---
+  // Tablet tezgâh listesi: durum (bakımda / duruşta / çalışıyor / boşta), açık duruş, durduran bakım emri, başlamış adım sayısı; neden listesi.
+  async machines(query) {
+   const filter=machineListQuery(query);
+   return repository.transaction(async t=>{
+    const rows=await repository.downtimeMachines(filter.machineGroupId,t), open=await needDowntime().openByMachine(t), blocking=await maintenance.blockingByMachine(t);
+    return {items:rows.map(m=>{
+     const d=open.get(m.id), order=blocking.get(m.id)??null;
+     return {id:m.id,code:m.code,name:m.name??null,machine_group_id:m.machine_group_id??null,machine_group_name:m.machine_group_name??null,started_operations:m.started_operations,
+      status:order?'maintenance':d?'stopped':m.started_operations>0?'running':'idle',downtime:downtimeBrief(d),maintenance_order:order};
+    }),reasons:(await downtime.activeReasons(t)).filter(r=>r.system_role!=='maintenance')};
+   });
+  },
+  // Duruş başlat: neden (ARIZA → arıza emri BKM + bakım duruşu; tezgâh kilitlenir), açıklama. Tezgâhta açık duruş varsa 409 DOWNTIME_ALREADY_OPEN.
+  async startDowntime(context,id,body) {
+   const input=downtimeStartInput(body);
+   return machineAct(context,{id,name:'production.machines.start-downtime',input},async(t,{machine,person})=>{
+    const reasonRow=await downtime.usableReason(t,input.reasonId,input.note);
+    if(reasonRow.system_role==='maintenance') throw new HttpError(422,'SYSTEM_REASON_FROM_MAINTENANCE');
+    if(reasonRow.system_role==='breakdown') {
+     if(!breakdowns) throw new HttpError(409,'BREAKDOWN_FROM_OFFICE');
+     // Açık duruş arıza değilse arızaya devredilir (bakım modülü); tezgâh zaten bakımdaysa yeni arıza açılmaz.
+     const open=await downtime.openOn(t,machine.id);
+     if(open?.maintenance_order_id) throw new HttpError(409,'DOWNTIME_ALREADY_OPEN');
+     const order=await breakdowns.reportBreakdown(t,context,{machineId:machine.id,description:input.note??`Atölyeden arıza bildirimi (${person.full_name})`,
+      downtimeReasonId:reasonRow.id,staff:person});
+     const opened=await downtime.openOn(t,machine.id);
+     return {status:201,body:{item:{machine_id:machine.id,downtime_id:opened.id,maintenance_order_id:order.id,maintenance_order_number:order.number}}};
+    }
+    const row=await downtime.startFromShopFloor(t,context,{machineId:machine.id,reasonRow,note:input.note,staff:person});
+    return {status:201,body:{item:{machine_id:machine.id,downtime_id:row.id,maintenance_order_id:null,maintenance_order_number:null}}};
+   });
+  },
+  // Duruş bitir. Bakım emrine bağlı duruş emirle kapanır (409 DOWNTIME_LINKED_TO_MAINTENANCE).
+  async endDowntime(context,id,body) {
+   const input=downtimeEndInput(body);
+   return machineAct(context,{id,name:'production.machines.end-downtime',input},async(t,{machine,person})=>{
+    const row=await downtime.endFromShopFloor(t,context,{machineId:machine.id,staff:person});
+    return {status:200,body:{item:{machine_id:machine.id,downtime_id:row.id,minutes:row.minutes}}};
    });
   },
   // Kendi PIN'ini belirleme (geçici PIN sonrası).

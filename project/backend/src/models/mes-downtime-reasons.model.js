@@ -1,5 +1,6 @@
 /** TASARIM_ADAYI: Planlı/plansız duruş nedenleri.
- * Gerçek Model.init ve migration birlikte uygulanacak; bu dosya tablo oluşturmaz.
+ * Uygulanmayacak (K-123): duruş nedenleri K-117'deki system.downtime_reasons tablosunda tutulur (kategori ve sistem rolü migration 20261222000100 ile eklendi);
+ * mes.downtime_logs.reason_id o tabloya bağlıdır. Bu taslak tablo oluşturmaz.
  * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
  */
 import { PlannedFeatureError } from "../core/planned-feature.js";

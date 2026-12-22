@@ -128,9 +128,18 @@ export async function loadSchedule(db,t,inputs,now) {
 }
 
 // Makine panosu (Ana Sayfa): aynı çizelge, salt okuma.
-export function createMachineBoard(db,{inputs,clock=()=>new Date()}) {
+// Tezgâh duruşu (K-123): açık duruş her tezgâha "downtime" olarak eklenir. Durum önceliği: arıza / bakım (down) > duruş (stopped) > ayar > çalışıyor > boşta.
+// Mevcut durum adları değişmez; yalnız açık duruşu olan ve arızada olmayan tezgâh 'stopped' olur.
+export function withDowntime(board,open) {
+ return {...board,machines:board.machines.map(m=>{
+  const d=open.get(m.id)??null;
+  return {...m,status:d&&m.status!=='down'?'stopped':m.status,
+   downtime:d?{id:d.id,reason:d.reason,note:d.note,started_at:d.started_at,minutes:d.minutes,source:d.source,maintenance_order:d.maintenance_order}:null};
+ })};
+}
+export function createMachineBoard(db,{inputs,downtime,clock=()=>new Date()}) {
  return {board:()=>db.transaction(async t=>{
-  const board=await loadSchedule(db,t,inputs,clock());
+  const board=withDowntime(await loadSchedule(db,t,inputs,clock()),await downtime.openByMachine(t));
   const weekly=await db.query(WEEK_SQL,{transaction:t,type:QueryTypes.SELECT});
   return {...board,weekly};
  })};

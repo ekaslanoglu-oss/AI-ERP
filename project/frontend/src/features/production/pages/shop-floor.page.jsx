@@ -1,7 +1,7 @@
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Atölye istekleri.
-import { shopStaff,shopBoard,shopInbox,shopOperation,shopCommand } from '../api.js';
+import { shopStaff,shopBoard,shopInbox,shopOperation,shopCommand,shopMachines } from '../api.js';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // CMM raporundan ölçü doldurma (K-120).
@@ -67,6 +67,17 @@ const limits=ch=>ch.kind==='attribute'?'uygun / uygun değil':`${num(ch.nominal)
 const toMeasurement=(ch,value,extra={})=>value===''||value===undefined?null:{characteristic_id:ch.id,...(ch.kind==='attribute'?{ok:value==='true'}:{value:decimal(value)}),...extra};
 // Atölye sekmesi: iş listesi, adım ekranı, kalite kutusu, PIN değiştirme.
 // Seçilecek tezgâh yok: adımın tezgâh grubunda etkin tezgâh tanımlı değil (liste yalnız o gruptaki etkin tezgâhları gösterir).
+// Seçilen tezgâhta açık duruş (K-123): başlatma / yeni ayar duruşu kapatır, operatör onaylar. Bakım emrine bağlı duruş tabletten kapanmaz.
+const minutes=value=>value===null||value===undefined?'':value<60?`${value} dk`:`${Math.floor(value/60)} sa ${value%60} dk`;
+function DowntimeNotice({machine,checked,onChange}) {
+ const d=machine?.downtime;
+ if(!d) return null;
+ if(d.maintenance_order) return <p className="rounded-xl bg-red-50 p-3 text-base text-red-800">
+  <strong>{machine.code}</strong> bakımda ({d.maintenance_order.number}, {d.reason.name}). Bakım emri kapanmadan bu tezgâhta iş başlatılamaz.</p>;
+ return <label className="flex items-start gap-3 rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-base text-amber-900">
+  <input type="checkbox" className="mt-1 h-5 w-5" checked={checked===true} onChange={e=>onChange(e.target.checked)}/>
+  <span><strong>{machine.code}</strong> duruşta: {d.reason.name}{d.note?` (${d.note})`:''}, {minutes(d.minutes)}. İşi başlatınca duruş kapanır. Onaylıyorum.</span></label>;
+}
 function NoMachines({op}) {
  return <p role="alert" className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">
   {op.machine_group_name?<>Bu adımın tezgâh grubunda (<strong>{op.machine_group_name}</strong>) etkin tezgâh yok.</>:'Tanımlı etkin tezgâh yok.'} Yönetici Tanımlar → Makine ve ekipman
@@ -94,11 +105,12 @@ export default function ShopFloorPage({user,onSessionExpired}) {
  const props={staff,run,fail,setError,quality,terminal,openOperation:id=>{setView({name:'operation',id});setError('');setNotice('');}};
  return <section aria-labelledby="shop-title" className="space-y-5 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
   <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="shop-title" className="text-xl font-semibold">Atölye</h2>
-   <nav className="flex flex-wrap gap-2">{tab('board','İş listesi')}{tab('inbox','Kalite kutusu')}{tab('pin','PIN değiştir')}</nav></div>
+   <nav className="flex flex-wrap gap-2">{tab('board','İş listesi')}{tab('machines','Tezgâhlar')}{tab('inbox','Kalite kutusu')}{tab('pin','PIN değiştir')}</nav></div>
   {notice&&<p role="status" className="rounded-xl bg-teal-50 p-4 text-base text-teal-900">{notice}</p>}
   {error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-base text-red-800">{error}</p>}
   {view.name==='board'&&<Board {...props}/>}
   {view.name==='operation'&&<Operation key={view.id} id={view.id} {...props} onBack={()=>setView({name:'board'})}/>}
+  {view.name==='machines'&&<Machines {...props}/>}
   {view.name==='inbox'&&<Inbox {...props}/>}
   {view.name==='pin'&&<PinChange staff={staff} run={run} onDone={()=>{loadStaff();setView({name:'board'});}}/>}
  </section>;
@@ -140,6 +152,64 @@ function Board({openOperation,fail}) {
     {(op.pending_entries>0||op.open_nonconformances>0)&&<span className="block text-xs text-red-700">{op.pending_entries?`${op.pending_entries} kontrol bekliyor `:''}{op.open_nonconformances?`${op.open_nonconformances} UYG açık`:''}</span>}
    </button>)}</div>
   </article>)}
+ </div>;
+}
+// Tezgâhlar (K-123): her tezgâhın durumu; duruş başlat (neden + açıklama; ARIZA arıza emri açar) / duruşu bitir.
+// Duruşu talaşlı adımı başlatan veya çalışan personel açar / kapatır; bakım emrine bağlı duruş emirle kapanır.
+const MACHINE_STATE={idle:['Boşta','border-stone-300'],running:['Çalışıyor','border-teal-600 bg-teal-50/50'],stopped:['Duruşta','border-amber-500 bg-amber-50'],maintenance:['Bakımda','border-red-500 bg-red-50']};
+const machineStaff=s=>s.starts_machining===true||s.works_machining===true;
+function Machines({staff,run,fail,terminal}) {
+ const [data,setData]=useState(null),[group,setGroup]=useState(''),[form,setForm]=useState(null),[groups,setGroups]=useState([]);
+ const latest=useRef(0);
+ const load=async(next=group)=>{
+  const token=++latest.current;
+  try{const result=await shopMachines(next);if(token!==latest.current) return;setData(result);
+   if(!next) setGroups([...new Map(result.items.filter(m=>m.machine_group_id).map(m=>[m.machine_group_id,m.machine_group_name])).entries()]);}
+  catch(error){if(token===latest.current)fail(error);}
+ };
+ useEffect(()=>{load();},[]);// ilk yükleme
+ const reasons=data?.reasons??[], reason=reasons.find(r=>r.id===form?.reason_id);
+ async function submit() {
+  const machine=form.machine, p=form.person;
+  const done=form.name==='start'
+   ?await run(`/machines/${machine.id}/actions/start-downtime`,{...p,reason_id:form.reason_id,note:form.note?.trim()||null},
+     reason?.system_role==='breakdown'?'Arıza bildirildi; bakım emri açıldı.':'Duruş başladı.')
+   :await run(`/machines/${machine.id}/actions/end-downtime`,p,'Duruş bitti.');
+  if(done){setForm(null);load();}
+ }
+ return <div className="space-y-4">
+  <div className="flex flex-wrap items-end gap-3">
+   <Field label="Tezgâh grubu"><select className={input} value={group} onChange={e=>{setGroup(e.target.value);load(e.target.value);}}>
+    <option value="">Tümü</option>{groups.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></Field>
+   <button type="button" className={ghost} onClick={()=>load()}>Yenile</button></div>
+  {!data&&<p className="text-base text-slate-500">Getiriliyor…</p>}
+  {data&&!data.items.length&&<p className="text-base text-slate-500">Etkin tezgâh yok.</p>}
+  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data?.items.map(m=>{const [label,style]=MACHINE_STATE[m.status], d=m.downtime;
+   return <article key={m.id} className={'rounded-2xl border-2 p-4 '+style}>
+    <div className="flex items-baseline justify-between gap-2"><p className="text-lg font-semibold"><span className="font-mono">{m.code}</span>{m.name&&<span className="ml-2 text-sm font-normal text-slate-600">{m.name}</span>}</p>
+     <span className="text-sm font-semibold">{label}</span></div>
+    {m.started_operations>0&&<p className="text-sm text-slate-600">{m.started_operations} adım devam ediyor</p>}
+    {d&&<p className="mt-1 text-base">{d.reason.name}{d.note&&<span className="text-slate-600"> · {d.note}</span>}<span className="block text-sm text-slate-600">{time(d.started_at)} başladı · {minutes(d.minutes)}</span></p>}
+    {m.maintenance_order&&<p className="mt-1 text-sm text-red-800">Bakım emri {m.maintenance_order.number}: bakım ekibi kapatır.</p>}
+    {terminal&&<div className="mt-3 flex flex-wrap gap-2">
+     {!d&&!m.maintenance_order&&<button type="button" className={danger} onClick={()=>setForm({name:'start',machine:m,reason_id:'',note:'',person:blankPerson})}>Duruş başlat</button>}
+     {d&&!d.maintenance_order&&<><button type="button" className={big} onClick={()=>setForm({name:'end',machine:m,person:blankPerson})}>Duruşu bitir</button>
+      <button type="button" className={ghost} onClick={()=>setForm({name:'start',machine:m,reason_id:reasons.find(r=>r.system_role==='breakdown')?.id??'',note:d.note??'',person:blankPerson,breakdownOnly:true})}>Arızaya çevir</button></>}
+    </div>}
+   </article>;})}</div>
+  {form&&<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();submit();}}>
+   <h4 className="text-lg font-semibold">{form.name==='start'?(form.breakdownOnly?'Arıza bildir':'Duruş başlat'):'Duruşu bitir'} · <span className="font-mono">{form.machine.code}</span></h4>
+   {form.name==='start'&&<>
+    {!form.breakdownOnly&&<div className="flex flex-wrap gap-2">{reasons.map(r=><button key={r.id} type="button" onClick={()=>setForm({...form,reason_id:r.id})}
+     className={'rounded-xl border-2 px-4 py-3 text-base '+(form.reason_id===r.id?'border-teal-700 bg-teal-50 font-semibold':r.system_role==='breakdown'?'border-red-300':'border-stone-300')}>
+     {r.name}{r.category==='planned'&&<span className="ml-1 text-xs text-slate-500">(planlı)</span>}</button>)}</div>}
+    {reason?.system_role==='breakdown'&&<p className="rounded-xl bg-red-50 p-3 text-base text-red-800">Arıza bildirimi bakım emri (BKM) açar. Tezgâh bakım emri kapanana kadar çalıştırılamaz.</p>}
+    <Field label={reason?.note_required?'Açıklama (zorunlu)':reason?.system_role==='breakdown'?'Arıza açıklaması (bakım emrine yazılır)':'Açıklama (isteğe bağlı)'}>
+     <input className={input} maxLength={1000} required={reason?.note_required===true} value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/></Field></>}
+   <Person staff={staff} allow={machineStaff} value={form.person} onChange={person=>setForm({...form,person})}/>
+   <div className="flex flex-wrap gap-3"><button className={form.name==='start'?danger:big} disabled={form.name==='start'&&!form.reason_id}>Kaydet</button>
+    <button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
+  </form>}
  </div>;
 }
 // Adım ekranı: föy, adetler, ilk parça, adet kaydı, kayıtlar, uygunsuzluklar.
@@ -210,6 +280,8 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
     {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??plannedId??''}
      onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}><option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}{m.code===op.planned_machine_code?' (planlanan)':''}</option>)}</select></Field>}
     {op.requires_machine&&!op.machines.length&&<NoMachines op={op}/>}
+    {op.requires_machine&&<DowntimeNotice machine={op.machines.find(m=>m.id===(form.values.machine_id??plannedId))} checked={form.values.end_downtime}
+     onChange={value=>setForm({...form,values:{...form.values,end_downtime:value}})}/>}
     {deviates(form.values.machine_id??plannedId)&&<><p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Planlanan tezgâh <strong>{op.planned_machine_code}</strong>; farklı tezgâh seçtiniz. Nedenini yazın.</p>
      <Field label="Neden farklı tezgâh?"><input className={input} required maxLength={500} value={form.values.machine_reason??''} onChange={e=>setForm({...form,values:{...form.values,machine_reason:e.target.value}})}/></Field></>}
     {op.requires_machine&&op.category==='machining'&&(op.first_piece_waived?<p className="text-sm text-amber-800">Bu adımda ilk parça onayı planda kapatılmış.</p>
@@ -218,6 +290,8 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
     {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??''} onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}>
      <option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}{m.code===op.planned_machine_code?' (planlanan)':''}</option>)}</select></Field>}
     {op.requires_machine&&!op.machines.length&&<NoMachines op={op}/>}
+    {op.requires_machine&&<DowntimeNotice machine={op.machines.find(m=>m.id===form.values.machine_id)} checked={form.values.end_downtime}
+     onChange={value=>setForm({...form,values:{...form.values,end_downtime:value}})}/>}
     {deviates(form.values.machine_id)&&<p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Planlanan tezgâh <strong>{op.planned_machine_code}</strong>; farklı tezgâh seçtiniz. Nedeni aşağıya yazın.</p>}
     <Field label="Neden?"><input className={input} required maxLength={500} value={form.values.reason??''} onChange={e=>setForm({...form,values:{...form.values,reason:e.target.value}})}/></Field></>}
    {form.name==='measure'&&<><h4 className="text-lg font-semibold">İlk parça ölçümü (ayar {op.last_setup.setup_no})</h4>
@@ -247,12 +321,16 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
    <ul className="mt-2 space-y-1">{op.setups.map(s=><li key={s.id}>Ayar {s.setup_no} · {s.machine_code??'—'}<Deviation planned={op.planned_machine_code} actual={s.machine_code}/> · {s.started_by_name} {time(s.started_at)}{s.reason?` · ${s.reason}`:''} · <strong>{FIRST_PIECE[s.first_piece_status]||'—'}</strong>
     {s.decided_by_name&&<> ({s.decided_by_name} {time(s.decided_at)})</>}</li>)}</ul></details>}
  </div>;
+ // Açık duruş onayı yalnız seçilen tezgâhta duruş varken gönderilir (onaysız istekte sunucu 409 MACHINE_DOWNTIME_OPEN döner).
+ function downtimeFlag(machineId) {
+  return op.requires_machine&&op.machines.find(m=>m.id===machineId)?.downtime&&form.values.end_downtime===true?{end_downtime:true}:{};
+ }
  // Formu gönderir.
  async function submit() {
   const p=form.person, v=form.values;
   if(form.name==='start') {const machine_id=op.requires_machine?(v.machine_id??plannedId??null):null;
-   return act(`/operations/${op.id}/actions/start`,{...p,machine_id,...(deviates(machine_id)&&v.machine_reason?.trim()?{machine_reason:v.machine_reason.trim()}:{})},'Adım başlatıldı.');}
-  if(form.name==='setup') return act(`/operations/${op.id}/actions/new-setup`,{...p,machine_id:op.requires_machine?v.machine_id:null,reason:v.reason},'Yeni ayar açıldı.');
+   return act(`/operations/${op.id}/actions/start`,{...p,machine_id,...(deviates(machine_id)&&v.machine_reason?.trim()?{machine_reason:v.machine_reason.trim()}:{}),...downtimeFlag(machine_id)},'Adım başlatıldı.');}
+  if(form.name==='setup') return act(`/operations/${op.id}/actions/new-setup`,{...p,machine_id:op.requires_machine?v.machine_id:null,reason:v.reason,...downtimeFlag(v.machine_id)},'Yeni ayar açıldı.');
   if(form.name==='measure') return act(`/setups/${op.last_setup.id}/actions/measure-first-piece`,{...p,measurements:op.characteristics.map(ch=>toMeasurement(ch,v[ch.id])).filter(Boolean)},'İlk parça ölçümü kaydedildi.');
   if(form.name==='decide') return act(`/setups/${op.last_setup.id}/actions/decide-first-piece`,{...p,decision:v.decision,note:v.note||null,nonconformance_description:v.description||null},
    v.decision==='approved'?'İlk parça onaylandı.':'İlk parça reddedildi; uygunsuzluk raporu açıldı.');

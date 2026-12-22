@@ -1,5 +1,5 @@
 {
-  "migration": "20261221000100-customer-inspection.js",
+  "migration": "20261222000100-downtime-logs.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -108,6 +108,7 @@
     "production.bom_lines",
     "system.operator_skills",
     "system.downtime_reasons",
-    "system.scrap_reasons"
+    "system.scrap_reasons",
+    "mes.downtime_logs"
   ]
 }

@@ -30,7 +30,9 @@ import { createMachineBoard } from './machine-board.js';
 import { createTracking } from './tracking.js';
 import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader,buildCmmProgramGuard,buildColumnMappingReader } from '../quality/index.js';
 // Tezgâh kilidi (machines, K-106) ve çizelge girdisi: takvim + bakım (K-108).
-import { buildMaintenanceGuard,buildScheduleInputs } from '../machines/index.js';
+import { buildMaintenanceGuard,buildScheduleInputs,buildBreakdownReporter } from '../machines/index.js';
+// Tezgâh duruşu (mes, K-123): iş başlatma / yeni ayarda açık duruş, tablet duruş komutları, pano.
+import { buildDowntimeOperations } from '../mes/index.js';
 // Planlama (Adım 25, K-108).
 import { createPlanning } from './planning.js';
 export { buildSchedule,minutesOf,place,workingIntervals,maintenanceBlocks,dayIntervals,offsetOf,localDay } from './schedule-engine.js';
@@ -38,6 +40,7 @@ export { sequenceInput,compatible } from './planning.js';
 // secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
 export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db),maintenance:buildMaintenanceGuard(db),
+ downtime:buildDowntimeOperations(db),breakdowns:buildBreakdownReporter(db),
  schedule:createPlanning(db,{inputs:buildScheduleInputs(db)}),skills:buildSkillReader(db),scrapReasons:buildDefinitionReaders(db).scrapReasons,
  cmmPrograms:buildCmmProgramGuard(db),columnMappings:buildColumnMappingReader(db)});
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
@@ -58,7 +61,7 @@ export function buildProductionRouter({db,guard,authenticate,requirePermission,s
   companyProfile:buildCompanyProfileReader(db),progress:shop,balloonList:buildBalloonListReader(db)});
  const planRepository=createPlanRepository(db);
  const engineering=createEngineering(db).useOperations((workOrderId,t)=>planRepository.operations(workOrderId,t));
- return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db,{inputs:buildScheduleInputs(db)}),createTracking(db,{cmmPrograms:buildCmmProgramGuard(db)}),
+ return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db,{inputs:buildScheduleInputs(db),downtime:buildDowntimeOperations(db)}),createTracking(db,{cmmPrograms:buildCmmProgramGuard(db)}),
   createPlanning(db,{inputs:buildScheduleInputs(db)}),engineering),{guard,authenticate,requirePermission});
 }
 

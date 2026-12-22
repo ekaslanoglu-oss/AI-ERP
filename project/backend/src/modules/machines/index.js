@@ -14,13 +14,17 @@ export { MACHINES_PERMISSIONS } from './policies.js';
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
+// Tezgâh duruşu (mes, K-123): arıza bildirimi / planlı bakım başlangıcı duruş açar, emrin tamamlanması / iptali kapatır.
+import { buildDowntimeOperations } from '../mes/index.js';
 // production modülü için: atölyede tezgâh kilidi (çağıranın transaction'ında; bakımdaki tezgâhta başlatma / yeni ayar 409).
 export const buildMaintenanceGuard=db=>createMaintenanceGuard(db);
+// production modülü için: tabletten arıza bildirimi (çağıranın transaction'ında; PIN'i production doğrular). Ofisteki bildirimle aynı kayıt ve duruş.
+export const buildBreakdownReporter=db=>{const maintenance=createMaintenance(db,{downtime:buildDowntimeOperations(db)});return Object.freeze({reportBreakdown:maintenance.reportBreakdown});};
 // production modülü için: çizelge girdisi (takvim + bakım engelleri; çağıranın transaction'ında).
 export const buildScheduleInputs=db=>createScheduleInputs(db);
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildMachinesRouter({db,guard,authenticate,requirePermission}) {
- return createMachinesRouter(createMachinesController(createMaintenance(db),createCalendars(db)),{guard,authenticate,requirePermission});
+ return createMachinesRouter(createMachinesController(createMaintenance(db,{downtime:buildDowntimeOperations(db)}),createCalendars(db)),{guard,authenticate,requirePermission});
 }
 
 /*

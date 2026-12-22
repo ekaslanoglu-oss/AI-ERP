@@ -1,3 +1,8 @@
+# 22 Aralık 2026 — Adım 37: Tezgâh duruşu (K-123; MES'in ilk parçası)
+Migration `20261222000100-downtime-logs`: `btree_gist`; `mes.downtime_logs` (tek açık duruş, çakışmasız aralık); `system.downtime_reasons.category|note_required|system_role` ve varsayılan nedenler (ARIZA, BAKIM sistem); izinler `mes.downtime.read|correct`.
+`mes/downtime.js` (tablet / bakım işlemleri + ofis `/api/v1/mes/downtime`: liste, özet, geçmişe kayıt, düzeltme). Atölye: `/production/shop-floor/machines` ve duruş başlat / bitir; başlat ve yeni ayar açık duruşta onay ister (`end_downtime`). Bakım: arıza / planlı bakım duruşu açar ve kapatır, tabletten arıza bildirimi (`reportBreakdown`). Tanımlar: sistem nedenleri korunur, açık duruşlu tezgâh pasife alınmaz. Pano: "Duruşta". Ekran: Atölye → Tezgâhlar, Üretim → Duruşlar.
+Testler: `tests/integration/downtime.test.js`, birim `downtime`. Ayrıntı: [037](../implementation/037-durus-kaydi.md).
+
 # 21 Aralık 2026 — Adım 36: Müşteri / denetçi muayenesi (K-122)
 Migration `20261221000100-customer-inspection`: `sales.order_lines.customer_inspection_required`; `sales.shipments.presented_quantity|rejected_quantity|nonconformance_id`; `sales.shipment_measurements`; UYG kaynağı 'customer_inspection'. İzin eklenmedi.
 `sales/shipments.js`: denetim örnek parça ölçüleri ve reddedilen adet alır, reddedilen adet için UYG açar (sağlamdan düşer; kabulde sevk adedi azalır); şartsız kalemde kalite onaylı sevkiyat doğrudan sevk edilir, şartlıda `INSPECTION_REQUIRED`. Ayrıntıda muayene formu balonları ve kaydedilen ölçüler. Ekran: Siparişler (kalem kutusu), Sevkiyat (muayene formu).

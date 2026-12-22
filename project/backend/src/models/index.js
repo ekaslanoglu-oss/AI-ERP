@@ -83,6 +83,8 @@ import { defineModel as defineBomLine } from './production-bom-lines.model.js';
 import { defineModel as defineOperatorSkill } from './system-operator-skills.model.js';
 import { defineModel as defineDowntimeReason } from './system-downtime-reasons.model.js';
 import { defineModel as defineScrapReason } from './system-scrap-reasons.model.js';
+// Tezgâh duruşu (migration 20261222000100, K-123).
+import { defineModel as defineDowntimeLog } from './mes-downtime-logs.model.js';
 // Tezgâh bakımı (migration 20261213000100).
 import { defineModel as defineMaintenancePlan } from './system-maintenance-plans.model.js';
 import { defineModel as defineMaintenanceOrder } from './system-maintenance-orders.model.js';
@@ -230,6 +232,8 @@ export function initModels(sequelize) {
     OperatorSkill: defineOperatorSkill(sequelize),
     DowntimeReason: defineDowntimeReason(sequelize),
     ScrapReason: defineScrapReason(sequelize),
+    // Tezgâh duruşu (migration 20261222000100, K-123).
+    DowntimeLog: defineDowntimeLog(sequelize),
     // Tezgâh bakımı (migration 20261213000100).
     MaintenancePlan: defineMaintenancePlan(sequelize),
     MaintenanceOrder: defineMaintenanceOrder(sequelize),

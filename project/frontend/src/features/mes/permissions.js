@@ -1,2 +1,3 @@
-/** PLANLANDI: Operatör vardiya ve canlı üretim; Ekran eylemi görünürlüğü. Backend kontrolünün yerine geçmez. */
-export const status = "PLANLANDI";
+// Ekran görünürlüğü (K-123). Backend denetiminin yerine geçmez.
+export const canReadDowntime=user=>user.permissions.includes('mes.downtime.read');
+export const canCorrectDowntime=user=>user.permissions.includes('mes.downtime.correct');

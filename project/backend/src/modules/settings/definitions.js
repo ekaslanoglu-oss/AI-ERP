@@ -2,6 +2,8 @@
 import { HttpError } from '../../core/http-error.js';
 // Ortak tanım listesi servisi ve alan ayrıştırıcıları.
 import { createDefinitionService,activeReference,text,optional,choice,flag,reference,pattern } from '../../core/definitions.js';
+// Tezgâh duruşu (mes, K-123): açık duruşu olan tezgâh pasife alınmaz.
+import { buildDowntimeOperations } from '../mes/index.js';
 // Girdi hatası.
 import { bad } from '../../core/validation.js';
 // Ondalık alan: "2,8" veya "2.8" → "2.8" (NUMERIC olarak yazılır); en çok scale basamak, min/max sınırı.
@@ -30,13 +32,28 @@ export const buildMachines=db=>createDefinitionService(db,{name:'settings.machin
   if(values.machine_group_id && values.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE_GROUP');
   if(values.kind==='machine' && !values.machine_group_id && values.active!==false) throw new HttpError(422,'MACHINE_GROUP_REQUIRED_FOR_MACHINE');
   await activeReference(transaction,'system.machine_groups',values.machine_group_id,'INVALID_MACHINE_GROUP',{allowInactiveId:current?.machine_group_id});
+  // Açık duruşu olan tezgâh pasife alınmaz (K-123): önce duruş kapatılmalı (tablet, ofis veya bakım emri).
+  if(current?.active && values.active===false && await buildDowntimeOperations(transaction.sequelize).hasOpen(transaction,current.id)) throw new HttpError(409,'MACHINE_HAS_OPEN_DOWNTIME');
  }});
 // Neden listeleri (K-117; PDF Bölüm 4 "definitions"): duruş nedeni (arıza bakım emrinde) ve hurda / uygunsuzluk nedeni (UYG kararında). Kod + ad.
 const reasonList=(key,table,action)=>db=>createDefinitionService(db,{name:'settings.'+key,action:'settings.'+action,table,entityType:table,from:table+' t',
  order:'t.active DESC,t.code',select:'t.id::text AS id,t.code,t.name,t.active,t.version',
  fields:{code:pattern(/^[A-Z0-9][A-Z0-9-]{0,19}$/,'INVALID_CODE',{upper:true}),name:text(100,'INVALID_NAME')},
  conflicts:{[table.split('.')[1]+'_code_unique']:'DUPLICATE_CODE'}});
-export const buildDowntimeReasons=reasonList('downtime-reasons','system.downtime_reasons','downtime-reason');
+// Duruş nedeni (K-123 ile genişledi): kod + ad + kategori (planlı / plansız; OEE kullanılabilirliği) + açıklama zorunlu mu (ör. Diğer).
+// Sistem nedenleri (system_role: ARIZA → breakdown, BAKIM → maintenance) bakım emrinin duruşunda kullanılır: silinmez, pasife alınmaz,
+// kodu ve kategorisi değişmez; adı değişebilir. Eski istemci kategori göndermezse plansız, açıklama zorunluluğu göndermezse hayır sayılır.
+const withDefault=(field,fallback)=>({...field,parse:value=>field.parse(value===undefined?fallback:value)});
+export const buildDowntimeReasons=db=>createDefinitionService(db,{name:'settings.downtime-reasons',action:'settings.downtime-reason',table:'system.downtime_reasons',
+ entityType:'system.downtime_reasons',from:'system.downtime_reasons t',order:`t.active DESC,array_position(ARRAY['unplanned','planned'],t.category),t.system_role IS NULL,t.code`,
+ select:'t.id::text AS id,t.code,t.name,t.category,t.note_required,t.system_role,t.active,t.version',
+ fields:{code:pattern(/^[A-Z0-9][A-Z0-9-]{0,19}$/,'INVALID_CODE',{upper:true}),name:text(100,'INVALID_NAME'),
+  category:withDefault(choice(['planned','unplanned'],'INVALID_CATEGORY'),'unplanned'),note_required:withDefault(flag('INVALID_NOTE_REQUIRED'),false)},
+ conflicts:{downtime_reasons_code_unique:'DUPLICATE_CODE'},
+ check:async(_transaction,values,current)=>{
+  if(current?.system_role && (values.code!==current.code || values.category!==current.category || values.active===false)) throw new HttpError(422,'SYSTEM_DEFINITION');
+ },
+ removable:async(_transaction,current)=>{if(current.system_role) throw new HttpError(422,'SYSTEM_DEFINITION');}});
 export const buildScrapReasons=reasonList('scrap-reasons','system.scrap_reasons','scrap-reason');
 // Malzeme fiyat listesi (sales.material_prices, K-098): ad (cinsi), standart, yoğunluk (g/cm³), kg fiyatı (TL). Teklifte malzeme maliyeti ölçüden hesaplanır.
 export const buildMaterialPrices=db=>createDefinitionService(db,{name:'settings.material-prices',action:'settings.material-price',table:'sales.material_prices',

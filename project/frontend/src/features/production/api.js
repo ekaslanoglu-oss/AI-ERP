@@ -34,6 +34,8 @@ export const shopBoard=filters=>collectPages(offset=>api('/production/shop-floor
 export const shopInbox=()=>collectInbox(offset=>api('/production/shop-floor/inbox?offset='+offset));
 export const shopOperation=id=>api('/production/shop-floor/operations/'+encodeURIComponent(id));
 export const shopCommand=(path,body,key)=>api('/production/shop-floor'+path,{method:'POST',body,idempotencyKey:key});
+// Tablet tezgâh listesi (K-123): durum, açık duruş, bakım emri, duruş nedenleri.
+export const shopMachines=group=>api('/production/shop-floor/machines'+queryString({machine_group_id:group||undefined}));
 // Ofis: iş emri ilerlemesi ve adet kaydı iptali.
 export const getWorkOrderProgress=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/progress');
 export const cancelOperationEntry=(id,body,key)=>api('/production/operation-entries/'+encodeURIComponent(id)+'/actions/cancel',{method:'POST',body,idempotencyKey:key});

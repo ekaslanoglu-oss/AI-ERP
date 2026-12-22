@@ -34,7 +34,8 @@ test('Weekly results are served in the existing machine board transaction',async
   }
  };
  const board=await createMachineBoard(db,{
-  inputs,clock:()=>new Date('2026-12-17T06:00:00Z')
+  // Tezgâh duruşu (K-123): açık duruş yok.
+  inputs,downtime:{openByMachine:async()=>new Map()},clock:()=>new Date('2026-12-17T06:00:00Z')
  }).board();
  assert.deepEqual(board.weekly,weekly);
  assert.equal(board.calendar_version,1);

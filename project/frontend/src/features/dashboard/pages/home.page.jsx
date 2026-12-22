@@ -37,11 +37,12 @@ const Empty=({children})=><p className="rounded-xl border border-dashed border-[
 const Unavailable=({state})=>state?.error?<Empty>{state.error}</Empty>:<Empty>Bu bilgi için yetkiniz yok.</Empty>;
 
 // Makine durumu ve çizelgesi (GET /production/machine-board; K-108 çizelgesi).
-const STATUS={running:['Çalışıyor','bg-emerald-400/15 text-emerald-300'],setup:['İlk parça bekliyor','bg-orange-400/15 text-orange-300'],down:['Arızalı / bakımda','bg-red-400/15 text-red-300'],idle:['Boşta','bg-slate-400/15 text-slate-300']};
+const STATUS={running:['Çalışıyor','bg-emerald-400/15 text-emerald-300'],setup:['İlk parça bekliyor','bg-orange-400/15 text-orange-300'],down:['Arızalı / bakımda','bg-red-400/15 text-red-300'],stopped:['Duruşta','bg-amber-400/15 text-amber-300'],idle:['Boşta','bg-slate-400/15 text-slate-300']};
 const hours=minutes=>minutes==null?'—':minutes<60?`${minutes} dk`:`${(minutes/60).toLocaleString('tr-TR',{maximumFractionDigits:1})} sa`;
 const job=j=>`${j.work_order_number} · ${j.step_no}. adım`;
 // Durum ışığı renkleri (tasarımdaki tezgâh kartı: yeşil çalışıyor, sarı ayar, gri boşta).
-const STATUS_COLOR={running:'#34d399',setup:'#fbbf24',down:'#f87171',idle:'#64748b'};
+// Duruş (K-123): tablette açılan duruş, turuncu.
+const STATUS_COLOR={running:'#34d399',setup:'#fbbf24',down:'#f87171',stopped:'#fb923c',idle:'#64748b'};
 // Kart başlığındaki durum sayıları (tasarım: "Çalışıyor 6 · Ayar 1 …").
 function Weekly({rows}){
  const max=Math.max(1,...rows.flatMap(r=>[Number(r.due),Number(r.produced)]));
@@ -69,6 +70,7 @@ function MachineStatus({board}) {
      <span title={STATUS[m.status][0]} className="h-2.5 w-2.5 shrink-0 rounded-full" style={{background:color,boxShadow:`0 0 8px ${color}`}}><span className="sr-only">{STATUS[m.status][0]}</span></span></div>
     <span className="truncate text-[var(--muted)]">{m.machine_group_name??'Grupsuz'}{m.name?' · '+m.name:''}</span>
     <span className="truncate text-[var(--text-2)]" title={now?`${job(now)} · ${now.part_no}`:''}>{now?`${job(now)} · ${now.part_no}`:'—'}</span>
+    {m.downtime&&<span className="truncate font-medium" style={{color}} title={m.downtime.note??''}>{m.downtime.maintenance_order?m.downtime.maintenance_order.number+' · ':''}{m.downtime.reason.name} · {hours(m.downtime.minutes)}</span>}
     <div className="h-[5px] overflow-hidden rounded-full bg-[var(--track)]"><div className="h-full rounded-full" style={{width:done+'%',background:color}}/></div>
     <span className="truncate text-[11px] text-[var(--muted-2)]">{now?`${qty(now.done)} / ${qty(now.quantity)} adet`:next?<>Sıradaki: <span className={next.is_urgent?'text-orange-300':''}>{job(next)}</span></>:'Sırada iş yok'}{m.load_minutes?` · ${hours(m.load_minutes)} iş`:''}</span>
    </div>;})}</div>

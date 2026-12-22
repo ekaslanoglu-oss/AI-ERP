@@ -157,8 +157,12 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
     blank={{name:'',standard:'',density:'',kg_price:''}}
     columns={[{key:'name',label:'Malzeme (cinsi)'},{key:'standard',label:'Standart'},{key:'density',label:'Yoğunluk (g/cm³)',max:12},{key:'kg_price',label:'Kg fiyatı (TL)',max:16}]}/>}
    {section==='downtime-reasons'&&<DefinitionList key="dr" title="Duruş nedenleri" path="/settings/definitions/downtime-reasons" canUpdate={can('settings.definitions.update')} {...props}
-    description="Tezgâh duruş nedenleri (ör. elektrik arızası, takım bekleme). Bakım ekranında arıza bildirilirken seçilir."
-    blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}
+    description="Tezgâh duruş nedenleri (K-123). Operatör tabletten duruş açarken seçer; ofis duruş kaydında da kullanılır. Planlı duruş (bakım, iş yok) ile plansız duruş (arıza, malzeme, takım bekleme) raporlarda ayrılır. ARIZA ve BAKIM sistem nedenidir: bakım emriyle açılır / kapanır, kodu ve kategorisi değişmez, silinmez; adı değiştirilebilir. Tabletten ARIZA seçilirse arıza emri (BKM) açılır."
+    blank={{code:'',name:'',category:'unplanned',note_required:false}}
+    columns={[{key:'code',label:'Kod',upper:true,max:20,locked:row=>Boolean(row?.system_role)},{key:'name',label:'Ad'},
+     {key:'category',label:'Tür',type:'select',optional:false,options:[['unplanned','Plansız'],['planned','Planlı']],locked:row=>Boolean(row?.system_role)},
+     {key:'note_required',label:'Açıklama zorunlu',type:'checkbox'}]}
+    extra={{label:'Sistem',render:row=>row.system_role==='breakdown'?'Arıza emri':row.system_role==='maintenance'?'Bakım emri':''}}/>}
    {section==='scrap-reasons'&&<DefinitionList key="sr" title="Hurda nedenleri" path="/settings/definitions/scrap-reasons" canUpdate={can('settings.definitions.update')} {...props}
     description="Hurda / uygunsuzluk nedenleri (ör. ölçü dışı, yüzey hatası, malzeme hatası). Kalite uygunsuzluk kararında seçilir; açıklama yine serbest metindir."
     blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}

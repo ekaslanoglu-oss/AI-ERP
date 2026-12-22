@@ -35,17 +35,38 @@ const measurements=(list,options)=>{
  return list.map(item=>measurement(item,options));
 };
 // Başlat: tezgâhlı adımda makine.
+// end_downtime (K-123): seçilen tezgâhta açık duruş varsa operatör "işi başlatınca duruş kapanır" uyarısını onayladı. Verilmezse hayır.
+function endDowntime(body) {
+ if(body.end_downtime===undefined || body.end_downtime===null) return false;
+ if(typeof body.end_downtime!=='boolean') throw bad('INVALID_END_DOWNTIME');
+ return body.end_downtime;
+}
 export function startInput(body) {
- plainBody(body,['staff_id','pin','machine_id','machine_reason']);
+ plainBody(body,['staff_id','pin','machine_id','machine_reason','end_downtime']);
  // machine_reason: planlanandan farklı tezgâh seçildiyse gerekçe (K-061); servis zorunluluğu denetler.
  const reason=body.machine_reason===undefined||body.machine_reason===null||(typeof body.machine_reason==='string'&&!body.machine_reason.trim())?null:requiredText(body.machine_reason,500,'INVALID_REASON');
- return {...person(body),machineId:optionalId(body.machine_id,'INVALID_MACHINE'),machineReason:reason};
+ return {...person(body),machineId:optionalId(body.machine_id,'INVALID_MACHINE'),machineReason:reason,endDowntime:endDowntime(body)};
 }
 // Yeni ayar: makine ve gerekçe (tezgâh, program veya bağlama değişikliği).
 export function newSetupInput(body) {
- plainBody(body,['staff_id','pin','machine_id','reason']);
+ plainBody(body,['staff_id','pin','machine_id','reason','end_downtime']);
  if(body.reason===undefined || body.reason===null || (typeof body.reason==='string' && !body.reason.trim())) throw bad('REASON_REQUIRED');
- return {...person(body),machineId:optionalId(body.machine_id,'INVALID_MACHINE'),reason:requiredText(body.reason,500,'INVALID_REASON')};
+ return {...person(body),machineId:optionalId(body.machine_id,'INVALID_MACHINE'),reason:requiredText(body.reason,500,'INVALID_REASON'),endDowntime:endDowntime(body)};
+}
+// Tezgâh duruşu başlatma (K-123): neden ve açıklama (nedende zorunluysa servis denetler). ARIZA nedeni arıza emri (BKM) açar.
+export function downtimeStartInput(body) {
+ plainBody(body,['staff_id','pin','reason_id','note']);
+ return {...person(body),reasonId:bodyId(body.reason_id,'INVALID_REASON'),note:note(body.note,1000,'INVALID_NOTE')};
+}
+// Tezgâh duruşunu bitirme: yalnız personel + PIN.
+export function downtimeEndInput(body) {
+ plainBody(body,['staff_id','pin']);
+ return person(body);
+}
+// Tablet tezgâh listesi süzgeci: tezgâh grubu.
+export function machineListQuery(query={}) {
+ onlyQuery(query,['machine_group_id']);
+ return {machineGroupId:query.machine_group_id===undefined||query.machine_group_id===''?null:bodyId(query.machine_group_id,'INVALID_FILTER')};
 }
 // İlk parça ölçümü (parça no 1).
 export function firstPieceMeasureInput(body) {
