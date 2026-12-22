@@ -77,7 +77,14 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.post('/shipments/:id/actions/inspect',requirePermission(Q),controller.inspectShipment);
  router.post('/shipments/:id/actions/ship',requirePermission(P.shipmentsManage),controller.shipShipment);
  router.post('/shipments/:id/actions/cancel',requirePermission(P.shipmentsManage),controller.cancelShipment);
- for(const path of ['/returns']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Müşteri iadesi (K-115): giriş kalite açar ve teslim alır; kalite kararı UYG uçlarıyla.
+ router.get('/returns',requirePermission(P.returnsRead),controller.listReturns);
+ router.get('/returns/shipments',requirePermission(P.returnsCreate),controller.returnableShipments);
+ router.get('/returns/:id',requirePermission(P.returnsRead),controller.getReturn);
+ router.post('/returns',requirePermission(P.returnsCreate),controller.createReturn);
+ router.post('/returns/:id/actions/cancel',requirePermission(P.returnsCreate),controller.cancelReturn);
+ router.post('/returns/:id/actions/receive',requirePermission(P.returnsReceive),controller.receiveReturn);
+ router.post('/returns/:id/actions/close',requirePermission(P.returnsReceive),controller.closeReturn);
  // Diğer her şey 404 (müşteri silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.
@@ -89,5 +96,5 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: sales modülü / route tanımları. app.js bunu /api/v1/sales altına bağlar.
- * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. returns 501 (shipments Adım 12 ile uygulandı).
+ * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. shipments Adım 12, returns K-115 ile uygulandı.
  */

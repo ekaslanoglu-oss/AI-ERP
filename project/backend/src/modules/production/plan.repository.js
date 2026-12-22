@@ -62,6 +62,14 @@ export function createPlanRepository(db) {
      AND EXISTS (SELECT 1 FROM production.work_order_operations op WHERE op.work_order_id=w.id) ORDER BY w.id DESC LIMIT 1`,{workOrderId,partRevisionId,sourceId},transaction);
    return row??null;
   },
+  revisionState:async(partRevisionId,transaction)=>(await query(`SELECT x.status,(SELECT b.id::text FROM production.boms b WHERE b.part_revision_id=x.id) AS bom_id
+   FROM production.part_revisions x WHERE x.id=CAST(:partRevisionId AS bigint)`,{partRevisionId},transaction))[0]??null,
+  // Parça revizyonunun standart rotası (K-116; yoksa null).
+  async routing(partRevisionId,transaction) {
+   const [row]=await query(`SELECT r.id::text AS id,r.version,r.operations,r.updated_at,w.number AS source_work_order_number FROM production.routings r
+    JOIN production.work_orders w ON w.id=r.source_work_order_id WHERE r.part_revision_id=CAST(:partRevisionId AS bigint)`,{partRevisionId},transaction);
+   return row??null;
+  },
   // Sistem işlem türleri (kod → kayıt).
   systemTypes:transaction=>query(`SELECT id::text AS id,code,name,active,in_house_allowed,subcontract_allowed FROM production.operation_types WHERE code IS NOT NULL`,{},transaction),
   // Kimliklere göre kayıtlar (doğrulama için; pasifler dahil).

@@ -1,3 +1,67 @@
+# 21 Aralık 2026 — Adım 36: Müşteri / denetçi muayenesi (K-122)
+Migration `20261221000100-customer-inspection`: `sales.order_lines.customer_inspection_required`; `sales.shipments.presented_quantity|rejected_quantity|nonconformance_id`; `sales.shipment_measurements`; UYG kaynağı 'customer_inspection'. İzin eklenmedi.
+`sales/shipments.js`: denetim örnek parça ölçüleri ve reddedilen adet alır, reddedilen adet için UYG açar (sağlamdan düşer; kabulde sevk adedi azalır); şartsız kalemde kalite onaylı sevkiyat doğrudan sevk edilir, şartlıda `INSPECTION_REQUIRED`. Ayrıntıda muayene formu balonları ve kaydedilen ölçüler. Ekran: Siparişler (kalem kutusu), Sevkiyat (muayene formu).
+Testler: `tests/integration/customer-inspection.test.js`, birim `customer-inspection`. Ayrıntı: [036](../implementation/036-musteri-muayenesi.md).
+
+# 19 Aralık 2026 — Adım 35: Kalite blokajı (K-121)
+Migration `20261219000400-quality-holds`: `quality.quality_holds` (`BLK-YYYY-NNNN`); `stock.lots.status` 'held'; `stock.wip_lots.rejected_quantity`; UYG kaynağı 'quality_hold'; izinler `quality.holds.read|create|release`.
+`quality/holds.js` (`/quality/holds`: liste, adaylar, ayrıntı, kilitle, karar). Lot blokajında lot serbest değildir (çıkış / ayırma yok); yarı mamul blokajında üretime verilmez (`QUALITY_HOLD`); sevk blokajında adet sevk edilebilirden düşer (production `shippableTotals`). Red: lot reddedilir (açık ayırma varsa `LOT_RESERVED`); yarı mamul / sevkte hatalı adet için UYG açılır, adet sağlamdan düşer (`computeFlow`). Ekran: Kalite → "Kalite blokajları"; Depo ekranında lot durumu ve yarı mamul rozeti.
+Testler: `tests/integration/quality-holds.test.js`, birim `quality-holds`. Ayrıntı: [035](../implementation/035-kalite-blokaji.md).
+
+# 19 Aralık 2026 — Adım 34: CMM sütun eşleme (K-120)
+Migration `20261219000300-column-mappings`: `quality.column_mappings`; izinler `quality.column-mappings.read|manage`.
+`quality/column-mappings.js` (`/quality/column-mappings`: liste, ayrıntı, ekle, düzenle / pasife al). Atölye personel listesi etkin şablonları taşır (`cmm_mappings`). Tablet: ilk parça ölçümü ve adet kaydında "CMM raporundan doldur" (CSV / TXT dosyası ya da Excel'den yapıştırma, tarayıcıda okunur, sunucuya gitmez; balon no'dan eşleşir; bir rapor bir parça). Ekran: Kalite → "CMM sütun eşleme" (örnek raporla deneme).
+Testler: `tests/integration/column-mappings.test.js`, birim `column-mappings`; frontend `tests/cmm-import.test.js`. Ayrıntı: [034](../implementation/034-cmm-sutun-esleme.md).
+
+# 19 Aralık 2026 — Adım 33: CMM programları (K-119)
+Migration `20261219000200-cmm-programs`: `quality.cmm_programs`; izinler `quality.cmm-programs.read|manage`.
+`quality/cmm-programs.js` (`/quality/cmm-programs`: liste, seçenekler, ayrıntı, kaydet, düzelt, geçersiz yap). Atölye: adında "CMM" geçen kontrol adımı, parça revizyonunun geçerli programı yoksa başlamaz (`CMM_PROGRAM_MISSING`). Takip tablosu "CMM programlama" sütunu dolar. Dosya yükleme yok (Q08 bekliyor). Ekran: Kalite → "CMM programları".
+Testler: `tests/integration/cmm-programs.test.js`, birim `cmm-programs`, `tracking`. Ayrıntı: [033](../implementation/033-cmm-programlari.md).
+
+# 19 Aralık 2026 — Adım 32: İç ve dış denetimler (K-118)
+Migration `20261219000100-quality-audits`: `quality.audits`, `quality.audit_findings`; `quality.corrective_actions.audit_finding_id` (DÖF kaynağı UYG ya da bulgu); izinler `quality.audits.read|create|record-finding|close`.
+`quality/audits.js` (`/quality/audits`: liste, denetçi seçenekleri, ayrıntı, planla / düzelt / iptal, yapıldı, bulgu ekle / düzelt / notla kapat, kapat). DÖF bulgudan açılır (`audit_finding_id`), kapanınca bulgu kapanır. Ekran: Kalite → "Denetimler".
+Testler: `tests/integration/quality-audits.test.js`, birim `quality-audits`, `corrective-actions`. Ayrıntı: [032](../implementation/032-denetimler.md).
+
+# 18 Aralık 2026 — Adım 31: Personel yetkinlikleri, duruş / hurda nedenleri (K-117)
+Migration `20261218000600-skills-reasons`: `system.operator_skills`, `system.downtime_reasons`, `system.scrap_reasons`; `quality.nonconformances.reason_id`, `system.maintenance_orders.downtime_reason_id`; izinler `users.skills.read|manage`, `settings.definitions.read|update`.
+`users/skills.js` (`/users/skills`: liste + süre durumu, ekle, güncelle, geri al); atölye personel listesinde yetkinlikler ve hurda nedenleri (tablette uyarı, işlem durmaz). `/settings/definitions/downtime-reasons|scrap-reasons`; UYG kararında `reason_id`, arıza bildiriminde `downtime_reason_id`.
+`/settings/settings` ve `/settings/retention-policies` bilinçli olarak 501 (kullanıcı: gerek yok). Ekran: Tanımlar → "Personel yetkinlikleri", "Duruş nedenleri", "Hurda nedenleri".
+Testler: `tests/integration/shop-floor.test.js` (K-117 alt testi). Ayrıntı: [031](../implementation/031-yetkinlik-neden-listeleri.md).
+
+# 18 Aralık 2026 — Adım 30: Parça revizyonu, standart rota, reçete (K-116)
+Migration `20261218000500-part-revisions-routings-boms`: `production.part_revisions` durum (taslak / yayında / geçersiz); `production.routings`, `production.boms`, `production.bom_lines`; izinler `production.part-revisions.manage`, `production.routings.manage`, `production.boms.manage`.
+`production/engineering.js`: revizyon aç / düzenle / yayınla (öncekini geçersiz kılar) / geçersiz kıl; rota (iş emri planından kopya) ve reçete; `GET /work-orders/:id/material-requirements`. Şablon kaynağı `source=routing`. Taslak / geçersiz revizyonla sipariş onaylanmaz.
+`/part-revisions`, `/routings`, `/boms` 501'den çıktı; `/operations` atla / aktar 501 (Q15). Ekran: Tanımlar → "Revizyon, rota, reçete"; iş emri planında standart rota ve malzeme ihtiyacı.
+Testler: `tests/unit/part-engineering.test.js`, `tests/integration/shop-floor.test.js` (K-116 alt testi). Ayrıntı: [030](../implementation/030-parca-revizyon-rota-recete.md).
+
+# 18 Aralık 2026 — Adım 29: Müşteri iadesi (K-115)
+Migration `20261218000400-sales-returns`: `sales.returns`; `quality.nonconformances` kaynağına `customer_return`; izinler `sales.returns.read|create|receive`.
+`sales/returns.js`: liste, ayrıntı, `GET /sales/returns/shipments` (iade edilebilir sevkiyatlar), kayıt, `receive` (UYG açar, satırı yeniden açar), `close`, `cancel`; `/sales/returns` 501'den çıktı.
+`production` `buildShippingOperations().returnStep`. Ekran: Kalite → "Müşteri iadeleri". Testler: `tests/integration/shop-floor.test.js` (iade alt testi).
+Ayrıntı: [029](../implementation/029-musteri-iadesi.md).
+
+# 18 Aralık 2026 — Adım 28: Dış proses siparişleri, proses türleri, tedarikçiye e-posta (K-114)
+`/external/orders` (+ `/:id`): fason / dış proses / hazır parça kalemli SAS siparişleri, fiyatsız (`purchasing` `buildExternalOrderReader`). `/external/process-types`: settings servisi
+(`buildProcessTypesService`). Migration `20261218000300-supplier-emails`: `external.process_emails`; izinler `external.emails.read|send`. `external/process-emails.js`:
+`GET /external/emails` (belge geçmişi), `GET /external/emails/preview`, `POST /external/emails`, `POST /external/emails/:id/actions/resolve`. `/external/unmatched-emails` 501 (Q11).
+Ekran: Dış proses → "Siparişler" sekmesi; sipariş ayrıntısı, teklif karşılaştırması ve gönderim ayrıntısında "Tedarikçiye e-posta". Testler: `tests/unit/process-emails.test.js`,
+`tests/integration/external-orders-emails.test.js`. Ayrıntı: [028](../implementation/028-dis-proses-siparis-eposta.md).
+
+# 18 Aralık 2026 — Adım 27: Tedarikçi proses onay kayıtları (K-113)
+Migration `20261218000200-supplier-approvals`: `purchasing.supplier_approvals`; izinler `purchasing.supplier-approvals.read|create|revoke` (onay / ret mevcut `.approve`).
+`purchasing/supplier-approvals.js`: liste (`status`, `supplier_id`, `process_type_id`), ayrıntı, talep, `approve`, `reject`, `revoke`; `/purchasing/supplier-approvals` 501'den çıktı.
+Tedarikçi kartında proses türü başına `approval` (`state`: approved / expiring / missing, `valid_until`, `pending`). Gönderimi engellemez (Q14).
+Ekran: tedarikçi ayrıntısında "Proses onayları" bölümü. Testler: `tests/integration/supplier-approvals.test.js`. Ayrıntı: [027](../implementation/027-tedarikci-proses-onaylari.md).
+
+# 18 Aralık 2026 — Adım 26: Tedarikçi teklifleri (K-112; PDF Paket 07)
+Migration `20261218000100-supplier-quotes`: `purchasing.supplier_quotes` (`TT-YYYY-NNNN`, `group_no`, durum, cevap alanları, `order_id`) ve `purchasing.supplier_quote_lines`
+(sipariş kalemiyle aynı türler + `unit_price` / `lead_days`); izinler `purchasing.supplier-quotes.read|create|select`. `purchasing/supplier-quotes.js`: liste, ayrıntı,
+`compare?group=`, `:id/document`, oluşturma (tedarikçi başına teklif), `add-supplier`, `request`, `answer`, `select` (fiyatsız taslak SAS; `purchase-orders.js`
+`createDraftInTransaction` / `checkLinesInTransaction`), `cancel`. `/purchasing/supplier-quotes` 501'den çıktı. Sipariş ayrıntısında `supplier_quote`.
+Ekran: Talepler ve siparişler içinde "Tedarikçi teklifleri" bölümü (karşılaştırma tablosu), taleplerde "Seçilenlerle teklif iste", "+ Teklif iste".
+Testler: `tests/unit/supplier-quotes.test.js`, `tests/integration/supplier-quotes.test.js`. Ayrıntı: [026](../implementation/026-tedarikci-teklifleri.md).
+
 # 14 Aralık 2026 — Satın alma kalem türleri: fason, dış proses, hizmet (K-111, 1. aşama)
 Migration `20261214000300-purchase-order-line-kinds`: `purchasing.order_lines` kind / work_order_id / operation_id / description / material_from / completed_at,
 `external.dispatches.purchase_order_line_id` + `material_from`. `GET /purchasing/orders/step-options`, `POST /purchasing/orders/:id/actions/complete-service`;

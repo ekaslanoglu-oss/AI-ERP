@@ -14,19 +14,19 @@ import companyLogo from './assets/admasol-logo.png';
 import BackupPage from './features/backups/BackupPage.jsx';
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
-import { UsersPage,RolesPage,canReadUsers,canReadRoles } from './features/users/index.js';
+import { UsersPage,RolesPage,SkillsPage,canReadUsers,canReadRoles } from './features/users/index.js';
 // Olay teslimleri (teslim hataları) ekranı ve sekme görünürlüğü.
 import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
  definitionSections } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
-import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments } from './features/sales/index.js';
+import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,ReturnsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments,canReadReturns } from './features/sales/index.js';
 // İş emirleri ekranı (Adım 09).
 import { PartiesPage } from './features/accounting/index.js';
-import { PartsPage,WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor,PlanningPage,canUsePlanning } from './features/production/index.js';
+import { PartsPage,PartEngineeringPage,WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor,PlanningPage,canUsePlanning } from './features/production/index.js';
 // Tezgâh bakımı (K-106).
 import { MaintenancePage,canReadMaintenance } from './features/machines/index.js';
 // Uygunsuzluk raporları (Adım 11).
-import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports } from './features/quality/index.js';
+import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports,AuditsPage,canReadAudits,CmmProgramsPage,canReadCmmPrograms,ColumnMappingsPage,canReadColumnMappings,HoldsPage,canReadHolds } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
 import { clearUnsavedDrafts } from './shared/unsaved-drafts.js';
 import { SuppliersPage,PurchaseOrdersPage,SupplierEvaluationsPage,canReadSuppliers,canReadPurchaseRequests,canReadPurchaseOrders,canReadEvaluations } from './features/purchasing/index.js';
@@ -204,7 +204,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['planning','Planlama',canUsePlanning(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['maintenance','Bakım',canReadMaintenance(user)]]],
-  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)]]],
+  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['column-mappings','CMM sütun eşleme',canReadColumnMappings(user)],['holds','Kalite blokajları',canReadHolds(user)]]],
   ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
@@ -212,6 +212,8 @@ function Workspace({user,onLogout,onRefresh}) {
   ['definitions','Tanımlar',[
    ['parties','Cari kartlar',user.permissions.includes('accounting.parties.read')],
    ['parts','Parça kartları',user.permissions.includes('production.parts.read')],
+   ['part-revisions','Revizyon, rota, reçete',user.permissions.includes('production.parts.read')],
+   ['skills','Personel yetkinlikleri',user.permissions.includes('users.skills.read')],
    ['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
   ['admin','Yönetim',[['backups','Yedekleme ve geri yükleme',user.roles.includes('system_admin')&&canReadAuditLogs(user)],['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
    ['access','Hassas okumalar',canReadAccessLogs(user)],['deliveries','Teslim hataları',canReadFailedDeliveries(user)]]],
@@ -351,6 +353,8 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Müşteriler sekmesi. */}
    {view==='parties'&&<PartiesPage user={user} onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
+   {view==='part-revisions'&&<PartEngineeringPage user={user} onSessionExpired={expired}/>}
+   {view==='skills'&&<SkillsPage user={user} onSessionExpired={expired}/>}
    {view==='customers'&&<CustomersPage user={user} onSessionExpired={expired}/>}
    {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}
    {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired} onOpenOrder={id=>{open('orders');setOrderFocus(id);}}/>}
@@ -366,7 +370,12 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='planning'&&<PlanningPage user={user} onSessionExpired={expired}/>}
    {view==='maintenance'&&<MaintenancePage user={user} onSessionExpired={expired}/>}
    {view==='fai-reports'&&<FaiReportsPage user={user} onSessionExpired={expired}/>}
+   {view==='cmm-programs'&&<CmmProgramsPage user={user} onSessionExpired={expired}/>}
+   {view==='column-mappings'&&<ColumnMappingsPage user={user} onSessionExpired={expired}/>}
+   {view==='holds'&&<HoldsPage user={user} onSessionExpired={expired}/>}
+   {view==='audits'&&<AuditsPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='quality-home'&&<QualityDashboardPage user={user} onSessionExpired={expired} onOpen={open}/>}
+   {view==='returns'&&<ReturnsPage user={user} onSessionExpired={expired} onOpenNonconformances={canReadNonconformances(user)?()=>open('nonconformances'):null}/>}
    {view==='nonconformances'&&<NonconformancesPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='corrective-actions'&&<CorrectiveActionsPage key={(capaFocus??'list')+':'+visit} user={user} initialId={capaFocus} onSessionExpired={expired}/>}
    {view==='control-plans'&&<ControlPlansPage user={user} onSessionExpired={expired}/>}

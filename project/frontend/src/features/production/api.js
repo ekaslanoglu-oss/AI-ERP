@@ -19,6 +19,15 @@ export const getPlanTemplate=(id,query)=>api('/production/work-orders/'+encodeUR
 export const getWorkOrderDocument=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/document');
 export const updateWorkOrderPlan=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/update-plan',{method:'POST',body,idempotencyKey:key});
 export const releaseWorkOrder=(id,body,key)=>api('/production/work-orders/'+encodeURIComponent(id)+'/actions/release',{method:'POST',body,idempotencyKey:key});
+// Parça revizyonu, standart rota, reçete (K-116).
+export const listRevisions=filters=>api('/production/part-revisions'+queryString(filters));
+export const getRevision=id=>api('/production/part-revisions/'+encodeURIComponent(id));
+export const revisionCommand=(id,action,body,key)=>api('/production/part-revisions'+(id?'/'+encodeURIComponent(id)+'/actions/'+action:''),{method:'POST',body,idempotencyKey:key});
+export const getRouting=id=>api('/production/routings/'+encodeURIComponent(id));
+export const saveRouting=(id,body,key)=>api('/production/routings'+(id?'/'+encodeURIComponent(id)+'/actions/update':''),{method:'POST',body,idempotencyKey:key});
+export const getBom=id=>api('/production/boms/'+encodeURIComponent(id));
+export const saveBom=(id,body,key)=>api('/production/boms'+(id?'/'+encodeURIComponent(id)+'/actions/update':''),{method:'POST',body,idempotencyKey:key});
+export const getMaterialRequirements=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/material-requirements');
 // Atölye (Adım 11): pano, adım, kalite kutusu, personel; PIN'li komutlar (gövdede staff_id + pin).
 export const shopStaff=()=>api('/production/shop-floor/staff');
 export const shopBoard=filters=>collectPages(offset=>api('/production/shop-floor/work-orders'+queryString({...filters,offset})));

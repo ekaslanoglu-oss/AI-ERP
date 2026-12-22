@@ -66,8 +66,8 @@ test('Supplier evaluations and certificates: metrics from receipts, scoring, lif
   const foundation=JSON.parse(readFileSync(new URL('../../src/config/foundation.json',import.meta.url),'utf8'));
   assert.equal((await rows(`SELECT name FROM "SequelizeMeta" ORDER BY name DESC LIMIT 1`))[0].name,foundation.migration);
   for(const table of ['purchasing.supplier_evaluations','purchasing.supplier_certificates']) assert.ok(foundation.tables.includes(table),table);
-  // Tedarikçi teklifi hâlâ planlı (sahte başarı yok).
-  fails(await get('/purchasing/supplier-quotes'),'NOT_IMPLEMENTED',501);
+  // Satın alma mal kabul kaynağı hâlâ planlı (mal kabul stock modülünde) (sahte başarı yok).
+  fails(await get('/purchasing/goods-receipts'),'NOT_IMPLEMENTED',501);
  });
 
  await t.test('Setup: approved supplier, sent purchase order, receipts on time / late / without date, GKK decisions',async()=>{

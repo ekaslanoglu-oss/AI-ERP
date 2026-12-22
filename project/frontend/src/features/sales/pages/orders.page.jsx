@@ -61,7 +61,7 @@ const processSummary=list=>list.length?list.map(p=>`${p.name}${p.standard?' – 
 // Ayrıntıyı taslak formuna çevirir.
 const lineForm=line=>({key:line.id,id:line.id,quote_line_id:line.quote_line_id,part_no:line.part_no,description:line.description??'',drawing_revision:line.drawing_revision??'',
  quantity:toInput(line.quantity),unit_price:line.unit_price,due_date:line.due_date??'',lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_standard:line.material_standard??'',material_size:line.material_size??'',
- processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''})),quote_quantity:line.quote_quantity,
+ customer_inspection_required:line.customer_inspection_required===true,processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''})),quote_quantity:line.quote_quantity,
  ordered_elsewhere:line.ordered_elsewhere,lot_no_reused:line.lot_no_reused,open:false});
 const toForm=item=>({customer_po:item.customer_po??'',order_date:item.order_date,due_date:item.due_date??'',delivery_place:item.delivery_place??'',freight_by:item.freight_by??'',
  payment_terms:item.payment_terms??'',notes:item.notes??'',lines:item.lines.map(lineForm)});
@@ -69,21 +69,29 @@ const processBody=list=>list.map(p=>({process_type_id:p.process_type_id,stage:p.
 const toBody=(form,version)=>({version,customer_po:text(form.customer_po),order_date:form.order_date,due_date:form.due_date||null,delivery_place:text(form.delivery_place),freight_by:form.freight_by||null,
  payment_terms:text(form.payment_terms),notes:text(form.notes),lines:form.lines.map(line=>({...(line.id?{id:line.id}:{}),quote_line_id:line.quote_line_id,
   quantity:toDecimal(line.quantity),due_date:line.due_date||null,lot_no:text(line.lot_no),material_grade:text(line.material_grade),material_standard:text(line.material_standard),material_size:text(line.material_size),
-  processes:processBody(line.processes)}))});
+  customer_inspection_required:line.customer_inspection_required===true,processes:processBody(line.processes)}))});
 // Teklif adedi uyarısı: bu kalem + diğer siparişler teklif adedini aşıyor mu?
 function overQuote(line,qty) {
  const total=num(qty)+Number(line.ordered_elsewhere||0);
  return total>Number(line.quote_quantity)?`Teklif adedi ${quantity(line.quote_quantity)}; diğer siparişlerle toplam ${quantity(total)}.`:null;
 }
+// Müşteri / denetçi muayenesi şartı (K-122): işaretliyse her sevkiyat, sevkten önce müşteri denetiminden kabul almalıdır.
+function InspectionFlag({checked,disabled,onChange,compact=false}) {
+ return <label className={'flex items-start gap-2 text-sm '+(compact?'mt-1 max-w-36 text-xs':'')}>
+  <input type="checkbox" className="mt-0.5" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/>
+  <span>Müşteri muayenesi{!compact&&<span className="block text-xs text-slate-500">İşaretliyse her sevkiyat, sevk edilmeden önce müşteri / denetçi muayenesinden kabul almalıdır.</span>}</span></label>;
+}
 // Onaylı kalem için küçük formlar: bilgi düzenleme, termin değişikliği, iptal.
 function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
  const [info,setInfo]=useState({lot_no:line.lot_no??'',material_grade:line.material_grade??'',material_standard:line.material_standard??'',material_size:line.material_size??'',
+  customer_inspection_required:line.customer_inspection_required===true,
   processes:line.processes.map(p=>({process_type_id:p.process_type_id,name:p.name,stage:p.stage,standard:p.standard??'',notes:p.notes??''}))});
  const [due,setDue]=useState(line.due_date??''),[reason,setReason]=useState('');
  // Gerekçe isteyen eylemlerde gerekçe boşsa gönderilmez (düğme de kapalı).
  const needsReason=kind!=='update', ready=!needsReason||reason.trim().length>0;
  const submit=event=>{event?.preventDefault();event?.stopPropagation();if(busy||!ready)return;
-  if(kind==='update') onSubmit({lot_no:text(info.lot_no),material_grade:text(info.material_grade),material_standard:text(info.material_standard),material_size:text(info.material_size),processes:processBody(info.processes)});
+  if(kind==='update') onSubmit({lot_no:text(info.lot_no),material_grade:text(info.material_grade),material_standard:text(info.material_standard),material_size:text(info.material_size),
+   customer_inspection_required:info.customer_inspection_required,processes:processBody(info.processes)});
   else if(kind==='change-due') onSubmit({due_date:due||null,reason});
   else onSubmit({reason});};
  // Bu bölüm sipariş formunun (tablo satırı) içinde durur; iç içe <form> geçersizdir ve ana formu da gönderip kaydı bozuyordu.
@@ -95,6 +103,7 @@ function LineAction({kind,line,orderDue,types,busy,onSubmit,onCancel}) {
    <Field label="Malzeme cinsi"><input className={small} value={info.material_grade} maxLength={100} disabled={busy} onChange={e=>setInfo({...info,material_grade:e.target.value})}/></Field>
    <Field label="Malzeme standardı"><input className={small} value={info.material_standard} maxLength={100} placeholder="ör. AMS 4078" disabled={busy} onChange={e=>setInfo({...info,material_standard:e.target.value})}/></Field>
    <Field label="Malzeme ölçüsü"><MaterialSize value={info.material_size} disabled={busy} onChange={material_size=>setInfo({...info,material_size})}/></Field></div>
+   <InspectionFlag checked={info.customer_inspection_required} disabled={busy} onChange={value=>setInfo({...info,customer_inspection_required:value})}/>
    <Processes value={info.processes} types={types} disabled={busy} onChange={processes=>setInfo({...info,processes})}/></>}
   {kind==='change-due'&&<div className="grid gap-3 sm:grid-cols-3"><Field label="Kalemin kendi termini (boş = sipariş termini)"><div className="flex gap-2">
    <input type="date" className={small} value={due} min={today()} disabled={busy} onChange={e=>setDue(e.target.value)}/>
@@ -144,7 +153,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  const setLine=(index,line)=>set('lines',form.lines.map((row,i)=>i===index?line:row));
  const addQuoteLine=quoteLineId=>{const q=quoteLines.find(l=>l.id===quoteLineId);if(!q)return;
   set('lines',[...form.lines,{key:'new-'+crypto.randomUUID(),quote_line_id:q.id,part_no:q.part_no,description:q.description??'',drawing_revision:q.drawing_revision??'',quantity:toInput(q.quantity),
-   unit_price:q.unit_price,due_date:'',lot_no:'',material_grade:'',material_standard:'',material_size:'',processes:[],quote_quantity:q.quantity,
+   unit_price:q.unit_price,due_date:'',lot_no:'',material_grade:'',material_standard:'',material_size:'',customer_inspection_required:false,processes:[],quote_quantity:q.quantity,
    // Teklifteki sipariş toplamından bu siparişin kayıtlı kalemleri düşülür (diğer siparişler; kalemin kendisi ayrıca eklenir).
    ordered_elsewhere:String(Math.max(Number(q.ordered_quantity??0)-item.lines.filter(l=>l.quote_line_id===q.id&&l.status!=='cancelled').reduce((s,l)=>s+Number(l.quantity),0),0)),
    lot_no_reused:false,open:true}]);};
@@ -195,7 +204,10 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
        :<span className="block pt-1">{day(source?.effective_due_date)}{!source?.due_date&&<span className="block text-xs text-slate-500">sipariş termini</span>}
         {source?.effective_original_due_date&&source.effective_original_due_date!==source.effective_due_date&&<span className="block text-xs text-slate-500">ilk: {day(source.effective_original_due_date)}</span>}</span>}</td>
       <td className="py-2 pr-2">{draft?<input className={small+' !w-28'} value={line.lot_no} maxLength={60} disabled={disabled} onChange={e=>setLine(index,{...line,lot_no:e.target.value})}/>
-       :<span className="block pt-1">{line.lot_no||'—'}</span>}{line.lot_no_reused&&<span className="mt-1 block max-w-36 text-xs text-amber-700">Bu kafile no aynı parçada başka siparişte de var.</span>}</td>
+       :<span className="block pt-1">{line.lot_no||'—'}</span>}
+       {draft?<InspectionFlag compact checked={line.customer_inspection_required} disabled={disabled} onChange={value=>setLine(index,{...line,customer_inspection_required:value})}/>
+        :line.customer_inspection_required&&<span className="mt-1 inline-block rounded bg-sky-50 px-1.5 text-xs text-sky-800">müşteri muayenesi</span>}
+       {line.lot_no_reused&&<span className="mt-1 block max-w-36 text-xs text-amber-700">Bu kafile no aynı parçada başka siparişte de var.</span>}</td>
       <td className="py-2 pr-2">{draft?<div className="space-y-1"><input className={small+' !w-36'} value={line.material_grade} maxLength={100} placeholder="Cinsi" disabled={disabled} onChange={e=>setLine(index,{...line,material_grade:e.target.value})}/>
        <input className={small+' !w-36'} value={line.material_standard} maxLength={100} placeholder="Standardı" disabled={disabled} onChange={e=>setLine(index,{...line,material_standard:e.target.value})}/>
        <MaterialSize compact value={line.material_size} disabled={disabled} onChange={material_size=>setLine(index,{...line,material_size})}/></div>

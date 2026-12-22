@@ -19,6 +19,22 @@ if(!url||!decodeURIComponent(new URL(url).pathname).endsWith('_test')||process.e
  throw new Error('Ayrı *_test DB ve ALLOW_TEST_DB_WRITES=1 gerekli.');
 // Test DB'si uygulama veya migration DB'siyle aynıysa test yasak.
 if(url===process.env.DATABASE_URL||url===process.env.MIGRATION_DATABASE_URL)throw new Error('Uygulama DB üzerinde test yasak.');
+// Kural: migration yeni izni yalnız system_admin rolü varsa ekler; temiz DB'de izin tablosu boş kalmalı.
+// İstisnalar: aşağıdaki migration'lar izinleri rol olmasa da ekler (canlıda çalıştı, geçmiş migration değişmez).
+// Her biri izin başına bir 'system.permission.created' denetim kaydı yazar. Yeni migration bu listeye eklenmez, kurala uyar.
+export const MIGRATION_SEEDED_PERMISSIONS=Object.freeze({
+ 'migration:20261209000100-quote-email-deliveries':['sales.quotes.email','sales.quotes.email.resolve'],
+ 'migration:20261214000100-dispatch-loss':['external.dispatches.close-loss'],
+ 'migration:20261214000200-stock-documents':['stock.warehouses.read','stock.warehouses.create','stock.warehouses.update',
+  'stock.stocktakes.read','stock.stocktakes.create','stock.stocktakes.count','stock.stocktakes.approve',
+  'stock.transfers.read','stock.transfers.create','stock.transfers.dispatch','stock.transfers.receive'],
+ 'migration:20261214000300-stock-tools':['stock.units.read','stock.units.create','stock.units.update','stock.calibrations.read',
+  'stock.tool-loans.read','stock.tool-loans.issue','stock.tool-loans.return','stock.tool-life.read','stock.tool-life.record'],
+});
+// Temiz DB'de beklenen izin kodları (sıralı).
+export const seededPermissionCodes=()=>Object.values(MIGRATION_SEEDED_PERMISSIONS).flat().sort();
+// Temiz DB'de beklenen migration denetim kayıtlarının request_id listesi (sıralı).
+export const seededAuditRequestIds=()=>Object.entries(MIGRATION_SEEDED_PERMISSIONS).flatMap(([id,codes])=>codes.map(()=>id)).sort();
 // Test DB'sine migration'ları uygular (gerçek DB adresleri boşaltılarak).
 export function migrate(){
  // CLI bitince çözülen Promise.

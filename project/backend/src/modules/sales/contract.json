@@ -75,9 +75,11 @@
       "phase": "V1",
       "actions": [
         "receive",
-        "decide"
+        "close",
+        "cancel"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "K-115: karar UYG akışıyla (quality.nonconformances, customer_return)"
     },
     {
       "module": "sales",
@@ -409,7 +411,16 @@
       "module": "sales",
       "resource": "returns",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sales/returns/shipments",
+      "permission": "sales.returns.create",
+      "module": "sales",
+      "resource": "returns",
+      "auth": "user",
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -418,7 +429,29 @@
       "module": "sales",
       "resource": "returns",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/returns",
+      "permission": "sales.returns.create",
+      "module": "sales",
+      "resource": "returns",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "idempotency": true,
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sales/returns/:id/actions/cancel",
+      "permission": "sales.returns.create",
+      "module": "sales",
+      "resource": "returns",
+      "auth": "user",
+      "status": "UYGULANDI",
+      "idempotency": true,
+      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
@@ -427,19 +460,19 @@
       "module": "sales",
       "resource": "returns",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
-      "path": "/api/v1/sales/returns/:id/actions/decide",
-      "permission": "sales.returns.decide",
+      "path": "/api/v1/sales/returns/:id/actions/close",
+      "permission": "sales.returns.receive",
       "module": "sales",
       "resource": "returns",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
@@ -592,8 +625,8 @@
     "sales.shipments.dispatch",
     "sales.shipments.correct",
     "sales.returns.read",
+    "sales.returns.create",
     "sales.returns.receive",
-    "sales.returns.decide",
     "sales.quotes.email",
     "sales.quotes.email.resolve"
   ]

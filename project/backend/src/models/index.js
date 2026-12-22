@@ -60,6 +60,8 @@ import { defineModel as defineOperationEntry } from './production-operation-entr
 import { defineModel as defineMeasurement } from './quality-measurements.model.js';
 import { defineModel as defineNonconformance } from './quality-nonconformances.model.js';
 import { defineModel as defineShipment } from './sales-shipments.model.js';
+// Sevkiyat denetim ölçüleri (migration 20261221000100, K-122).
+import { defineModel as defineShipmentMeasurement } from './sales-shipment-measurements.model.js';
 // Tedarikçi, dış proses gönderimi ve dönüş / GKK (migration 20261124000100).
 import { defineModel as defineSupplier } from './purchasing-suppliers.model.js';
 import { defineModel as defineSupplierProcessType } from './purchasing-supplier-process-types.model.js';
@@ -68,11 +70,33 @@ import { defineModel as definePurchaseOrder } from './purchasing-orders.model.js
 import { defineModel as definePurchaseOrderLine } from './purchasing-order-lines.model.js';
 import { defineModel as defineSupplierEvaluation } from './purchasing-supplier-evaluations.model.js';
 import { defineModel as defineSupplierCertificate } from './purchasing-supplier-certificates.model.js';
+// Tedarikçi teklifi (migration 20261218000100).
+import { defineModel as defineSupplierQuote } from './purchasing-supplier-quotes.model.js';
+import { defineModel as defineSupplierQuoteLine } from './purchasing-supplier-quote-lines.model.js';
+// Tedarikçi proses onayı (migration 20261218000200).
+import { defineModel as defineSupplierApproval } from './purchasing-supplier-approvals.model.js';
+import { defineModel as defineProcessEmail } from './external-process-emails.model.js';
+import { defineModel as defineSalesReturn } from './sales-returns.model.js';
+import { defineModel as defineRouting } from './production-routings.model.js';
+import { defineModel as defineBom } from './production-boms.model.js';
+import { defineModel as defineBomLine } from './production-bom-lines.model.js';
+import { defineModel as defineOperatorSkill } from './system-operator-skills.model.js';
+import { defineModel as defineDowntimeReason } from './system-downtime-reasons.model.js';
+import { defineModel as defineScrapReason } from './system-scrap-reasons.model.js';
 // Tezgâh bakımı (migration 20261213000100).
 import { defineModel as defineMaintenancePlan } from './system-maintenance-plans.model.js';
 import { defineModel as defineMaintenanceOrder } from './system-maintenance-orders.model.js';
 // FAI raporu (migration 20261213000200).
 import { defineModel as defineFaiReport } from './quality-fai-reports.model.js';
+// Denetimler (migration 20261219000100).
+import { defineModel as defineQualityAudit } from './quality-audits.model.js';
+import { defineModel as defineQualityAuditFinding } from './quality-audit-findings.model.js';
+// CMM programları (migration 20261219000200).
+import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
+// CMM sütun eşleme (migration 20261219000300).
+import { defineModel as defineColumnMapping } from './quality-column-mappings.model.js';
+// Kalite blokajı (migration 20261219000400).
+import { defineModel as defineQualityHold } from './quality-quality-holds.model.js';
 // Planlama: takvim ve tezgâh sırası (migration 20261213000300).
 import { defineModel as defineWorkCalendar } from './system-work-calendars.model.js';
 import { defineModel as defineCalendarShift } from './system-calendar-shifts.model.js';
@@ -182,6 +206,7 @@ export function initModels(sequelize) {
     Nonconformance: defineNonconformance(sequelize),
     // sales.shipments (migration 20261116000400).
     Shipment: defineShipment(sequelize),
+    ShipmentMeasurement: defineShipmentMeasurement(sequelize),
     // Tedarikçi ve dış proses (migration 20261124000100).
     Supplier: defineSupplier(sequelize),
     SupplierProcessType: defineSupplierProcessType(sequelize),
@@ -192,11 +217,31 @@ export function initModels(sequelize) {
     // Tedarikçi değerlendirme ve sertifikaları (migration 20261208000100).
     SupplierEvaluation: defineSupplierEvaluation(sequelize),
     SupplierCertificate: defineSupplierCertificate(sequelize),
+    // Tedarikçi teklifi (migration 20261218000100).
+    SupplierQuote: defineSupplierQuote(sequelize),
+    SupplierQuoteLine: defineSupplierQuoteLine(sequelize),
+    // Tedarikçi proses onayı (migration 20261218000200).
+    SupplierApproval: defineSupplierApproval(sequelize),
+    ProcessEmail: defineProcessEmail(sequelize),
+    SalesReturn: defineSalesReturn(sequelize),
+    Routing: defineRouting(sequelize),
+    Bom: defineBom(sequelize),
+    BomLine: defineBomLine(sequelize),
+    OperatorSkill: defineOperatorSkill(sequelize),
+    DowntimeReason: defineDowntimeReason(sequelize),
+    ScrapReason: defineScrapReason(sequelize),
     // Tezgâh bakımı (migration 20261213000100).
     MaintenancePlan: defineMaintenancePlan(sequelize),
     MaintenanceOrder: defineMaintenanceOrder(sequelize),
     // FAI raporu (migration 20261213000200).
     FaiReport: defineFaiReport(sequelize),
+    // Denetimler (migration 20261219000100).
+    QualityAudit: defineQualityAudit(sequelize),
+    QualityAuditFinding: defineQualityAuditFinding(sequelize),
+    // CMM programları (migration 20261219000200).
+    CmmProgram: defineCmmProgram(sequelize),
+    ColumnMapping: defineColumnMapping(sequelize),
+    QualityHold: defineQualityHold(sequelize),
     // Planlama (migration 20261213000300).
     WorkCalendar: defineWorkCalendar(sequelize),
     CalendarShift: defineCalendarShift(sequelize),

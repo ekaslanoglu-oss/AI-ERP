@@ -159,7 +159,7 @@ export function defineModel(sequelize) {
   operation_id:{...idField('operation_id')},
   setup_id:{...idField('setup_id'),allowNull:true},
   entry_id:{...idField('entry_id'),allowNull:true},
-  source:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['first_piece','production','inspection']]}},
+  source:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['first_piece','production','inspection','incoming','customer_return','quality_hold','customer_inspection']]}},
   quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   description:{type:DataTypes.TEXT,allowNull:false},
   detected_by_staff_id:{...idField('detected_by_staff_id')},
@@ -168,6 +168,8 @@ export function defineModel(sequelize) {
   disposition:{type:DataTypes.TEXT,allowNull:true,validate:{isIn:[['scrap','rework','use_as_is','return']]}},
   disposition_note:{type:DataTypes.TEXT,allowNull:true},
   customer_deviation_no:{type:DataTypes.TEXT,allowNull:true},
+  // Hurda / uygunsuzluk nedeni (K-117; migration 20261218000600).
+  reason_id:{...idField('reason_id'),allowNull:true},
   disposition_by_staff_id:{...idField('disposition_by_staff_id'),allowNull:true},
   disposition_at:{type:DataTypes.DATE,allowNull:true},
   recovered_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false,defaultValue:'0'},

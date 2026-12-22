@@ -17,8 +17,10 @@ export const buildProductionOperations=db=>createProductionOperations(createProd
 // İş emri planı (Adım 10): tanımlar, dış proses türleri, firma profili (settings) ve personel (users) okuyucuları.
 import { createPlanRepository } from './plan.repository.js';
 import { createPlanService } from './plan.service.js';
+// Parça revizyonu, standart rota, reçete (K-116).
+import { createEngineering } from './engineering.js';
 import { buildDefinitionReaders,buildProcessTypeReader,buildCompanyProfileReader } from '../settings/index.js';
-import { buildStaffReader,buildStaffPins } from '../users/index.js';
+import { buildStaffReader,buildStaffPins,buildSkillReader } from '../users/index.js';
 // Atölye (Adım 11): PIN (users), uygunsuzluk ve ölçüm (quality).
 import { createShopFloorRepository } from './shop-floor.repository.js';
 import { createShopFloorService } from './shop-floor.service.js';
@@ -26,7 +28,7 @@ import { createShopFloorService } from './shop-floor.service.js';
 import { createMachineBoard } from './machine-board.js';
 // Üretim / Parça Takip Tablosu.
 import { createTracking } from './tracking.js';
-import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader } from '../quality/index.js';
+import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader,buildCmmProgramGuard,buildColumnMappingReader } from '../quality/index.js';
 // Tezgâh kilidi (machines, K-106) ve çizelge girdisi: takvim + bakım (K-108).
 import { buildMaintenanceGuard,buildScheduleInputs } from '../machines/index.js';
 // Planlama (Adım 25, K-108).
@@ -36,9 +38,10 @@ export { sequenceInput,compatible } from './planning.js';
 // secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
 export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db),maintenance:buildMaintenanceGuard(db),
- schedule:createPlanning(db,{inputs:buildScheduleInputs(db)})});
+ schedule:createPlanning(db,{inputs:buildScheduleInputs(db)}),skills:buildSkillReader(db),scrapReasons:buildDefinitionReaders(db).scrapReasons,
+ cmmPrograms:buildCmmProgramGuard(db),columnMappings:buildColumnMappingReader(db)});
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
-export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged});};
+export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged,returnStep:shop.returnStep});};
 // external modülü için: dış proses / fason adımları, iş emri kilidi ve adımın ilerletilmesi (K-077; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildExternalStepOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForExternal:shop.lockForExternal,externalSteps:shop.externalSteps,externalStepsForOrders:shop.externalStepsForOrders,externalChanged:shop.externalChanged});};
 // stock modülü için: iş emri satır kilidi (tahsis / çıkış iş emri kilidi altında; başlığı döner, yoksa null).
@@ -46,20 +49,23 @@ export const buildWorkOrderLock=db=>{const shop=buildShopFloorService(db);return
 // stock modülü için yarı mamul köprüsü (K-088): iş emri kilidi, dış proses adımının sonraki adımı ve depodan verilince adımların yeniden değerlendirilmesi.
 export const buildSemiFinishedOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockWorkOrder:shop.lockForExternal,semiFinishedTarget:shop.semiFinishedTarget,externalChanged:shop.externalChanged});};
 // Ofisten yürüyen dış proses adımı kuralı (ekran ve testler).
+export { REVISION_STATUSES,perPartValue,bomInput,routingInput,revisionCreateInput } from './engineering.js';
 export { EXTERNAL_EXECUTIONS,isOfficeExternal } from './shop-floor.service.js';
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildProductionRouter({db,guard,authenticate,requirePermission,secret}) {
  const shop=buildShopFloorService(db,{secret});
  const plan=createPlanService(createPlanRepository(db),{definitions:buildDefinitionReaders(db),processTypes:buildProcessTypeReader(db),staff:buildStaffReader(db),
   companyProfile:buildCompanyProfileReader(db),progress:shop,balloonList:buildBalloonListReader(db)});
- return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db,{inputs:buildScheduleInputs(db)}),createTracking(db),
-  createPlanning(db,{inputs:buildScheduleInputs(db)})),{guard,authenticate,requirePermission});
+ const planRepository=createPlanRepository(db);
+ const engineering=createEngineering(db).useOperations((workOrderId,t)=>planRepository.operations(workOrderId,t));
+ return createProductionRouter(createProductionController(createProductionService(createProductionRepository(db)),plan,shop,createMachineBoard(db,{inputs:buildScheduleInputs(db)}),createTracking(db,{cmmPrograms:buildCmmProgramGuard(db)}),
+  createPlanning(db,{inputs:buildScheduleInputs(db)}),engineering),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: production modülü / public arayüz. Durum: parts (okuma/güncelleme) ve work-orders (açılış, okuma, acil işareti)
- * UYGULANDI (Adım 09); iş emri planı (Adım 10); atölye takibi, ilk parça, adet kaydı, kalite onayı (Adım 11, /shop-floor); part-revisions uçları, routings, boms, operations PLANLANDI (501).
+ * UYGULANDI (Adım 09); iş emri planı (Adım 10); atölye takibi, ilk parça, adet kaydı, kalite onayı (Adım 11, /shop-floor); parça revizyonu durumu, standart rota, reçete (K-116); operations atla / aktar PLANLANDI (501, Q15).
  * Modüller arası erişim yalnız bu dosya üzerinden: sales sipariş onayı buildProductionOperations ile parça kartı ve iş emri açar.
  */

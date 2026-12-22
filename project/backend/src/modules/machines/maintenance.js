@@ -4,6 +4,8 @@ import { QueryTypes } from 'sequelize';
 import { iso } from '../../core/format.js';
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
+// Etkin tanım kaydı denetimi (duruş nedeni, K-117).
+import { activeReference } from '../../core/definitions.js';
 // Ortak komut çatısı.
 import { runCommand,found,sameVersion,updated } from '../../core/command.js';
 // Girdi doğrulayıcıları.
@@ -70,12 +72,15 @@ export function planUpdateInput(body) {
 }
 // Arıza: tezgâh + açıklama zorunlu. Planlı: plan seçilir; açıklama verilmezse plan adı.
 export function orderCreateInput(body) {
- plainBody(body,['kind','machine_id','plan_id','description']);
+ plainBody(body,['kind','machine_id','plan_id','description','downtime_reason_id']);
  if(!MAINTENANCE_KINDS.includes(body.kind)) throw bad('INVALID_KIND');
+ const reason=body.downtime_reason_id===undefined||body.downtime_reason_id===null||body.downtime_reason_id===''?null:bodyId(body.downtime_reason_id,'INVALID_REASON_CODE');
  if(body.kind==='breakdown') {
   if(body.plan_id!==undefined && body.plan_id!==null) throw bad('PLAN_NOT_ALLOWED');
-  return {kind:'breakdown',machineId:bodyId(body.machine_id,'INVALID_MACHINE'),planId:null,description:descriptionValue(body.description)};
+  // Duruş nedeni (K-117): yalnız arızada, listeden, isteğe bağlı.
+  return {kind:'breakdown',machineId:bodyId(body.machine_id,'INVALID_MACHINE'),planId:null,description:descriptionValue(body.description),downtimeReasonId:reason};
  }
+ if(reason) throw bad('INVALID_REASON_CODE');
  if(body.machine_id!==undefined && body.machine_id!==null) throw bad('MACHINE_FROM_PLAN');
  const description=body.description===undefined||body.description===null||(typeof body.description==='string'&&!body.description.trim())?null:descriptionValue(body.description);
  return {kind:'planned',machineId:null,planId:bodyId(body.plan_id,'INVALID_PLAN'),description};
@@ -119,6 +124,7 @@ const presentPlan=(row,today)=>({id:row.id,machine:{id:row.machine_id,code:row.m
  created_at:iso(row.created_at),updated_at:iso(row.updated_at),updated_by:row.updated_by_name??null,version:row.version});
 const ORDER_COLUMNS=`o.id::text AS id,o.number,o.kind,o.status,o.machine_id::text AS machine_id,m.code AS machine_code,m.name AS machine_name,
  o.plan_id::text AS plan_id,p.name AS plan_name,to_char(o.due_on,'YYYY-MM-DD') AS due_on,o.description,o.opened_at,cu.full_name AS opened_by_name,
+ o.downtime_reason_id::text AS downtime_reason_id,(SELECT dr.code||' · '||dr.name FROM system.downtime_reasons dr WHERE dr.id=o.downtime_reason_id) AS downtime_reason_label,
  o.started_at,su.full_name AS started_by_name,o.completed_at,fu.full_name AS completed_by_name,o.work_done,o.duration_minutes,
  o.approved_at,au.full_name AS approved_by_name,o.cancelled_at,xu.full_name AS cancelled_by_name,o.cancel_reason,o.updated_at,o.version`;
 const ORDER_FROM=`system.maintenance_orders o JOIN system.machines m ON m.id=o.machine_id LEFT JOIN system.maintenance_plans p ON p.id=o.plan_id
@@ -126,7 +132,7 @@ const ORDER_FROM=`system.maintenance_orders o JOIN system.machines m ON m.id=o.m
  LEFT JOIN system.users au ON au.id=o.approved_by LEFT JOIN system.users xu ON xu.id=o.cancelled_by`;
 const presentOrder=row=>({id:row.id,number:row.number,kind:row.kind,status:row.status,blocks_machine:blocksMachine(row),
  machine:{id:row.machine_id,code:row.machine_code,name:row.machine_name??null},plan:row.plan_id?{id:row.plan_id,name:row.plan_name}:null,due_on:row.due_on??null,
- description:row.description,opened_at:iso(row.opened_at),opened_by:row.opened_by_name??null,started_at:iso(row.started_at),started_by:row.started_by_name??null,
+ description:row.description,downtime_reason:row.downtime_reason_id?{id:row.downtime_reason_id,label:row.downtime_reason_label}:null,opened_at:iso(row.opened_at),opened_by:row.opened_by_name??null,started_at:iso(row.started_at),started_by:row.started_by_name??null,
  completed_at:iso(row.completed_at),completed_by:row.completed_by_name??null,work_done:row.work_done??null,duration_minutes:row.duration_minutes??null,
  approved_at:iso(row.approved_at),approved_by:row.approved_by_name??null,cancelled_at:iso(row.cancelled_at),cancelled_by:row.cancelled_by_name??null,
  cancel_reason:row.cancel_reason??null,updated_at:iso(row.updated_at),version:row.version});
@@ -269,12 +275,14 @@ export function createMaintenance(db) {
     const [{year}]=await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year`,{},t);
     const number=formatMaintenanceNumber(year,await nextNumber(t,{kind:'machines.maintenance-order',year,actorId:context.actor.id}));
     const description=input.description??source.name;
-    const [row]=await write(`INSERT INTO system.maintenance_orders(created_by,updated_by,number,kind,machine_id,plan_id,due_on,description)
-     VALUES(:actorId,:actorId,:number,:kind,CAST(:machineId AS bigint),CAST(:planId AS bigint),CAST(:due AS date),:description)
+    await activeReference(t,'system.downtime_reasons',input.downtimeReasonId??null,'INVALID_REASON_CODE');
+    const [row]=await write(`INSERT INTO system.maintenance_orders(created_by,updated_by,number,kind,machine_id,plan_id,due_on,description,downtime_reason_id)
+     VALUES(:actorId,:actorId,:number,:kind,CAST(:machineId AS bigint),CAST(:planId AS bigint),CAST(:due AS date),:description,CAST(:reasonId AS bigint))
      RETURNING id::text AS id,number,status,version`,
-     {actorId:context.actor.id,number,kind:input.kind,machineId,planId:input.planId,due:source?.next_due_on??null,description},t);
+     {actorId:context.actor.id,number,kind:input.kind,machineId,planId:input.planId,due:source?.next_due_on??null,description,reasonId:input.downtimeReasonId??null},t);
     await audit(t,context,{action:input.kind==='breakdown'?'machines.maintenance-order.breakdown-reported':'machines.maintenance-order.opened',entityId:row.id,
-     after:{number,kind:input.kind,status:'open',machine:machine.code,plan:source?.name??null,due_on:source?.next_due_on??null,description,blocks_machine:blocksMachine({kind:input.kind,status:'open'})}});
+     after:{number,kind:input.kind,status:'open',machine:machine.code,plan:source?.name??null,due_on:source?.next_due_on??null,description,blocks_machine:blocksMachine({kind:input.kind,status:'open'}),
+     downtime_reason_id:input.downtimeReasonId??null}});
     return {status:201,body:brief(row)};
    });
   },

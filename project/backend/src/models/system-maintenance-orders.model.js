@@ -58,5 +58,7 @@ export function defineModel(sequelize) {
   description:text(false),opened_at:{type:DataTypes.DATE,allowNull:false},started_at:time,started_by:user,completed_at:time,completed_by:user,
   work_done:text(true),duration_minutes:{type:DataTypes.INTEGER,allowNull:true,validate:{min:1,max:100000}},approved_at:time,approved_by:user,
   cancelled_at:time,cancelled_by:user,cancel_reason:text(true),
+  // Duruş nedeni (K-117; migration 20261218000600): yalnız arızada.
+  downtime_reason_id:{type:DataTypes.BIGINT,allowNull:true},
  },{sequelize,schema:'system',tableName:'maintenance_orders',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

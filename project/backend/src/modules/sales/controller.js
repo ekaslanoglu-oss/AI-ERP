@@ -1,7 +1,7 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Müşteri ve şart uçlarının controller fonksiyonları.
-export function createSalesController(service,quotes,orders,shipments=null,quoteMail=null) {
+export function createSalesController(service,quotes,orders,shipments=null,quoteMail=null,returns=null) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
   // Müşteriler.
@@ -58,6 +58,14 @@ export function createSalesController(service,quotes,orders,shipments=null,quote
   inspectShipment:asyncHandler(async(req,res)=>send(res,await shipments.inspect(context(req),req.params.id,req.body))),
   shipShipment:asyncHandler(async(req,res)=>send(res,await shipments.ship(context(req),req.params.id,req.body))),
   cancelShipment:asyncHandler(async(req,res)=>send(res,await shipments.cancel(context(req),req.params.id,req.body))),
+  // Müşteri iadesi (K-115).
+  listReturns:asyncHandler(async(req,res)=>res.json(await returns.list(req.query))),
+  returnableShipments:asyncHandler(async(req,res)=>res.json(await returns.shipments(req.query))),
+  getReturn:asyncHandler(async(req,res)=>res.json(await returns.detail(req.params.id))),
+  createReturn:asyncHandler(async(req,res)=>send(res,await returns.create(context(req),req.body))),
+  receiveReturn:asyncHandler(async(req,res)=>send(res,await returns.receive(context(req),req.params.id,req.body))),
+  closeReturn:asyncHandler(async(req,res)=>send(res,await returns.close(context(req),req.params.id,req.body))),
+  cancelReturn:asyncHandler(async(req,res)=>send(res,await returns.cancel(context(req),req.params.id,req.body))),
  // Controller sonu.
  };
 // createSalesController sonu.

@@ -10,6 +10,8 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
  shopFloorUse:'production.shop-floor.use',operationsCorrect:'production.operations.correct',
  // Planlama (Adım 25, K-108; migration 20261213000300): çizelge okuma ve tezgâh sırasını elle düzenleme.
  scheduleRead:'production.schedule.read',scheduleUpdate:'production.schedule.update',
+ // Parça revizyonu, standart rota ve reçete (K-116; migration 20261218000500). Okuma production.parts.read ile.
+ revisionsManage:'production.part-revisions.manage',routingsManage:'production.routings.manage',bomsManage:'production.boms.manage',
 });
 
 /*

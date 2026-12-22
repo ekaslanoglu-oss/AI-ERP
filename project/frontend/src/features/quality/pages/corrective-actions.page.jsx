@@ -34,10 +34,10 @@ export default function CorrectiveActionsPage({user,initialId=null,onSessionExpi
  if(open) return <Detail id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>setOpen(null)}/>;
  return <section aria-labelledby="capa-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="capa-title" className="font-semibold">DÖF (CAPA)</h2>
-  <p className="mt-2 text-sm text-slate-500">Düzeltici / önleyici faaliyetler 8D adımlarıyla yürütülür. DÖF, Uygunsuzluklar ekranında UYG raporu açılıp "DÖF aç" ile başlatılır.
+  <p className="mt-2 text-sm text-slate-500">Düzeltici / önleyici faaliyetler 8D adımlarıyla yürütülür. DÖF, Uygunsuzluklar ekranındaki UYG raporundan ya da Denetimler ekranındaki bulgudan "DÖF aç" ile başlatılır.
    Adımlar (D1–D7) tamamlanınca etkinlik kararı verilir; etkin değilse kök neden analizine (D4) dönülür. Etkin ve D8 tamam olunca kapatılır.</p>
   <form onSubmit={e=>{e.preventDefault();load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-5">
-   <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium">Ara (DÖF/UYG no, konu, iş emri, parça, müşteri, sorumlu)</span>
+   <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium">Ara (DÖF/UYG/denetim no, konu, iş emri, parça, müşteri, sorumlu)</span>
     <input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></label>
    <label className="text-sm"><span className="mb-1 block font-medium">Durum</span><select className="field" value={filters.status} disabled={busy} onChange={e=>setFilters({...filters,status:e.target.value})}>
     {Object.entries(FILTERS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
@@ -49,12 +49,13 @@ export default function CorrectiveActionsPage({user,initialId=null,onSessionExpi
   {page&&!page.items.length&&!busy&&<p role="status" className="mt-6 text-sm text-slate-500">Süzgeçlere uyan DÖF yok.</p>}
   {page&&page.items.length>0&&<div className="mt-6 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-3">DÖF no</th><th className="py-2 pr-3">Konu</th>
-    <th className="py-2 pr-3">UYG / parça</th><th className="py-2 pr-3">Sorumlu</th><th className="py-2 pr-3">Termin</th><th className="py-2 pr-3">İlerleme</th><th className="py-2">Durum</th></tr></thead>
+    <th className="py-2 pr-3">Kaynak</th><th className="py-2 pr-3">Sorumlu</th><th className="py-2 pr-3">Termin</th><th className="py-2 pr-3">İlerleme</th><th className="py-2">Durum</th></tr></thead>
    <tbody>{page.items.map(a=><tr key={a.id} className="border-b border-stone-100 align-top">
     <td className="py-2 pr-3"><button type="button" className="font-mono text-teal-800 underline underline-offset-4" onClick={()=>setOpen(a.id)}>{a.number}</button></td>
     <td className="max-w-72 py-2 pr-3">{a.title}</td>
     <td className="py-2 pr-3">{a.nonconformance?<><span className="font-mono">{a.nonconformance.number}</span>
-     <span className="block text-xs text-slate-500">{a.nonconformance.part_no} · {a.nonconformance.work_order_number} · {a.nonconformance.customer_code}</span></>:'—'}</td>
+     <span className="block text-xs text-slate-500">{a.nonconformance.part_no} · {a.nonconformance.work_order_number} · {a.nonconformance.customer_code}</span></>
+     :a.audit_finding?<><span className="font-mono">{a.audit_finding.audit.number}</span><span className="block text-xs text-slate-500">denetim bulgusu {a.audit_finding.sequence}</span></>:'—'}</td>
     <td className="py-2 pr-3">{a.owner.name}</td>
     <td className={'py-2 pr-3 '+(a.overdue?'font-semibold text-red-700':'')}>{day(a.due_date)}{a.overdue&&<span className="block text-xs">gecikti</span>}</td>
     <td className="py-2 pr-3">{a.progress.done}/{a.progress.total}</td>
@@ -101,7 +102,7 @@ function Detail({id,user,onBack,onSessionExpired}) {
   setEditing({title:item.title,owner_user_id:item.owner.id,due_date:item.due_date??''});
   if(!owners) try {setOwners((await allAt(api,'/quality/corrective-actions/owners?limit=100')).items);} catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
  }
- const nc=item.nonconformance;
+ const nc=item.nonconformance, finding=item.audit_finding;
  return <section aria-labelledby="capa-detail-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><button type="button" className={ghost} onClick={back}>← DÖF listesi</button>
@@ -129,6 +130,12 @@ function Detail({id,user,onBack,onSessionExpired}) {
    <p className="font-medium">Kaynak: uygunsuzluk raporu <span className="font-mono">{nc.number}</span></p>
    <p className="mt-1 text-slate-600">{nc.work_order_number} · {nc.part_no}{nc.drawing_revision?' rev. '+nc.drawing_revision:''}{nc.part_name?' · '+nc.part_name:''} · kafile {nc.lot_no??'—'} · {nc.customer_code} · {qty(nc.quantity)} adet · tespit {time(nc.detected_at)}</p>
    <p className="mt-1 whitespace-pre-line">{nc.description}</p></div>}
+  {finding&&<div className="mt-6 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
+   <p className="font-medium">Kaynak: denetim <span className="font-mono">{finding.audit.number}</span>, bulgu {finding.sequence}{finding.clause?' · madde '+finding.clause:''}</p>
+   <p className="mt-1 text-slate-600">{{internal:'İç denetim',customer:'Müşteri denetimi',certification:'Belgelendirme kuruluşu'}[finding.audit.audit_type]}{finding.audit.organization?' · '+finding.audit.organization:''}
+    · {{major:'Majör uygunsuzluk',minor:'Minör uygunsuzluk',observation:'Gözlem',improvement:'İyileştirme fırsatı'}[finding.kind]} · bulgu {finding.status==='closed'?'kapandı':'açık'}</p>
+   <p className="mt-1 whitespace-pre-line">{finding.description}</p>
+   <p className="mt-1 text-xs text-slate-500">DÖF kapanınca bulgu da kapanır.</p></div>}
   {/* 8D adımları. */}
   <ol className="mt-6 space-y-3">{item.steps.map(s=>{const d=draftOf(s),editable=canStep(s);return <li key={s.code} className={'rounded-xl border p-4 '+(s.completed?'border-teal-200 bg-teal-50/30':'border-stone-200')}>
    <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -227,6 +234,7 @@ function Report({item,onClose}) {
     <td className="w-1/4 border border-stone-600 p-2 text-center font-mono text-sm font-bold">{item.number}</td></tr></tbody></table>
    <table className="mt-4 w-full border-collapse"><tbody>
     {row('Konu',item.title)}{row('Durum',CAPA_STATUS[item.status])}{row('Sorumlu / termin',`${item.owner.name} · ${day(item.due_date)}`)}{row('Açan / tarih',`${item.created_by??''} · ${time(item.created_at)}`)}
+    {item.audit_finding&&<>{row('Denetim / bulgu',`${item.audit_finding.audit.number} · bulgu ${item.audit_finding.sequence}${item.audit_finding.clause?' · madde '+item.audit_finding.clause:''}`)}</>}
     {nc&&<>{row('UYG raporu',nc.number)}{row('İş emri / müşteri',`${nc.work_order_number} · ${nc.customer_code}`)}{row('Parça no / rev.',[nc.part_no,nc.drawing_revision].filter(Boolean).join(' rev. '))}
      {row('Kafile / uygunsuz adet',`${nc.lot_no??'—'} / ${qty(nc.quantity)}`)}</>}
    </tbody></table>
@@ -244,20 +252,22 @@ function Report({item,onClose}) {
  </div>;
 }
 
-// UYG raporundan DÖF açma formu (Uygunsuzluklar ekranı kullanır). onCreated(item) açılan DÖF'le çağrılır.
-export function OpenCapaForm({nonconformance,onCreated,onCancel,onSessionExpired}) {
- const [form,setForm]=useState({title:nonconformance.description.slice(0,200),owner_user_id:'',due_date:''}),[owners,setOwners]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
+// DÖF açma formu: UYG raporundan (nonconformance; Uygunsuzluklar ekranı) ya da denetim bulgusundan (source; Denetimler ekranı).
+// source: {field:'audit_finding_id',id,label,description}. onCreated(item) açılan DÖF'le çağrılır.
+export function OpenCapaForm({nonconformance=null,source=null,onCreated,onCancel,onSessionExpired}) {
+ const from=source??{field:'nonconformance_id',id:nonconformance.id,label:nonconformance.number,description:nonconformance.description};
+ const [form,setForm]=useState({title:from.description.slice(0,200),owner_user_id:'',due_date:''}),[owners,setOwners]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const keys=useRef(commandKeys());
  useEffect(()=>{allAt(api,'/quality/corrective-actions/owners?limit=100').then(r=>setOwners(r.items)).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});},[]);// sorumlu seçenekleri
  async function submit(event) {
   event.preventDefault();setBusy(true);setError('');
-  const body={nonconformance_id:nonconformance.id,title:form.title.trim(),owner_user_id:form.owner_user_id,due_date:form.due_date||null};
+  const body={[from.field]:from.id,title:form.title.trim(),owner_user_id:form.owner_user_id,due_date:form.due_date||null};
   try {const item=(await api('/quality/corrective-actions',{method:'POST',body,idempotencyKey:keys.current.keyFor(body)})).item;keys.current.reset();onCreated(item);}
   catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{setBusy(false);}
  }
  return <form onSubmit={submit} className="no-print mx-auto mb-4 grid max-w-[210mm] gap-3 rounded-xl bg-white p-4 shadow sm:grid-cols-4">
-  <p className="text-sm font-semibold sm:col-span-4">{nonconformance.number} için DÖF (8D) aç</p>
+  <p className="text-sm font-semibold sm:col-span-4">{from.label} için DÖF (8D) aç</p>
   <label className="text-sm sm:col-span-2"><span className="mb-1 block font-medium">Konu</span><input className="field" required maxLength={200} value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label>
   <label className="text-sm"><span className="mb-1 block font-medium">Sorumlu</span><select className="field" required value={form.owner_user_id} onChange={e=>setForm({...form,owner_user_id:e.target.value})}>
    <option value="">Seçin</option>{owners.map(o=><option key={o.id} value={o.id}>{o.full_name}</option>)}</select></label>

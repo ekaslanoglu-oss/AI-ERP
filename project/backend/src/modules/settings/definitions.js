@@ -31,6 +31,13 @@ export const buildMachines=db=>createDefinitionService(db,{name:'settings.machin
   if(values.kind==='machine' && !values.machine_group_id && values.active!==false) throw new HttpError(422,'MACHINE_GROUP_REQUIRED_FOR_MACHINE');
   await activeReference(transaction,'system.machine_groups',values.machine_group_id,'INVALID_MACHINE_GROUP',{allowInactiveId:current?.machine_group_id});
  }});
+// Neden listeleri (K-117; PDF Bölüm 4 "definitions"): duruş nedeni (arıza bakım emrinde) ve hurda / uygunsuzluk nedeni (UYG kararında). Kod + ad.
+const reasonList=(key,table,action)=>db=>createDefinitionService(db,{name:'settings.'+key,action:'settings.'+action,table,entityType:table,from:table+' t',
+ order:'t.active DESC,t.code',select:'t.id::text AS id,t.code,t.name,t.active,t.version',
+ fields:{code:pattern(/^[A-Z0-9][A-Z0-9-]{0,19}$/,'INVALID_CODE',{upper:true}),name:text(100,'INVALID_NAME')},
+ conflicts:{[table.split('.')[1]+'_code_unique']:'DUPLICATE_CODE'}});
+export const buildDowntimeReasons=reasonList('downtime-reasons','system.downtime_reasons','downtime-reason');
+export const buildScrapReasons=reasonList('scrap-reasons','system.scrap_reasons','scrap-reason');
 // Malzeme fiyat listesi (sales.material_prices, K-098): ad (cinsi), standart, yoğunluk (g/cm³), kg fiyatı (TL). Teklifte malzeme maliyeti ölçüden hesaplanır.
 export const buildMaterialPrices=db=>createDefinitionService(db,{name:'settings.material-prices',action:'settings.material-price',table:'sales.material_prices',
  entityType:'sales.material_prices',from:'sales.material_prices t',order:'t.active DESC,lower(t.name)',

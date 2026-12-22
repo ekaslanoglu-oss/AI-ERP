@@ -23,8 +23,20 @@ export function createExternalRouter(controller,{guard,authenticate,requirePermi
  router.get('/receipts',read,controller.listReceipts);
  router.get('/receipts/:id',read,controller.getReceipt);
  router.post('/receipts/:id/actions/decide-quality',requirePermission(P.receiptsDecide),controller.decideReceipt);
- // Planlanan kaynaklar 501 (sahte başarı yok). Dış proses türleri settings altındadır.
- for(const path of ['/orders','/emails','/unmatched-emails','/process-types'])
+ // Dış proses siparişleri: fason / dış proses / hazır parça kalemli SAS siparişlerinin fiyatsız görünümü (ayrı belge yok; sipariş Satın alma'dan).
+ router.get('/orders',read,controller.listOrders);
+ router.get('/orders/:id',read,controller.getOrder);
+ // Dış proses türleri: Tanımlar'daki kaynağın aynısı (settings izinleri).
+ router.get('/process-types',requirePermission(P.processTypesRead),controller.listProcessTypes);
+ router.post('/process-types',requirePermission(P.processTypesUpdate),controller.createProcessType);
+ router.post('/process-types/:id/actions/update',requirePermission(P.processTypesUpdate),controller.updateProcessType);
+ // Tedarikçiye giden e-posta (K-114): sipariş, teklif talebi, gönderim. preview, :id'den önce.
+ router.get('/emails',requirePermission(P.emailsRead),controller.listEmails);
+ router.get('/emails/preview',requirePermission(P.emailsSend),controller.previewEmail);
+ router.post('/emails',requirePermission(P.emailsSend),controller.sendEmail);
+ router.post('/emails/:id/actions/resolve',requirePermission(P.emailsSend),controller.resolveEmail);
+ // Planlanan kaynaklar 501 (sahte başarı yok). Gelen e-posta eşleştirme Q11 netleşince.
+ for(const path of ['/unmatched-emails'])
   router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  return router;

@@ -33,9 +33,13 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
   mountDefinition(router,'/machines',definitions.machines,{read:P.machinesRead,update:P.machinesUpdate},options);
   mountDefinition(router,'/operation-types',definitions.operationTypes,{read:P.operationTypesRead,update:P.operationTypesUpdate},options);
   mountDefinition(router,'/material-prices',definitions.materialPrices,{read:P.materialPricesRead,update:P.materialPricesUpdate},options);
+  // Duruş ve hurda nedenleri (K-117).
+  if(definitions.downtimeReasons) mountDefinition(router,'/definitions/downtime-reasons',definitions.downtimeReasons,{read:P.definitionsRead,update:P.definitionsUpdate},options);
+  if(definitions.scrapReasons) mountDefinition(router,'/definitions/scrap-reasons',definitions.scrapReasons,{read:P.definitionsRead,update:P.definitionsUpdate},options);
  }
  // Henüz uygulanmamış kaynaklar: sahte başarı yok.
- for(const path of ['/settings','/definitions','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Genel ayarlar ve saklama politikaları bilinçli olarak yok (K-117).
+ for(const path of ['/settings','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her yöntem ve adres 404 (teslim silinmez/düzenlenmez).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.
@@ -49,5 +53,5 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  * Katman: settings modülü / route tanımları. app.js bunu /api/v1/settings altına bağlar.
  * Sıra: no-store → CSRF (X-ERP-Request + Origin) → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
  * failed-deliveries: GET liste/ayrıntı (settings.failed-deliveries.read), POST .../actions/retry
- * (settings.failed-deliveries.retry, Idempotency-Key). settings, definitions, retention-policies 501 döner.
+ * (settings.failed-deliveries.retry, Idempotency-Key). definitions/downtime-reasons ve definitions/scrap-reasons (K-117); settings, retention-policies 501 döner.
  */

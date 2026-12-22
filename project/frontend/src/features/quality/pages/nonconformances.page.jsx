@@ -11,7 +11,7 @@ const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-whit
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const STATUS={open:'Karar bekliyor',rework:'Yeniden işlemde',closed:'Kapandı'};
 const FILTERS={open:'Açık',closed:'Kapanan',all:'Tümü'};
-const SOURCES={first_piece:'İlk parça kontrolü',production:'Üretim',inspection:'Kontrol',incoming:'Giriş kontrolü (GKK)'};
+const SOURCES={first_piece:'İlk parça kontrolü',production:'Üretim',inspection:'Kontrol',incoming:'Giriş kontrolü (GKK)',customer_return:'Müşteri iadesi',quality_hold:'Kalite blokajı',customer_inspection:'Müşteri muayenesi'};
 const DISPOSITIONS={scrap:'Hurda',rework:'Yeniden işlem',use_as_is:'Olduğu gibi kullan (sapma)',return:'İade'};
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'—';
@@ -103,7 +103,7 @@ function Report({item,onClose,canCreateCapa,canReadCapa,onOpenCapa,onSessionExpi
       <td className={cell}>{m.value!==null?num(m.value):(m.attribute_ok?'Uygun':'Uygun değil')}</td><td className={cell}>{m.result==='fail'?'Tolerans dışı':'Uygun'}</td><td className={cell}>{m.measured_by}</td></tr>)}</tbody></table></>}
    <p className={head+' mt-4'}>Kalite kararı</p>
    <table className="w-full border-collapse"><tbody>
-    {row('Karar',n.disposition?DISPOSITIONS[n.disposition]:STATUS[n.status])}{row('Müşteri sapma onay no',n.customer_deviation_no)}{row('Karar notu',n.disposition_note)}
+    {row('Karar',n.disposition?DISPOSITIONS[n.disposition]:STATUS[n.status])}{row('Müşteri sapma onay no',n.customer_deviation_no)}{row('Neden',n.reason?n.reason.code+' · '+n.reason.name:null)}{row('Karar notu',n.disposition_note)}
     {row('Karar veren / tarih',n.disposition_by?`${n.disposition_by} · ${time(n.disposition_at)}`:'')}{row('Sağlama dönen adet',qty(n.recovered_quantity))}
     {row('Kapanış',n.closed_at?`${n.closed_by??''} · ${time(n.closed_at)}${n.close_note?' · '+n.close_note:''}`:'Açık')}{row('DÖF',capa?`${capa.number} (${CAPA_STATUS[capa.status]})`:'')}</tbody></table>
    <table className="mt-6 w-full border-collapse"><tbody><tr className="h-[16mm]">{['Tespit eden imza','Kalite imza','Üretim imza'].map(l=><td key={l} className={cell+' w-1/3 text-[9px] font-bold'}>{l}</td>)}</tr></tbody></table>

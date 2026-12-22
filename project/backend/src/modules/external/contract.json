@@ -10,20 +10,17 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "settings.process-types servisine yönlenir; izinler settings.process-types.*"
     },
     {
       "module": "external",
       "resource": "orders",
       "table": "external.orders",
       "phase": "V1",
-      "actions": [
-        "create",
-        "approve",
-        "change-due",
-        "cancel"
-      ],
-      "status": "PLANLANDI"
+      "actions": [],
+      "status": "UYGULANDI",
+      "note": "Ayrı tablo yok: fason / dış proses / hazır parça kalemli SAS siparişlerinin fiyatsız görünümü (sipariş purchasing modülünde)"
     },
     {
       "module": "external",
@@ -52,12 +49,13 @@
       "module": "external",
       "resource": "emails",
       "table": "external.process_emails",
-      "phase": "V2",
+      "phase": "V1",
       "actions": [
         "send",
-        "match"
+        "resolve"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "Yalnız giden e-posta (K-114); match Q11"
     },
     {
       "module": "external",
@@ -75,104 +73,51 @@
     {
       "method": "GET",
       "path": "/api/v1/external/process-types",
-      "permission": "external.process-types.read",
+      "permission": "settings.process-types.read",
       "module": "external",
       "resource": "process-types",
       "auth": "user",
-      "status": "PLANLANDI"
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/external/process-types/:id",
-      "permission": "external.process-types.read",
-      "module": "external",
-      "resource": "process-types",
-      "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
       "path": "/api/v1/external/process-types",
-      "permission": "external.process-types.create",
+      "permission": "settings.process-types.update",
       "module": "external",
       "resource": "process-types",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
       "path": "/api/v1/external/process-types/:id/actions/update",
-      "permission": "external.process-types.update",
+      "permission": "settings.process-types.update",
       "module": "external",
       "resource": "process-types",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "GET",
       "path": "/api/v1/external/orders",
-      "permission": "external.orders.read",
+      "permission": "external.dispatches.read",
       "module": "external",
       "resource": "orders",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
       "path": "/api/v1/external/orders/:id",
-      "permission": "external.orders.read",
+      "permission": "external.dispatches.read",
       "module": "external",
       "resource": "orders",
       "auth": "user",
-      "status": "PLANLANDI"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/external/orders",
-      "permission": "external.orders.create",
-      "module": "external",
-      "resource": "orders",
-      "auth": "user",
-      "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/external/orders/:id/actions/approve",
-      "permission": "external.orders.approve",
-      "module": "external",
-      "resource": "orders",
-      "auth": "user",
-      "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/external/orders/:id/actions/change-due",
-      "permission": "external.orders.change-due",
-      "module": "external",
-      "resource": "orders",
-      "auth": "user",
-      "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/external/orders/:id/actions/cancel",
-      "permission": "external.orders.cancel",
-      "module": "external",
-      "resource": "orders",
-      "auth": "user",
-      "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -271,37 +216,37 @@
       "module": "external",
       "resource": "emails",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
-      "path": "/api/v1/external/emails/:id",
-      "permission": "external.emails.read",
+      "path": "/api/v1/external/emails/preview",
+      "permission": "external.emails.send",
       "module": "external",
       "resource": "emails",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
-      "path": "/api/v1/external/emails/:id/actions/send",
+      "path": "/api/v1/external/emails",
       "permission": "external.emails.send",
       "module": "external",
       "resource": "emails",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
-      "path": "/api/v1/external/emails/:id/actions/match",
-      "permission": "external.emails.match",
+      "path": "/api/v1/external/emails/:id/actions/resolve",
+      "permission": "external.emails.send",
       "module": "external",
       "resource": "emails",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
+      "status": "UYGULANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {

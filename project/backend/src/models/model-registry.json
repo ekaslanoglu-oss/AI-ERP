@@ -88,7 +88,20 @@
   {
     "name": "system.operator_skills",
     "file": "./system-operator-skills.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261218000600-skills-reasons.js"
+  },
+  {
+    "name": "system.downtime_reasons",
+    "file": "./system-downtime-reasons.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261218000600-skills-reasons.js"
+  },
+  {
+    "name": "system.scrap_reasons",
+    "file": "./system-scrap-reasons.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261218000600-skills-reasons.js"
   },
   {
     "name": "system.work_calendars",
@@ -276,7 +289,8 @@
   {
     "name": "production.routings",
     "file": "./production-routings.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261218000500-part-revisions-routings-boms.js"
   },
   {
     "name": "production.routing_steps",
@@ -291,7 +305,14 @@
   {
     "name": "production.boms",
     "file": "./production-boms.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261218000500-part-revisions-routings-boms.js"
+  },
+  {
+    "name": "production.bom_lines",
+    "file": "./production-bom-lines.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261218000500-part-revisions-routings-boms.js"
   },
   {
     "name": "production.work_orders",
@@ -606,7 +627,8 @@
   {
     "name": "quality.quality_holds",
     "file": "./quality-quality-holds.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000400-quality-holds.js"
   },
   {
     "name": "quality.scrap_records",
@@ -651,12 +673,14 @@
   {
     "name": "quality.cmm_programs",
     "file": "./quality-cmm-programs.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000200-cmm-programs.js"
   },
   {
     "name": "quality.column_mappings",
     "file": "./quality-column-mappings.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000300-column-mappings.js"
   },
   {
     "name": "quality.documents",
@@ -676,12 +700,14 @@
   {
     "name": "quality.audits",
     "file": "./quality-audits.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000100-quality-audits.js"
   },
   {
     "name": "quality.audit_findings",
     "file": "./quality-audit-findings.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261219000100-quality-audits.js"
   },
   {
     "name": "quality.signatures",
@@ -785,6 +811,12 @@
     "status": "MODEL_UYGULANDI"
   },
   {
+    "name": "sales.shipment_measurements",
+    "file": "./sales-shipment-measurements.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261221000100-customer-inspection.js"
+  },
+  {
     "name": "sales.shipment_lines",
     "file": "./sales-shipment-lines.model.js",
     "status": "TASARIM_ADAYI"
@@ -802,7 +834,7 @@
   {
     "name": "sales.returns",
     "file": "./sales-returns.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI"
   },
   {
     "name": "sales.return_lines",
@@ -822,7 +854,7 @@
   {
     "name": "purchasing.supplier_approvals",
     "file": "./purchasing-supplier-approvals.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI"
   },
   {
     "name": "purchasing.supplier_evaluations",
@@ -844,12 +876,12 @@
   {
     "name": "purchasing.supplier_quotes",
     "file": "./purchasing-supplier-quotes.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI"
   },
   {
     "name": "purchasing.supplier_quote_lines",
     "file": "./purchasing-supplier-quote-lines.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI"
   },
   {
     "name": "purchasing.orders",
@@ -912,7 +944,7 @@
   {
     "name": "external.process_emails",
     "file": "./external-process-emails.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI"
   },
   {
     "name": "external.unmatched_emails",

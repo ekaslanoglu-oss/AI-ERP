@@ -14,7 +14,19 @@ export const canReadCorrectiveActions=user=>user.permissions.includes('quality.c
 // FAI raporları (K-107, AS9102): ilk ürün işaretli iş emrinin sevkiyatı onaylı FAI ister.
 export { default as FaiReportsPage } from './pages/fai-reports.page.jsx';
 export const canReadFaiReports=user=>user.permissions.includes('quality.fai-reports.read');
-// Özellik durumu: uygunsuzluk raporu, balon listesi, DÖF ve FAI uygulandı; diğer kalite ekranları taslak.
+// Denetimler (K-118): iç ve dış denetimler, bulgular, bulgudan DÖF.
+export { default as AuditsPage } from './pages/audits.page.jsx';
+export const canReadAudits=user=>user.permissions.includes('quality.audits.read');
+// CMM programları (K-119): parça revizyonu başına program kaydı; programsız parçada atölyede CMM adımı başlamaz.
+export { default as CmmProgramsPage } from './pages/cmm-programs.page.jsx';
+export const canReadCmmPrograms=user=>user.permissions.includes('quality.cmm-programs.read');
+// CMM sütun eşleme (K-120).
+export { default as ColumnMappingsPage } from './pages/column-mappings.page.jsx';
+export const canReadColumnMappings=user=>user.permissions.includes('quality.column-mappings.read');
+// Kalite blokajı (K-121).
+export { default as HoldsPage } from './pages/holds.page.jsx';
+export const canReadHolds=user=>user.permissions.includes('quality.holds.read');
+// Özellik durumu: uygunsuzluk raporu, balon listesi, DÖF, FAI, denetimler ve CMM programları uygulandı; diğer kalite ekranları taslak.
 export const featureStatus = "KISMEN_UYGULANDI";
 
 /*

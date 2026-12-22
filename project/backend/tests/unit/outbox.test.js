@@ -208,7 +208,9 @@ test('Settings routes enforce CSRF, session and separate read/retry permissions'
  assert.equal(replayed.headers.get('idempotency-replayed'),'true');
  // Silme yok 404; uygulanmamış kaynaklar 501.
  assert.equal((await call('/failed-deliveries/5',{method:'DELETE',headers:{Cookie:'operator'}})).status,404);
- for(const path of ['/settings','/definitions/1','/retention-policies']) assert.equal((await call(path,{headers:{Cookie:'operator'}})).status,501);
+ // Genel ayarlar ve saklama politikaları bilinçli olarak yok (K-117); /definitions artık 501 değil (neden listeleri; bu testte tanım okuyucusu bağlı değil → 404).
+ for(const path of ['/settings','/retention-policies']) assert.equal((await call(path,{headers:{Cookie:'operator'}})).status,501);
+ assert.equal((await call('/definitions/scrap-reasons',{headers:{Cookie:'operator'}})).status,404);
  // Servis yalnız izinli dört istekte çağrıldı.
  assert.equal(calls,4);
 // Test sonu.

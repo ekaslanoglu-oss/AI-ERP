@@ -2,6 +2,8 @@
 export { default as UsersPage } from './pages/users.page.jsx';
 // Roller ve izinler ekranı (izin kataloğu bu ekranda gösterilir).
 export { default as RolesPage } from './pages/roles.page.jsx';
+// Personel yetkinlikleri (K-117).
+export { default as SkillsPage } from './pages/skills.page.jsx';
 // Sekme görünürlüğü yardımcıları.
 export { canReadUsers, canReadRoles } from './permissions.js';
 // Özellik durumu: kullanıcı, rol ve izin ekranları uygulandı; operatör yetkinlikleri (skills) PLANLANDI.

@@ -17,6 +17,14 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  correctiveActionsClose:'quality.corrective-actions.close',
  // FAI raporu (K-107; migration 20261213000200): görüntüleme, açma/düzenleme/yeniden doldurma/iptal, gönderme (hazırlayan), onay ve taslağa döndürme.
  faiRead:'quality.fai-reports.read',faiCreate:'quality.fai-reports.create',faiSubmit:'quality.fai-reports.submit',faiApprove:'quality.fai-reports.approve',
+ // Denetimler (K-118; migration 20261219000100): görüntüleme, planlama/iptal, yapıldı + bulgu, kapatma.
+ // CMM programları (K-119; migration 20261219000200): görüntüleme, kaydetme / düzeltme / geçersiz yapma.
+ cmmRead:'quality.cmm-programs.read',cmmManage:'quality.cmm-programs.manage',
+ // CMM sütun eşleme (K-120; migration 20261219000300).
+ mappingsRead:'quality.column-mappings.read',mappingsManage:'quality.column-mappings.manage',
+ // Kalite blokajı (K-121; migration 20261219000400).
+ holdsRead:'quality.holds.read',holdsCreate:'quality.holds.create',holdsRelease:'quality.holds.release',
+ auditsRead:'quality.audits.read',auditsCreate:'quality.audits.create',auditsRecord:'quality.audits.record-finding',auditsClose:'quality.audits.close',
 });
 
 /*

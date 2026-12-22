@@ -1,8 +1,26 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
 // Tedarikçi uçlarının işleyicileri.
-export function createPurchasingController(suppliers,requests,orders,evaluations,certificates) {
+export function createPurchasingController(suppliers,requests,orders,evaluations,certificates,quotes,approvals) {
  return {
+  // Tedarikçi proses onay kayıtları (K-113).
+  listSupplierApprovals:asyncHandler(async(req,res)=>res.json(await approvals.list(req.query))),
+  getSupplierApproval:asyncHandler(async(req,res)=>res.json(await approvals.detail(req.params.id))),
+  createSupplierApproval:asyncHandler(async(req,res)=>send(res,await approvals.create(context(req),req.body))),
+  approveSupplierApproval:asyncHandler(async(req,res)=>send(res,await approvals.approve(context(req),req.params.id,req.body))),
+  rejectSupplierApproval:asyncHandler(async(req,res)=>send(res,await approvals.reject(context(req),req.params.id,req.body))),
+  revokeSupplierApproval:asyncHandler(async(req,res)=>send(res,await approvals.revoke(context(req),req.params.id,req.body))),
+  // Tedarikçi teklifleri (K-112).
+  listSupplierQuotes:asyncHandler(async(req,res)=>res.json(await quotes.list(req.query))),
+  compareSupplierQuotes:asyncHandler(async(req,res)=>res.json(await quotes.compare(req.query))),
+  getSupplierQuote:asyncHandler(async(req,res)=>res.json(await quotes.detail(req.params.id))),
+  supplierQuoteDocument:asyncHandler(async(req,res)=>res.json(await quotes.document(req.params.id))),
+  createSupplierQuote:asyncHandler(async(req,res)=>send(res,await quotes.create(context(req),req.body))),
+  addSupplierToQuote:asyncHandler(async(req,res)=>send(res,await quotes.addSupplier(context(req),req.params.id,req.body))),
+  requestSupplierQuote:asyncHandler(async(req,res)=>send(res,await quotes.request(context(req),req.params.id,req.body))),
+  answerSupplierQuote:asyncHandler(async(req,res)=>send(res,await quotes.answer(context(req),req.params.id,req.body))),
+  selectSupplierQuote:asyncHandler(async(req,res)=>send(res,await quotes.select(context(req),req.params.id,req.body))),
+  cancelSupplierQuote:asyncHandler(async(req,res)=>send(res,await quotes.cancel(context(req),req.params.id,req.body))),
   listEvaluations:asyncHandler(async(req,res)=>res.json(await evaluations.list(req.query))),
   evaluationMetrics:asyncHandler(async(req,res)=>res.json(await evaluations.metrics(req.query))),
   getEvaluation:asyncHandler(async(req,res)=>res.json(await evaluations.detail(req.params.id))),
@@ -42,5 +60,5 @@ export function createPurchasingController(suppliers,requests,orders,evaluations
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: purchasing modülü / controller. req/res dönüşümü; iş kuralları suppliers.js, supplier-certificates.js, supplier-evaluations.js,
- * purchase-requests.js ve purchase-orders.js'te.
+ * purchase-requests.js, purchase-orders.js, supplier-quotes.js ve supplier-approvals.js'te.
  */

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api,commandKeys } from '../../../lib/api.js';
 // Tedarikçi istekleri.
 import { listSuppliers,supplierCodePreview,getSupplier,createSupplier,supplierAction,addCertificate,certificateAction } from '../api.js';
+// Proses onay kayıtları (K-113).
+import { ProcessApprovals,PROCESS_APPROVAL } from './supplier-approvals.page.jsx';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 // Onay durumu (K-075): rozet renkleri koyu ve açık temada okunur.
@@ -67,7 +69,7 @@ export default function SuppliersPage({user,onSessionExpired}) {
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
   {creating?<CreateSupplier types={types} busy={busy} keys={keys} run={run} onCancel={()=>setCreating(false)}/>
-  :item?<SupplierDetail item={item} types={types} busy={busy} keys={keys} run={run} can={can} onReload={()=>open(item.id)} onBack={()=>{setItem(null);setNotice('');}}/>:<>
+  :item?<SupplierDetail item={item} types={types} busy={busy} keys={keys} run={run} can={can} user={user} onReload={()=>open(item.id)} onBack={()=>{setItem(null);setNotice('');}}/>:<>
    <form onSubmit={e=>{e.preventDefault();load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-4">
     <Field label="Ara (kod, unvan)" className="sm:col-span-2"><input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></Field>
     <Field label="Durum"><select className="field" value={filters.active} disabled={busy} onChange={e=>setFilters({...filters,active:e.target.value})}>
@@ -133,7 +135,7 @@ function CreateSupplier({types,busy,keys,run,onCancel}) {
  </form>;
 }
 // Ayrıntı: bilgiler, yapabildiği işler (düzenlenebilir), onay durumu (ayrı yetki).
-function SupplierDetail({item,types,busy,keys,run,can,onReload,onBack}) {
+function SupplierDetail({item,types,busy,keys,run,can,user,onReload,onBack}) {
  const s=item, [edit,setEdit]=useState(null), [approval,setApproval]=useState(null);
  const address=s.party.addresses?.[0], contact=s.party.contacts?.[0];
  const act=(action,body,message)=>run(()=>supplierAction(s.id,action,body,keys.current.keyFor({id:s.id,action,body})),message).then(done=>{if(done){setEdit(null);setApproval(null);}});
@@ -157,11 +159,14 @@ function SupplierDetail({item,types,busy,keys,run,can,onReload,onBack}) {
      <div className="flex gap-2"><button type="button" className={button} disabled={busy} onClick={()=>act('update',{version:s.version,process_type_ids:edit.process_type_ids,
       performs_subcontract:edit.performs_subcontract,active:edit.active,notes:text(edit.notes)},'Tedarikçi güncellendi.')}>Kaydet</button>
       <button type="button" className={ghost} onClick={()=>setEdit(null)}>Vazgeç</button></div></div>
-   :<div className="mt-2 flex flex-wrap items-center gap-2">{s.process_types.map(x=><span key={x.id} className="rounded-full bg-stone-100 px-3 py-1 text-sm">{x.name}</span>)}
+   :<div className="mt-2 flex flex-wrap items-center gap-2">{s.process_types.map(x=>{const [label,tone]=PROCESS_APPROVAL[x.approval?.state]??PROCESS_APPROVAL.missing;
+     return <span key={x.id} className="rounded-full bg-stone-100 px-3 py-1 text-sm">{x.name}{can('purchasing.supplier-approvals.read')&&<span className={'ml-1 text-xs '+tone}>· {label}
+      {x.approval?.valid_until?' ('+day(x.approval.valid_until)+')':''}{x.approval?.pending?', '+x.approval.pending+' talep bekliyor':''}</span>}</span>;})}
      {!s.process_types.length&&<span className="text-sm text-slate-500">Seçilmedi.</span>}
      {can('purchasing.suppliers.update')&&<button type="button" className={ghost} onClick={()=>setEdit({process_type_ids:s.process_types.map(x=>x.id),performs_subcontract:s.performs_subcontract,active:s.active,notes:s.notes??''})}>Düzenle</button>}</div>}
   </div>
   <Certificates supplier={s} busy={busy} keys={keys} run={run} canManage={can('purchasing.suppliers.update')} onReload={onReload}/>
+  <ProcessApprovals supplier={s} user={user} busy={busy} keys={keys} run={run} onReload={onReload}/>
   {can('purchasing.supplier-approvals.approve')&&(approval?<form className="space-y-4 rounded-2xl border-2 border-teal-700 p-4" onSubmit={e=>{e.preventDefault();
     act('set-approval',{version:s.version,status:approval.status,valid_until:approval.status==='not_approved'?null:approval.valid_until||null,note:text(approval.note)},'Onay durumu kaydedildi.');}}>
     <h4 className="font-semibold">Onay durumu</h4>

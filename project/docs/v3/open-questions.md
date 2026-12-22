@@ -15,6 +15,8 @@
 | Q11 | E-posta sağlayıcısı ve gönderim yetkileri? | Ayrı kurumsal posta kutusu; kontrollü eşleme | BT + satın alma |
 | Q12 | Saklama, imha, standart ve müşteri form sürümleri? | Yazılı politika ve belge şablonu onayı | Kalite + hukuk |
 | Q13 | Rol matrisi ve ortak tablet oturumu? | İzin bazlı, fiyat ayrı, tablet kısa oturum | Bölüm sorumluları |
+| Q14 | Tedarikçinin proses onay kaydı (K-113; ör. NADCAP kaplama) yoksa veya süresi geçmişse dış proses gönderimi ve o adıma bağlı satın alma siparişinin onayı engellensin mi? | Şimdilik yalnız uyarı (tedarikçi kartında); gönderim genel onaya (K-075) bakar. Engellenecekse `external` gönderimde ve sipariş onayında tek denetim eklenir | Kalite + satın alma |
+| Q15 | İş emri adımı **atla** (başlamamış adımı gerekçeyle geçme) ve **aktar** (bir adımdaki sağlam adedi aynı parçanın başka iş emrine taşıma) gerekli mi? (PDF Bölüm 4, `production/operations` transfer / skip) | Uç 501; plan düzenleme (başlamamış adımı silme) ve eksik kapatma kullanılır | Üretim |
 
 Bu soruların hepsi bitmeden hiçbir kod yazılamaz anlamına gelmez. Altyapı ve sentetik verili temel akış ilerleyebilir; belirsiz iş kuralına bağlı tablo/ekran davranışı nihai ilan edilmez.
 

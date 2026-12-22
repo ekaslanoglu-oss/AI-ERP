@@ -1,8 +1,12 @@
 // Ortak biçim yardımcıları (core/format.js).
 import { iso } from '../../core/format.js';
 export function productionRow(type,r){
- if(type==='part-revisions')return {id:String(r.id),part_id:String(r.part_id),part_no:r.part_no,customer_code:r.customer_code,
-  revision:r.revision??null,created_at:iso(r.created_at),lines:r.lines};
+ if(type==='part-revisions')return {id:String(r.id),part_id:String(r.part_id),part_no:r.part_no,part_name:r.part_name??null,customer_code:r.customer_code,
+  revision:r.revision??null,created_at:iso(r.created_at),lines:r.lines,
+  // K-116: durum (draft / released / obsolete), not, yayın / geçersiz kılma, iş emri sayısı, rota ve reçete.
+  status:r.status??'released',notes:r.notes??null,version:r.version??0,released_at:iso(r.released_at),released_by:r.released_by_name??null,
+  obsoleted_at:iso(r.obsoleted_at),obsoleted_by:r.obsoleted_by_name??null,obsolete_reason:r.obsolete_reason??null,work_orders:r.work_orders??0,
+  routing_id:r.routing_id??null,bom_id:r.bom_id??null};
  return {id:String(r.id),work_order_id:String(r.work_order_id),number:r.number,work_status:r.work_status,part_no:r.part_no,
   drawing_revision:r.drawing_revision,step_no:r.step_no,execution:r.execution,status:r.status,name:r.name,machine:r.machine,
   description:r.description,planned_quantity:r.planned_quantity,started_at:iso(r.started_at),completed_at:iso(r.completed_at),document_no:r.document_no};
@@ -11,7 +15,7 @@ export function productionRow(type,r){
 export function presentPart(row) {
  return {id:String(row.id),customer:{id:String(row.customer_id),code:row.customer_code,name:row.customer_name},part_no:row.part_no,name:row.name??null,
   material_grade:row.material_grade??null,material_size:row.material_size??null,active:row.active===true,version:row.version,
-  revisions:(row.revisions??[]).map(item=>({id:String(item.id),revision:item.revision??null,created_at:iso(item.created_at)})),
+  revisions:(row.revisions??[]).map(item=>({id:String(item.id),revision:item.revision??null,status:item.status??'released',created_at:iso(item.created_at)})),
   created_at:iso(row.created_at),updated_at:iso(row.updated_at)};
 }
 // Parçanın sipariş geçmişi satırı (fiyatsız).

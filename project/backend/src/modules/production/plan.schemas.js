@@ -114,11 +114,11 @@ export function releaseInput(body) {
  if(body.material_ready!==true) throw bad('MATERIAL_READY_REQUIRED');
  return {version:versionValue(body.version)};
 }
-// Şablon sorgusu: source=method (method + first_article) veya source=previous.
+// Şablon sorgusu: source=method (method + first_article), source=previous veya source=routing (parça revizyonunun standart rotası, K-116).
 export function templateQuery(query={}) {
  onlyQuery(query,['source','method','first_article','source_id']);
  if(query.source_id!==undefined&&query.source!=='previous')throw bad('INVALID_FILTER');
- if(!['method','previous'].includes(query.source)) throw bad('INVALID_FILTER');
+ if(!['method','previous','routing'].includes(query.source)) throw bad('INVALID_FILTER');
  if(query.source==='method' && !METHODS.includes(query.method)) throw bad('INVALID_FILTER');
  if(query.first_article!==undefined && !['true','false'].includes(query.first_article)) throw bad('INVALID_FILTER');
  return {...(query.source_id===undefined?{}:{sourceId:bodyId(query.source_id,'INVALID_FILTER')}),source:query.source,method:query.method??null,firstArticle:query.first_article==='true'};

@@ -1,7 +1,7 @@
 // İstemciye gösterilebilir hata.
 import { HttpError } from '../../core/http-error.js';
 // Kalite kararı izni (K-055): kontrol adımının kaydı da kalite kararıdır.
-import { QUALITY_PERMISSIONS } from '../quality/index.js';
+import { QUALITY_PERMISSIONS,isCmmStepName } from '../quality/index.js';
 // Atölye terminali izni (K-063).
 import { PRODUCTION_PERMISSIONS } from './policies.js';
 // Ortak komut çatısı.
@@ -44,8 +44,11 @@ export function computeFlow(workOrderQuantity,operations,nonconformances) {
   const waiting=units(op.external_accepted??'0')-units(op.external_forwarded??'0');
   const list=byOperation.get(op.id)??[], quantityStep=!NON_QUANTITY_CODES.includes(op.type_code), side=FIRST_ARTICLE_CODES.includes(op.type_code);
   const recovered=sum(list.map(n=>units(n.recovered_quantity))), firstPiece=sum(list.filter(n=>n.source==='first_piece').map(n=>units(n.quantity)));
+  // Kalite blokajı reddi (K-121) ve müşteri / denetçi muayenesi reddi (K-122): sağlam sayılmış parçadan hatalı bulunan adet sağlamdan düşer, hatalıya geçer;
+  // kurtarılırsa (recovered) yeniden sağlam olur.
+  const holdRejected=sum(list.filter(n=>n.source==='quality_hold'||n.source==='customer_inspection').map(n=>units(n.quantity)));
   // Dış proses / fason adımında gönderilip GKK kararı bekleyen (yolda veya karantinada) adet de tüketilmiş sayılır (K-077): yeniden gönderilemez, sonraki adıma geçmez.
-  const good=units(op.good_entries)+recovered, nonconforming=units(op.nc_entries)+firstPiece, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece+units(op.external_open??'0')+units(op.external_lost??'0');
+  const good=units(op.good_entries)+recovered-holdRejected, nonconforming=units(op.nc_entries)+firstPiece+holdRejected, consumed=units(op.good_entries)+units(op.nc_entries)+firstPiece+units(op.external_open??'0')+units(op.external_lost??'0');
   const lot=previousGood??units(workOrderQuantity), planned=op.planned_quantity===null||op.planned_quantity===undefined?lot:units(op.planned_quantity);
   let available=null, held=0n;
   if(op.type_code==='first_article_production') {
@@ -86,7 +89,7 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null}) {
+export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
@@ -303,9 +306,19 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     const shipping=flow.find(op=>op.type_code==='shipping'), last=[...flow].reverse().find(op=>op.quantity_step&&!op.side_step);
     result.set(workOrder.id,shipping?shipping.available-(shipping.consumed-units(shipping.shipped_quantity)):(last?last.passed:0n));
    }
+   // Kalite blokajı (K-121): sevk edilecek parçalarda etkin blokaj adedi sevk edilemez.
+   for(const row of await repository.shippingHolds(workOrders.map(w=>w.id),t)) result.set(row.id,(result.get(row.id)??0n)-units(row.quantity));
    return result;
   },
   shipmentChanged,
+  // Müşteri iadesi (K-115): iade UYG'sinin bağlanacağı adım — sevkiyat adımından önceki (yoksa son) miktarlı, yan olmayan adım. Kurtarılan adet bu adımın
+  // sağlamına eklenir ve sevk edilebilir adede yeniden girer.
+  async returnStep(t,workOrder) {
+   const flow=(await state(t,workOrder)).operations, index=flow.findIndex(op=>op.type_code==='shipping');
+   const before=index<0?flow:flow.slice(0,index);
+   const op=[...before].reverse().find(row=>row.quantity_step&&!row.side_step);
+   return op?{id:op.id,step_no:op.step_no}:null;
+  },
   // --- Dış proses (K-077): external modülü çağırır, çağıranın transaction'ında. ---
   lockForExternal:(t,workOrderId)=>repository.lockWorkOrder(workOrderId,t),
   // İş emrinin ofisten yürüyen dış proses / fason adımları: kalan gönderilebilir adet (BigInt) ve engel (önceki miktarsız / ilk ürün adımı bitmemiş).
@@ -327,10 +340,17 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   },
   // Personel seçim listesi (PIN durumu ile; özet yok).
   async staffList() {
-   const rows=await repository.transaction(t=>staff.listActive(t));
-   return {items:rows.map(row=>({id:row.id,full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
+   // Yetkinlikler (K-117): tablet talaşlı adımda eksik / süresi geçmiş yetkinliği uyarı olarak gösterir; işlem durmaz.
+   const [rows,owned,reasons,mappings]=await repository.transaction(async t=>{const list=await staff.listActive(t);
+    return [list,skills?await skills.forStaff(t,list.map(row=>row.id)):[],scrapReasons?await scrapReasons.list(t,{activeOnly:true}):[],
+     columnMappings?await columnMappings.active(t):[]];});
+   return {items:rows.map(row=>({id:row.id,skills:owned.filter(k=>k.staff_id===row.id).map(({staff_id:_s,...k})=>k),full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
     starts_machining:row.starts_machining===true,works_machining:row.works_machining===true,works_manual:row.works_manual===true,works_lifecycle:row.works_lifecycle===true,
-    has_pin:row.has_pin===true,pin_temporary:row.pin_temporary===true,pin_locked:row.pin_locked===true}))};
+    has_pin:row.has_pin===true,pin_temporary:row.pin_temporary===true,pin_locked:row.pin_locked===true})),
+    // Hurda / uygunsuzluk nedenleri (K-117): kalite kararında seçilir.
+    scrap_reasons:reasons.map(r=>({id:r.id,code:r.code,name:r.name})),
+    // CMM rapor sütun eşleme şablonları (K-120): tablette rapordan ölçü doldurma.
+    cmm_mappings:mappings};
   },
   // Atölye panosu: üretimdeki iş emirleri ve adımlarının durumu.
   async board(query) {
@@ -395,6 +415,8 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     forbidShipping(op);
     if(op.status!=='planned') throw new HttpError(409,'OPERATION_ALREADY_STARTED');
     checkCanStart(flow.operations,index);
+    // CMM ölçüm adımı (adında "CMM" geçen kontrol adımı) parça revizyonunun geçerli CMM programı olmadan başlamaz (K-119).
+    if(cmmPrograms && op.category==='inspection' && isCmmStepName(op.type_name)) await cmmPrograms.assertProgramForWorkOrder(workOrder.id,t);
     // Depo (K-081): iş emrine malzeme tahsis edildiyse ilk talaşlı adım, tahsisler çıkış fişiyle verilmeden başlamaz.
     const firstMachining=op.category==='machining'&&!flow.operations.slice(0,index).some(row=>row.category==='machining'&&row.status!=='planned');
     if(firstMachining && await repository.unissuedMaterials(workOrder.id,t)) throw new HttpError(409,'MATERIAL_NOT_ISSUED');
@@ -573,7 +595,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
    const input=dispositionInput(body);
    return act(context,{kind:'nonconformance',id,name:'quality.nonconformances.disposition',input},async(t,{workOrder,person,targetId})=>{
     requireQuality(person);
-    const report=await nonconformances.decide(t,targetId,{disposition:input.disposition,note:input.note,deviationNo:input.deviationNo,staffId:person.id},meta(context));
+    const report=await nonconformances.decide(t,targetId,{disposition:input.disposition,note:input.note,deviationNo:input.deviationNo,staffId:person.id,reasonId:input.reasonId},meta(context));
     // GKK reddinin UYG'si kapanınca dış proses adımı bitebilir.
     await officeStepsChanged(t,meta(context),workOrder.id);
     return reply(workOrder,report.operation_id);

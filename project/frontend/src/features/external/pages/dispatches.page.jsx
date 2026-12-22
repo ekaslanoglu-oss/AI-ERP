@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { commandKeys } from '../../../lib/api.js';
 // Dış proses istekleri.
 import { listDispatches,readyDispatches,getDispatch,createDispatch,dispatchAction,listReceipts,decideReceipt,usableSuppliers } from '../api.js';
+// Dış proses siparişleri sekmesi ve tedarikçiye e-posta (K-114).
+import ExternalOrders from './orders.page.jsx';
+import SupplierEmail from './emails.page.jsx';
 // Firma logosu (FM-036 çıktısı).
 import logo from '../../../assets/admasol-logo.png';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
@@ -62,7 +65,7 @@ export default function ExternalPage({user,onSessionExpired}) {
  if(printing&&item) return <ProcessForm item={item} onClose={()=>setPrinting(false)}/>;
  const outQty=(outside??[]).reduce((sum,d)=>sum+Number(d.outstanding_quantity),0), late=(outside??[]).filter(d=>d.overdue).length;
  const TABS=[['outside','Dışarıdaki parçalar',outside?.length],...(send?[['ready','Gönderilecekler',ready?.filter(r=>Number(r.operation.remaining)>0&&!r.operation.blocked).length]]:[]),
-  ['gkk','GKK bekleyenler',pending?.length],['history','Geçmiş',null]];
+  ['gkk','GKK bekleyenler',pending?.length],['orders','Siparişler',null],['history','Geçmiş',null]];
  return <section aria-labelledby="external-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="external-title" className="font-semibold">Dış proses</h2>
@@ -72,7 +75,7 @@ export default function ExternalPage({user,onSessionExpired}) {
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
-  {item?<Detail key={item.id+':'+item.version} closeLoss={can('external.dispatches.close-loss')} item={item} busy={busy} keys={keys} run={run} send={send} receive={receive} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
+  {item?<Detail key={item.id+':'+item.version} user={user} onSessionExpired={onSessionExpired} closeLoss={can('external.dispatches.close-loss')} item={item} busy={busy} keys={keys} run={run} send={send} receive={receive} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
    {/* Özet göstergeler. */}
    <div className="mt-6 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
     {[['Dışarıdaki parti',outside?.length??'…'],['Dışarıdaki adet',outside?qty(outQty):'…'],['Geciken parti',outside?late:'…',late?'text-orange-400':''],['GKK bekleyen',pending?.length??'…',pending?.length?'text-amber-400':'']]
@@ -90,6 +93,7 @@ export default function ExternalPage({user,onSessionExpired}) {
    {tab==='ready'&&<ReadyList rows={ready} suppliers={suppliers} busy={busy} keys={keys} run={run}/>}
    {tab==='gkk'&&<GkkList rows={pending} decide={decide} busy={busy} keys={keys} run={run} onOpen={open}/>}
    {tab==='history'&&<OutsideTable rows={history} onOpen={open} history/>}
+   {tab==='orders'&&<ExternalOrders onSessionExpired={onSessionExpired}/>}
   </>}
  </section>;
 }
@@ -187,7 +191,7 @@ function GkkList({rows,decide,busy,keys,run,onOpen}) {
  </div>;
 }
 // Gönderim ayrıntısı: dönüşler, dönüş kaydı, iptal, FM-036 formu.
-function Detail({item,closeLoss,busy,keys,run,send,receive,onBack,onPrint}) {
+function Detail({item,user,onSessionExpired,closeLoss,busy,keys,run,send,receive,onBack,onPrint}) {
  const d=item, [form,setForm]=useState(null), [label,tone]=returnState(d);
  const act=(action,body,message)=>run(()=>dispatchAction(d.id,action,body,keys.current.keyFor({id:d.id,action,body})),message).then(done=>{if(done)setForm(null);});
  const row=(title,value)=><div><dt className="text-xs text-slate-500">{title}</dt><dd className="mt-0.5">{value||'—'}</dd></div>;
@@ -252,6 +256,8 @@ function Detail({item,closeLoss,busy,keys,run,send,receive,onBack,onPrint}) {
     <Field label="Gerekçe"><input className="field" required maxLength={1000} value={form.reason} onChange={e=>setForm({...form,reason:e.target.value})}/></Field></>}
    <div className="flex gap-2"><button className={button} disabled={busy||(form.name==='loss'&&(!form.confirmed||!form.reason.trim()))}>{form.name==='loss'?'Kaybı onayla ve kapat':'Kaydet'}</button><button type="button" disabled={busy} className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
   </form>}
+  {d.status==='open'&&(user.permissions.includes('external.emails.read')||user.permissions.includes('external.emails.send'))&&
+   <SupplierEmail user={user} documentType="dispatch" documentId={d.id} onSessionExpired={onSessionExpired}/>}
  </div>;
 }
 // FM-036 Dış Proses İş Emri Formu (firmanın şablonu: iki nüsha, kesme çizgisi). Bilgiler gönderim kaydından ve siparişteki dış proses tanımından gelir.

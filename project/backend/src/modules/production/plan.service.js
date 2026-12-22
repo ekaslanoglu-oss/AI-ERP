@@ -48,6 +48,13 @@ const presentOperation=op=>({id:op.id,step_no:op.step_no,execution:op.execution,
  notes:op.notes??null,process_standard:op.process_standard??null,status:op.status,sheet:op.sheet?normalizeSheet(op.sheet):null,
  characteristics:(op.characteristics??[]).map(ch=>({id:ch.id,...normalizeCharacteristic(ch)})),first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,first_piece_required:op.first_piece_required===true,
  started_at:iso(op.started_at),started_by_name:op.started_by_name??null,completed_at:iso(op.completed_at),completed_by_name:op.completed_by_name??null});
+// Standart rota kopyası (K-116): iş emri adımının durum / zaman alanları olmadan kaydı. Şablonda "önceki iş emri" ile aynı süzgeçten geçer.
+const ROUTING_KEYS=['step_no','execution','operation_type_id','operation_type_name','operation_type_code','process_type_id','process_type_name','machine_group_id','machine_group_name',
+ 'machine_id','machine_code','description','document_no','planned_quantity','notes','process_standard','sheet','first_articles_join'];
+export function routingSnapshot(rows) {
+ return rows.map(row=>{const op=presentOperation(row);
+  return {...Object.fromEntries(ROUTING_KEYS.map(key=>[key,op[key]??(key==='first_articles_join'?false:null)])),characteristics:op.characteristics.map(({id:_id,...rest})=>rest)};});
+}
 // İşlem adı (formda): tür veya dış proses adı + açıklama.
 // Dış proseste uygulanacak standart da yazılır (K-070; FRM-10 işlem sırası).
 const operationName=op=>[op.operation_type_name??op.process_type_name,op.description,op.process_standard?'Standart: '+op.process_standard:null].filter(Boolean).join(' / ');
@@ -149,7 +156,11 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    const value=recordId(id);
    return repository.transaction(async t=>{
     const row=found(await repository.getPlan(value,t));
-    return {item:{...presentPlan(row,await repository.operations(value,t)),balloon_list:balloonList?await balloonList.forPartRevision(t,row.part_revision_id):null}};
+    // Parça revizyonu durumu ve standart rotası (K-116).
+    const [revision,routing]=await Promise.all([repository.revisionState(row.part_revision_id,t),repository.routing(row.part_revision_id,t)]);
+    return {item:{...presentPlan(row,await repository.operations(value,t)),balloon_list:balloonList?await balloonList.forPartRevision(t,row.part_revision_id):null,
+     part_revision:{id:String(row.part_revision_id),status:revision?.status??'released',bom_id:revision?.bom_id??null},
+     routing:routing?{id:routing.id,version:routing.version,source_work_order_number:routing.source_work_order_number,updated_at:iso(routing.updated_at),steps:routing.operations.length}:null}};
    });
   },
   // Şablon: yönteme göre veya aynı parça revizyonunun önceki iş emrinden (pasif tür ve artık izinli olmayan yapılış atlanır, pasif makine/grup boşaltılır). Kaydedilmez.
@@ -170,10 +181,19 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
    return repository.transaction(async t=>{
     const plan=found(await repository.getPlan(value,t));
     if(filter.source==='method') return {item:{source:'method',method:filter.method,operations:await methodTemplate(t,plan,filter.method,filter.firstArticle)}};
-    const previous=await repository.previousWorkOrder(value,plan.part_revision_id,t,filter.sourceId);
-    if(filter.sourceId&&!previous)throw new HttpError(404,'NOT_FOUND');
-    if(!previous) return {item:{source:'previous',work_order_number:null,operations:[]}};
-    const rows=await repository.operations(previous.id,t);
+    let previous=null,rows;
+    if(filter.source==='routing'){
+     // Parça revizyonunun standart rotası (K-116).
+     const routing=await repository.routing(plan.part_revision_id,t);
+     if(!routing) return {item:{source:'routing',routing_id:null,operations:[]}};
+     rows=routing.operations;
+     previous={routing};
+    }else{
+     previous=await repository.previousWorkOrder(value,plan.part_revision_id,t,filter.sourceId);
+     if(filter.sourceId&&!previous)throw new HttpError(404,'NOT_FOUND');
+     if(!previous) return {item:{source:'previous',work_order_number:null,operations:[]}};
+     rows=await repository.operations(previous.id,t);
+    }
     const found_=await repository.lookup(t,{operationTypes:rows.map(r=>r.operation_type_id).filter(Boolean),processTypes:rows.map(r=>r.process_type_id).filter(Boolean),
      machineGroups:rows.map(r=>r.machine_group_id).filter(Boolean),machines:rows.map(r=>r.machine_id).filter(Boolean)});
     const ok=(map,id)=>!id||map.get(id)?.active===true;
@@ -206,6 +226,8 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
      ...(found_.types.get(r.operation_type_id)?.measurable===false?{characteristics:[]}:{}),
      // İlk parça onayını kapatma kararı kopyalanmaz; her iş emrinde yeniden verilir.
      first_piece_waived:false}));
+    if(previous.routing)return {item:{source:'routing',warnings,routing_id:previous.routing.id,routing_version:previous.routing.version,
+     work_order_number:previous.routing.source_work_order_number,updated_at:iso(previous.routing.updated_at),operations}};
     return {item:{source:'previous',warnings,source_id:previous.id,source_status:previous.status,source_version:previous.version,work_order_number:previous.number,first_article_required:previous.first_article_required,operations}};
    });
   },

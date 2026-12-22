@@ -84,9 +84,11 @@ export function completeInput(body) {
 }
 // Uygunsuzluk kararı (kalite).
 export function dispositionInput(body) {
- plainBody(body,['staff_id','pin','disposition','note','customer_deviation_no']);
+ plainBody(body,['staff_id','pin','disposition','note','customer_deviation_no','reason_id']);
  if(!DISPOSITIONS.includes(body.disposition)) throw bad('INVALID_DISPOSITION');
- return {...person(body),disposition:body.disposition,note:note(body.note,2000,'INVALID_NOTE'),deviationNo:optionalText(body.customer_deviation_no,100,'INVALID_DEVIATION_NO')};
+ // Neden (K-117): hurda / uygunsuzluk nedeni listesinden, isteğe bağlı.
+ const reasonId=body.reason_id===undefined||body.reason_id===null||body.reason_id===''?null:bodyId(body.reason_id,'INVALID_REASON_CODE');
+ return {...person(body),disposition:body.disposition,note:note(body.note,2000,'INVALID_NOTE'),deviationNo:optionalText(body.customer_deviation_no,100,'INVALID_DEVIATION_NO'),reasonId};
 }
 // Yeniden işlem sonrası kontrol: kabul edilen adet.
 export function closeReworkInput(body) {

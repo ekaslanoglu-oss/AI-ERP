@@ -405,7 +405,9 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   fails(await command('/sales/shipments',{work_order_id:wo.id,quantity:'1',notes:null},{as:desk}),'FORBIDDEN',403);
   first=ok(await command(`/sales/shipments/${first.id}/actions/approve`,{version:first.version,note:null},{as:desk})).item;
   assert.deepEqual([first.status,first.coc_number],['approved','COC-001']);
-  fails(await command(`/sales/shipments/${first.id}/actions/ship`,{version:first.version,shipped_on:'2026-11-21',waybill_no:null,carrier:null}),'SHIPMENT_STATUS_INVALID',409);
+  // K-122: kalemde müşteri muayenesi şartı varsa denetim kabulü olmadan sevk yok.
+  await db.query(`UPDATE sales.order_lines SET customer_inspection_required=true WHERE id=CAST(:id AS bigint)`,{replacements:{id:first.line.id}});
+  fails(await command(`/sales/shipments/${first.id}/actions/ship`,{version:first.version,shipped_on:'2026-11-21',waybill_no:null,carrier:null}),'INSPECTION_REQUIRED',409);
   fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'rejected',inspected_on:'2026-11-20',inspector_name:null,note:null}),'REASON_REQUIRED',400);
   fails(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version+1,result:'accepted',inspected_on:'2026-11-20',inspector_name:null,note:null}),'VERSION_CONFLICT',409);
   first=ok(await command(`/sales/shipments/${first.id}/actions/inspect`,{version:first.version,result:'accepted',inspected_on:'2026-11-20',inspector_name:'Denetçi Örnek',note:null})).item;
@@ -625,6 +627,339 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   // Yönetici kilidi açınca ardışık kilit sayısı da sıfırlanır.
   ok(await command(`/users/staff/${target.id}/actions/unlock-pin`,{}));
   assert.equal((await lockState()).pin_lockouts,0);
+ });
+ // Müşteri iadesi (K-115): sevk edilmiş sevkiyattan kayıt → giriş kalite teslim alır (UYG 'customer_return', satır yeniden açılır) → UYG kararı →
+ // kurtarılan adet yeniden sevk edilir → iade kapanır; hurda kararında satır yeniden tamamlanır.
+ await t.test('Customer returns: register, receive with nonconformance, rework recovers pieces for reshipment, scrap closes the line again',async()=>{
+  const me=(await get('/auth/me')).data.user;
+  for(const code of ['sales.returns.read','sales.returns.create','sales.returns.receive']) assert.ok(me.permissions.includes(code),code);
+  // Sipariş: yalnız Tesviye adımı (sevkiyat adımı yok), 10 adet üretilir ve hepsi sevk edilir.
+  const converted=ok(await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'PO-SF-RET'}),201);
+  let order=(await get('/sales/orders/'+converted.item.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:'PO-SF-RET',order_date:order.order_date,due_date:'2031-06-01',delivery_place:null,
+   freight_by:null,payment_terms:null,notes:null,lines:[{id:order.lines[0].id,quote_line_id:order.lines[0].quote_line_id,quantity:'10',due_date:null,lot_no:'LOT-RET',
+    material_grade:'AL 7075',material_size:'Ø30x50',processes:[]}]}));
+  order=(await get('/sales/orders/'+order.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/confirm`,{version:order.version}));
+  const woR=(await get('/sales/orders/'+order.id)).data.item.lines[0].work_order;
+  const template=(await get(`/production/work-orders/${woR.id}/plan-template?source=method&method=in_house`)).data.item;
+  const deburring=(await get('/settings/operation-types')).data.items.find(x=>x.name==='Tesviye').id;
+  let p=await planOf(woR.id);
+  ok(await command(`/production/work-orders/${woR.id}/actions/update-plan`,planBody(p,{operations:template.operations.filter(op=>op.operation_type_id===deburring)})));
+  p=await planOf(woR.id);
+  ok(await command(`/production/work-orders/${woR.id}/actions/release`,{version:p.version,material_ready:true}));
+  const [only]=(await planOf(woR.id)).operations.map(op=>op.id);
+  ok(await shop(`/operations/${only}/actions/start`,as(operator)));
+  const entered=await after(await shop(`/operations/${only}/actions/record`,as(operator,{good_quantity:'10'})));
+  ok(await shop(`/entries/${entered.entries[0].id}/actions/check`,as(inspector)));
+  ok(await shop(`/operations/${only}/actions/complete`,as(operator)));
+  const orderState=async()=>{const o=(await get('/sales/orders/'+order.id)).data.item;return [o.status,o.lines[0].status];};
+  const draft=ok(await command('/sales/shipments',{work_order_id:woR.id,quantity:'4',notes:null}),201).item;
+  const retOf=async id=>(await get('/sales/returns/'+id)).data.item;
+  const readyQty=async()=>(await get('/sales/shipments/ready')).data.items.find(x=>x.id===woR.id)?.available_quantity??null;
+  // Yetki: okuma izni kayıt açamaz; izinsiz okuyamaz.
+  const reader=await userWith('returns_reader',['sales.returns.read']);
+  assert.deepEqual(ok(await get('/sales/returns',reader)).items,[]);
+  fails(await command('/sales/returns',{shipment_id:draft.id,quantity:'1',reason:'x'},{as:reader}),'FORBIDDEN',403);
+  fails(await get('/sales/returns',desk),'FORBIDDEN',403);
+  // Kayıt kuralları: sevk edilmiş sevkiyat, adet sınırı, gerekçe.
+  const body={shipment_id:draft.id,quantity:'3',reason:'Yüzeyde çizik',customer_reference:'RMA-77'};
+  fails(await command('/sales/returns',{...body,shipment_id:draft.id}),'SHIPMENT_NOT_SHIPPED',409);
+  ok(await command(`/sales/shipments/${draft.id}/actions/cancel`,{version:draft.version,reason:'Tek parti sevk'}));
+  const sent=await shipment(woR.id,'10');
+  assert.deepEqual(await orderState(),['completed','completed']);
+  body.shipment_id=sent.id;
+  assert.deepEqual(ok(await get('/sales/returns/shipments?q='+sent.number)).items.map(x=>[x.number,x.returnable,x.work_order_number]),[[sent.number,'10',woR.number]]);
+  fails(await get('/sales/returns/shipments',reader),'FORBIDDEN',403);
+  fails(await command('/sales/returns',{...body,shipment_id:'999999'}),'INVALID_SHIPMENT',422);
+  fails(await command('/sales/returns',{...body,quantity:'11'}),'RETURN_QUANTITY_EXCEEDS',409);
+  fails(await command('/sales/returns',{...body,reason:' '}),'REASON_REQUIRED',400);
+  fails(await command('/sales/returns',{...body,extra:1}),'UNKNOWN_FIELD',400);
+  const key=randomUUID(), created=ok(await command('/sales/returns',body,{key}),201);
+  assert.deepEqual(ok(await command('/sales/returns',body,{key}),201),created);
+  assert.match(created.number,/^IAD-\d{4}-0001$/);
+  let r1=await retOf(created.id);
+  assert.deepEqual([r1.status,r1.quantity,r1.shipment.number,r1.work_order.number,r1.customer_reference,r1.nonconformance],['registered','3',sent.number,woR.number,'RMA-77',null]);
+  // Kalan 7 adet için ikinci kayıt; aşım reddedilir; iptal adedi serbest bırakır.
+  let r2=await retOf(ok(await command('/sales/returns',{...body,quantity:'7',customer_reference:null}),201).id);
+  fails(await command('/sales/returns',{...body,quantity:'1'}),'RETURN_QUANTITY_EXCEEDS',409);
+  fails(await command(`/sales/returns/${r2.id}/actions/cancel`,{version:r2.version,reason:' '}),'REASON_REQUIRED',400);
+  ok(await command(`/sales/returns/${r2.id}/actions/cancel`,{version:r2.version,reason:'Müşteri vazgeçti'}));
+  r2=await retOf(r2.id);
+  assert.deepEqual([r2.status,r2.cancel_reason],['cancelled','Müşteri vazgeçti']);
+  // Teslim alma: giriş kalite personeli gerekir (hesaba bağlı kalite personeli).
+  const receive=(r,changes={})=>command(`/sales/returns/${r.id}/actions/receive`,{version:r.version,received_on:'2026-11-25',note:'Ambalaj hasarsız',...changes});
+  fails(await receive(r1),'QUALITY_STAFF_ACCOUNT_REQUIRED',422);
+  ok(await command('/users/staff',{full_name:'Giriş Kalite',employee_no:'K-09',job_title_id:(await get('/users/job-titles')).data.items.find(x=>x.name==='Kalite kontrol teknisyeni').id,user_id:me.id}),201);
+  fails(await receive(r1,{received_on:'2026-11-01'}),'INVALID_DATE',422);
+  fails(await receive(r1,{version:r1.version+1}),'VERSION_CONFLICT',409);
+  ok(await receive(r1));
+  r1=await retOf(r1.id);
+  assert.deepEqual([r1.status,r1.received_on,r1.received_by,r1.nonconformance.status],['received','2026-11-25','Giriş Kalite','open']);
+  // Sipariş satırı ve sipariş yeniden açılır; karar verilene kadar sevk edilecek adet yok.
+  assert.deepEqual(await orderState(),['confirmed','open']);
+  assert.equal(await readyQty(),null);
+  const report=(await get('/quality/nonconformances/'+r1.nonconformance.id)).data.item;
+  assert.deepEqual([report.source,report.quantity,report.operation.id,report.work_order.number],['customer_return','3.0000',only,woR.number]);
+  assert.ok(report.description.startsWith(`Müşteri iadesi ${r1.number}`));
+  fails(await receive(r1),'RETURN_STATUS_INVALID',409);
+  fails(await command(`/sales/returns/${r1.id}/actions/cancel`,{version:r1.version,reason:'x'}),'RETURN_STATUS_INVALID',409);
+  // UYG kapanmadan iade kapanmaz.
+  fails(await command(`/sales/returns/${r1.id}/actions/close`,{version:r1.version}),'NONCONFORMANCE_NOT_CLOSED',409);
+  // Kalite kararı: yeniden işlem, 2 adet kabul → 2 adet yeniden sevk edilebilir.
+  ok(await shop(`/nonconformances/${report.id}/actions/disposition`,as(inspector,{disposition:'rework',note:'Polisaj'})));
+  ok(await shop(`/nonconformances/${report.id}/actions/close-rework`,as(inspector,{accepted_quantity:'2',note:'Uygun'})));
+  assert.equal(await readyQty(),'2');
+  // Kapatma: sevk edilecek adet kaldığı için satır açık kalır.
+  r1=await retOf(r1.id);
+  ok(await command(`/sales/returns/${r1.id}/actions/close`,{version:r1.version}));
+  r1=await retOf(r1.id);
+  assert.deepEqual([r1.status,r1.nonconformance.disposition,r1.nonconformance.recovered_quantity,r1.closed_by!==null],['closed','rework','2',true]);
+  assert.deepEqual(await orderState(),['confirmed','open']);
+  // Kurtarılan 2 adet yeniden sevk edilince satır ve sipariş tamamlanır.
+  fails(await command('/sales/shipments',{work_order_id:woR.id,quantity:'3',notes:null}),'SHIPMENT_QUANTITY_EXCEEDS',409);
+  await shipment(woR.id,'2');
+  assert.deepEqual(await orderState(),['completed','completed']);
+  // İkinci iade: hurda kararı → kapatınca satır yeniden tamamlanır.
+  let r3=await retOf(ok(await command('/sales/returns',{...body,quantity:'1',customer_reference:null}),201).id);
+  ok(await receive(r3));
+  assert.deepEqual(await orderState(),['confirmed','open']);
+  r3=await retOf(r3.id);
+  ok(await shop(`/nonconformances/${r3.nonconformance.id}/actions/disposition`,as(inspector,{disposition:'scrap',note:'Kurtarılamaz'})));
+  ok(await command(`/sales/returns/${r3.id}/actions/close`,{version:r3.version}));
+  assert.deepEqual(await orderState(),['completed','completed']);
+  // Liste süzgeçleri ve audit.
+  assert.deepEqual(ok(await get('/sales/returns?status=closed',reader)).items.map(x=>x.number).sort(),[r1.number,r3.number].sort());
+  assert.equal(ok(await get('/sales/returns?status=cancelled')).items.length,1);
+  // Varsayılan süzgeç açık iadeler: RMA-77 (r1) kapandı.
+  assert.equal(ok(await get('/sales/returns?q=RMA-77')).items.length,0);
+  assert.deepEqual(ok(await get('/sales/returns?status=all&q=RMA-77')).items.map(x=>x.number),[r1.number]);
+  fails(await get('/sales/returns?status=x'),'INVALID_FILTER',400);
+  const audit=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type='sales.returns' ORDER BY id`)).map(a=>a.action);
+  for(const action of ['sales.return.registered','sales.return.cancelled','sales.return.received','sales.return.closed']) assert.ok(audit.includes(action),action);
+ });
+
+ await t.test('Skills and reason lists (K-117): skill expiry states, tablet staff list carries skills, scrap reason on disposition, downtime reason on breakdown',async()=>{
+  const me=(await get('/auth/me')).data.user;
+  for(const code of ['users.skills.read','users.skills.manage','settings.definitions.read','settings.definitions.update']) assert.ok(me.permissions.includes(code),code);
+  // Neden listeleri: kod büyük harfe çevrilir, tekrar eden kod reddedilir, pasif neden seçilemez.
+  const scrap=ok(await command('/settings/definitions/scrap-reasons',{code:'olc',name:'Ölçü dışı'}),201).item;
+  assert.equal(scrap.code,'OLC');
+  fails(await command('/settings/definitions/scrap-reasons',{code:'OLC',name:'Tekrar'}),'DUPLICATE_CODE',409);
+  const old=ok(await command('/settings/definitions/scrap-reasons',{code:'ESKI',name:'Eski neden'}),201).item;
+  ok(await command(`/settings/definitions/scrap-reasons/${old.id}/actions/update`,{version:old.version,code:'ESKI',name:'Eski neden',active:false}));
+  const downtime=ok(await command('/settings/definitions/downtime-reasons',{code:'ELK',name:'Elektrik arızası'}),201).item;
+  assert.deepEqual(ok(await get('/settings/definitions/downtime-reasons')).items.map(x=>x.code),['ELK']);
+  const viewer=await userWith('reasons_viewer',['settings.definitions.read']);
+  ok(await get('/settings/definitions/scrap-reasons',viewer));
+  fails(await command('/settings/definitions/scrap-reasons',{code:'X',name:'X'},{as:viewer}),'FORBIDDEN',403);
+  // Yetkinlik: personel × tezgâh grubu; tek etkin kayıt; süre durumu; geri alma gerekçeli.
+  fails(await get('/users/skills',viewer),'FORBIDDEN',403);
+  const [{today,soon,past}]=await rows(`SELECT to_char(d,'YYYY-MM-DD') AS today,to_char(d+10,'YYYY-MM-DD') AS soon,to_char(d-1,'YYYY-MM-DD') AS past
+   FROM (SELECT (now() AT TIME ZONE 'Europe/Istanbul')::date AS d) x`);
+  assert.ok(today);
+  fails(await command('/users/skills',{staff_id:operator.id,machine_group_id:fiveAxis.id,level:'master'}),'INVALID_LEVEL',400);
+  fails(await command('/users/skills',{staff_id:operator.id,machine_group_id:fiveAxis.id,level:'qualified',valid_until:'2026-02-30'}),'INVALID_DATE',400);
+  fails(await command('/users/skills',{staff_id:'999999',machine_group_id:fiveAxis.id,level:'qualified'}),'INVALID_STAFF',422);
+  const key=randomUUID();
+  const skill=ok(await command('/users/skills',{staff_id:operator.id,machine_group_id:fiveAxis.id,level:'training',valid_until:soon,notes:'5 eksen eğitimi'},{key}),201);
+  assert.deepEqual(ok(await command('/users/skills',{staff_id:operator.id,machine_group_id:fiveAxis.id,level:'training',valid_until:soon,notes:'5 eksen eğitimi'},{key}),201),skill);
+  fails(await command('/users/skills',{staff_id:operator.id,machine_group_id:fiveAxis.id,level:'qualified'}),'DUPLICATE_SKILL',409);
+  let item=ok(await get('/users/skills/'+skill.id)).item;
+  assert.deepEqual([item.level,item.valid_until,item.state,item.staff.id,item.machine_group.id],['training',soon,'expiring',operator.id,fiveAxis.id]);
+  assert.deepEqual(ok(await get('/users/skills?state=expiring')).items.map(x=>x.id),[skill.id]);
+  // Tablet personel listesi yetkinliği ve neden listesini taşır (uyarı ekranda; işlem durmaz).
+  let staffList=ok(await get('/production/shop-floor/staff',terminal));
+  assert.deepEqual(staffList.items.find(x=>x.id===operator.id).skills,[{machine_group_id:fiveAxis.id,level:'training',valid_until:soon,state:'expiring'}]);
+  assert.deepEqual(staffList.scrap_reasons.map(r=>r.code),['OLC']);
+  fails(await command(`/users/skills/${skill.id}/actions/update`,{version:item.version+1,level:'qualified',valid_until:past,notes:null}),'VERSION_CONFLICT',409);
+  ok(await command(`/users/skills/${skill.id}/actions/update`,{version:item.version,level:'qualified',valid_until:past,notes:null}));
+  item=ok(await get('/users/skills/'+skill.id)).item;
+  assert.deepEqual([item.level,item.state],['qualified','expired']);
+  fails(await command(`/users/skills/${skill.id}/actions/revoke`,{version:item.version,reason:' '}),'REASON_REQUIRED',400);
+  ok(await command(`/users/skills/${skill.id}/actions/revoke`,{version:item.version,reason:'Bölüm değişti'}));
+  fails(await command(`/users/skills/${skill.id}/actions/update`,{version:item.version+1,level:'qualified',valid_until:null,notes:null}),'SKILL_REVOKED',409);
+  assert.deepEqual(ok(await get('/users/skills')).items,[]);
+  assert.equal(ok(await get('/users/skills?state=revoked')).items[0].revoke_reason,'Bölüm değişti');
+  // Geri alınan kaydın yerine yeni etkin kayıt açılabilir (süresiz).
+  ok(await command('/users/skills',{staff_id:operator.id,machine_group_id:fiveAxis.id,level:'trainer'}),201);
+  staffList=ok(await get('/production/shop-floor/staff',terminal));
+  assert.deepEqual(staffList.items.find(x=>x.id===operator.id).skills.map(k=>[k.level,k.valid_until,k.state]),[['trainer',null,'valid']]);
+  // UYG kararında neden: Tesviye adımında 1 hatalı parça → UYG → hurda + neden.
+  const converted=ok(await command(`/sales/quotes/${quote.id}/actions/convert-to-order`,{customer_po:'PO-SF-K117'}),201);
+  let order=(await get('/sales/orders/'+converted.item.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/update`,{version:order.version,customer_po:'PO-SF-K117',order_date:order.order_date,due_date:'2031-06-01',delivery_place:null,
+   freight_by:null,payment_terms:null,notes:null,lines:[{id:order.lines[0].id,quote_line_id:order.lines[0].quote_line_id,quantity:'5',due_date:null,lot_no:'LOT-K117',
+    material_grade:'AL 7075',material_size:'Ø30x50',processes:[]}]}));
+  order=(await get('/sales/orders/'+order.id)).data.item;
+  ok(await command(`/sales/orders/${order.id}/actions/confirm`,{version:order.version}));
+  const woK=(await get('/sales/orders/'+order.id)).data.item.lines[0].work_order;
+  const template=(await get(`/production/work-orders/${woK.id}/plan-template?source=method&method=in_house`)).data.item;
+  const deburring=(await get('/settings/operation-types')).data.items.find(x=>x.name==='Tesviye').id;
+  let p=await planOf(woK.id);
+  ok(await command(`/production/work-orders/${woK.id}/actions/update-plan`,planBody(p,{operations:template.operations.filter(op=>op.operation_type_id===deburring)})));
+  p=await planOf(woK.id);
+  ok(await command(`/production/work-orders/${woK.id}/actions/release`,{version:p.version,material_ready:true}));
+  const [only]=(await planOf(woK.id)).operations.map(op=>op.id);
+  ok(await shop(`/operations/${only}/actions/start`,as(operator)));
+  const entered=await after(await shop(`/operations/${only}/actions/record`,as(operator,{good_quantity:'4',nonconforming_quantity:'1',nonconformance_description:'Çapak kaldı'})));
+  assert.equal(entered.entries[0].nonconformance_numbers.length,1);
+  const [nc]=await rows(`SELECT id::text AS id FROM quality.nonconformances WHERE work_order_id=CAST(:id AS bigint)`,{id:woK.id});
+  fails(await shop(`/nonconformances/${nc.id}/actions/disposition`,as(inspector,{disposition:'scrap',reason_id:old.id})),'INVALID_REASON_CODE',422);
+  fails(await shop(`/nonconformances/${nc.id}/actions/disposition`,as(inspector,{disposition:'scrap',reason_id:'x'})),'INVALID_REASON_CODE',400);
+  ok(await shop(`/nonconformances/${nc.id}/actions/disposition`,as(inspector,{disposition:'scrap',reason_id:scrap.id,note:'Hurda'})));
+  const report=ok(await get('/quality/nonconformances/'+nc.id)).item;
+  assert.deepEqual([report.disposition,report.reason],['scrap',{id:scrap.id,code:'OLC',name:'Ölçü dışı'}]);
+  // Kullanılan neden silinemez (pasife alınır).
+  fails(await command(`/settings/definitions/scrap-reasons/${scrap.id}/actions/delete`,{version:scrap.version}),'DEFINITION_IN_USE',409);
+  // Arıza bildiriminde duruş nedeni: yalnız arızada, etkin liste kaydı.
+  fails(await command('/machines/maintenance-orders',{kind:'breakdown',machine_id:cnc2.id,description:'Pano attı',downtime_reason_id:'999999'}),'INVALID_REASON_CODE',422);
+  const breakdown=ok(await command('/machines/maintenance-orders',{kind:'breakdown',machine_id:cnc2.id,description:'Pano attı',downtime_reason_id:downtime.id}),201);
+  const order2=ok(await get('/machines/maintenance-orders/'+breakdown.id)).item;
+  assert.deepEqual(order2.downtime_reason,{id:downtime.id,label:'ELK · Elektrik arızası'});
+  ok(await command(`/machines/maintenance-orders/${breakdown.id}/actions/cancel`,{version:order2.version,reason:'Test kaydı'}));
+  // Audit.
+  const actions=(await rows(`SELECT action FROM core.audit_logs WHERE action LIKE 'users.skill.%' OR action LIKE 'settings.scrap-reason.%' OR action LIKE 'settings.downtime-reason.%' ORDER BY id`)).map(r=>r.action);
+  for(const action of ['users.skill.created','users.skill.updated','users.skill.revoked','settings.scrap-reason.created','settings.scrap-reason.updated','settings.downtime-reason.created'])
+   assert.ok(actions.includes(action),action);
+  const [decided]=await rows(`SELECT after FROM core.audit_logs WHERE action='quality.nonconformance.dispositioned' AND entity_id=:id`,{id:nc.id});
+  assert.equal(decided.after.reason_id,scrap.id);
+ });
+ await t.test('Part revisions, standard routing and BOM (K-116): draft → release obsoletes the old one, order gate, routing template, material requirements',async()=>{
+  const me=(await get('/auth/me')).data.user;
+  for(const code of ['production.part-revisions.manage','production.routings.manage','production.boms.manage']) assert.ok(me.permissions.includes(code),code);
+  const [part]=await rows(`SELECT id::text AS id FROM production.parts WHERE part_no='PRT-500'`);
+  const revs=async(query='')=>ok(await get('/production/part-revisions?part_id='+part.id+query)).items;
+  const revA=(await revs()).find(r=>r.revision==='A');
+  assert.equal(revA.status,'released');assert.equal(revA.routing_id,null);assert.equal(revA.bom_id,null);
+  // Yetki: okuma izni revizyon açamaz.
+  const viewer=await userWith('engineering_viewer',['production.parts.read']);
+  ok(await get('/production/part-revisions?part_id='+part.id,viewer));
+  fails(await command('/production/part-revisions',{part_id:part.id,revision:'B'},{as:viewer}),'FORBIDDEN',403);
+  fails(await command('/production/boms',{part_revision_id:revA.id,lines:[]},{as:viewer}),'FORBIDDEN',403);
+  // Taslak açma: aynı revizyon, olmayan parça, bilinmeyen alan; tekrar istek aynı kaydı döner.
+  fails(await command('/production/part-revisions',{part_id:part.id,revision:'A'}),'DUPLICATE_REVISION',409);
+  fails(await command('/production/part-revisions',{part_id:'999999',revision:'B'}),'INVALID_PART',422);
+  fails(await command('/production/part-revisions',{part_id:part.id,revision:'B',status:'released'}),'UNKNOWN_FIELD',400);
+  const key=randomUUID();
+  const created=ok(await command('/production/part-revisions',{part_id:part.id,revision:'B',notes:'Delik toleransı değişti'},{key}),201);
+  assert.deepEqual(ok(await command('/production/part-revisions',{part_id:part.id,revision:'B',notes:'Delik toleransı değişti'},{key}),201),created);
+  assert.equal(created.status,'draft');
+  let revB=ok(await get('/production/part-revisions/'+created.id)).item;
+  assert.deepEqual([revB.revision,revB.status,revB.notes,revB.lines],['B','draft','Delik toleransı değişti',0]);
+  fails(await command(`/production/part-revisions/${revB.id}/actions/update`,{version:revB.version+1,revision:'B',notes:null}),'VERSION_CONFLICT',409);
+  fails(await command(`/production/part-revisions/${revB.id}/actions/update`,{version:revB.version,revision:'A',notes:null}),'DUPLICATE_REVISION',409);
+  ok(await command(`/production/part-revisions/${revB.id}/actions/update`,{version:revB.version,revision:'B',notes:'Ø12 H7'}));
+  revB=ok(await get('/production/part-revisions/'+created.id)).item;
+  assert.equal(revB.notes,'Ø12 H7');
+  // Taslak revizyonla sipariş onaylanmaz.
+  const customerId=(await rows(`SELECT customer_id::text AS id FROM production.parts WHERE id=CAST(:id AS bigint)`,{id:part.id}))[0].id;
+  const quoteB=ok(await command('/sales/quotes',{customer_id:customerId}),201).item, detail=(await get('/sales/quotes/'+quoteB.id)).data.item;
+  const updated=ok(await command(`/sales/quotes/${quoteB.id}/actions/update`,{version:detail.version,currency:'TRY',vat_rate:'20',validity_days:30,lead_time_value:null,lead_time_unit:null,
+   delivery_place:null,freight_by:null,payment_terms:null,customer_rfq_no:null,contact_name:null,contact_email:null,notes:null,lines:[{part_no:'PRT-500',description:'Burç',drawing_revision:'B',quantity:'10',unit_price:'25'}]}));
+  const sentQ=ok(await command(`/sales/quotes/${quoteB.id}/actions/send`,{version:updated.item.version}));
+  ok(await command(`/sales/quotes/${quoteB.id}/actions/accept`,{version:sentQ.item.version}));
+  const draftOrder=async(quoteId,po)=>{
+   const converted=ok(await command(`/sales/quotes/${quoteId}/actions/convert-to-order`,{customer_po:po}),201);
+   let o=(await get('/sales/orders/'+converted.item.id)).data.item;
+   ok(await command(`/sales/orders/${o.id}/actions/update`,{version:o.version,customer_po:po,order_date:o.order_date,due_date:'2031-06-01',delivery_place:null,
+    freight_by:null,payment_terms:null,notes:null,lines:[{id:o.lines[0].id,quote_line_id:o.lines[0].quote_line_id,quantity:'10',due_date:null,lot_no:'LOT-'+po,
+     material_grade:'AL 7075',material_size:'Ø30x50',processes:[]}]}));
+   return (await get('/sales/orders/'+o.id)).data.item;
+  };
+  const confirm=async o=>command(`/sales/orders/${o.id}/actions/confirm`,{version:o.version});
+  const b1=await draftOrder(quoteB.id,'PO-ENG-B1');
+  fails(await confirm(b1),'PART_REVISION_NOT_RELEASED',422);
+  // Yayın: A geçersiz olur (gerekçe ve audit), B yayında; artık B onaylanır, A reddedilir.
+  fails(await command(`/production/part-revisions/${revB.id}/actions/release`,{version:revB.version+1}),'VERSION_CONFLICT',409);
+  ok(await command(`/production/part-revisions/${revB.id}/actions/release`,{version:revB.version}));
+  fails(await command(`/production/part-revisions/${revB.id}/actions/release`,{version:revB.version+1}),'REVISION_NOT_DRAFT',409);
+  const after=await revs();
+  assert.deepEqual(after.map(r=>[r.revision,r.status]).sort(),[['A','obsolete'],['B','released']]);
+  assert.equal(after.find(r=>r.revision==='A').obsolete_reason,'B revizyonu yayınlandı.');
+  assert.deepEqual((await revs('&status=obsolete')).map(r=>r.revision),['A']);
+  fails(await get('/production/part-revisions?status=old'),'INVALID_FILTER',400);
+  assert.deepEqual(ok(await get('/production/parts/'+part.id)).item.revisions.map(r=>[r.revision,r.status]),[['A','obsolete'],['B','released']]);
+  ok(await confirm(await (async()=>(await get('/sales/orders/'+b1.id)).data.item)()));
+  const a1=await draftOrder(quote.id,'PO-ENG-A1');
+  fails(await confirm(a1),'PART_REVISION_OBSOLETE',422);
+  const b2=await draftOrder(quoteB.id,'PO-ENG-B2');ok(await confirm(b2));
+  const woB1=(await get('/sales/orders/'+b1.id)).data.item.lines[0].work_order, woB2=(await get('/sales/orders/'+b2.id)).data.item.lines[0].work_order;
+  // Standart rota: kaynak iş emrinin kayıtlı işlem sırası (boş olamaz, revizyonu aynı olmalı).
+  fails(await command('/production/routings',{part_revision_id:revB.id,work_order_id:woB1.id}),'ROUTING_SOURCE_EMPTY',422);
+  fails(await command('/production/routings',{part_revision_id:revB.id,work_order_id:wo.id}),'ROUTING_SOURCE_MISMATCH',422);
+  fails(await command('/production/routings',{part_revision_id:revA.id,work_order_id:wo.id}),'PART_REVISION_OBSOLETE',422);
+  const template=(await get(`/production/work-orders/${woB1.id}/plan-template?source=method&method=in_house`)).data.item;
+  let p=await planOf(woB1.id);
+  ok(await command(`/production/work-orders/${woB1.id}/actions/update-plan`,planBody(p,{operations:template.operations})));
+  p=await planOf(woB1.id);
+  assert.equal(p.routing,null);assert.deepEqual(p.part_revision,{id:revB.id,status:'released',bom_id:null});
+  const routing=ok(await command('/production/routings',{part_revision_id:revB.id,work_order_id:woB1.id,notes:'İlk onaylı rota'}),201);
+  fails(await command('/production/routings',{part_revision_id:revB.id,work_order_id:woB1.id}),'ROUTING_EXISTS',409);
+  let saved=ok(await get('/production/routings/'+routing.id)).item;
+  assert.equal(saved.operations.length,p.operations.length);assert.equal(saved.source_work_order.number,woB1.number);
+  assert.deepEqual(saved.operations.map(op=>op.operation_type_id),p.operations.map(op=>op.operation_type_id));
+  assert.ok(saved.operations.every(op=>!('status' in op)&&!('id' in op)));
+  assert.deepEqual(ok(await get('/production/routings?part_id='+part.id)).items.map(r=>[r.id,r.step_count]),[[routing.id,p.operations.length]]);
+  // Şablon kaynağı: diğer iş emrine rota önerilir; planda rota bilgisi görünür.
+  const fromRouting=ok(await get(`/production/work-orders/${woB2.id}/plan-template?source=routing`)).item;
+  assert.equal(fromRouting.source,'routing');assert.equal(fromRouting.routing_id,routing.id);
+  assert.deepEqual(fromRouting.operations.map(op=>op.operation_type_id),p.operations.map(op=>op.operation_type_id));
+  assert.ok(fromRouting.operations.every(op=>op.first_piece_waived===false));
+  assert.equal((await planOf(woB2.id)).routing.id,routing.id);
+  fails(await get(`/production/work-orders/${woB2.id}/plan-template?source=routing&source_id=1`),'INVALID_FILTER',400);
+  assert.deepEqual(ok(await get(`/production/work-orders/${wo.id}/plan-template?source=routing`)).item.operations,[]);
+  // Rota güncelleme: diğer iş emrinin kaydedilmiş planı yeni kaynak olur.
+  const p2=await planOf(woB2.id);
+  ok(await command(`/production/work-orders/${woB2.id}/actions/update-plan`,planBody(p2,{operations:fromRouting.operations})));
+  fails(await command(`/production/routings/${routing.id}/actions/update`,{version:routing.version+1,work_order_id:woB2.id,notes:null}),'VERSION_CONFLICT',409);
+  ok(await command(`/production/routings/${routing.id}/actions/update`,{version:routing.version,work_order_id:woB2.id,notes:null}));
+  saved=ok(await get('/production/routings/'+routing.id)).item;
+  assert.deepEqual([saved.operations.length,saved.source_work_order.number,saved.version],[p.operations.length,woB2.number,routing.version+1]);
+  // Reçete: hammadde satırları; takım ve tekrar eden malzeme reddedilir.
+  const [bar]=await rows(`INSERT INTO stock.items(code,name,kind) VALUES('HM-ENG-1','AL 7075 Ø30 çubuk','raw_material') RETURNING id::text AS id`);
+  const [pin]=await rows(`INSERT INTO stock.items(code,name,kind) VALUES('HM-ENG-2','Pim Ø4','raw_material') RETURNING id::text AS id`);
+  const [drill]=await rows(`INSERT INTO stock.items(code,name,kind) VALUES('KT-ENG-1','Matkap Ø12','cutting_tool') RETURNING id::text AS id`);
+  const lines=[{item_id:bar.id,quantity_per_part:'0.12',notes:'Kesme payı dahil'}];
+  fails(await command('/production/boms',{part_revision_id:revB.id,lines:[{item_id:drill.id,quantity_per_part:'1'}]}),'INVALID_BOM_ITEM',422);
+  fails(await command('/production/boms',{part_revision_id:revB.id,lines:[...lines,{item_id:bar.id,quantity_per_part:'1'}]}),'DUPLICATE_BOM_ITEM',400);
+  fails(await command('/production/boms',{part_revision_id:revB.id,lines:[{item_id:bar.id,quantity_per_part:'0'}]}),'INVALID_QUANTITY',400);
+  fails(await command('/production/boms',{part_revision_id:revB.id,lines:[]}),'INVALID_BOM_LINES',400);
+  fails(await command('/production/boms',{part_revision_id:revA.id,lines}),'PART_REVISION_OBSOLETE',422);
+  const bomKey=randomUUID();
+  const bom=ok(await command('/production/boms',{part_revision_id:revB.id,notes:null,lines},{key:bomKey}),201);
+  assert.deepEqual(ok(await command('/production/boms',{part_revision_id:revB.id,notes:null,lines},{key:bomKey}),201),bom);
+  fails(await command('/production/boms',{part_revision_id:revB.id,lines}),'BOM_EXISTS',409);
+  let reqs=ok(await get(`/production/work-orders/${woB1.id}/material-requirements`)).item;
+  assert.equal(reqs.bom_id,bom.id);
+  assert.deepEqual(reqs.lines.map(l=>[l.item.code,l.quantity_per_part,l.required,l.requested,l.to_request]),[['HM-ENG-1','0.12','1.2','0','1.2']]);
+  // Açılmış malzeme isteği düşülür.
+  await db.query(`INSERT INTO stock.requests(work_order_id,item_id,quantity,needed_by) VALUES(CAST(:w AS bigint),CAST(:i AS bigint),0.5,'2031-01-01')`,{replacements:{w:woB1.id,i:bar.id}});
+  reqs=ok(await get(`/production/work-orders/${woB1.id}/material-requirements`)).item;
+  assert.deepEqual(reqs.lines.map(l=>[l.requested,l.to_request]),[['0.5','0.7']]);
+  assert.deepEqual(ok(await get(`/production/work-orders/${wo.id}/material-requirements`)).item.lines,[]);
+  // Güncelleme (tam liste); pasifleşen ama listede olan malzeme kalabilir, yeni pasif malzeme eklenemez.
+  await db.query(`UPDATE stock.items SET active=false WHERE id IN (CAST(:a AS bigint),CAST(:b AS bigint))`,{replacements:{a:bar.id,b:pin.id}});
+  fails(await command(`/production/boms/${bom.id}/actions/update`,{version:bom.version,notes:null,lines:[...lines,{item_id:pin.id,quantity_per_part:'2'}]}),'INVALID_BOM_ITEM',422);
+  ok(await command(`/production/boms/${bom.id}/actions/update`,{version:bom.version,notes:'Rev B',lines:[{item_id:bar.id,quantity_per_part:'0.15',notes:null}]}));
+  const savedBom=ok(await get('/production/boms/'+bom.id)).item;
+  assert.deepEqual([savedBom.version,savedBom.notes,savedBom.lines.map(l=>[l.line_no,l.item.code,l.quantity_per_part,l.item.active])],[bom.version+1,'Rev B',[[1,'HM-ENG-1','0.15',false]]]);
+  assert.equal((await planOf(woB1.id)).part_revision.bom_id,bom.id);
+  // Geçersiz kılma: gerekçe zorunlu; sonrasında rota / reçete değişmez, yeni sipariş onaylanmaz.
+  revB=ok(await get('/production/part-revisions/'+revB.id)).item;
+  assert.deepEqual([revB.routing_id,revB.bom_id,revB.work_orders],[routing.id,bom.id,2]);
+  fails(await command(`/production/part-revisions/${revB.id}/actions/obsolete`,{version:revB.version}),'REASON_REQUIRED',400);
+  ok(await command(`/production/part-revisions/${revB.id}/actions/obsolete`,{version:revB.version,reason:'Müşteri C revizyonuna geçti'}));
+  fails(await command(`/production/part-revisions/${revB.id}/actions/obsolete`,{version:revB.version+1,reason:'x'}),'REVISION_ALREADY_OBSOLETE',409);
+  fails(await command(`/production/routings/${routing.id}/actions/update`,{version:saved.version,work_order_id:woB2.id,notes:null}),'PART_REVISION_OBSOLETE',422);
+  fails(await confirm(await draftOrder(quoteB.id,'PO-ENG-B3')),'PART_REVISION_OBSOLETE',422);
+  assert.equal((await planOf(woB1.id)).part_revision.status,'obsolete');
+  // Audit.
+  const actions=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type IN ('production.part_revisions','production.routings','production.boms') ORDER BY id`)).map(r=>r.action);
+  for(const action of ['production.part-revision.updated','production.part-revision.obsoleted','production.part-revision.released','production.routing.created','production.routing.updated',
+   'production.bom.created','production.bom.updated']) assert.ok(actions.includes(action),action);
+  const [obsoleted]=await rows(`SELECT reason FROM core.audit_logs WHERE action='production.part-revision.obsoleted' AND entity_id=:id ORDER BY id LIMIT 1`,{id:revA.id});
+  assert.equal(obsoleted.reason,'B revizyonu yayınlandı.');
  });
 });
 

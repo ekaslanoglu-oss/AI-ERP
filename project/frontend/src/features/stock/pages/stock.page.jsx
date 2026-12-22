@@ -25,7 +25,7 @@ const text=value=>value.trim()||null;
 const KINDS={raw_material:'Hammadde',cutting_tool:'Kesici takım',holder:'Tutucu',consumable:'Sarf'};
 const USAGES={raw_material:'Hammadde gibi (ölçü girişi, iş emri malzemesi)',tool:'Takım gibi (operasyon föyü takım listesi)',other:'Diğer'};
 const kindLabel=item=>item.kind_name??KINDS[item.kind]??item.kind;
-const LOT={quarantine:['Karantina (GKK bekliyor)','bg-amber-400/15 text-amber-300'],released:['Serbest','bg-emerald-400/15 text-emerald-300'],rejected:['Ret','bg-orange-400/15 text-orange-300']};
+const LOT={quarantine:['Karantina (GKK bekliyor)','bg-amber-400/15 text-amber-300'],held:['Kalite blokajı','bg-red-400/15 text-red-300'],released:['Serbest','bg-emerald-400/15 text-emerald-300'],rejected:['Ret','bg-orange-400/15 text-orange-300']};
 // Hareket defteri olayları (K-103).
 const LEDGER={transfer_out:['Transfer çıkışı','bg-orange-400/15 text-orange-400'],transfer_in:['Transfer girişi','bg-teal-400/15 text-teal-400'],item_created:['Stok kartı açıldı','bg-slate-400/15 text-slate-300'],receipt:['Mal kabul','bg-emerald-400/15 text-emerald-300'],
  gkk_released:['GKK serbest','bg-emerald-400/15 text-emerald-300'],gkk_rejected:['GKK ret','bg-red-400/15 text-red-300'],reserved:['Tahsis','bg-sky-400/15 text-sky-300'],
@@ -130,7 +130,7 @@ export default function StockPage({user,onSessionExpired}) {
   {(active==='items'||active==='lots')&&<form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();load();}}>
    <Field label={active==='items'?'Ara (kod, ad, malzeme, boyut)':'Ara (GKK no, lot, heat, sertifika, malzeme)'} className="min-w-[16rem] flex-1"><input className="field" maxLength={100} value={queries[active]} onChange={e=>setQueries({...queries,[active]:e.target.value})}/></Field>
    {active==='lots'&&<Field label="Durum"><select className="field" value={lotStatus} onChange={e=>{setLotStatus(e.target.value);load(e.target.value);}}>
-    <option value="quarantine">Karantina</option><option value="released">Serbest</option><option value="rejected">Ret</option><option value="all">Tümü</option></select></Field>}
+    <option value="quarantine">Karantina</option><option value="held">Kalite blokajı</option><option value="released">Serbest</option><option value="rejected">Ret</option><option value="all">Tümü</option></select></Field>}
    <button className={button} disabled={busy}>Ara</button></form>}
   {tools.some(([key])=>key===active)&&<Tools key={active} type={active} {...props} onSessionExpired={onSessionExpired}/>}
   {documents.some(([key])=>key===active)&&<Documents key={active} type={active} {...props} locations={locations??[]} onSessionExpired={onSessionExpired}/>}
@@ -389,7 +389,9 @@ function SemiFinishedTab({items,locations,busy,keys,run,can,fail}) {
     <td className="py-3 pr-3">{x.operation.step_no}. {x.operation.name??(x.operation.execution==='subcontract'?'Fason':'Dış proses')}<span className="block text-xs text-slate-500">{x.supplier.code} · {x.dispatch.number}</span></td>
     <td className="py-3 pr-3">{x.next_step?<>{x.next_step.step_no}. {x.next_step.name}</>:<span className="text-slate-500">Son adım (sevkiyat)</span>}</td>
     <td className="py-3 pr-3">{qty(x.quantity)} / <span className="font-semibold">{x.status==='awaiting'?'—':qty(x.remaining)}</span> / {qty(x.issued_quantity)}
-     {x.issues.length>0&&<span className="block text-xs text-slate-500">{x.issues.map(i=>day(i.issued_on)+' '+qty(i.quantity)+(i.received_by?' ('+i.received_by+')':'')).join(' · ')}</span>}</td>
+     {x.issues.length>0&&<span className="block text-xs text-slate-500">{x.issues.map(i=>day(i.issued_on)+' '+qty(i.quantity)+(i.received_by?' ('+i.received_by+')':'')).join(' · ')}</span>}
+     {Number(x.rejected_quantity)>0&&<span className="block text-xs text-orange-300">Kalite reddi {qty(x.rejected_quantity)}</span>}
+     {x.hold&&<span className="mt-1 block rounded bg-red-400/15 px-2 py-0.5 text-xs font-semibold text-red-300" title={x.hold.reason}>Kalite blokajı {x.hold.number}</span>}</td>
     <td className="py-3 pr-3">{x.location?<span className="font-mono">{x.location.code}</span>:'—'}{x.stored_on&&<span className="block text-xs text-slate-500">{day(x.stored_on)}{x.stored_by?' · '+x.stored_by:''}</span>}</td>
     <td className="py-3">{action?.key===key?<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();
       if(action.name==='store'){const body={location_id:action.location_id,stored_on:action.date,notes:text(action.notes)};
@@ -405,7 +407,7 @@ function SemiFinishedTab({items,locations,busy,keys,run,can,fail}) {
       <button className={button} disabled={busy}>Kaydet</button><button type="button" className={ghost} onClick={()=>setAction(null)}>Vazgeç</button></form>
      :<div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip>
       {x.status==='awaiting'&&can('stock.lots.receive')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'store',location_id:'',date:today(),notes:''})}>Depoya al</button>}
-      {x.status==='stored'&&can('stock.issues.issue')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'issue',quantity:x.remaining,received_by_staff_id:'',pin:'',date:today(),notes:''})}>Üretime ver</button>}
+      {x.status==='stored'&&!x.hold&&can('stock.issues.issue')&&<button type="button" className={ghost} onClick={()=>setAction({key,name:'issue',quantity:x.remaining,received_by_staff_id:'',pin:'',date:today(),notes:''})}>Üretime ver</button>}
       {x.legacy&&<span className="w-full text-xs text-slate-500">Depo köprüsünden önce doğrudan sonraki adıma geçti.</span>}</div>}</td></tr>;})}</tbody></table></div>}
  </div>;
 }

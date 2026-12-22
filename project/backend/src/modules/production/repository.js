@@ -9,7 +9,7 @@ import { appendAudit } from '../../core/audit/append.js';
 // Parça sütunları (müşteri adı yalnız gösterim için JOIN ile).
 const PART_COLUMNS=`p.id::text AS id,p.customer_id::text AS customer_id,c.code AS customer_code,pa.legal_name AS customer_name,p.part_no,p.name,p.material_grade,
  p.material_size,p.active,p.version,p.created_at,p.updated_at,
- COALESCE((SELECT json_agg(json_build_object('id',r.id::text,'revision',r.revision,'created_at',r.created_at) ORDER BY r.id) FROM production.part_revisions r WHERE r.part_id=p.id),'[]'::json) AS revisions`;
+ COALESCE((SELECT json_agg(json_build_object('id',r.id::text,'revision',r.revision,'status',r.status,'created_at',r.created_at) ORDER BY r.id) FROM production.part_revisions r WHERE r.part_id=p.id),'[]'::json) AS revisions`;
 const PART_FROM=`production.parts p JOIN sales.customers c ON c.id=p.customer_id JOIN accounting.parties pa ON pa.id=c.party_id`;
 // İş emri satırı: termin, kafile no ve malzeme sipariş kaleminden okunur (tek kaynak).
 const WORK_ORDER_COLUMNS=`w.id::text AS id,w.order_id::text AS order_id,w.order_line_id::text AS order_line_id,w.number,w.status,w.is_urgent,w.urgent_note,
@@ -66,9 +66,15 @@ export function createProductionRepository(db) {
      '(w.number ILIKE :q OR l.part_no ILIKE :q OR ot.name ILIKE :q OR pt.name ILIKE :q OR x.description ILIKE :q OR m.code ILIKE :q)');
     args.q=likePattern(filter.q);
    }
-   const selection=rev?`SELECT x.id::text AS id,x.revision,x.created_at,p.id::text AS part_id,p.part_no,c.code AS customer_code,
-    (SELECT count(*)::int FROM sales.order_lines sl WHERE sl.part_revision_id=x.id) AS lines
-    FROM production.part_revisions x JOIN production.parts p ON p.id=x.part_id JOIN sales.customers c ON c.id=p.customer_id`:
+   // Revizyon durumu, rota ve reçete (K-116).
+   const selection=rev?`SELECT x.id::text AS id,x.revision,x.created_at,p.id::text AS part_id,p.part_no,p.name AS part_name,c.code AS customer_code,
+    x.status,x.notes,x.version,x.released_at,ru.full_name AS released_by_name,x.obsoleted_at,ou.full_name AS obsoleted_by_name,x.obsolete_reason,
+    (SELECT count(*)::int FROM sales.order_lines sl WHERE sl.part_revision_id=x.id) AS lines,
+    (SELECT count(*)::int FROM production.work_orders w WHERE w.part_revision_id=x.id) AS work_orders,
+    (SELECT r.id::text FROM production.routings r WHERE r.part_revision_id=x.id) AS routing_id,
+    (SELECT b.id::text FROM production.boms b WHERE b.part_revision_id=x.id) AS bom_id
+    FROM production.part_revisions x JOIN production.parts p ON p.id=x.part_id JOIN sales.customers c ON c.id=p.customer_id
+    LEFT JOIN system.users ru ON ru.id=x.released_by LEFT JOIN system.users ou ON ou.id=x.obsoleted_by`:
     `SELECT x.id::text AS id,x.work_order_id::text AS work_order_id,w.number,w.status AS work_status,l.part_no,l.drawing_revision,
      x.step_no,x.execution,x.status,coalesce(ot.name,pt.name,x.description) AS name,m.code AS machine,x.description,
      x.planned_quantity::text AS planned_quantity,x.started_at,x.completed_at,x.document_no
@@ -113,9 +119,9 @@ export function createProductionRepository(db) {
   },
   // Revizyon (yoksa null). NULL revizyon "revizyonsuz" kayıttır.
   async findRevision(partId,revision,transaction) {
-   const [row]=await query(`SELECT id::text AS id FROM production.part_revisions WHERE part_id=CAST(:partId AS bigint) AND revision IS NOT DISTINCT FROM CAST(:revision AS text)`,
+   const [row]=await query(`SELECT id::text AS id,status FROM production.part_revisions WHERE part_id=CAST(:partId AS bigint) AND revision IS NOT DISTINCT FROM CAST(:revision AS text) FOR SHARE`,
     {partId,revision},transaction);
-   return row?.id??null;
+   return row??null;
   },
   async insertRevision(partId,revision,actorId,transaction) {
    const [row]=await write(`INSERT INTO production.part_revisions(created_by,updated_by,part_id,revision) VALUES(:actorId,:actorId,CAST(:partId AS bigint),CAST(:revision AS text))

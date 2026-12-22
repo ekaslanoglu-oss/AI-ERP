@@ -24,7 +24,8 @@
         "release",
         "obsolete"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "K-116"
     },
     {
       "module": "production",
@@ -35,7 +36,8 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "K-116: revizyon başına tek rota (iş emri planı kopyası, JSONB)"
     },
     {
       "module": "production",
@@ -46,7 +48,8 @@
         "create",
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI",
+      "note": "K-116: production.boms + production.bom_lines"
     },
     {
       "module": "production",
@@ -75,7 +78,8 @@
         "transfer",
         "skip"
       ],
-      "status": "PLANLANDI"
+      "status": "PLANLANDI",
+      "note": "Okuma uygulandı; atla / aktar karar bekliyor (Q15)"
     }
   ],
   "endpoints": [
@@ -122,8 +126,8 @@
       "method": "GET",
       "path": "/api/v1/production/part-revisions",
       "permission": "production.parts.read",
-      "module": "production",
       "resource": "part-revisions",
+      "module": "production",
       "auth": "user",
       "status": "UYGULANDI"
     },
@@ -131,133 +135,133 @@
       "method": "GET",
       "path": "/api/v1/production/part-revisions/:id",
       "permission": "production.parts.read",
-      "module": "production",
       "resource": "part-revisions",
+      "module": "production",
       "auth": "user",
       "status": "UYGULANDI"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/part-revisions",
-      "permission": "production.part-revisions.create",
-      "module": "production",
+      "permission": "production.part-revisions.manage",
       "resource": "part-revisions",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/part-revisions/:id/actions/update",
-      "permission": "production.part-revisions.update",
-      "module": "production",
+      "permission": "production.part-revisions.manage",
       "resource": "part-revisions",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/part-revisions/:id/actions/release",
-      "permission": "production.part-revisions.release",
-      "module": "production",
+      "permission": "production.part-revisions.manage",
       "resource": "part-revisions",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/part-revisions/:id/actions/obsolete",
-      "permission": "production.part-revisions.obsolete",
-      "module": "production",
+      "permission": "production.part-revisions.manage",
       "resource": "part-revisions",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "GET",
       "path": "/api/v1/production/routings",
-      "permission": "production.routings.read",
-      "module": "production",
+      "permission": "production.parts.read",
       "resource": "routings",
+      "module": "production",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
       "path": "/api/v1/production/routings/:id",
-      "permission": "production.routings.read",
-      "module": "production",
+      "permission": "production.parts.read",
       "resource": "routings",
+      "module": "production",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/routings",
-      "permission": "production.routings.create",
-      "module": "production",
+      "permission": "production.routings.manage",
       "resource": "routings",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/routings/:id/actions/update",
-      "permission": "production.routings.update",
-      "module": "production",
+      "permission": "production.routings.manage",
       "resource": "routings",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "GET",
       "path": "/api/v1/production/boms",
-      "permission": "production.boms.read",
-      "module": "production",
+      "permission": "production.parts.read",
       "resource": "boms",
+      "module": "production",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
       "path": "/api/v1/production/boms/:id",
-      "permission": "production.boms.read",
-      "module": "production",
+      "permission": "production.parts.read",
       "resource": "boms",
+      "module": "production",
       "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/boms",
-      "permission": "production.boms.create",
-      "module": "production",
+      "permission": "production.boms.manage",
       "resource": "boms",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
       "method": "POST",
       "path": "/api/v1/production/boms/:id/actions/update",
-      "permission": "production.boms.update",
-      "module": "production",
+      "permission": "production.boms.manage",
       "resource": "boms",
+      "module": "production",
       "auth": "user",
+      "status": "UYGULANDI",
       "idempotency": true,
-      "status": "PLANLANDI",
       "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
     },
     {
@@ -470,23 +474,21 @@
       "resource": "work-orders",
       "auth": "user",
       "status": "UYGULANDI"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/production/work-orders/:id/material-requirements",
+      "permission": "production.work-orders.read",
+      "resource": "work-orders",
+      "module": "production",
+      "auth": "user",
+      "status": "UYGULANDI"
     }
   ],
   "permissions": [
     "production.parts.read",
     "production.parts.create",
     "production.parts.update",
-    "production.part-revisions.read",
-    "production.part-revisions.create",
-    "production.part-revisions.update",
-    "production.part-revisions.release",
-    "production.part-revisions.obsolete",
-    "production.routings.read",
-    "production.routings.create",
-    "production.routings.update",
-    "production.boms.read",
-    "production.boms.create",
-    "production.boms.update",
     "production.work-orders.read",
     "production.work-orders.create",
     "production.work-orders.update",
@@ -498,6 +500,9 @@
     "production.work-orders.mark-urgent",
     "production.operations.read",
     "production.operations.transfer",
-    "production.operations.skip"
+    "production.operations.skip",
+    "production.part-revisions.manage",
+    "production.routings.manage",
+    "production.boms.manage"
   ]
 }

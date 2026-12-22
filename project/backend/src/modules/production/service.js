@@ -16,8 +16,8 @@ export function createProductionService(repository) {
  return {
   async productionRows(type,raw,id){
    const rev=type==='part-revisions';
-   onlyQuery(raw,id!==undefined?[]:['limit','offset','q',...(rev?['part_id']:['work_order_id','status'])]);
-   if(raw.status!==undefined&&!['planned','started','completed'].includes(raw.status))throw bad('INVALID_FILTER');
+   onlyQuery(raw,id!==undefined?[]:['limit','offset','q',...(rev?['part_id','status']:['work_order_id','status'])]);
+   if(raw.status!==undefined&&!(rev?['draft','released','obsolete']:['planned','started','completed']).includes(raw.status))throw bad('INVALID_FILTER');
    const filter={...paging(raw),q:searchText(raw.q),status:raw.status};
    if(id!==undefined)filter.id=recordId(id);
    if(raw.part_id!==undefined)filter.part=bodyId(raw.part_id,'INVALID_FILTER');
@@ -126,7 +126,11 @@ export function createProductionOperations(repository) {
     await audit(transaction,meta,{action:'production.part.updated',entityType:'production.parts',entityId:part.id,
      before:{material_grade:part.material_grade??null,material_size:part.material_size??null},after:{material_grade:grade,material_size:size}});
    }
-   let revisionId=await repository.findRevision(part.id,revision,transaction);
+   // Taslak veya geçersiz revizyonla sipariş onaylanmaz (K-116); yeni revizyon yayında açılır (K-032).
+   const existing=await repository.findRevision(part.id,revision,transaction);
+   if(existing?.status==='obsolete') throw new HttpError(422,'PART_REVISION_OBSOLETE');
+   if(existing?.status==='draft') throw new HttpError(422,'PART_REVISION_NOT_RELEASED');
+   let revisionId=existing?.id??null;
    if(!revisionId) {
     revisionId=await repository.insertRevision(part.id,revision,meta.actorId,transaction);
     await audit(transaction,meta,{action:'production.part-revision.created',entityType:'production.part_revisions',entityId:revisionId,after:{part_id:part.id,revision}});

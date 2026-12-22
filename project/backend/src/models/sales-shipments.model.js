@@ -1,4 +1,4 @@
-/** UYGULANDI: sales.shipments Model.init eşdeğeri. Tabloyu yalnız migration 20261116000400-shipments oluşturur; delivery_address 20261118000100 ekler. */
+/** UYGULANDI: sales.shipments Model.init eşdeğeri. Tabloyu yalnız migration 20261116000400-shipments oluşturur; delivery_address 20261118000100 ekler; denetim adetleri ve UYG 20261221000100 (K-122). */
 // Sequelize veri tipleri.
 import { DataTypes } from 'sequelize';
 // Ortak alanlar.
@@ -32,6 +32,9 @@ export const modelPlan = Object.freeze({
     {"name": "inspection_note", "type": "text", "nullable": true},
     {"name": "inspection_recorded_at", "type": "timestamptz", "nullable": true},
     {"name": "inspection_recorded_by", "type": "bigint", "nullable": true},
+    {"name": "presented_quantity", "type": "decimal", "nullable": true},
+    {"name": "rejected_quantity", "type": "decimal", "nullable": true},
+    {"name": "nonconformance_id", "type": "bigint", "nullable": true},
     {"name": "shipped_on", "type": "date", "nullable": true},
     {"name": "waybill_no", "type": "text", "nullable": true},
     {"name": "carrier", "type": "text", "nullable": true},
@@ -43,9 +46,10 @@ export const modelPlan = Object.freeze({
   ],
   "relations": [
     {"field": "work_order_id", "target": "production.work_orders", "onDelete": "RESTRICT"},
-    {"field": "order_line_id", "target": "sales.order_lines", "onDelete": "RESTRICT"}
+    {"field": "order_line_id", "target": "sales.order_lines", "onDelete": "RESTRICT"},
+    {"field": "nonconformance_id", "target": "quality.nonconformances", "onDelete": "RESTRICT"}
   ],
-  "constraints": ["UNIQUE number", "UNIQUE coc_number", "durum ile onay/denetim/sevk/iptal alanları tutarlı (CHECK)"],
+  "constraints": ["UNIQUE number", "UNIQUE coc_number", "durum ile onay/denetim/sevk/iptal alanları tutarlı (CHECK)", "kabulde sunulan = sevk + reddedilen; red adedi ile UYG birlikte (CHECK)"],
   "source": "Adım 12; K-034, K-035, K-064…K-067; teslimat adresi 20261118000100",
   "modelPath": "backend/src/models/sales-shipments.model.js",
   "ownerModules": ["sales"],
@@ -60,6 +64,7 @@ export function defineModel(sequelize) {
   status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'draft',validate:{isIn:[['draft','approved','accepted','shipped','rejected','cancelled']]}},
   notes:text(true),delivery_address:text(true),coc_number:text(true),quality_approved_at:time,quality_approved_by:id(true),quality_note:text(true),
   inspection_result:text(true),inspected_on:day,inspector_name:text(true),inspection_note:text(true),inspection_recorded_at:time,inspection_recorded_by:id(true),
+  presented_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:true},rejected_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:true},nonconformance_id:id(true),
   shipped_on:day,waybill_no:text(true),carrier:text(true),shipped_at:time,shipped_by:id(true),cancelled_at:time,cancelled_by:id(true),cancel_reason:text(true),
  },{sequelize,schema:'sales',tableName:'shipments',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }
