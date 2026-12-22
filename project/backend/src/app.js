@@ -1,5 +1,6 @@
+import {status as managedHealth} from './modules/backups/managed-bridge.js';
 // Auth route'larını kuran fonksiyon ve diğer modüllere açılan oturum/CSRF/izin ara katmanları.
-import { buildAuthRouter, buildAuthenticator, requestGuard, requirePermission } from './modules/auth/index.js';
+import { buildAuthRouter, buildAuthenticator, buildRecoveryConfirmation, requestGuard, requirePermission } from './modules/auth/index.js';
 // Denetim izi okuma route'larını kuran fonksiyon.
 import {buildBackupRouter} from './modules/backups/index.js';
 import { buildAuditRouter } from './modules/audit/index.js';
@@ -98,6 +99,8 @@ app.use(cors({
   app.get('/api/health', live);
   // Sürümlü canlılık adresi.
   app.get('/api/v1/health/live', live);
+  // Public health only: no database names, job details or identity.
+  app.get('/api/v1/health/maintenance',(req,res)=>{res.set('Cache-Control','no-store');res.json(managedHealth(req.query.id));});
   // DB'ye giden sağlık kontrolleri imzasız açıktır (Render kontrolleri); sık çağrılsa da DB'ye en çok 5 sn'de bir gidilir.
   const databaseHealth = cachedCheck(databaseCheck), readinessHealth = cachedCheck(readinessCheck);
   // DB bağlantı kontrolü: bağlıysa 200, değilse 503.
@@ -122,6 +125,13 @@ app.use(cors({
     } catch (error) { next(error); }
   // /api/v1/health/ready sonu.
   });
+  // Block new work during managed maintenance, including requests in other tabs.
+  // The public maintenance health route above still responds without auth.
+  app.use('/api',(_req,res,next)=>{
+    const status=managedHealth();
+    if(status.managed&&(status.busy||status.phase==='needs_operator'))return res.status(503).json({error:'ERP_MAINTENANCE'});
+    next();
+  });
   // Sağlık uçlarından sonraki bütün /api istekleri imzalı Netlify proxy'sinden gelmeli (production); req.clientIp burada belirlenir.
   app.use('/api', proxySignatureGuard(proxySigning));
   // JSON gövde ayrıştırıcı imza denetiminden SONRA: imzasız istek gövdesi okunmadan reddedilir. 1 MB üstü reddedilir.
@@ -141,6 +151,7 @@ app.use(cors({
   // Modül router'larının ortak bağımlılıkları (DB ve gizli anahtar varsa bir kez kurulur): auth route'larıyla aynı CSRF kuralı,
   // auth modülünün oturum doğrulaması, izin denetimi ve gizli anahtar (geçici parola parmak izi, atölye PIN deneme sınırı).
   const deps = sequelize && env.authSecret ? { db:sequelize, guard:requestGuard(env.clientOrigins), requirePermission, secret:env.authSecret,mailConfig:env.mail,
+    confirmRecovery:buildRecoveryConfirmation({db:sequelize,models,secret:env.authSecret}),
     authenticate:buildAuthenticator({db:sequelize,models,secret:env.authSecret,production:env.nodeEnv==='production'}) } : null;
   // Modül route'ları: test router'ı verilmişse o; değilse yapılandırma varsa gerçek router; yoksa 503 (sahte başarı yok).
   for(const [path,given,build] of [['/api/v1/audit',auditRouter,buildAuditRouter],['/api/v1/users',usersRouter,buildUsersRouter],

@@ -105,6 +105,22 @@ export function createAuthService(repository,secret) {
   // logout sonu.
   },
   // Oturumdaki kullanıcının kendi parolasını değiştirmesi (geçici parolayı değiştirme zorunluluğu dahil).
+  async confirmRecovery(auth,password,ip,requestId,jobId) {
+   if(typeof password!=='string'||!password.length||Buffer.byteLength(password)>512)throw new AuthError(400,'INVALID_INPUT');
+   const subject=subjectHash('recovery:'+auth.id),address=subjectHash('ip:'+ipBucket(ip));
+   if(!await repository.reserveAttempt(subject,address,PASSWORD_CHANGE_LIMITS))throw new AuthError(429,'TOO_MANY_ATTEMPTS');
+   const candidate=await repository.findCredentialsById(auth.id);
+   const valid=await verifyPassword(password,candidate?.password_hash);
+   const result=await repository.transaction(async transaction=>{
+    const user=await repository.findUserById(auth.id,transaction);
+    const access=user?.active?await repository.access(auth.id,transaction):null;
+    const allowed=Boolean(valid&&candidate&&user?.active&&user.password_hash===candidate.password_hash&&user.must_change_password===false&&(!user.locked_until||new Date(user.locked_until)<=new Date())&&access?.roles.includes('system_admin')&&access?.permissions.includes('backups.recovery.execute')&&access?.permissions.includes('audit.audit-logs.read'));
+    await repository.recordOutcome(subject,address,allowed?'success':'failure',transaction);
+    await repository.audit({action:allowed?'backup.recovery.authorized':'backup.recovery.denied',entityType:'system.users',entityId:auth.id,actorId:auth.id,requestId,after:{jobId}},transaction);
+    return allowed;
+   });
+   if(!result)throw new AuthError(422,'CURRENT_PASSWORD_INVALID');
+  },
   async changePassword(auth,body,ip,requestId) {
    // Gövde doğrulanır (biçim 400, kural 422).
    const {currentPassword,newPassword}=passwordChangeInput(body);

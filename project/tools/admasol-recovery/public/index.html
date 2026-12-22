@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ADMASOL — Veri Kurtarma</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="brand"><span class="mark">A</span><span>ADMASOL <small>Recovery Tool</small></span></div><div class="local"><i></i> Yerel kurtarma merkezi</div></header>
+<main>
+<section class="welcome"><p class="eyebrow">İş sürekliliği</p><h1>Verilerinizi geri kazanın.</h1><p>ERP hizmetine ihtiyaç duymadan şifreli yedeği doğrulayın ve tamamen yeni bir PostgreSQL ortamına kurtarın. Mevcut ERP ve diğer veritabanları değiştirilmez.</p></section>
+<section class="card" id="auth"><h2>Güvenli oturum</h2><p>Aracı açtığınız komut penceresindeki tek oturumluk kodu buraya girin.</p><form id="login"><label for="token">Erişim kodu</label><input id="token" type="password" autocomplete="off" required minlength="64" maxlength="64"><button type="submit">Kurtarma aracını aç</button></form><p class="error" id="authError" role="alert"></p></section>
+<div id="work" hidden>
+<nav class="steps" aria-label="Kurtarma adımları"><span id="step1" class="current"><b>1</b> Arşivi doğrula</span><span id="step2"><b>2</b> Kurtarma hedefi</span><span id="step3"><b>3</b> Sonuç</span></nav>
+<div class="layout">
+<div class="maincolumn">
+<section class="card" id="archiveCard">
+<h2>Yedek ve şifreleme anahtarı</h2><p>Dosya Gezgini’nde dosyaya sağ tıklayıp “Yol olarak kopyala” seçeneğini kullanabilirsiniz. Dosyalar bilgisayarınızdan dışarı gönderilmez.</p>
+<form id="verifyForm">
+<label for="archive">Şifreli .erp arşivi — dosya yolu</label><input id="archive" placeholder="D:\ADMASOL-Backup\manual-….erp" autocomplete="off" required>
+<label for="key">Orijinal şifreleme anahtarı — dosya yolu</label><input id="key" placeholder="C:\ADMASOL-Keys\database.key" autocomplete="off" required>
+<label for="originalName">Orijinal arşiv adı <small>(yalnızca adı değiştiyse)</small></label><input id="originalName" placeholder="manual-….erp" autocomplete="off">
+<button type="submit">Arşivi doğrula</button>
+</form>
+<div class="result" id="verified" hidden></div>
+</section>
+<section class="card" id="targetCard" hidden>
+<h2>Yeni kurtarma ortamı</h2><p>Seçtiğiniz klasörün altında benzersiz bir kurtarma klasörü açılır. Mevcut bir veritabanı seçilmez.</p>
+<form id="restoreForm">
+<label for="outputParent">Kurtarma klasörünün üst dizini (mevcut, özel dizin)</label><input id="outputParent" required>
+<label for="pgBin">PostgreSQL 17 veya üzeri — bin dizini</label><input id="pgBin" required>
+<label for="port">Yeni yerel PostgreSQL portu</label><input id="port" type="number" required min="1024" max="65535">
+<div class="passwords"><div><label for="adminPassword">Yeni PostgreSQL yönetici parolası</label><input id="adminPassword" type="password" autocomplete="new-password" minlength="16" maxlength="128" required></div><div><label for="appPassword">Yeni ERP veritabanı hesabı parolası</label><input id="appPassword" type="password" autocomplete="new-password" minlength="16" maxlength="128" required></div></div>
+<p class="hint">Birbirinden farklı, en az 16 karakter. Harf, rakam ve ! @ # $ % ^ &amp; * + = . - _ kullanılabilir. Bu parolaları güvenli biçimde saklayın; araç kaydetmez.</p>
+<label class="check"><input id="confirmed" type="checkbox" required><span>Güvenilir kendi yedeğimi kullanıyorum. Yeni ortamın ayrı olduğunu, eski yedeklerin sürüm farkı içerebileceğini ve kurtarılan verilerin diskte şifresiz tutulacağını anladım.</span></label>
+<button type="submit">Yeni ortama geri yükle</button>
+</form></section>
+<section class="card" id="resultCard" hidden><h2>Kurtarma sonucu</h2><div id="result"></div></section>
+</div>
+<aside class="side"><section class="card status"><h2>İşlem durumu</h2><div id="stateText" role="status" aria-live="polite">Arşiv bekleniyor.</div><div id="progress" class="progress" hidden><i></i></div><p id="stateHelp">Kurtarma sırasında aracı ve bilgisayarı kapatmayın.</p></section><section class="card"><h2>Gerekli hazırlık</h2><ul><li>Şifreli ERP yedeği ve orijinal adı</li><li>Doğru şifreleme anahtarı</li><li>Node.js ve uygun PostgreSQL araçları</li><li>Yeterli disk alanı, özel ve korumalı konum</li></ul></section><section class="card"><h2>Güvenli sınırlar</h2><p>Bu araç canlı ERP'yi otomatik değiştirmez. PITR, tüm sunucu ayarlarının veya dış hizmetlerin kurtarılması ve otomatik migration bu sürümde yoktur.</p></section></aside>
+</div></div>
+</main>
+<footer>ADMASOL ERP &amp; MES · Bağımsız veri kurtarma · 10.7</footer>
+</body></html>

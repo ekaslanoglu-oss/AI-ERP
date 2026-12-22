@@ -5,7 +5,7 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {createBrevoProvider,isEmail} from '../../core/mail/index.js';
 
-export const planned=/^(daily|weekly|monthly)-00000000-0000-4000-8000-0000(\d{4})(\d\d)(\d\d)\.erp$/;
+export const planned=/^(daily|weekly|monthly)-[0-9a-f]{8}-0000-4000-8000-0000(\d{4})(\d\d)(\d\d)\.erp$/;
 export const inside=(a,b)=>{
  const r=relative(a,b);
  return !r||(!isAbsolute(r)&&r!=='..'&&!/^\.\.[/\\]/.test(r));
@@ -17,7 +17,7 @@ export async function separate(path,others){
  return dest;
 }
 export async function digest(path){
- if(!(await fs.lstat(path)).isFile())throw Error('NOT_FILE');
+ const st=await fs.lstat(path);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1)throw Error('NOT_FILE');
  const hash=createHash('sha256');
  await pipeline(createReadStream(path),hash);
  return hash.digest('hex');
@@ -35,10 +35,14 @@ export async function replicate(root,mirror,name,check){
   try{
    await fs.copyFile(src,temp,fs.constants.COPYFILE_EXCL);
    await match(temp);
-   await fs.rename(temp,dest);
+   // Exclusive publication; never overwrite a conflicting copy, including a concurrent copy.
+   const fd=await fs.open(temp,'r+');try{await fd.sync();}finally{await fd.close();}
+   try{await fs.link(temp,dest);}catch(e){if(e.code!=='EEXIST')throw e;}
+   await fs.unlink(temp);
   }finally{await fs.rm(temp,{force:true});}
  }
  await match(dest);
+ if(process.platform!=='win32'){const fd=await fs.open(mirror,'r');try{await fd.sync();}finally{await fd.close();}}
 }
 export function expired(name,day){
  const m=planned.exec(name);
@@ -78,4 +82,22 @@ export async function notify(config,event,send=fetch){
   htmlContent:`<p><strong>${label}</strong></p><p>Tarih (İstanbul): ${at}</p><p>${instruction}</p>`});
  if(result.status!=='accepted')throw Error(result.status==='unknown'?'ALERT_OUTCOME_UNKNOWN':'ALERT_FAILED');
  return true;
+}
+
+// Capacity is observational, not a prediction of whether a larger job fits.
+export const MiB=1024*1024;
+export function diskPolicy(config={}){
+ const n=(k,d)=>{const raw=config[k];if(raw==null||raw==='')return d;const x=Number(raw);if(!/^\d+$/.test(String(raw))||!Number.isSafeInteger(x)||x<256||x>1048576)throw Error('BACKUP_DISK_POLICY');return x;};
+ const critical=n('BACKUP_MIN_FREE_MB',256),warning=n('BACKUP_WARN_FREE_MB',2048);
+ if(warning<critical)throw Error('BACKUP_DISK_POLICY');
+ return {criticalBytes:critical*MiB,warningBytes:warning*MiB};
+}
+export async function diskState(root,policy){
+ try{const s=await fs.statfs(root),free=s.bavail*s.bsize,total=s.blocks*s.bsize;
+  if(!Number.isSafeInteger(free)||!Number.isSafeInteger(total)||free<0||total<free)throw Error();
+  return {free,total,state:free<policy.criticalBytes?'critical':free<policy.warningBytes?'warning':'ok'};
+ }catch{return {free:null,total:null,state:'unknown'};}
+}
+export async function requireSpace(root,policy,additional=0){
+ const s=await diskState(root,policy);if(s.state==='unknown'||s.free<policy.criticalBytes+additional)throw Error('BACKUP_DISK_LOW');
 }

@@ -1,3 +1,4 @@
+import {useListState,useDirtyGuard} from '../../../app/router.jsx';
 import {taxProps} from '../../../lib/tax-input.js';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
@@ -147,6 +148,9 @@ function CustomerDetail({id,user,onChanged,onSessionExpired}) {
  // Kayıt, düzenleme taslağı, durum.
  const [item,setItem]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
+ useDirtyGuard(Boolean(item&&draft&&(
+  JSON.stringify(draft.party)!==JSON.stringify({...item.party,tax_id:item.party.tax_id||''}) ||
+  String(draft.term)!==String(item.payment_term_days))));
  // Ayrıntıyı yükler ve taslağı sıfırlar.
  async function load(active={current:true}) {
   // İstek.
@@ -196,9 +200,9 @@ function CustomerDetail({id,user,onChanged,onSessionExpired}) {
 // CustomerDetail sonu.
 }
 // Müşteriler ekranı: arama, liste, yeni müşteri, ayrıntı.
-export default function CustomersPage({user,onSessionExpired}) {
+export default function CustomersPage({user,onSessionExpired,openId:open,selectId:setOpen}) {
  // Süzgeç, sayfa, açık satır, form, durum.
- const [filters,setFilters]=useState({q:'',active:'true'}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',active:'true'}),[page,setPage]=useState(null),[creating,setCreating]=useState(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  // Liste yükler (offset ile).
  const pendingFilters=filtersPending(page,filters);
@@ -209,13 +213,13 @@ export default function CustomersPage({user,onSessionExpired}) {
   // Kilit.
   setBusy(true);setError('');
   // İstek.
-  try {const response=await listCustomers({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  try {const response=await listCustomers({...current,offset});if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});}
   catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  // load sonu.
  }
  // İlk açılışta liste.
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load(filters,initialOffset);},[]);// ilk yükleme
  // Liste satırını günceller.
  const changed=item=>setPage(previous=>previous&&{...previous,items:previous.items.map(row=>row.id===item.id?{...row,...item}:row)});
  // Ekran.
@@ -224,6 +228,10 @@ export default function CustomersPage({user,onSessionExpired}) {
    {can(user,P.customersCreate)&&!creating&&<button type="button" className={button} onClick={()=>setCreating(true)}>+ Yeni müşteri</button>}</div>
   <p className="mt-2 text-sm text-slate-500">Müşteri kodu üç harftir (ör. ASE), her müşteride farklıdır ve sonradan değişmez. Unvanın ilk üç harfi doluysa başka üç harf önerilir. Müşteriler silinmez, pasife alınır.</p>
   {creating&&<CreateCustomer onSessionExpired={onSessionExpired} onCancel={()=>setCreating(false)} onCreated={item=>{setCreating(false);setOpen(item.id);load();}}/>}
+  {open&&page&&!page.items.some(item=>String(item.id)===open)&&<div>
+   <button type="button" className={ghost} onClick={()=>setOpen(null)}>Ayrıntıyı kapat</button>
+   <CustomerDetail key={open} id={open} user={user} onChanged={changed} onSessionExpired={onSessionExpired}/>
+  </div>}
   {/* Süzgeç. */}
   <form onSubmit={event=>{event.preventDefault();setOpen(null);load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-4">
    <Field label="Ara (kod, unvan, vergi no)" className="sm:col-span-2"><input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></Field>
@@ -241,9 +249,9 @@ export default function CustomersPage({user,onSessionExpired}) {
      <td className="py-3 pr-4">{item.party.tax_id||'—'}</td>
      <td className="py-3 pr-4">{item.payment_term_days} gün</td>
      <td className="py-3 pr-4">{item.requirement_count}</td>
-     <td className="py-3"><button type="button" aria-expanded={open===item.id} onClick={()=>setOpen(open===item.id?null:item.id)} className="text-sm font-medium text-teal-800 underline underline-offset-4">{open===item.id?'Kapat':'Ayrıntı'}</button></td>
+     <td className="py-3"><button type="button" aria-expanded={open===String(item.id)} onClick={()=>setOpen(open===String(item.id)?null:item.id)} className="text-sm font-medium text-teal-800 underline underline-offset-4">{open===String(item.id)?'Kapat':'Ayrıntı'}</button></td>
     </tr>,
-    open===item.id&&<tr key={item.id+'-detail'} className="border-b border-stone-100"><td colSpan={6}><CustomerDetail id={item.id} user={user} onChanged={changed} onSessionExpired={onSessionExpired}/></td></tr>,
+    open===String(item.id)&&<tr key={item.id+'-detail'} className="border-b border-stone-100"><td colSpan={6}><CustomerDetail id={item.id} user={user} onChanged={changed} onSessionExpired={onSessionExpired}/></td></tr>,
    ])}</tbody>
   </table></div>}
   {/* Sayfalama. */}

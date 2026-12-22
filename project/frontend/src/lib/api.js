@@ -1,12 +1,45 @@
 // Derleme zamanında verilen API adresi (VITE_API_BASE_URL), boşlukları kırpılmış.
 const configured=import.meta.env.VITE_API_BASE_URL?.trim();
 // Adres verilmemişse geliştirmede yerel backend, üretimde boş; sondaki '/' atılır.
-const base=(configured||(import.meta.env.DEV?'http://localhost:3000/api/v1':'')).replace(/\/$/,'');
+const recoveryWorkspace=typeof document!=='undefined'&&document.querySelector('meta[name="erp-recovery-workspace"]')?.content==='true';
+// Only the loopback Windows host injects this value. Other deployments keep their existing API URL.
+let localServiceBase='';
+if(typeof document!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)){
+ try{
+  const u=new URL(document.querySelector('meta[name="erp-local-service-api"]')?.content||'');
+  if(u.protocol==='http:'&&u.hostname===location.hostname&&u.port&&u.pathname==='/api/v1'&&!u.username&&!u.password&&!u.search&&!u.hash)localServiceBase=u.href;
+ }catch{}
+}
+const base=(recoveryWorkspace?'/api/v1':localServiceBase||configured||(import.meta.env.DEV?'http://localhost:3000/api/v1':'')).replace(/\/$/,'');
 // Backend hata kodlarının kullanıcıya gösterilecek Türkçe karşılıkları.
 const messages={
+ MANAGED_DISABLED:'Yerel hizmet yöneticisi etkin değil. Kurulum yöneticinize başvurun.',
+ MANAGED_REJECTED:'Aktif sistem durumu değişmiş veya başka işlem devam ediyor. Durumu yenileyin.',
+ MANAGED_RESULT_UNKNOWN:'İşlemin sonucu doğrulanamadı. Yeni geçiş başlatmayın.',
+ ACTIVATION_DISABLED:'Aktif geçiş bu kurulumda etkin değil.',
+ ACTIVATION_INVALID_JOB:'Bu kurtarma kaydı aktif geçiş için uygun değil. Durumu yenileyin ve sistem yöneticisine başvurun.',
+ ERP_MAINTENANCE:'ERP bakımda. Sistem yöneticinizin işlemi tamamlamasını bekleyin.',
  BACKUP_CONFIG:'Yedekleme için kalıcı dizin ve anahtar dosyası tanımlanmalı.',
  BACKUP_FAILED:'İşlem başarısız. Yedekleme ayarlarını, araçları ve olay kaydını kontrol edin.',
  BACKUP_BUSY:'Başka bir yedek işlemi devam ediyor.',
+ RECOVERY_WORKSPACE_INVALID:'Kurtarma kopyası veya belge doğrulaması başarısız.',
+ RECOVERY_MIGRATION_UNKNOWN:'Sürüm farkı güvenle giderilemedi. Orijinal kurtarma kopyası korunuyor.',
+ RECOVERY_BUSINESS_MISMATCH:'Sürüm yükseltmesinden sonra iş kayıtlarının sayıları eşleşmedi.',
+ RECOVERY_WORKSPACE_DISABLED:'Yerel çalışma alanı etkin değil. Sistem yöneticinize başvurun.',
+ RECOVERY_WORKSPACE_BUSY:'Başka bir kurtarma çalışma alanı açık.',
+ RECOVERY_WORKSPACE_FAILED:'Çalışma alanı açılamadı veya kapatılamadı. Derleme, port ve kurtarma altyapısını kontrol edin.',
+ RECOVERY_WORKSPACE_RESTRICTED:'Bu işlem kurtarma çalışma alanında kapalıdır.',
+ RECOVERY_DISABLED:'Kurtarma altyapısı henüz yapılandırılmamış. Sistem yöneticinize başvurun.',
+ RECOVERY_ISOLATION_REQUIRED:'Bağımsız kurtarma veritabanı doğrulanamadı. Güvenlik nedeniyle işlem engellendi.',
+ RECOVERY_FAILED:'Kurtarma işlemi tamamlanamadı. Kurtarma geçmişini ve sistem yöneticisinin kontrollerini inceleyin.',
+ RECOVERY_BUSY:'Başka bir kurtarma işlemi veya yükleme devam ediyor. Durumu kontrol edin.',
+ RECOVERY_CONFLICT:'Bu kurtarma isteğinin durumu değişti. Geçmişi yenileyin.',
+ RECOVERY_NOT_FOUND:'Kurtarma kaydı veya seçilen yedek bulunamadı.',
+ RECOVERY_DISK_LOW:'Kurtarma dosyası için güvenli boş alan yetersiz. Depolama yöneticinizle görüşün.',
+ RECOVERY_DOCUMENT_UNAVAILABLE:'Belge bulunamadı, değişmiş veya arşiv doğrulanamadı. Listeyi yeniden kontrol edin.',
+ RECOVERY_DOCUMENT_LIMIT:'Belge tarayıcıdan güvenli inceleme boyutunu aşıyor. IT sorumlusu ile güvenli çıkarma yolunu kullanın.',
+ RECOVERY_UPLOAD_LIMIT:'Dosya boyutu kurtarma yükleme sınırını aşıyor veya dosya boyutu doğrulanamadı.',
+ RECOVERY_UPLOAD_QUOTA:'Bekleyen üç dosya var. Yeni yükleme öncesi kullanılmayan yüklemeleri kaldırın.',
  QUOTE_MAIL_NOT_CONFIGURED:'E-posta servisi yapılandırılmamış. Sistem yöneticinize bildirin.',
  QUOTE_MAIL_RECIPIENT_REQUIRED:'Dondurulmuş teklifin geçerli bir müşteri e-posta adresi yok. Yeni revizyonda iletişim adresini kaydedin.',
  QUOTE_MAIL_REVISION_UNAVAILABLE:'Yalnız güncel ve süresi dolmamış dondurulmuş teklif sürümü gönderilebilir.',
@@ -500,7 +533,7 @@ const messages={
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.
 // idempotencyKey: veri değiştiren komutlarda tekrar koruması anahtarı (aynı işlem tekrar gönderilirse aynı anahtar).
-export async function api(path,{method='GET',body,idempotencyKey,binary=false}={}) {
+export async function api(path,{method='GET',body,idempotencyKey,binary=false,raw=false,noRetry=false}={}) {
  // API adresi yoksa istek atılmaz.
  if(!base)throw new Error('Uygulamanın API adresi ayarlanmamış. Sistem yöneticinize bildirin.');
  // Sunucu yanıtı.
@@ -513,18 +546,18 @@ export async function api(path,{method='GET',body,idempotencyKey,binary=false}={
   // Ağ hatası yakalanır.
   try{
    // Çerezler gönderilir (credentials), CSRF başlığı eklenir, gövde varsa JSON tipi, anahtar varsa Idempotency-Key.
-   response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{}),
+   response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(body?{'Content-Type':raw?'application/octet-stream':'application/json'}:{}),
     // Tekrar koruması başlığı.
     ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},
     // Gövde JSON'a çevrilir; 30 sn'de yanıt gelmezse istek iptal edilir.
-    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(path.startsWith('/backups')?3600000:30000)});
+    body:body?(raw?body:JSON.stringify(body)):undefined,signal:AbortSignal.timeout(path.startsWith('/backups')?3600000:30000)});
   // Sunucuya ulaşılamadı veya zaman aşımı.
   }catch{throw new Error('Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');}
-  if(!edgeRejected(response)||attempt>=waits.length) break;
+  if(noRetry||!edgeRejected(response)||attempt>=waits.length) break;
   await new Promise(resolve=>setTimeout(resolve,waits[attempt]));
  }
  // Denemeler bittiyse anlaşılır mesaj.
- if(edgeRejected(response)) throw new Error('Sunucu bağlantısı şu an kurulamıyor (ara katman engeli). Bir iki dakika sonra tekrar deneyin; veriniz kaybolmadı.');
+ if(edgeRejected(response)) throw new Error(noRetry?'İşlemin sonucu doğrulanamadı. Tekrar işlem başlatmadan önce kurtarma geçmişini kontrol edin.':'Sunucu bağlantısı şu an kurulamıyor (ara katman engeli). Bir iki dakika sonra tekrar deneyin; veriniz kaybolmadı.');
  // 204 İçerik Yok (ör. çıkış) → null.
  if(response.status===204)return null;
  if(binary&&response.ok){
@@ -540,6 +573,20 @@ export async function api(path,{method='GET',body,idempotencyKey,binary=false}={
  // Başarılı veri döner.
  return data;
 // api sonu.
+}
+// Public maintenance health is queried only for a local ERP installation.
+export function managedHealthSupported(){
+ if(recoveryWorkspace||typeof location==='undefined'||!base)return false;
+ try{return ['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&['localhost','127.0.0.1','[::1]'].includes(new URL(base,location.href).hostname);}catch{return false;}
+}
+export async function managedHealth(id){
+ if(!managedHealthSupported())return {managed:false,busy:false,apiReady:true,phase:'idle'};
+ const response=await fetch(base+'/health/maintenance'+(id?'?id='+encodeURIComponent(id):''),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(5000)});
+ if(response.status===404||response.status===501)return {managed:false,busy:false,apiReady:true,phase:'idle'};
+ if(!response.ok)throw Error('MANAGED_STATUS_UNAVAILABLE');
+ const value=await response.json();
+ if(typeof value.managed!=='boolean'||typeof value.busy!=='boolean'||typeof value.apiReady!=='boolean'||!['idle','queued','draining','switching','starting','complete','failed','needs_operator'].includes(value.phase))throw Error('MANAGED_STATUS_UNAVAILABLE');
+ return value;
 }
 // Komut anahtarı üretici: aynı içerik tekrar gönderilirse (ör. ağ hatası sonrası) aynı anahtar, içerik değişirse yeni anahtar.
 export function commandKeys() {

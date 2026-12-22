@@ -135,6 +135,8 @@ test('Saklama önizlemesi manuel dosyayı korur ve ayrı kopyasız silmez',async
  assert.deepEqual(await v.prune(false,day),[old]);
  await assert.rejects(v.prune(true,day));
  config.BACKUP_MIRROR_DIR=config.BACKUP_DIR+'-mirror';await mkdir(config.BACKUP_MIRROR_DIR);
+ await assert.rejects(v.prune(true,day),/BACKUP_PRUNE_THIRD_REQUIRED/);
+ config.BACKUP_OFFSITE_DIR=config.BACKUP_DIR+'-third';await mkdir(config.BACKUP_OFFSITE_DIR);
  await v.prune(true,day);
  assert.ok((await v.status()).items.some(i=>i.name===manual));
  await assert.rejects(readFile(join(config.BACKUP_DIR,old)));

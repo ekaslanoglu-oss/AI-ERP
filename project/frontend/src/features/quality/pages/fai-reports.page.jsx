@@ -27,7 +27,7 @@ function Field({label,children,className=''}) {
 }
 const StatusBadge=({status})=><span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold '+STATUS_TONE[status]}>{FAI_STATUS[status]}</span>;
 // Kalite → FAI raporları (AS9102 Form 1/2/3; K-107). "İlk ürün" işaretli iş emrinin sevkiyatı onaylı FAI ister.
-export default function FaiReportsPage({user,onSessionExpired}) {
+export default function FaiReportsPage({openId,selectId,user,onSessionExpired}) {
  const can={create:user.permissions.includes('quality.fai-reports.create'),submit:user.permissions.includes('quality.fai-reports.submit'),
   approve:user.permissions.includes('quality.fai-reports.approve')};
  const [filters,setFilters]=useState({status:'open',q:''}),[page,setPage]=useState(null),[item,setItem]=useState(null),[creating,setCreating]=useState(false);
@@ -35,8 +35,7 @@ export default function FaiReportsPage({user,onSessionExpired}) {
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
  const load=(current=filters)=>api('/quality/fai-reports'+qs({...current,limit:100})).then(setPage).catch(fail);
- const open=id=>api('/quality/fai-reports/'+encodeURIComponent(id)).then(d=>{setItem(d.item);setCreating(false);}).catch(fail);
- useEffect(()=>{load();if(item)open(item.id);},[version]);// komut sonrası tazele
+ useEffect(()=>{load();},[version]);// komut sonrası tazele
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
   try {const data=await work();keys.current.reset();setNotice(message);setVersion(v=>v+1);return data??true;}
@@ -44,6 +43,15 @@ export default function FaiReportsPage({user,onSessionExpired}) {
   finally{setBusy(false);}
  }
  const shared={busy,keys,run,can};
+ useEffect(()=>{
+  setItem(null);
+  if(!openId)return;
+  let current=true;
+  setCreating(false);setError('');
+  api('/quality/fai-reports/'+encodeURIComponent(openId)).then(d=>{if(current)setItem(d.item);}).catch(e=>{if(current)fail(e);});
+  return ()=>{current=false;};
+ },[openId,version]);
+ if(openId&&String(item?.id)!==openId)return <div role="status">{error||'Kayıt yükleniyor…'} <button type="button" onClick={()=>selectId(null)}>Listeye dön</button></div>;
  return <section aria-labelledby="fai-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="fai-title" className="font-semibold">FAI raporları (İlk ürün muayenesi)</h2>
   <p className="mt-2 max-w-3xl text-sm text-slate-500">"İlk ürün" işaretli iş emrinde onaylı FAI raporu olmadan sevkiyatın kalite onayı (COC) verilmez ve sevk edilmez; üretim
@@ -51,8 +59,8 @@ export default function FaiReportsPage({user,onSessionExpired}) {
    düzeltilir, gönderilir ve onaylanır. Onaylanan rapor değişmez.</p>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
-  {creating?<CreateReport {...shared} fail={fail} onDone={id=>open(id)} onCancel={()=>setCreating(false)}/>
-   :item?<ReportDetail key={item.id+':'+item.version} item={item} {...shared} onBack={()=>setItem(null)}/>
+  {creating?<CreateReport {...shared} fail={fail} onDone={id=>{setCreating(false);selectId(id);}} onCancel={()=>setCreating(false)}/>
+   :item?<ReportDetail key={item.id+':'+item.version} item={item} {...shared} onBack={()=>selectId(null)}/>
    :<div className="mt-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
      <form onSubmit={e=>{e.preventDefault();load(filters);}} className="grid flex-1 gap-4 sm:grid-cols-3">
@@ -68,7 +76,7 @@ export default function FaiReportsPage({user,onSessionExpired}) {
      <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-3">FAI no</th><th className="py-2 pr-3">İş emri</th>
       <th className="py-2 pr-3">Parça</th><th className="py-2 pr-3">Tür</th><th className="py-2 pr-3">Karakteristik</th><th className="py-2">Durum</th></tr></thead>
      <tbody>{page.items.map(f=><tr key={f.id} className="border-b border-stone-100">
-      <td className="py-2.5 pr-3"><button type="button" className="font-mono font-semibold text-teal-800 underline underline-offset-4" onClick={()=>open(f.id)}>{f.number}</button></td>
+      <td className="py-2.5 pr-3"><button type="button" className="font-mono font-semibold text-teal-800 underline underline-offset-4" onClick={()=>selectId(f.id)}>{f.number}</button></td>
       <td className="py-2.5 pr-3 font-mono">{f.work_order.number}</td><td className="py-2.5 pr-3">{f.part_no}</td><td className="py-2.5 pr-3">{TYPE[f.fai_type]}</td>
       <td className="py-2.5 pr-3">{f.summary.characteristics} · <span className="text-emerald-700">{f.summary.pass} uygun</span>
        {f.summary.fail>0&&<span className="text-red-700"> · {f.summary.fail} uygun değil</span>}{f.summary.missing>0&&<span className="text-amber-700"> · {f.summary.missing} eksik</span>}</td>

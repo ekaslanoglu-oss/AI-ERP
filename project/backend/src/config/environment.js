@@ -4,10 +4,12 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 // Ortak ortam değişkeni doğrulayıcısı.
 import settings from '../../config/values.cjs';
+import control from '../../config/active-state.cjs';
 // backend/.env dosyası, çalışma dizininden bağımsız olarak yüklenir.
-dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
+if(process.env.ERP_RECOVERY_WORKSPACE!=='true') dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 // Doğrulanmış, değiştirilemez ayarlar; hatalıysa uygulama burada durur.
-export const env = settings.readEnvironment();
+export const activeConfig = process.env.ERP_RECOVERY_WORKSPACE==='true' ? process.env : control.resolve(process.env);
+export const env = settings.readEnvironment(activeConfig);
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

@@ -1,6 +1,8 @@
 // React durum (useState) ve yan etki (useEffect) kancaları.
-import { Fragment, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 // Backend'e istek atan yardımcı (çerez, başlık ve hata mesajlarını yönetir).
+import {useWorkspaceRoute,NavigationSession,LoginLocation} from './app/router.jsx';
+
 import { api } from './lib/api.js';
 // Giriş ekranı arka planı (uydu, yıldızlar, uçak, CNC; logo görselin içinde) ve dik ekranda ayrıca gösterilen parlayan logo (beyaz yazılı).
 import loginBackground from './assets/login-background.jpg';
@@ -191,14 +193,8 @@ function Workspace({user,onLogout,onRefresh}) {
  const [error,setError]=useState('');
  // Sunucudan getirilen izin kataloğu (henüz getirilmediyse null).
  const [catalog,setCatalog]=useState(null);
- // Seçilen ekran; girişte Ana Sayfa açılır.
- const [selectedView,setView]=useState('home');
  // Telefonda kenar menüsü (çekmece) açık mı.
  const [drawer,setDrawer]=useState(false);
- // Teklif ekranından açılan sipariş (sekmeler arası geçiş; router yok).
- const [orderFocus,setOrderFocus]=useState(null);
- // DÖF ekranında açılacak kayıt (UYG raporundan geçiş).
- const [capaFocus,setCapaFocus]=useState(null);
  // Kenar menüsü: ana başlıklar ve altlarındaki ekranlar; yalnız kullanıcının görebildikleri kalır (yalnız arayüz; asıl denetim sunucuda).
  const groups=[
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
@@ -218,8 +214,8 @@ function Workspace({user,onLogout,onRefresh}) {
   ['account','Hesabım',[['account','Hesap & erişim',true]]],
  ].map(([key,label,items])=>[key,label,items.filter(([,,visible])=>visible)]).filter(([,,items])=>items.length);
  const tabs=groups.flatMap(([,,items])=>items);
- // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen ekran yerine Ana Sayfa açılır.
- const view=tabs.some(([key])=>key===selectedView)?selectedView:'home';
+ const closeMenu=useCallback(()=>{setDrawer(false);setExpanded(old=>old.size?new Set():old);},[]);
+ const {view,section,id,floor,stock,sub,open}=useWorkspaceRoute(tabs,closeMenu);
  // Açık ekranın ana başlığı ve adı (üst çubuk).
  const group=groups.find(([,,items])=>items.some(([key])=>key===view));
  const currentLabel=tabs.find(([key])=>key===view)?.[1]??'Ana Sayfa';
@@ -228,10 +224,6 @@ function Workspace({user,onLogout,onRefresh}) {
  const isOpen=key=>expanded.size?expanded.has(key):group?.[0]===key;
  // Akordeon: bir başlık açılınca diğerleri kapanır (açık ekranın başlığı yine görünür).
  const toggle=key=>setExpanded(set=>set.has(key)?new Set():new Set([key]));
- // Ekran açar; telefonda çekmece kapanır.
- // visit: her açılışta artar; ekran anahtarı değiştiği için açık ekran (ör. Atölye'de bir iş) kapanıp ana görünümüne döner.
- const [visit,setVisit]=useState(0);
- const open=key=>{setView(key);setVisit(n=>n+1);setOrderFocus(null);setCapaFocus(null);setDrawer(false);setExpanded(new Set());};
  // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
  const SECTIONS=[['GENEL',['home','sales','production','quality','stock','purchasing']],['YÖNETİM',['definitions','admin','account']]];
  const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',stock:'stock',definitions:'settings',admin:'users',account:'user'};
@@ -337,13 +329,11 @@ function Workspace({user,onLogout,onRefresh}) {
    </header>
   {/* Ana içerik. */}
   <main className={'mx-auto px-4 pb-10 pt-6 sm:px-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
-   {/* Menüden bir ekran her açıldığında (aynı ekrana tekrar basınca da) ekran baştan kurulur: ana sayfasına döner. */}
-   <Fragment key={view+':'+visit}>
    {/* Ana Sayfa: giriş sonrası varsayılan ekran; kartlar ilgili ekranlara yönlendirir. */}
    {view==='home'&&<HomePage user={user} onSessionExpired={expired} onNavigate={key=>{if(tabs.some(([k])=>k===key))open(key);}}/>}
    {view==='home'&&error&&<p role="alert" className="mt-4 rounded-xl bg-red-950/60 p-4 text-sm text-red-100">{error}</p>}
    {/* Denetim kayıtları sekmesi. */}
-   {view==='backups'&&<BackupPage user={user} onSessionExpired={expired}/>}
+   {view==='backups'&&<BackupPage section={section} setSection={key=>open('backups',key)} user={user} onSessionExpired={expired}/>}
    {view==='audit'&&<AuditLogsPage onSessionExpired={expired}/>}
    {/* Hassas okuma kayıtları sekmesi. */}
    {view==='access'&&<AccessLogsPage onSessionExpired={expired}/>}
@@ -351,31 +341,31 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Müşteriler sekmesi. */}
    {view==='parties'&&<PartiesPage user={user} onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
-   {view==='customers'&&<CustomersPage user={user} onSessionExpired={expired}/>}
+   {view==='customers'&&<CustomersPage openId={id} selectId={v=>open('customers',v)} user={user} onSessionExpired={expired}/>}
    {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}
-   {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired} onOpenOrder={id=>{open('orders');setOrderFocus(id);}}/>}
+   {view==='quotes'&&<QuotesPage open={id} setOpen={key=>open('quotes',key)} user={user} onSessionExpired={expired} onOpenOrder={key=>open('orders',key)}/>}
    {/* Sipariş, iş emri, parça ve dış proses türü sekmeleri (Adım 09). */}
-   {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
-   {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
+   {view==='orders'&&<OrdersPage user={user} open={id} setOpen={key=>open('orders',key)} onSessionExpired={expired}/>}
+   {view==='work-orders'&&<WorkOrdersPage operations={sub==='operations'} openId={id} selectId={v=>open('work-orders',v)} user={user} onSessionExpired={expired}/>}
    {/* Üretim / Parça Takip Tablosu. */}
    {view==='tracking'&&<TrackingPage onSessionExpired={expired}/>}
    {/* Sevkiyat, COC ve denetim (Adım 12). */}
    {view==='shipments'&&<ShipmentsPage user={user} onSessionExpired={expired}/>}
    {/* Atölye ve uygunsuzluklar (Adım 11). */}
-   {view==='shop-floor'&&<ShopFloorPage user={user} onSessionExpired={expired}/>}
-   {view==='planning'&&<PlanningPage user={user} onSessionExpired={expired}/>}
-   {view==='maintenance'&&<MaintenancePage user={user} onSessionExpired={expired}/>}
-   {view==='fai-reports'&&<FaiReportsPage user={user} onSessionExpired={expired}/>}
+   {view==='shop-floor'&&<ShopFloorPage view={id?{name:'operation',id}:{name:floor||'board'}} setView={v=>open('shop-floor',v.id||v.name)} user={user} onSessionExpired={expired}/>}
+   {view==='planning'&&<PlanningPage requested={sub} setTab={v=>open('planning',v)} user={user} onSessionExpired={expired}/>}
+   {view==='maintenance'&&<MaintenancePage requested={sub} setTab={v=>open('maintenance',v)} user={user} onSessionExpired={expired}/>}
+   {view==='fai-reports'&&<FaiReportsPage openId={id} selectId={v=>open('fai-reports',v)} user={user} onSessionExpired={expired}/>}
    {view==='quality-home'&&<QualityDashboardPage user={user} onSessionExpired={expired} onOpen={open}/>}
-   {view==='nonconformances'&&<NonconformancesPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
-   {view==='corrective-actions'&&<CorrectiveActionsPage key={(capaFocus??'list')+':'+visit} user={user} initialId={capaFocus} onSessionExpired={expired}/>}
-   {view==='control-plans'&&<ControlPlansPage user={user} onSessionExpired={expired}/>}
+   {view==='nonconformances'&&<NonconformancesPage openId={id} selectId={v=>open('nonconformances',v)} user={user} onSessionExpired={expired} onOpenCapa={key=>open('corrective-actions',key)}/>}
+   {view==='corrective-actions'&&<CorrectiveActionsPage user={user} open={id} setOpen={key=>open('corrective-actions',key)} onSessionExpired={expired}/>}
+   {view==='control-plans'&&<ControlPlansPage openId={id} selectId={v=>open('control-plans',v)} user={user} onSessionExpired={expired}/>}
    {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
-   {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}
-   {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}
+   {view==='external'&&<ExternalPage openId={id} requested={sub} setTab={v=>open('external',v)} user={user} onSessionExpired={expired}/>}
+   {view==='suppliers'&&<SuppliersPage openId={id} selectId={v=>open('suppliers',v)} user={user} onSessionExpired={expired}/>}
    {view==='purchase-orders'&&<PurchaseOrdersPage user={user} onSessionExpired={expired}/>}
    {view==='supplier-evaluations'&&<SupplierEvaluationsPage user={user} onSessionExpired={expired}/>}
-   {view==='stock'&&<StockPage user={user} onSessionExpired={expired}/>}
+   {view==='stock'&&<StockPage tab={stock||'items'} setTab={v=>open('stock',v)} user={user} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
@@ -440,7 +430,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Hesap sekmesi sonu. */}
    </>}
   {/* Ana içerik sonu. */}
-   </Fragment></main>
+   </main>
   </div>
  {/* Sayfa sonu. */}
  </div>;
@@ -467,8 +457,9 @@ function ForcedPasswordChange({user,onChanged,onLogout}) {
 }
 // Kök bileşen: oturum durumuna göre yükleniyor / giriş / çalışma alanı ekranını gösterir.
 export default function App() {
+
  // Oturumdaki kullanıcı (yoksa null).
- const [user,setUser]=useState(null);
+ const [user,setUser]=useState(null),[signedOut,setSignedOut]=useState(false);
  // İlk oturum kontrolü sürüyor mu.
  const [loading,setLoading]=useState(true);
  // Giriş ekranına aktarılacak mesaj.
@@ -485,19 +476,31 @@ export default function App() {
   finally{setLoading(false);}
  // refresh sonu.
  }
+ // Restoring a suspended browser document must revalidate its session.
+ useEffect(()=>{
+  const restore=event=>{
+   if(!event.persisted)return;
+   clearUnsavedDrafts();
+   setLoading(true);
+   setUser(null);
+   void refresh();
+  };
+  window.addEventListener('pageshow',restore);
+  return ()=>window.removeEventListener('pageshow',restore);
+ },[]);
  // Sayfa ilk açıldığında oturum kontrolü; bileşen kapanırsa sonuç yok sayılır (active bayrağı).
  useEffect(()=>{let active=true;api('/auth/me').then(data=>{if(active)setUser(data.user);}).catch(e=>{if(active&&e.status!==401)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);
  // Kontrol sürerken bekleme ekranı.
  if(loading)return <main className="grid min-h-screen place-items-center bg-stone-50"><p role="status" className="text-slate-600">Oturum kontrol ediliyor…</p></main>;
  // Oturum yoksa giriş ekranı.
- if(!user)return <Login onLogin={setUser} initialError={error}/>;
+ if(!user)return <LoginLocation reset={signedOut}><Login onLogin={setUser} initialError={error}/></LoginLocation>;
  // Çıkış/oturum düşmesi: kullanıcı silinir ve varsa mesaj giriş ekranına aktarılır.
  // Kaydedilmemiş teklif / sipariş değişiklikleri bellekten silinir (aynı tarayıcıda başka kullanıcı görmesin).
- const logout=message=>{clearUnsavedDrafts();setUser(null);setError(message||'');};
+ const logout=message=>{clearUnsavedDrafts();setSignedOut(true);setUser(null);setError(message||'');};
  // Geçici parolayla girildiyse önce parola değiştirilir; başarıda güncel kullanıcıyla çalışma alanına geçilir.
  if(user.must_change_password)return <ForcedPasswordChange user={user} onChanged={setUser} onLogout={logout}/>;
  // Oturum varsa çalışma alanı.
- return <Workspace user={user} onRefresh={refresh} onLogout={logout}/>;
+ return <NavigationSession key={user.id}><Workspace user={user} onRefresh={refresh} onLogout={logout}/></NavigationSession>;
 // App sonu.
 }
 
@@ -513,7 +516,7 @@ export default function App() {
  * Çalışma alanı iki katmanlı gezinir: ana başlıklar (Satış, Üretim, Kalite, Tanımlar, Yönetim, Hesabım) ve seçili başlığın ekranları; izni olmayan
  * ekran ve boş kalan başlık gösterilmez. Ekranlar: hesap (parola değiştirme dahil), kullanıcılar ve roller (features/users),
  * denetim kayıtları ve hassas okumalar (features/audit), teslim hataları (features/settings), müşteriler (features/sales). İzin kaybedilen sekme yerine
- * hesap sekmesi açılır.
- * Henüz router yoktur; hedef mimaride ekranlar frontend/src/features/<modül>/pages altına taşınacak ve bir router
- * (yaklaşık 109 ekran) eklenecektir. Stil Tailwind 4 ile yazılmıştır.
+ * ana sayfa açılır.
+ * Yönlendirme src/app/router.jsx üzerinden yürütülür.
+ * Stil Tailwind 4 ile yazılmıştır.
  */

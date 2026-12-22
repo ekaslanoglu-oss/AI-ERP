@@ -5,16 +5,26 @@ const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 // ESM uygulamasıyla ortak kullanılan URL doğrulayıcı ve bağlantı ayarları.
 const { validateDatabaseUrl, connectionOptions } = require('./values.cjs');
+let managedConfig;
 // sequelize-cli bu async fonksiyonu çağırıp ortam adına göre yapılandırma alır.
 module.exports = async () => {
   // Çalışma ortamı; tanımlı değilse geliştirme ortamı varsayılır.
   const mode = process.env.NODE_ENV || 'development';
+  const control=require('./active-state.cjs');
+  if(mode!=='test'&&control.enabled(process.env)){
+    if(!managedConfig){
+      const runtime=control.lock(process.env,'runtime');let operation;
+      try{operation=control.lock(process.env,'operation');managedConfig=control.resolve(process.env);}
+      catch(e){try{operation?.();}finally{runtime();}throw e;}
+      process.once('exit',()=>{try{operation();}finally{runtime();}});
+    }
+  }else if(mode!=='test')control.checkDisabled(process.env);
   // Yalnız bilinen üç ortama izin verilir; yazım hatası sessizce yanlış DB'ye gitmesin.
   if (!['development', 'test', 'production'].includes(mode)) throw new Error('NODE_ENV geçersiz.');
   // Test ortamında yalnız ayrı test DB'si kullanılır; diğerlerinde önce migration hesabı, yoksa uygulama hesabı.
   const url = mode === 'test' ? process.env.TEST_DATABASE_URL
     // Üretimde DDL yetkili MIGRATION_DATABASE_URL tercih edilir; uygulama hesabı tablo oluşturmamalıdır.
-    : (process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL);
+    : (managedConfig?.DATABASE_URL || process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL);
   // Bağlantı adresi yoksa migration hiç başlamaz.
   if (!url) throw new Error(mode === 'test' ? 'TEST_DATABASE_URL gerekli.' : 'MIGRATION_DATABASE_URL veya DATABASE_URL gerekli.');
   // Adresin geçerli bir PostgreSQL URL'si olduğunu ve DB adı içerdiğini denetler.

@@ -59,10 +59,10 @@ function Field({label,children,className=''}) {
 }
 const Empty=({children})=><p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
 // Depo ekranı (firma mimari belgesi Bölüm 07–08): stok kartları, lotlar / GKK, tahsis ve çıkış, hareket defteri.
-export default function StockPage({user,onSessionExpired}) {
+export default function StockPage({user,onSessionExpired,tab,setTab}) {
  const can=code=>user.permissions.includes(code);
  const [kinds,setKinds]=useState([]);
- const [tab,setTab]=useState('items'),[requests,setRequests]=useState(null),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null),[semi,setSemi]=useState(null);
+ const [requests,setRequests]=useState(null),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null),[semi,setSemi]=useState(null);
  const [lotStatus,setLotStatus]=useState('quarantine'),[queries,setQueries]=useState({items:'',lots:''}),[shown,setShown]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};

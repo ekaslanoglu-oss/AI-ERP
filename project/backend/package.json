@@ -6,14 +6,18 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "dev:local": "node --watch scripts/dev-local.js",
-    "start": "node src/server.js",
+    "start": "node scripts/start.js",
     "check": "node --check src/server.js && node --check src/app.js",
     "db:migrate": "sequelize-cli db:migrate --options-path ./sequelize-options.cjs",
     "db:migrate:status": "sequelize-cli db:migrate:status --options-path ./sequelize-options.cjs",
     "test": "node --test tests/unit/*.test.js",
     "test:integration": "node --test --test-concurrency=1 tests/integration/*.test.js",
     "models:check": "node scripts/check-models.js",
-    "admin:create": "node scripts/create-admin.js"
+    "admin:create": "node scripts/create-admin.js",
+    "restore:active": "node scripts/active-restore.js",
+    "pitr": "node scripts/pitr.mjs",
+    "pitr:lab": "node scripts/pitr-lab.mjs",
+    "backup:check": "node scripts/backup-final-check.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

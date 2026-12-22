@@ -1,0 +1,40 @@
+ADMASOL 10.10.11 — doğrulanmış teslim
+269 backend + 73 frontend + 22 Recovery Tool = 364/364
+Vite build başarılı; 500 kB uyarısı mevcut.
+Orijinal kapsam (kişisel .env, node_modules, .git, eski frontend/dist hariç): 1259 dosya, eksik 0.
+
+Değiştirilen dosyalar:
+backend/.env.example
+backend/pitr/documents.mjs
+backend/src/modules/backups/index.js
+backend/src/modules/backups/recovery-jobs.js
+backend/src/modules/backups/recovery-workspace.js
+backend/src/modules/backups/service.js
+backend/tests/unit/final-protection.test.js
+backend/tests/unit/recovery.test.js
+docs/10.10-final/DEGISIKLIKLER-VE-KABUL.md
+docs/10.10-final/KULLANIM.md
+docs/10.10-final/KURULUM.md
+frontend/src/features/backups/BackupArchive.jsx
+frontend/src/features/backups/BackupGuides.jsx
+frontend/src/features/backups/BackupPage.jsx
+frontend/src/features/backups/RecoveryPanel.jsx
+frontend/src/features/backups/RecoveryWorkspace.jsx
+frontend/src/features/backups/backup-center.css
+frontend/src/features/backups/journey-view.js
+frontend/src/index.css
+frontend/src/lib/api.js
+
+Eklenen dosyalar (yeni frontend/dist hariç):
+ADMASOL_10.10.11_KURULUM_VE_KABUL.pdf
+KURULUM-10.10.11.md
+backend/src/modules/backups/document-access.js
+backend/src/modules/backups/document-snapshots.js
+backend/src/modules/backups/history.js
+backend/tests/unit/document-access.test.js
+docs/10.10-final/ACIL-DURUM-10.10.11.md
+docs/10.10-final/DOSYA-VE-TEST-LISTESI-10.10.11.txt
+docs/10.10-final/FINAL-10.10.11.md
+frontend/src/features/backups/CombinedHistory.jsx
+frontend/src/features/backups/DocumentBrowser.jsx
+frontend/src/features/backups/SystemComparison.jsx

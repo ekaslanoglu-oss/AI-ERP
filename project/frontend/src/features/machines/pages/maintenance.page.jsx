@@ -23,9 +23,8 @@ const StatusBadge=({status})=><span className={'inline-block rounded-full px-2.5
 const DueText=({state,date})=>{if(!state) return <span className="text-slate-500">{day(date)}</span>;const [label,tone]=DUE[state];
  return <span className={tone}>{day(date)} · {label}</span>;};
 // Bakım (Üretim): tezgâh durumu, bakım / arıza emirleri, bakım planları (K-106).
-export default function MaintenancePage({user,onSessionExpired}) {
+export default function MaintenancePage({requested,setTab,user,onSessionExpired}) {
  const can=maintenanceAbilities(user);
- const [tab,setTab]=useState(can.readOrders?'status':'plans');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [machines,setMachines]=useState(null),[version,setVersion]=useState(0);
  const keys=useRef(commandKeys());
@@ -40,6 +39,7 @@ export default function MaintenancePage({user,onSessionExpired}) {
   finally{setBusy(false);}
  }
  const tabs=[['status','Tezgâh durumu',can.readOrders],['orders','Bakım / arıza emirleri',can.readOrders],['plans','Bakım planları',can.readPlans]].filter(([,,v])=>v);
+ const tab=tabs.some(([k])=>k===requested)?requested:tabs[0]?.[0];
  const shared={busy,keys,run,fail,can,machines:machines?.items??[],version};
  return <section aria-labelledby="maintenance-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="maintenance-title" className="font-semibold">Bakım</h2>

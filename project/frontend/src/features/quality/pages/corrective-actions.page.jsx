@@ -1,3 +1,4 @@
+import {useListState} from '../../../app/router.jsx';
 import {allAt,filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
@@ -18,20 +19,20 @@ const query=filters=>{const params=new URLSearchParams(Object.entries(filters).f
 const can=(user,code)=>user.permissions.includes('quality.corrective-actions.'+code);
 
 // Kalite → DÖF (CAPA): liste ve 8D çalışma ekranı (K-094). DÖF Uygunsuzluklar ekranındaki UYG raporundan açılır.
-export default function CorrectiveActionsPage({user,initialId=null,onSessionExpired}) {
- const [filters,setFilters]=useState({q:'',status:'open',owner:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(initialId);
+export default function CorrectiveActionsPage({user,open,setOpen,onSessionExpired}) {
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',status:'open',owner:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
  useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
   const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {const response=await api('/quality/corrective-actions'+query({...current,offset}));if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  try {const response=await api('/quality/corrective-actions'+query({...current,offset}));if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});}
   catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{if(!open)load();},[open]);// liste görünürken yükle
- if(open) return <Detail id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>setOpen(null)}/>;
+ useEffect(()=>{if(!open)load(page?.applied??filters,page?.offset??initialOffset);},[open]);// liste görünürken yükle
+ if(open) return <Detail key={open} id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>setOpen(null)}/>;
  return <section aria-labelledby="capa-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="capa-title" className="font-semibold">DÖF (CAPA)</h2>
   <p className="mt-2 text-sm text-slate-500">Düzeltici / önleyici faaliyetler 8D adımlarıyla yürütülür. DÖF, Uygunsuzluklar ekranında UYG raporu açılıp "DÖF aç" ile başlatılır.

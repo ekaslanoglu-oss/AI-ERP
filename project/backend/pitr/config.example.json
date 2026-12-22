@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "systemIdentifier": "REPLACE_WITH_SOURCE_SYSTEM_IDENTIFIER",
+  "sourcePort": 5432,
+  "segmentSize": 16777216,
+  "clusterScopeAccepted": false,
+  "sourceDataDir": "C:/Program Files/PostgreSQL/17/data",
+  "primaryDir": "D:/ADMASOL-PITR",
+  "mirrorDir": "E:/ADMASOL-PITR-Mirror",
+  "scratchDir": "C:/ADMASOL-PITR-Scratch",
+  "keyFile": "C:/ADMASOL-Keys/pitr.key",
+  "pgBin": "C:/Program Files/PostgreSQL/17/bin",
+  "offsiteDir": "",
+  "retentionDays": 30,
+  "autoRetention": false,
+  "warnFreeMB": 2048,
+  "minFreeMB": 256,
+  "documentSnapshots": false
+}

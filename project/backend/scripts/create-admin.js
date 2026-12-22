@@ -1,9 +1,11 @@
+import control from '../config/active-state.cjs';
 // Klavye tuşlarını tek tek okumak için (görünmez parola girişi).
 import readline from 'node:readline';
 // Soru-cevap için Promise tabanlı satır okuyucu.
 import { createInterface } from 'node:readline/promises';
 // DB bağlantısı, modeller ve migration hazır mı kontrolü.
 import { sequelize,models,checkReadiness } from '../src/config/database-sequelize.js';
+if(control.enabled(process.env))throw Error('ACTIVATION_MANAGED_ADMIN_OFFLINE_REQUIRED');
 // İlk yönetici kullanıcıyı oluşturan auth modülü fonksiyonu.
 import { bootstrapAdmin } from '../src/modules/auth/index.js';
 // Ekrana yazılmadan (yankısız) parola okuyan yardımcı.

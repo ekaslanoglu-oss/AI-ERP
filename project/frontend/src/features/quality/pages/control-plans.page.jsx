@@ -1,3 +1,5 @@
+import {useDirtyGuard} from '../../../app/router.jsx';
+import {useListState} from '../../../app/router.jsx';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,8 +27,9 @@ const balloonKey=value=>String(value??'').trim().toLocaleLowerCase('tr-TR');
 const revisionLabel=r=>r.part.part_no+(r.revision?' · Rev '+r.revision:' · revizyonsuz');
 
 // Kalite → Balon listeleri: parça resim revizyonu başına balonlu ölçü listesi (K-090). İş emri hazırlığında adımlara bu listeden ölçü eklenir.
-export default function ControlPlansPage({user,onSessionExpired}) {
- const [filters,setFilters]=useState({q:'',list:'all'}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(null);
+export default function ControlPlansPage({openId,selectId,user,onSessionExpired}) {
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',list:'all'}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const open=openId,setOpen=selectId;
  const canEdit=user.permissions.includes('quality.control-plans.update');
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
@@ -34,12 +37,12 @@ export default function ControlPlansPage({user,onSessionExpired}) {
  async function load(current=filters,offset=0) {
   const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {const response=await api('/quality/control-plans'+query({...current,offset}));if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  try {const response=await api('/quality/control-plans'+query({...current,offset}));if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});}
   catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
- if(open) return <Editor revisionId={open} canEdit={canEdit} onSessionExpired={onSessionExpired} onBack={()=>{setOpen(null);load(page?.applied??filters,page?.offset??0);}}/>;
+ useEffect(()=>{if(!open)load(page?.applied??filters,page?.offset??initialOffset);},[open]);// ilk yükleme
+ if(open) return <Editor key={open} revisionId={open} canEdit={canEdit} onSessionExpired={onSessionExpired} onBack={()=>setOpen(null)}/>;
  return <section aria-labelledby="cp-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="cp-title" className="font-semibold">Balon listeleri</h2>
   <p className="mt-2 text-sm text-slate-500">Parçanın resim revizyonu için balonlu ölçü listesi bir kez girilir (Excel'den yapıştırılabilir). İş emri hazırlığında her adıma ölçüler
@@ -74,6 +77,7 @@ export default function ControlPlansPage({user,onSessionExpired}) {
 // Bir revizyonun balon listesi: satır düzenleme, sıralama, Excel'den yapıştırma ve bütün listenin kaydı (sürüm kilidiyle).
 function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
  const [data,setData]=useState(null),[rows,setRows]=useState([]),[notes,setNotes]=useState(''),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
+ useDirtyGuard(dirty);
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[importing,setImporting]=useState(false),[drawing,setDrawing]=useState(null),[ballooning,setBallooning]=useState(false);
  const keys=useRef(commandKeys());
  async function load() {
@@ -101,7 +105,7 @@ function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
   } catch(e){if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='VERSION_CONFLICT')await load();}}
   finally{setBusy(false);}
  }
- const back=()=>{if(dirty&&!window.confirm('Kaydedilmemiş değişiklikler var. Çıkılsın mı?'))return;onBack();};
+ const back=onBack;
  if(!data) return <section className="rounded-2xl border border-stone-200 bg-white p-6"><button type="button" className={ghost} onClick={onBack}>← Balon listeleri</button>
   {error?<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>:<p role="status" className="mt-4 text-sm text-slate-500">Yükleniyor…</p>}</section>;
  const r=data.part_revision, disabled=!canEdit||busy;

@@ -1,0 +1,6 @@
+﻿{
+    "erpImage":  "\"C:\\Users\\emrel\\Desktop\\project\\project\\backend\\scripts\\windows-service\\ADMASOL.ServiceHost.exe\" \"C:\\Program Files\\nodejs\\node.exe\" \"C:\\Users\\emrel\\Desktop\\project\\project\\backend\" \"C:\\Program Files\\PostgreSQL\\17\\bin\"",
+    "recoveryImage":  "\"C:\\Program Files\\PostgreSQL\\17\\bin\\pg_ctl.exe\" runservice -N \"ADMASOL-Recovery-PostgreSQL\" -D \"C:\\Users\\emrel\\admasol-recovery\\data\" -w -o \"-p 55432 -h 127.0.0.1\"",
+    "pgBin":  "C:\\Program Files\\PostgreSQL\\17\\bin",
+    "uiOrigin":  "http://localhost:5173"
+}
