@@ -11,6 +11,8 @@ export const downtimeOptions=()=>api('/mes/downtime/options');
 export const getDowntime=id=>api('/mes/downtime/'+encodeURIComponent(id));
 export const recordDowntime=(body,key)=>api('/mes/downtime/actions/record',{method:'POST',body,idempotencyKey:key});
 export const correctDowntime=(id,body,key)=>api('/mes/downtime/'+encodeURIComponent(id)+'/actions/correct',{method:'POST',body,idempotencyKey:key});
+// OEE raporu (K-127): {period, totals, groups, machines, daily}; anlık hesap.
+export const oeeReport=filters=>api('/mes/oee'+queryString(filters));
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

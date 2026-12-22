@@ -3,6 +3,8 @@
 export const MES_PERMISSIONS=Object.freeze({
  downtimeRead:'mes.downtime.read',
  downtimeCorrect:'mes.downtime.correct',
+ // OEE raporu (Adım 41, K-127): yalnız okuma.
+ oeeRead:'mes.oee.read',
 });
 
 /*

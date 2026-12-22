@@ -1,3 +1,8 @@
+# 22 Aralık 2026 — Adım 41: OEE raporu (K-127)
+Migration `20261222000500-oee-permission`: yalnız izin `mes.oee.read`; tablo yok.
+`mes/oee.js` (`GET /api/v1/mes/oee`): duruş kayıtları, adet kayıtları ve föy sürelerinden anlık hesap; 24 saat taban, planlı duruş kayıp, boş saat performans kaybı, föydeki ayar süresi normal. Tezgâh, grup, firma ve günlük eğilim. Ekran: Üretim → OEE.
+Testler: birim `oee`, entegrasyon `downtime.test.js` OEE adımı. Ayrıntı: [041](../implementation/041-oee-raporu.md).
+
 # 22 Aralık 2026 — Adım 40: Tezgâh duruşu (K-126; MES'in ilk parçası)
 Migration `20261222000400-downtime-logs`: `btree_gist`; `mes.downtime_logs` (tek açık duruş, çakışmasız aralık); `system.downtime_reasons.category|note_required|system_role` ve varsayılan nedenler (ARIZA, BAKIM sistem); izinler `mes.downtime.read|correct`.
 `mes/downtime.js` (tablet / bakım işlemleri + ofis `/api/v1/mes/downtime`: liste, özet, geçmişe kayıt, düzeltme). Atölye: `/production/shop-floor/machines` ve duruş başlat / bitir; başlat ve yeni ayar açık duruşta onay ister (`end_downtime`). Bakım: arıza / planlı bakım duruşu açar ve kapatır, tabletten arıza bildirimi (`reportBreakdown`). Tanımlar: sistem nedenleri korunur, açık duruşlu tezgâh pasife alınmaz. Pano: "Duruşta". Ekran: Atölye → Tezgâhlar, Üretim → Duruşlar.

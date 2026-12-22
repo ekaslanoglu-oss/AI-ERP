@@ -404,6 +404,53 @@ test('Downtime: tablet commands, shop floor and maintenance interplay, concurren
   fails(await shop(`/machines/${cnc3.id}/actions/start-downtime`,as(operator,{reason_id:reasonId('MALZEME')})),'INVALID_MACHINE',422);
  });
 
+ await t.test('OEE report (K-127): permission, filters, machines, entries on the setup machine, downtime minutes match the logs, totals add up',async()=>{
+  const me=(await get('/auth/me')).data.user;
+  assert.ok(me.permissions.includes('mes.oee.read'));
+  fails(await get('/mes/oee',reader),'FORBIDDEN',403);
+  fails(await get('/mes/oee',terminal),'FORBIDDEN',403);
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
+  const shift=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
+  fails(await get('/mes/oee?to='+shift(today,1)),'INVALID_FILTER',400);
+  fails(await get(`/mes/oee?from=${shift(today,-100)}&to=${today}`),'PERIOD_TOO_LONG',400);
+  fails(await get('/mes/oee?machine_group_id=x'),'INVALID_FILTER',400);
+  const report=ok(await get('/mes/oee'));
+  assert.deepEqual(report.period,{from:shift(today,-6),to:today,days:7});
+  assert.deepEqual(report.daily.map(d=>d.date),Array.from({length:7},(_,i)=>shift(today,i-6)));
+  // CNC-303 pasife alındı: rapora girmez.
+  const codes=report.machines.map(m=>m.code);
+  assert.ok(codes.includes('CNC-301')&&codes.includes('CNC-302')&&!codes.includes('CNC-303'));
+  // CNC-301'deki adet kaydı (3 sağlam) ayarın tezgâhına yazılır; föyde çevrim süresi yok → ideal süreye girmez, ayrıca sayılır.
+  const first=report.machines.find(m=>m.code==='CNC-301');
+  assert.deepEqual([first.good_quantity,first.nonconforming_quantity,first.missing_cycle_quantity,first.quality],['3','0','3',1]);
+  // Duruş dakikaları kayıtlarla aynı (rapor anı ile sorgu anı arasında en çok 1 dk fark).
+  const from=new Date(Date.parse(report.period.from+'T00:00:00+03:00')).toISOString();
+  for(const machine of [cnc1,cnc2]) {
+   // Rapor gibi kırpar: dönem başı ve tezgâhın tanımlandığı an (testte bugün; 50 saat önceye girilen ofis kaydı bu yüzden sayılmaz) → şimdi.
+   const [expected]=await rows(`SELECT COALESCE(floor(sum(x.seconds) FILTER (WHERE x.category='unplanned')/60),0)::int AS unplanned,
+     COALESCE(floor(sum(x.seconds) FILTER (WHERE x.category='planned')/60),0)::int AS planned
+    FROM (SELECT r.category,GREATEST(0,extract(epoch FROM LEAST(COALESCE(d.ended_at,now()),now())-GREATEST(d.started_at,CAST(:from AS timestamptz),m.created_at))) AS seconds
+     FROM mes.downtime_logs d JOIN system.downtime_reasons r ON r.id=d.reason_id JOIN system.machines m ON m.id=d.machine_id
+     WHERE d.machine_id=CAST(:id AS bigint)) x`,{id:machine.id,from});
+   const row=report.machines.find(m=>m.id===machine.id);
+   assert.ok(Math.abs(row.unplanned_downtime_minutes-expected.unplanned)<=1,`${machine.code} plansız ${row.unplanned_downtime_minutes} ~ ${expected.unplanned}`);
+   assert.ok(Math.abs(row.planned_downtime_minutes-expected.planned)<=1,`${machine.code} planlı ${row.planned_downtime_minutes} ~ ${expected.planned}`);
+   assert.ok(row.availability>=0&&row.availability<=1);
+  }
+  // Planlı / plansız ayrımı yukarıda kayıtlarla eşleşir (testteki BAKIM duruşu birkaç saniye sürdüğü için dakikada 0 görünebilir).
+  // Günlük satırlar ve tezgâhlar firma toplamına eşit (yuvarlama payıyla).
+  for(const key of ['planned_minutes','unplanned_downtime_minutes','planned_downtime_minutes']) {
+   const byDay=report.daily.reduce((sum,d)=>sum+d[key],0), byMachine=report.machines.reduce((sum,m)=>sum+m[key],0);
+   assert.ok(Math.abs(byDay-report.totals[key])<=7&&Math.abs(byMachine-report.totals[key])<=report.machines.length,key);
+  }
+  // Grup süzgeci.
+  const group=ok(await get('/mes/oee?machine_group_id='+fiveAxis.id));
+  assert.ok(group.machines.every(m=>m.machine_group_id===fiveAxis.id));
+  assert.deepEqual(group.groups.map(g=>g.id),[fiveAxis.id]);
+  // Yalnız okuma: komut, audit ve idempotency kaydı yok.
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM core.audit_logs WHERE action LIKE 'mes.oee%'`))[0].n,0);
+ });
+
  await t.test('Audit: every downtime change is recorded; no PIN in audit or idempotency records',async()=>{
   const actions=(await rows(`SELECT action,count(*)::int AS n FROM core.audit_logs WHERE entity_type='mes.downtime_logs' GROUP BY action ORDER BY action`)).map(r=>r.action);
   assert.deepEqual(actions,['mes.downtime.corrected','mes.downtime.ended','mes.downtime.recorded','mes.downtime.started']);

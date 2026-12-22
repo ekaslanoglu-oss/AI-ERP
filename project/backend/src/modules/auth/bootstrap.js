@@ -162,6 +162,8 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Tezgâh duruşu (K-126; migration 20261222000400 ile aynı kod ve açıklamalar).
  ['mes.downtime.read','Tezgâh duruş kayıtlarını görüntüleme'],
  ['mes.downtime.correct','Tezgâh duruşunu ofisten düzeltme ve geçmişe duruş kaydetme'],
+ // OEE raporu (K-127; migration 20261222000500 ile aynı kod ve açıklama).
+ ['mes.oee.read','OEE raporunu görüntüleme'],
  // Planlama (K-108; migration 20261213000300 ile aynı kod ve açıklamalar).
  ['machines.calendars.read','Çalışma takvimini (vardiyalar, tatil ve özel günler) görüntüleme'],
  ['machines.calendars.update','Çalışma takvimini değiştirme: haftalık vardiyalar, tatil ve özel günler'],

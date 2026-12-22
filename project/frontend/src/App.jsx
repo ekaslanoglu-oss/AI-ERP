@@ -26,7 +26,7 @@ import { PartsPage,PartEngineeringPage,WorkOrdersPage,ShopFloorPage,TrackingPage
 // Tezgâh bakımı (K-106).
 import { MaintenancePage,canReadMaintenance } from './features/machines/index.js';
 // Tezgâh duruşları (K-126).
-import { DowntimePage,canReadDowntime } from './features/mes/index.js';
+import { DowntimePage,canReadDowntime,OeePage,canReadOee } from './features/mes/index.js';
 // Uygunsuzluk raporları (Adım 11).
 import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports,AuditsPage,canReadAudits,CmmProgramsPage,canReadCmmPrograms,ColumnMappingsPage,canReadColumnMappings,HoldsPage,canReadHolds } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
@@ -205,7 +205,7 @@ function Workspace({user,onLogout,onRefresh}) {
  const groups=[
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)]]],
-  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['planning','Planlama',canUsePlanning(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['maintenance','Bakım',canReadMaintenance(user)],['downtime','Duruşlar',canReadDowntime(user)]]],
+  ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['planning','Planlama',canUsePlanning(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['maintenance','Bakım',canReadMaintenance(user)],['downtime','Duruşlar',canReadDowntime(user)],['oee','OEE',canReadOee(user)]]],
   ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['column-mappings','CMM sütun eşleme',canReadColumnMappings(user)],['holds','Kalite blokajları',canReadHolds(user)]]],
   ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
@@ -372,6 +372,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='planning'&&<PlanningPage user={user} onSessionExpired={expired}/>}
    {view==='maintenance'&&<MaintenancePage user={user} onSessionExpired={expired}/>}
    {view==='downtime'&&<DowntimePage user={user} onSessionExpired={expired}/>}
+   {view==='oee'&&<OeePage onSessionExpired={expired}/>}
    {view==='fai-reports'&&<FaiReportsPage user={user} onSessionExpired={expired}/>}
    {view==='cmm-programs'&&<CmmProgramsPage user={user} onSessionExpired={expired}/>}
    {view==='column-mappings'&&<ColumnMappingsPage user={user} onSessionExpired={expired}/>}

@@ -15,7 +15,9 @@ export function createMesRouter(controller,{guard,authenticate,requirePermission
  router.get('/downtime/:id',requirePermission(P.downtimeRead),controller.getDowntime);
  router.post('/downtime/actions/record',requirePermission(P.downtimeCorrect),controller.recordDowntime);
  router.post('/downtime/:id/actions/correct',requirePermission(P.downtimeCorrect),controller.correctDowntime);
- // Vardiya, atama, operasyon oturumu, OEE vb. henüz yok.
+ // OEE raporu (Adım 41, K-127): salt okuma, anlık hesap.
+ router.get('/oee',requirePermission(P.oeeRead),controller.oeeReport);
+ // Vardiya, atama, operasyon oturumu vb. henüz yok.
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  return router;
 }
