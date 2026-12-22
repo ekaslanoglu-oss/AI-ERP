@@ -10,11 +10,12 @@ import { requireTransaction } from '../../core/transaction.js';
 import { nextNumber } from '../../core/numbering/index.js';
 import { appendAudit } from '../../core/audit/append.js';
 import { dayValue } from './audits.js';
+import { riskSummary } from './risks.js';
 
 export const REVIEW_STATUSES=Object.freeze(['planned','held','closed','cancelled']);
 // Karar türü (AS9100 9.3.3 çıktıları): iyileştirme fırsatı, sistemde değişiklik, kaynak ihtiyacı, diğer.
 export const ACTION_KINDS=Object.freeze(['improvement','change','resource','other']);
-// Yorum başlıkları (AS9100 9.3.2 girdileri). Rakamı sistemden gelenler: previous_actions, nonconformities, audits, suppliers, delivery.
+// Yorum başlıkları (AS9100 9.3.2 girdileri). Rakamı sistemden gelenler: previous_actions, nonconformities, audits, suppliers, delivery, risks (K-124 özeti).
 export const COMMENT_KEYS=Object.freeze(['previous_actions','context_changes','customer_satisfaction','quality_objectives','process_performance','nonconformities',
  'monitoring','audits','suppliers','delivery','resources','risks','improvement']);
 export const MAX_ACTIONS=200, MAX_PARTICIPANTS=50, MAX_COMMENT=4000, PREVIOUS_ITEMS=50;
@@ -138,6 +139,7 @@ export async function computeFigures(t,{periodFrom,periodTo,reviewId=null}) {
    FROM quality.management_review_actions a JOIN quality.management_reviews r ON r.id=a.review_id JOIN system.staff st ON st.id=a.owner_staff_id
    WHERE ${previousWhere} AND a.status='open' ORDER BY a.due_date,r.id,a.sequence LIMIT :limit`,{limit:PREVIOUS_ITEMS});
  const map=rows=>Object.fromEntries(rows.map(r=>[r.key,r.count]));
+ const risks=await riskSummary(t);
  const [{computed}]=await q(`SELECT now() AS computed`);
  return {computed_at:iso(computed),period:{from:periodFrom,to:periodTo},
   nonconformities:{total:nc.total,quantity:nc.quantity,open_now:nc.open_now,by_source:map(ncSource),by_disposition:map(ncDisposition)},
@@ -148,7 +150,8 @@ export async function computeFigures(t,{periodFrom,periodTo,reviewId=null}) {
   returns:{count:returns.count,quantity:returns.quantity},
   suppliers:{evaluated:suppliers.evaluated,average_score:suppliers.average_score??null,grades:{A:suppliers.a,B:suppliers.b,C:suppliers.c}},
   previous_actions:{open:previous.open,overdue:previous.overdue,done:previous.done,
-   items:previousItems.map(r=>({review_number:r.review_number,sequence:r.sequence,description:r.description,owner:r.owner,due_date:r.due_date,overdue:r.overdue===true}))}};
+   items:previousItems.map(r=>({review_number:r.review_number,sequence:r.sequence,description:r.description,owner:r.owner,due_date:r.due_date,overdue:r.overdue===true}))},
+  risks};
 }
 
 const TODAY=`(now() AT TIME ZONE 'Europe/Istanbul')::date`;

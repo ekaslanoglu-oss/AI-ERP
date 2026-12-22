@@ -1,6 +1,6 @@
 /** UYGULANDI: quality.corrective_actions Model.init eşdeğeri. Tabloyu yalnız migration 20261128000300-corrective-actions oluşturur. */
 import { DataTypes } from 'sequelize';
-// DÖF (CAPA, K-094) başlığı: UYG raporundan denetim bulgusundan (K-118) ya da YGG kararından (K-123) açılır; adımlar quality.corrective_action_steps'te.
+// DÖF (CAPA, K-094) başlığı: UYG raporundan denetim bulgusundan (K-118) YGG kararından (K-123) ya da risk önleminden (K-124) açılır; adımlar quality.corrective_action_steps'te.
 export const modelPlan = Object.freeze({
   "schema": "quality",
   "table": "corrective_actions",
@@ -17,6 +17,7 @@ export const modelPlan = Object.freeze({
     {"name": "nonconformance_id","type": "bigint","nullable": true},
     {"name": "audit_finding_id","type": "bigint","nullable": true},
     {"name": "management_review_action_id","type": "bigint","nullable": true},
+    {"name": "risk_action_id","type": "bigint","nullable": true},
     {"name": "method","type": "text","nullable": false},
     {"name": "title","type": "text","nullable": false},
     {"name": "owner_user_id","type": "bigint","nullable": false},
@@ -36,9 +37,10 @@ export const modelPlan = Object.freeze({
     {"field": "nonconformance_id","target": "quality.nonconformances","onDelete": "RESTRICT"},
     {"field": "audit_finding_id","target": "quality.audit_findings","onDelete": "RESTRICT"},
     {"field": "management_review_action_id","target": "quality.management_review_actions","onDelete": "RESTRICT"},
+    {"field": "risk_action_id","target": "quality.risk_actions","onDelete": "RESTRICT"},
     {"field": "owner_user_id","target": "system.users","onDelete": "RESTRICT"}
   ],
-  "constraints": ["number tekil","UYG raporuna / denetim bulgusuna / YGG kararına iptal edilmemiş tek DÖF (kısmi tekil indeks)","kaynak UYG, bulgu ya da YGG kararı (tam biri; migration 20261222000100)","kapanış yalnız etkin kararla","iptal gerekçeli"],
+  "constraints": ["number tekil","UYG raporuna / denetim bulgusuna / YGG kararına / risk önlemine iptal edilmemiş tek DÖF (kısmi tekil indeks)","kaynak UYG, bulgu, YGG kararı ya da risk önlemi (tam biri; migration 20261222000200)","kapanış yalnız etkin kararla","iptal gerekçeli"],
   "source": "K-094 (kullanıcı kararı, 27–28 Kasım 2026)",
   "modelPath": "backend/src/models/quality-corrective-actions.model.js",
   "ownerModules": ["quality"],
@@ -48,7 +50,7 @@ export function defineModel(sequelize) {
  if(sequelize.models.CorrectiveAction) return sequelize.models.CorrectiveAction;
  const i=allowNull=>({type:DataTypes.BIGINT,allowNull}), t=allowNull=>({type:DataTypes.TEXT,allowNull}), d=()=>({type:DataTypes.DATE,allowNull:true});
  return sequelize.define('CorrectiveAction',{id:{type:DataTypes.BIGINT,primaryKey:true,autoIncrement:true},created_by:i(true),updated_by:i(true),
-  version:{type:DataTypes.INTEGER,allowNull:false,defaultValue:0},number:t(false),source_type:t(false),nonconformance_id:i(true),audit_finding_id:i(true),management_review_action_id:i(true),method:t(false),title:t(false),
+  version:{type:DataTypes.INTEGER,allowNull:false,defaultValue:0},number:t(false),source_type:t(false),nonconformance_id:i(true),audit_finding_id:i(true),management_review_action_id:i(true),risk_action_id:i(true),method:t(false),title:t(false),
   owner_user_id:i(false),due_date:{type:DataTypes.DATEONLY,allowNull:true},
   status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'open',validate:{isIn:[['open','closed','cancelled']]}},
   effectiveness_result:{type:DataTypes.TEXT,allowNull:true,validate:{isIn:[['effective','not_effective']]}},effectiveness_at:d(),effectiveness_by:i(true),

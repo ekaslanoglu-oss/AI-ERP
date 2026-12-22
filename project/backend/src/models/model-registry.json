@@ -717,7 +717,20 @@
   {
     "name": "quality.risks",
     "file": "./quality-risks.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000200-risks.js"
+  },
+  {
+    "name": "quality.risk_reviews",
+    "file": "./quality-risk-reviews.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000200-risks.js"
+  },
+  {
+    "name": "quality.risk_actions",
+    "file": "./quality-risk-actions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000200-risks.js"
   },
   {
     "name": "quality.management_reviews",

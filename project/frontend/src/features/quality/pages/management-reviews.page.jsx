@@ -151,6 +151,8 @@ function Figures({k,f}) {
  if(k==='audits') return <>{line('Yapılan denetim',`${f.audits.performed} (${counts(f.audits.by_type,AUDIT_TYPES)})`)}
   {line('Bulgular',counts(f.audits.findings,FINDING_KINDS))}{line('Şu an açık bulgu',f.audits.open_findings_now)}</>;
  if(k==='suppliers') return line('Tamamlanan değerlendirme',f.suppliers.evaluated?`${f.suppliers.evaluated} tedarikçi · ortalama ${f.suppliers.average_score} puan · A ${f.suppliers.grades.A} · B ${f.suppliers.grades.B} · C ${f.suppliers.grades.C}`:'yok');
+ if(k==='risks') return f.risks?<>{line('Etkin risk',`${f.risks.active-f.risks.opportunities} (yüksek ${f.risks.high} · orta ${f.risks.medium} · düşük ${f.risks.low}) · fırsat ${f.risks.opportunities}`)}
+  {line('Gecikme',`gözden geçirmesi geciken ${f.risks.review_overdue} · açık önlem ${f.risks.actions_open} (gecikmiş ${f.risks.actions_overdue})`)}</>:null;
  if(k==='delivery') return <>{line('Sevk edilen',`${f.delivery.shipped} sevkiyat · zamanında ${f.delivery.on_time} · geç ${f.delivery.late}${f.delivery.no_due_date?` · termini yok ${f.delivery.no_due_date}`:''}`)}
   {line('Zamanında teslim oranı',f.delivery.on_time_rate===null?'—':'%'+Number(f.delivery.on_time_rate).toLocaleString('tr-TR'))}</>;
  return null;

@@ -26,6 +26,8 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  holdsRead:'quality.holds.read',holdsCreate:'quality.holds.create',holdsRelease:'quality.holds.release',
  // Yönetim gözden geçirmesi (K-123; migration 20261222000100): görüntüleme, planlama/iptal, yapıldı + yorum + karar, kapatma.
  reviewsRead:'quality.management-reviews.read',reviewsCreate:'quality.management-reviews.create',reviewsRecord:'quality.management-reviews.record',reviewsClose:'quality.management-reviews.close',
+ // Risk ve fırsat kaydı (K-124; migration 20261222000200): görüntüleme, ekleme/düzenleme/gözden geçirme/önlem, kapatma.
+ risksRead:'quality.risks.read',risksManage:'quality.risks.manage',risksClose:'quality.risks.close',
  auditsRead:'quality.audits.read',auditsCreate:'quality.audits.create',auditsRecord:'quality.audits.record-finding',auditsClose:'quality.audits.close',
 });
 

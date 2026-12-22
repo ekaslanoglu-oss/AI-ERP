@@ -56,7 +56,8 @@ export default function CorrectiveActionsPage({user,initialId=null,onSessionExpi
     <td className="py-2 pr-3">{a.nonconformance?<><span className="font-mono">{a.nonconformance.number}</span>
      <span className="block text-xs text-slate-500">{a.nonconformance.part_no} · {a.nonconformance.work_order_number} · {a.nonconformance.customer_code}</span></>
      :a.audit_finding?<><span className="font-mono">{a.audit_finding.audit.number}</span><span className="block text-xs text-slate-500">denetim bulgusu {a.audit_finding.sequence}</span></>
-     :a.management_review_action?<><span className="font-mono">{a.management_review_action.review.number}</span><span className="block text-xs text-slate-500">YGG kararı {a.management_review_action.sequence}</span></>:'—'}</td>
+     :a.management_review_action?<><span className="font-mono">{a.management_review_action.review.number}</span><span className="block text-xs text-slate-500">YGG kararı {a.management_review_action.sequence}</span></>
+     :a.risk_action?<><span className="font-mono">{a.risk_action.risk.number}</span><span className="block text-xs text-slate-500">risk önlemi {a.risk_action.sequence}</span></>:'—'}</td>
     <td className="py-2 pr-3">{a.owner.name}</td>
     <td className={'py-2 pr-3 '+(a.overdue?'font-semibold text-red-700':'')}>{day(a.due_date)}{a.overdue&&<span className="block text-xs">gecikti</span>}</td>
     <td className="py-2 pr-3">{a.progress.done}/{a.progress.total}</td>
@@ -137,6 +138,10 @@ function Detail({id,user,onBack,onSessionExpired}) {
     · {{major:'Majör uygunsuzluk',minor:'Minör uygunsuzluk',observation:'Gözlem',improvement:'İyileştirme fırsatı'}[finding.kind]} · bulgu {finding.status==='closed'?'kapandı':'açık'}</p>
    <p className="mt-1 whitespace-pre-line">{finding.description}</p>
    <p className="mt-1 text-xs text-slate-500">DÖF kapanınca bulgu da kapanır.</p></div>}
+  {item.risk_action&&<div className="mt-6 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
+   <p className="font-medium">Kaynak: risk kaydı <span className="font-mono">{item.risk_action.risk.number}</span> ({item.risk_action.risk.title}), önlem {item.risk_action.sequence}
+    · {item.risk_action.status==='done'?'tamamlandı':'açık'}</p>
+   <p className="mt-1 whitespace-pre-line">{item.risk_action.description}</p></div>}
   {item.management_review_action&&<div className="mt-6 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
    <p className="font-medium">Kaynak: yönetim gözden geçirmesi <span className="font-mono">{item.management_review_action.review.number}</span>, karar {item.management_review_action.sequence}
     · {item.management_review_action.status==='done'?'tamamlandı':'açık'}</p>
@@ -241,6 +246,7 @@ function Report({item,onClose}) {
    <table className="mt-4 w-full border-collapse"><tbody>
     {row('Konu',item.title)}{row('Durum',CAPA_STATUS[item.status])}{row('Sorumlu / termin',`${item.owner.name} · ${day(item.due_date)}`)}{row('Açan / tarih',`${item.created_by??''} · ${time(item.created_at)}`)}
     {item.management_review_action&&row('YGG / karar',`${item.management_review_action.review.number} · karar ${item.management_review_action.sequence}`)}
+    {item.risk_action&&row('Risk / önlem',`${item.risk_action.risk.number} · önlem ${item.risk_action.sequence}`)}
     {item.audit_finding&&<>{row('Denetim / bulgu',`${item.audit_finding.audit.number} · bulgu ${item.audit_finding.sequence}${item.audit_finding.clause?' · madde '+item.audit_finding.clause:''}`)}</>}
     {nc&&<>{row('UYG raporu',nc.number)}{row('İş emri / müşteri',`${nc.work_order_number} · ${nc.customer_code}`)}{row('Parça no / rev.',[nc.part_no,nc.drawing_revision].filter(Boolean).join(' rev. '))}
      {row('Kafile / uygunsuz adet',`${nc.lot_no??'—'} / ${qty(nc.quantity)}`)}</>}
@@ -260,7 +266,7 @@ function Report({item,onClose}) {
 }
 
 // DÖF açma formu: UYG raporundan (nonconformance; Uygunsuzluklar ekranı), denetim bulgusundan ya da YGG kararından (source; Denetimler / YGG ekranı).
-// source: {field:'audit_finding_id' | 'management_review_action_id',id,label,description}. onCreated(item) açılan DÖF'le çağrılır.
+// source: {field:'audit_finding_id' | 'management_review_action_id' | 'risk_action_id',id,label,description}. onCreated(item) açılan DÖF'le çağrılır.
 export function OpenCapaForm({nonconformance=null,source=null,onCreated,onCancel,onSessionExpired}) {
  const from=source??{field:'nonconformance_id',id:nonconformance.id,label:nonconformance.number,description:nonconformance.description};
  const [form,setForm]=useState({title:from.description.slice(0,200),owner_user_id:'',due_date:''}),[owners,setOwners]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');

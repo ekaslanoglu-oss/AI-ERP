@@ -1,3 +1,8 @@
+# 22 Aralık 2026 — Adım 38: Risk ve fırsat kaydı (K-124)
+Migration `20261222000200-risks`: `quality.risks` (`RSK-YYYY-NNNN`), `quality.risk_reviews` (değiştirilemez), `quality.risk_actions`; `quality.corrective_actions.risk_action_id` (DÖF kaynağı 'risk'); izinler `quality.risks.read|manage|close`.
+`quality/risks.js` (`/quality/risks`: liste (seviye, tür, kaynak, geciken süzgeçleri), `summary`, `staff`, ayrıntı, ekle, düzelt, gözden geçir, önlem ekle / düzelt / tamamla, kapat). Önlemden DÖF; DÖF kapanınca önlem tamamlanır (`closeRiskActionByCapa`). YGG rakamlarına `risks` özeti (`riskSummary`). Ekran Kalite → Risk ve fırsatlar.
+Testler: `tests/integration/risks.test.js`, birim `risks`. `quality-audits` / `management-reviews` son 501 denetimi `/quality/scrap`'e alındı. Ayrıntı: [038](../implementation/038-risk-kaydi.md).
+
 # 22 Aralık 2026 — Adım 37: Yönetim gözden geçirmesi (K-123)
 Migration `20261222000100-management-reviews`: `quality.management_reviews` (`YGG-YYYY-NNNN`), `quality.management_review_participants`, `quality.management_review_actions`; `quality.corrective_actions.management_review_action_id` (DÖF kaynağı 'management_review'); izinler `quality.management-reviews.read|create|record|close`.
 `quality/management-reviews.js` (`/quality/management-reviews`: liste, `actions` (bütün kararlar, gecikmiş süzgeci), `staff`, ayrıntı, planla, düzelt, iptal, yorum kaydet, yapıldı, karar ekle / düzelt / tamamla, kapat). Rakamlar `computeFigures` (planlıyken canlı, yapıldıda `figures`'a dondurulur). Karardan DÖF; DÖF kapanınca karar tamamlanır (`closeActionByCapa`). Komut yanıtı kısa (kimlik, durum, sürüm). Ekran: Kalite → "Yönetim gözden geçirmesi"; DÖF ekranında kaynak YGG kararı.

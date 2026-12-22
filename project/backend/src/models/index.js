@@ -95,6 +95,10 @@ import { defineModel as defineQualityAuditFinding } from './quality-audit-findin
 import { defineModel as defineManagementReview } from './quality-management-reviews.model.js';
 import { defineModel as defineManagementReviewParticipant } from './quality-management-review-participants.model.js';
 import { defineModel as defineManagementReviewAction } from './quality-management-review-actions.model.js';
+// Risk ve fırsat kaydı (migration 20261222000200, K-124).
+import { defineModel as defineRisk } from './quality-risks.model.js';
+import { defineModel as defineRiskReview } from './quality-risk-reviews.model.js';
+import { defineModel as defineRiskAction } from './quality-risk-actions.model.js';
 // CMM programları (migration 20261219000200).
 import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
 // CMM sütun eşleme (migration 20261219000300).
@@ -245,6 +249,9 @@ export function initModels(sequelize) {
     ManagementReview: defineManagementReview(sequelize),
     ManagementReviewParticipant: defineManagementReviewParticipant(sequelize),
     ManagementReviewAction: defineManagementReviewAction(sequelize),
+    Risk: defineRisk(sequelize),
+    RiskReview: defineRiskReview(sequelize),
+    RiskAction: defineRiskAction(sequelize),
     // CMM programları (migration 20261219000200).
     CmmProgram: defineCmmProgram(sequelize),
     ColumnMapping: defineColumnMapping(sequelize),
