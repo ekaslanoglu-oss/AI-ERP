@@ -633,7 +633,14 @@
   {
     "name": "quality.scrap_records",
     "file": "./quality-scrap-records.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000300-scrap.js"
+  },
+  {
+    "name": "quality.scrap_sales",
+    "file": "./quality-scrap-sales.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000300-scrap.js"
   },
   {
     "name": "quality.corrective_actions",

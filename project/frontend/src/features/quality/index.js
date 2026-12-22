@@ -26,6 +26,9 @@ export const canReadColumnMappings=user=>user.permissions.includes('quality.colu
 // Yönetim gözden geçirmesi (K-123).
 export { default as ManagementReviewsPage } from './pages/management-reviews.page.jsx';
 export const canReadManagementReviews=user=>user.permissions.includes('quality.management-reviews.read');
+// Hurda (K-125).
+export { default as ScrapPage } from './pages/scrap.page.jsx';
+export const canReadScrap=user=>user.permissions.includes('quality.scrap.read');
 // Risk ve fırsat kaydı (K-124).
 export { default as RisksPage } from './pages/risks.page.jsx';
 export const canReadRisks=user=>user.permissions.includes('quality.risks.read');

@@ -31,6 +31,9 @@ export { AUDIT_TYPES,AUDIT_STATUSES,FINDING_KINDS,DEPARTMENTS,formatAuditNumber 
 // Yönetim gözden geçirmesi (K-123).
 import { createManagementReviews } from './management-reviews.js';
 export { REVIEW_STATUSES,ACTION_KINDS,COMMENT_KEYS,formatReviewNumber } from './management-reviews.js';
+// Hurda (K-125).
+import { createScrap } from './scrap.js';
+export { SCRAP_STATUSES,DESTRUCTION_METHODS,SALE_MATERIALS,SALE_FORMS,formatScrapNumber,formatScrapSaleNumber } from './scrap.js';
 // Risk ve fırsat kaydı (K-124).
 import { createRisks } from './risks.js';
 export { RISK_KINDS,RISK_CATEGORIES,RISK_LEVELS,REVIEW_MONTHS,riskLevel,formatRiskNumber } from './risks.js';
@@ -54,13 +57,13 @@ const buildHolds=db=>{const shipping=buildShippingOperations(db), external=build
 // Katmanları bağlayıp hazır Express router döndürür.
 export function buildQualityRouter({db,guard,authenticate,requirePermission}) {
  const correctiveActions=createCorrectiveActions(db);
- return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db),createCmmPrograms(db),createColumnMappings(db),buildHolds(db),createManagementReviews(db),createRisks(db),{guard,authenticate,requirePermission});
+ return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db),createCmmPrograms(db),createColumnMappings(db),buildHolds(db),createManagementReviews(db),createRisks(db),createScrap(db),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: quality modülü / public arayüz (modülün tek giriş kapısı). Durum: uygunsuzluk (UYG) raporu UYGULANDI (Adım 11);
- * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu (K-107) denetimler (K-118) CMM programları (K-119), CMM sütun eşleme (K-120) kalite blokajı (K-121) , yönetim gözden geçirmesi (K-123) ve risk kaydı (K-124) UYGULANDI; hold, doküman ve diğer kaynaklar PLANLANDI (501).
+ * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu (K-107) denetimler (K-118) CMM programları (K-119), CMM sütun eşleme (K-120) kalite blokajı (K-121) , yönetim gözden geçirmesi (K-123) , risk kaydı (K-124) ve hurda (K-125) UYGULANDI; hold, doküman ve diğer kaynaklar PLANLANDI (501).
  * Ölçüm değerleri (quality.measurements) atölye akışının parçası olarak production modülünün transaction'ında yazılır.
  */

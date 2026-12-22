@@ -1,3 +1,8 @@
+# 22 Aralık 2026 — Adım 39: Hurda (K-125)
+Migration `20261222000300-scrap`: `quality.scrap_records` (`HRD-YYYY-NNNN`), `quality.scrap_sales` (`HST-YYYY-NNNN`); `stock.movements` 'scrap' türü; izinler `quality.scrap.read|manage|sales`.
+`quality/scrap.js` (`/quality/scrap`: liste, `options`, `lots`, `report`, `sales` (liste / kayıt / iptal), ayrıntı, stoktan hurda, hurda alanı, imha, maliyet). UYG hurda kararı ve yeniden işlem reddi `scrapFromNonconformance` ile kayıt açar (`nonconformances.js`). Ekran Kalite → Hurda (kayıtlar, satışlar, rapor); stok hareket defterinde "Hurda".
+Testler: `tests/integration/scrap.test.js`, birim `scrap`. 501 denetimleri `/quality/suspect-material`'e alındı. Ayrıntı: [039](../implementation/039-hurda.md).
+
 # 22 Aralık 2026 — Adım 38: Risk ve fırsat kaydı (K-124)
 Migration `20261222000200-risks`: `quality.risks` (`RSK-YYYY-NNNN`), `quality.risk_reviews` (değiştirilemez), `quality.risk_actions`; `quality.corrective_actions.risk_action_id` (DÖF kaynağı 'risk'); izinler `quality.risks.read|manage|close`.
 `quality/risks.js` (`/quality/risks`: liste (seviye, tür, kaynak, geciken süzgeçleri), `summary`, `staff`, ayrıntı, ekle, düzelt, gözden geçir, önlem ekle / düzelt / tamamla, kapat). Önlemden DÖF; DÖF kapanınca önlem tamamlanır (`closeRiskActionByCapa`). YGG rakamlarına `risks` özeti (`riskSummary`). Ekran Kalite → Risk ve fırsatlar.

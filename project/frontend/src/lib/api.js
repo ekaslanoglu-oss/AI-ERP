@@ -563,6 +563,15 @@ const messages={
  INVALID_DONE_NOTE:'Tamamlanma notu zorunlu, en çok 1000 karakter.',TOO_MANY_ACTIONS:'Bir toplantıya en çok 200 karar, bir risk kaydına en çok 100 önlem girilir.',
  ACTION_DONE:'Karar / önlem tamamlanmış (ya da kayıt artık açık değil). Güncel hâl yüklendi.',ACTION_HAS_CAPA:'Açık DÖF\'ü var; DÖF kapanınca kendiliğinden tamamlanır.',
  ACTIONS_OPEN:'Kapatmak için bütün kararlar / önlemler tamamlanmış olmalı.',
+ // Hurda (K-125).
+ INVALID_LOT:'Parti bulunamadı.',INVALID_QUARANTINE_LOCATION:'Hurda alanını yazın (en çok 200 karakter).',INVALID_SCRAP_DESCRIPTION:'Açıklama zorunlu, en çok 2000 karakter.',INSUFFICIENT_STOCK:'Partide bu kadar bakiye yok.',
+ STAFF_NOT_ACTIVE:'Seçilen kişi etkin bir personel değil.',SCRAP_NOT_SEGREGATED:'Kayıt zaten hurda alanında ya da imha edilmiş. Güncel hâl yüklendi.',
+ SCRAP_NOT_QUARANTINED:'İmha için kayıt önce hurda alanına alınmalı (ya da zaten imha edilmiş). Güncel hâl yüklendi.',INVALID_DESTRUCTION_METHOD:'İmha yöntemini seçin.',
+ INVALID_DESTRUCTION_NOTE:'Not en çok 1000 karakter.',DESTRUCTION_NOTE_REQUIRED:'"Diğer" yöntemde nasıl imha edildiğini yazın.',INVALID_DESTROYED_ON:'İmha gününü seçin.',
+ DESTROYED_IN_FUTURE:'İmha günü bugünden ileri olamaz.',DESTROYED_BEFORE_SCRAP:'İmha günü hurda kaydından önce olamaz.',INVALID_UNIT_COST:'Birim maliyeti kontrol edin (en çok 4 ondalık).',
+ INVALID_SALE_MATERIAL:'Metali seçin.',INVALID_SALE_FORM:'Biçimi seçin.',AMOUNT_CURRENCY_TOGETHER:'Tutar girilirse para birimi de seçilmeli.',INVALID_SOLD_ON:'Satış gününü seçin.',
+ SOLD_IN_FUTURE:'Satış günü bugünden ileri olamaz.',INVALID_BUYER:'Alıcı zorunlu, en çok 200 karakter.',INVALID_WEIGHT:'Kiloyu kontrol edin (en çok 3 ondalık).',
+ INVALID_AMOUNT:'Tutarı kontrol edin (en çok 2 ondalık).',SALE_CANCELLED:'Satış zaten iptal edilmiş.',INVALID_MONTH:'Ay aralığını kontrol edin.',REPORT_RANGE_TOO_LONG:'Rapor en çok 36 ay kapsar.',
  // Risk ve fırsat kaydı (K-124).
  INVALID_SCORE:'Olasılık ve etki 1 ile 5 arasında seçilmeli.',RESIDUAL_INCOMPLETE:'Önlem sonrası puan için olasılık ve etkinin ikisi de seçilmeli.',
  INVALID_RISK_KIND:'Risk mi fırsat mı seçin.',INVALID_RISK_CATEGORY:'Kaynağı seçin.',INVALID_RISK_TITLE:'Başlık zorunlu, en çok 200 karakter.',

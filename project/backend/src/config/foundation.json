@@ -1,5 +1,5 @@
 {
-  "migration": "20261222000200-risks.js",
+  "migration": "20261222000300-scrap.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -114,6 +114,8 @@
     "quality.management_review_actions",
     "quality.risks",
     "quality.risk_reviews",
-    "quality.risk_actions"
+    "quality.risk_actions",
+    "quality.scrap_records",
+    "quality.scrap_sales"
   ]
 }

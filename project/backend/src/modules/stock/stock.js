@@ -30,7 +30,7 @@ const KIND_KEY=/^[a-z][a-z_]{1,39}$/;
 export const LOT_STATUSES=Object.freeze(['quarantine','released','rejected','held']);
 // Hareket defteri olay türleri (K-103).
 export const LEDGER_KINDS=Object.freeze(['item_created','receipt','gkk_released','gkk_rejected','reserved','reservation_released','issue','return','adjustment',
- 'transfer_out','transfer_in','semi_stored','semi_issued','calibration']);
+ 'transfer_out','transfer_in','scrap','semi_stored','semi_issued','calibration']);
 // Her kaynak aynı sütunları verir: at, kind, ref_id, item_id, item_code, item_name, reference (GKK / fiş / lot), quantity (işaretli), work_order_id,
 // work_order_number, actor_id (işlemi yapan hesap), counterpart (teslim alan / tedarikçi / karar veren personel), detail.
 const LEDGER_SQL=`

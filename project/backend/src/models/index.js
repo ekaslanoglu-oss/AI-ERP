@@ -99,6 +99,9 @@ import { defineModel as defineManagementReviewAction } from './quality-managemen
 import { defineModel as defineRisk } from './quality-risks.model.js';
 import { defineModel as defineRiskReview } from './quality-risk-reviews.model.js';
 import { defineModel as defineRiskAction } from './quality-risk-actions.model.js';
+// Hurda kaydı ve satışı (migration 20261222000300, K-125).
+import { defineModel as defineScrapRecord } from './quality-scrap-records.model.js';
+import { defineModel as defineScrapSale } from './quality-scrap-sales.model.js';
 // CMM programları (migration 20261219000200).
 import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
 // CMM sütun eşleme (migration 20261219000300).
@@ -252,6 +255,8 @@ export function initModels(sequelize) {
     Risk: defineRisk(sequelize),
     RiskReview: defineRiskReview(sequelize),
     RiskAction: defineRiskAction(sequelize),
+    ScrapRecord: defineScrapRecord(sequelize),
+    ScrapSale: defineScrapSale(sequelize),
     // CMM programları (migration 20261219000200).
     CmmProgram: defineCmmProgram(sequelize),
     ColumnMapping: defineColumnMapping(sequelize),

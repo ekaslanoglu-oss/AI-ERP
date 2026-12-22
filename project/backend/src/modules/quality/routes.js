@@ -8,9 +8,9 @@ import { asyncHandler,commandContext as context,sendCommand as send } from '../.
 import { QUALITY_PERMISSIONS as P } from './policies.js';
 // contract.json'da tanımlı ama henüz uygulanmamış kalite kaynakları (501); bunların dışındaki bilinmeyen adresler 404.
 const PLANNED=['/documents','/inspections',
- '/scrap','/suspect-material'];
+ '/suspect-material'];
 // /api/v1/quality altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,reviews,risks,{guard,authenticate,requirePermission}) {
+export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,reviews,risks,scrap,{guard,authenticate,requirePermission}) {
  const router=Router();
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.use(guard,authenticate);
@@ -110,6 +110,18 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  riskAction('update-action',P.risksManage,risks.updateAction);
  riskAction('complete-action',P.risksManage,risks.completeAction);
  riskAction('close',P.risksClose,risks.close);
+ // Hurda (K-125): kayıtlar, seçenekler, partiler, rapor, satışlar; options / lots / report / sales, :id'den önce tanımlanır.
+ router.get('/scrap',requirePermission(P.scrapRead),asyncHandler(async(req,res)=>res.json(await scrap.list(req.query))));
+ router.get('/scrap/options',requirePermission(P.scrapRead),asyncHandler(async(_req,res)=>res.json(await scrap.options())));
+ router.get('/scrap/lots',requirePermission(P.scrapManage),asyncHandler(async(req,res)=>res.json(await scrap.lots(req.query))));
+ router.get('/scrap/report',requirePermission(P.scrapRead),asyncHandler(async(req,res)=>res.json(await scrap.report(req.query))));
+ router.get('/scrap/sales',requirePermission(P.scrapRead),asyncHandler(async(req,res)=>res.json(await scrap.sales(req.query))));
+ router.post('/scrap/sales',requirePermission(P.scrapSales),asyncHandler(async(req,res)=>send(res,await scrap.createSale(context(req),req.body))));
+ router.post('/scrap/sales/:id/actions/cancel',requirePermission(P.scrapSales),asyncHandler(async(req,res)=>send(res,await scrap.cancelSale(context(req),req.params.id,req.body))));
+ router.get('/scrap/:id',requirePermission(P.scrapRead),asyncHandler(async(req,res)=>res.json(await scrap.detail(req.params.id))));
+ router.post('/scrap',requirePermission(P.scrapManage),asyncHandler(async(req,res)=>send(res,await scrap.create(context(req),req.body))));
+ for(const [name,work] of [['quarantine',scrap.quarantine],['destroy',scrap.destroy],['set-cost',scrap.setCost]])
+  router.post('/scrap/:id/actions/'+name,requirePermission(P.scrapManage),asyncHandler(async(req,res)=>send(res,await work(context(req),req.params.id,req.body))));
  // Planlanan kalite kaynakları henüz uygulanmadı (sahte başarı yok); diğer modüllerle aynı biçimde tanımsız adres 404.
  for(const path of PLANNED) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));

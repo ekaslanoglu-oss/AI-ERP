@@ -30,7 +30,7 @@ const LOT={quarantine:['Karantina (GKK bekliyor)','bg-amber-400/15 text-amber-30
 const LEDGER={transfer_out:['Transfer çıkışı','bg-orange-400/15 text-orange-400'],transfer_in:['Transfer girişi','bg-teal-400/15 text-teal-400'],item_created:['Stok kartı açıldı','bg-slate-400/15 text-slate-300'],receipt:['Mal kabul','bg-emerald-400/15 text-emerald-300'],
  gkk_released:['GKK serbest','bg-emerald-400/15 text-emerald-300'],gkk_rejected:['GKK ret','bg-red-400/15 text-red-300'],reserved:['Tahsis','bg-sky-400/15 text-sky-300'],
  reservation_released:['Tahsis iptali','bg-slate-400/15 text-slate-300'],issue:['Çıkış (teslim)','bg-orange-400/15 text-orange-300'],return:['İade','bg-emerald-400/15 text-emerald-300'],
- adjustment:['Sayım düzeltmesi','bg-amber-400/15 text-amber-300'],semi_stored:['Yarı mamul depoya girdi','bg-emerald-400/15 text-emerald-300'],
+ adjustment:['Sayım düzeltmesi','bg-amber-400/15 text-amber-300'],scrap:['Hurda','bg-red-400/15 text-red-300'],semi_stored:['Yarı mamul depoya girdi','bg-emerald-400/15 text-emerald-300'],
  semi_issued:['Yarı mamul üretime verildi','bg-orange-400/15 text-orange-300'],calibration:['Kalibrasyon','bg-sky-400/15 text-sky-300']};
 // Teslim alan (K-103): personel listeden seçilir, kişi kendi PIN'ini girer (atölye PIN'i). PIN ekranda gizlidir, kaydedilmez.
 function useOptions(key,load,set,fail){

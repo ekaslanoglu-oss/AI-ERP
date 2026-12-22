@@ -1,5 +1,5 @@
 // Ortak biçim yardımcıları (core/format.js).
-import { iso } from '../../core/format.js';
+import { iso,units,unitsText } from '../../core/format.js';
 // Ham SQL sonuç tipi.
 import { QueryTypes } from 'sequelize';
 // İstemciye gösterilebilir hata.
@@ -16,6 +16,8 @@ import { requireTransaction } from '../../core/transaction.js';
 import { nextNumber } from '../../core/numbering/index.js';
 // Audit yazıcı.
 import { appendAudit } from '../../core/audit/append.js';
+// Hurda kararında hurda kaydı (K-125).
+import { scrapFromNonconformance } from './scrap.js';
 // Sabit listeler.
 export const NC_STATUSES=Object.freeze(['open','rework','closed']);
 export const DISPOSITIONS=Object.freeze(['scrap','rework','use_as_is','return']);
@@ -105,6 +107,8 @@ export function createNonconformances(db,correctiveActions=null) {
     {id,status,disposition,note,deviationNo:disposition==='use_as_is'?deviationNo:null,staffId,recovered,reasonId,actorId:meta.actorId},transaction);
    await audit(transaction,meta,{action:'quality.nonconformance.dispositioned',entityId:id,before:{status:'open'},
     after:{number:row.number,status,disposition,customer_deviation_no:disposition==='use_as_is'?deviationNo:null,recovered_quantity:recovered,decided_by_staff_id:staffId,reason_id:reasonId}});
+   // Hurda kararı: bütün adet için hurda kaydı (hurdaya ayrıldı; K-125).
+   if(disposition==='scrap') await scrapFromNonconformance(transaction,{ncId:id,quantity:row.quantity,reasonId,actorId:meta.actorId,requestId:meta.requestId});
    return {...row,status,disposition};
   },
   // Yeniden işlem sonrası kalite kontrolü: kabul edilen adet sağlama döner, kalan hurda sayılır.
@@ -116,6 +120,9 @@ export function createNonconformances(db,correctiveActions=null) {
     AND CAST(:accepted AS numeric)<=quantity RETURNING id`,{id,accepted,note,staffId,actorId:meta.actorId},transaction).then(rows=>{if(!rows.length) throw new HttpError(422,'INVALID_ACCEPTED_QUANTITY');});
    await audit(transaction,meta,{action:'quality.nonconformance.rework-closed',entityId:id,before:{status:'rework'},
     after:{number:row.number,status:'closed',recovered_quantity:accepted,closed_by_staff_id:staffId}});
+   // Yeniden işlemde kabul edilmeyen adet hurdadır (K-125; varsayım).
+   const rejected=units(row.quantity)-units(accepted);
+   if(rejected>0n) await scrapFromNonconformance(transaction,{ncId:id,quantity:unitsText(rejected),reasonId:row.reason_id??null,actorId:meta.actorId,requestId:meta.requestId});
    return row;
   },
   // Adımların raporları (atölye ve iş emri ilerlemesi için kısa).
