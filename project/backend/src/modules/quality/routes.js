@@ -8,9 +8,9 @@ import { asyncHandler,commandContext as context,sendCommand as send } from '../.
 import { QUALITY_PERMISSIONS as P } from './policies.js';
 // contract.json'da tanımlı ama henüz uygulanmamış kalite kaynakları (501); bunların dışındaki bilinmeyen adresler 404.
 const PLANNED=['/documents','/inspections',
- '/management-reviews','/risks','/scrap','/suspect-material'];
+ '/risks','/scrap','/suspect-material'];
 // /api/v1/quality altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,{guard,authenticate,requirePermission}) {
+export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,reviews,{guard,authenticate,requirePermission}) {
  const router=Router();
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.use(guard,authenticate);
@@ -80,6 +80,22 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  router.get('/holds/:id',requirePermission(P.holdsRead),asyncHandler(async(req,res)=>res.json(await holds.detail(req.params.id))));
  router.post('/holds',requirePermission(P.holdsCreate),asyncHandler(async(req,res)=>send(res,await holds.create(context(req),req.body))));
  router.post('/holds/:id/actions/decide',requirePermission(P.holdsRelease),asyncHandler(async(req,res)=>send(res,await holds.decide(context(req),req.params.id,req.body))));
+ // Yönetim gözden geçirmesi (K-123): liste, bütün kararlar, personel seçenekleri, ayrıntı, planlama ve komutlar. actions / staff, :id'den önce tanımlanır.
+ router.get('/management-reviews',requirePermission(P.reviewsRead),asyncHandler(async(req,res)=>res.json(await reviews.list(req.query))));
+ router.get('/management-reviews/actions',requirePermission(P.reviewsRead),asyncHandler(async(req,res)=>res.json(await reviews.actions(req.query))));
+ router.get('/management-reviews/staff',requirePermission(P.reviewsRead),asyncHandler(async(_req,res)=>res.json(await reviews.staff())));
+ router.get('/management-reviews/:id',requirePermission(P.reviewsRead),asyncHandler(async(req,res)=>res.json(await reviews.detail(req.params.id))));
+ router.post('/management-reviews',requirePermission(P.reviewsCreate),asyncHandler(async(req,res)=>send(res,await reviews.create(context(req),req.body))));
+ const reviewAction=(name,permission,work)=>router.post('/management-reviews/:id/actions/'+name,requirePermission(permission),
+  asyncHandler(async(req,res)=>send(res,await work(context(req),req.params.id,req.body))));
+ reviewAction('update',P.reviewsCreate,reviews.update);
+ reviewAction('cancel',P.reviewsCreate,reviews.cancel);
+ reviewAction('save-comments',P.reviewsRecord,reviews.saveComments);
+ reviewAction('hold',P.reviewsRecord,reviews.hold);
+ reviewAction('add-action',P.reviewsRecord,reviews.addAction);
+ reviewAction('update-action',P.reviewsRecord,reviews.updateAction);
+ reviewAction('complete-action',P.reviewsRecord,reviews.completeAction);
+ reviewAction('close',P.reviewsClose,reviews.close);
  // Planlanan kalite kaynakları henüz uygulanmadı (sahte başarı yok); diğer modüllerle aynı biçimde tanımsız adres 404.
  for(const path of PLANNED) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));

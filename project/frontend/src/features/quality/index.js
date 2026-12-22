@@ -23,6 +23,9 @@ export const canReadCmmPrograms=user=>user.permissions.includes('quality.cmm-pro
 // CMM sütun eşleme (K-120).
 export { default as ColumnMappingsPage } from './pages/column-mappings.page.jsx';
 export const canReadColumnMappings=user=>user.permissions.includes('quality.column-mappings.read');
+// Yönetim gözden geçirmesi (K-123).
+export { default as ManagementReviewsPage } from './pages/management-reviews.page.jsx';
+export const canReadManagementReviews=user=>user.permissions.includes('quality.management-reviews.read');
 // Kalite blokajı (K-121).
 export { default as HoldsPage } from './pages/holds.page.jsx';
 export const canReadHolds=user=>user.permissions.includes('quality.holds.read');

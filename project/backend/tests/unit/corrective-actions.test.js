@@ -14,10 +14,10 @@ test('CAPA: 8D method has D1–D8, review gate before D8 and reopen from D4',()=
 
 test('CAPA: create and assign bodies',()=>{
  assert.deepEqual(createInput({nonconformance_id:'12',title:' Çapak kaçağı ',owner_user_id:'3',due_date:'2026-12-31'}),
-  {nonconformanceId:'12',auditFindingId:null,title:'Çapak kaçağı',ownerUserId:'3',dueDate:'2026-12-31',method:'8d'});
+  {nonconformanceId:'12',auditFindingId:null,reviewActionId:null,title:'Çapak kaçağı',ownerUserId:'3',dueDate:'2026-12-31',method:'8d'});
  // Denetim bulgusu kaynağı (K-118): kaynak tam biri.
  assert.deepEqual(createInput({audit_finding_id:'5',title:'Kalibrasyon kaydı eksik',owner_user_id:'3'}),
-  {nonconformanceId:null,auditFindingId:'5',title:'Kalibrasyon kaydı eksik',ownerUserId:'3',dueDate:null,method:'8d'});
+  {nonconformanceId:null,auditFindingId:'5',reviewActionId:null,title:'Kalibrasyon kaydı eksik',ownerUserId:'3',dueDate:null,method:'8d'});
  assert.equal(code(()=>createInput({title:'x',owner_user_id:'3'})),'INVALID_SOURCE');
  assert.equal(code(()=>createInput({nonconformance_id:'12',audit_finding_id:'5',title:'x',owner_user_id:'3'})),'INVALID_SOURCE');
  assert.equal(code(()=>createInput({audit_finding_id:'x',title:'x',owner_user_id:'3'})),'INVALID_FINDING');

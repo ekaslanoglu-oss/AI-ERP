@@ -722,7 +722,20 @@
   {
     "name": "quality.management_reviews",
     "file": "./quality-management-reviews.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000100-management-reviews.js"
+  },
+  {
+    "name": "quality.management_review_participants",
+    "file": "./quality-management-review-participants.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000100-management-reviews.js"
+  },
+  {
+    "name": "quality.management_review_actions",
+    "file": "./quality-management-review-actions.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261222000100-management-reviews.js"
   },
   {
     "name": "quality.suspect_material_cases",

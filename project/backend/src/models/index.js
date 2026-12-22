@@ -91,6 +91,10 @@ import { defineModel as defineFaiReport } from './quality-fai-reports.model.js';
 // Denetimler (migration 20261219000100).
 import { defineModel as defineQualityAudit } from './quality-audits.model.js';
 import { defineModel as defineQualityAuditFinding } from './quality-audit-findings.model.js';
+// Yönetim gözden geçirmesi (migration 20261222000100, K-123).
+import { defineModel as defineManagementReview } from './quality-management-reviews.model.js';
+import { defineModel as defineManagementReviewParticipant } from './quality-management-review-participants.model.js';
+import { defineModel as defineManagementReviewAction } from './quality-management-review-actions.model.js';
 // CMM programları (migration 20261219000200).
 import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
 // CMM sütun eşleme (migration 20261219000300).
@@ -238,6 +242,9 @@ export function initModels(sequelize) {
     // Denetimler (migration 20261219000100).
     QualityAudit: defineQualityAudit(sequelize),
     QualityAuditFinding: defineQualityAuditFinding(sequelize),
+    ManagementReview: defineManagementReview(sequelize),
+    ManagementReviewParticipant: defineManagementReviewParticipant(sequelize),
+    ManagementReviewAction: defineManagementReviewAction(sequelize),
     // CMM programları (migration 20261219000200).
     CmmProgram: defineCmmProgram(sequelize),
     ColumnMapping: defineColumnMapping(sequelize),

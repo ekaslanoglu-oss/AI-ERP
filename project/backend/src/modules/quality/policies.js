@@ -24,6 +24,8 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  mappingsRead:'quality.column-mappings.read',mappingsManage:'quality.column-mappings.manage',
  // Kalite blokajı (K-121; migration 20261219000400).
  holdsRead:'quality.holds.read',holdsCreate:'quality.holds.create',holdsRelease:'quality.holds.release',
+ // Yönetim gözden geçirmesi (K-123; migration 20261222000100): görüntüleme, planlama/iptal, yapıldı + yorum + karar, kapatma.
+ reviewsRead:'quality.management-reviews.read',reviewsCreate:'quality.management-reviews.create',reviewsRecord:'quality.management-reviews.record',reviewsClose:'quality.management-reviews.close',
  auditsRead:'quality.audits.read',auditsCreate:'quality.audits.create',auditsRecord:'quality.audits.record-finding',auditsClose:'quality.audits.close',
 });
 

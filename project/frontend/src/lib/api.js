@@ -541,7 +541,7 @@ const messages={
  ALREADY_EFFECTIVE:'Bu DÖF için etkin kararı zaten verilmiş.',
  OWNER_NOT_ACTIVE:'Seçilen sorumlu etkin bir kullanıcı değil.',
  NONCONFORMANCE_NOT_FOUND:'Uygunsuzluk raporu bulunamadı.',
- INVALID_SOURCE:'DÖF yalnız bir kaynaktan açılır: uygunsuzluk raporu ya da denetim bulgusu.',
+ INVALID_SOURCE:'DÖF yalnız bir kaynaktan açılır: uygunsuzluk raporu, denetim bulgusu ya da YGG kararı.',
  // Denetimler (K-118).
  AUDITOR_REQUIRED:'Denetçiyi personelden seçin ya da adını yazın (ikisinden biri).',AUDITOR_NOT_ACTIVE:'Seçilen denetçi etkin bir personel değil.',INVALID_AUDITOR:'Denetçi bilgisi geçersiz (ad en çok 120 karakter).',
  ORGANIZATION_REQUIRED:'Dış denetimde denetleyen kuruluşu yazın.',INVALID_ORGANIZATION:'Kuruluş adı en çok 200 karakter.',INVALID_AUDIT_TYPE:'Denetim türünü seçin.',
@@ -553,6 +553,18 @@ const messages={
  INVALID_FINDING:'Bulgu bulunamadı.',FINDING_NOT_FOUND:'Bulgu bulunamadı.',TOO_MANY_FINDINGS:'Bir denetime en çok 200 bulgu girilir.',
  FINDING_CLOSED:'Bulgu kapanmış (ya da denetim yapılmış durumda değil). Güncel hâl yüklendi.',FINDING_HAS_CAPA:'Bulgunun açık DÖF\'ü var; bulgu DÖF üzerinden yürür.',
  FINDING_NEEDS_CAPA:'Majör / minör bulgu notla kapatılmaz; DÖF açın, DÖF kapanınca bulgu kapanır.',FINDINGS_OPEN:'Kapatmak için bütün bulgular kapanmış olmalı.',
+ // Yönetim gözden geçirmesi (K-123).
+ PARTICIPANTS_REQUIRED:'En az bir katılımcı seçin.',TOO_MANY_PARTICIPANTS:'En çok 50 katılımcı seçilebilir.',DUPLICATE_PARTICIPANT:'Aynı kişi iki kez seçilmiş.',
+ INVALID_PARTICIPANT:'Katılımcı bilgisi geçersiz.',PARTICIPANT_NOT_ACTIVE:'Seçilen katılımcılardan biri etkin personel değil.',
+ INVALID_PERIOD:'Değerlendirilen dönemi kontrol edin (başlangıç bitişten sonra olamaz).',PERIOD_TOO_LONG:'Değerlendirilen dönem en çok 3 yıl olabilir.',
+ INVALID_AGENDA:'Gündem en çok 2000 karakter.',INVALID_COMMENTS:'Yorumlar geçersiz (her başlık en çok 4000 karakter).',INVALID_HELD_ON:'Toplantının yapıldığı günü seçin.',
+ HELD_IN_FUTURE:'Toplantı günü bugünden ileri olamaz.',INVALID_ACTION_KIND:'Karar türünü seçin.',INVALID_ACTION_DESCRIPTION:'Karar açıklaması zorunlu, en çok 2000 karakter.',
+ INVALID_ACTION_OWNER:'Kararın sorumlusunu seçin.',ACTION_OWNER_NOT_ACTIVE:'Seçilen sorumlu etkin bir personel değil.',INVALID_ACTION:'Karar bulunamadı.',ACTION_NOT_FOUND:'Karar bulunamadı.',
+ INVALID_DONE_NOTE:'Tamamlanma notu zorunlu, en çok 1000 karakter.',TOO_MANY_ACTIONS:'Bir toplantıya en çok 200 karar girilir.',
+ ACTION_DONE:'Karar tamamlanmış (ya da toplantı yapıldı durumunda değil). Güncel hâl yüklendi.',ACTION_HAS_CAPA:'Kararın açık DÖF\'ü var; karar DÖF kapanınca tamamlanır.',
+ ACTIONS_OPEN:'Kapatmak için bütün kararlar tamamlanmış olmalı.',
+ REVIEW_NOT_PLANNED:'Toplantı artık planlı değil; plan bilgisi değişmez, iptal edilemez. Güncel hâl yüklendi.',
+ REVIEW_NOT_HELD:'Bu işlem yalnız yapılmış ve kapanmamış toplantıda yapılır. Güncel hâl yüklendi.',REVIEW_NOT_OPEN:'Kapanmış ya da iptal edilmiş toplantıda yorum yazılmaz.',
  // CMM programları (K-119).
  INVALID_PART_REVISION:'Parça revizyonunu seçin.',PART_REVISION_NOT_FOUND:'Parça revizyonu bulunamadı veya parça pasif.',
  INVALID_PROGRAM_NAME:'Program adı zorunlu, en çok 120 karakter.',INVALID_PROGRAM_REVISION:'Program revizyonu zorunlu, en çok 30 karakter.',
