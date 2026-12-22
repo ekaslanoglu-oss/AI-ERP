@@ -1,0 +1,26 @@
+import {CapacityRing,CopyTopology} from './PremiumVisuals.jsx';
+import {CenterHeading,CenterIcon,Tone,Information,CenterLink} from './center-ui.jsx';
+import {archiveInventory} from './archive-view.js';
+import {dateLabel,sizeLabel} from './backup-view.js';
+
+function Depot({title,number,count,total,state,capacity,detail}){
+ const capacityLabel={ok:'Ölçülen alan yeterli',warning:'Alan azalıyor',critical:'Kritik boş alan',unknown:'Ölçülemedi'}[capacity?.state]||'Ölçülemedi';
+ const ratio=count!==null&&total>0?count/total*100:null;
+ return <article className="bc-guide-box bc-depot"><div className="bc-section-heading"><div className="bc-task-icon"><CenterIcon name="server" size={23}/></div><Tone tone={state==='reachable'?'neutral':state==='unavailable'?'bad':'warn'}>{state==='reachable'?'Erişilebilir':state==='off'?'Tanımlı değil':state==='unavailable'?'Erişilemiyor':'Durum bilinmiyor'}</Tone></div><h4 className="font-semibold">{title}</h4><strong className="bc-metric-number">{count===null?'—':count+'/'+total}</strong><span className="bc-muted text-xs">{count===null?'Dosya mevcudiyeti doğrulanamadı':'Arşiv dosyası mevcut'}</span>
+ {ratio!==null&&<div className="bc-meter" role="meter" aria-label={title+' dosya mevcudiyeti'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio)}><span style={{width:ratio+'%'}}/></div>}
+ <div className="bc-proof-card"><CapacityRing capacity={capacity} label={title}/><Tone tone={capacity?.state==='critical'?'bad':capacity?.state==='ok'?'neutral':'warn'}>{capacityLabel}</Tone></div><p className="bc-muted text-xs">{detail}</p></article>;
+}
+export default function ProtectionPanel({data,stale,go}){
+ const current=!stale&&data?.configured===true,inventory=archiveInventory(data?.items,{stale:!current,mirrorState:data?.mirrorState,offsiteState:data?.offsiteState});
+ return <div className="bc-card bc-content-card"><CenterHeading id="protection" title="Depolama ve koruma" description="Kopyaların erişilebilirliği, kapasite ve otomatik görevler."/>
+  {!current?<Information title="Güncel koruma bilgisi alınamadı" tone="warn">Yenile düğmesiyle sunucu durumunu kontrol edin.</Information>:<>
+  <CopyTopology inventory={inventory} data={data}/>
+  <div className="bc-depot-grid"><Depot title="Birincil depo" number={1} count={inventory.count} total={inventory.count} state="reachable" capacity={data.capacity?.local} detail="Şifreli ana arşivler."/><Depot title="İkinci depo" number={2} count={inventory.mirror.count} total={inventory.count} state={data.mirrorState} capacity={data.capacity?.mirror} detail="Ek kopyalar. Ayrı fiziksel disk olduğunu IT doğrulamalı."/><Depot title="Uzak depo" number={3} count={inventory.offsite.count} total={inventory.count} state={data.offsiteState} capacity={data.capacity?.offsite} detail="Fiziksel olarak bağımsız uzak konum ve kurtarma provası gerekir."/></div>
+  <Information title="Kopya varlığı bir kurtarma garantisi değildir">Dosya mevcudiyeti, bütünlük, fiziksel bağımsızlık ve gerçek kurtarma ayrı kontrollerdir. <CenterLink onClick={()=>go('archives')}>Arşiv bütünlüğünü kontrol et</CenterLink></Information>
+  <div className="bc-guide-grid"><article className="bc-guide-box"><h4 className="font-semibold">Otomatik görevler</h4><dl className="bc-detail-list"><div><dt>Planlanan günlük saat</dt><dd>{data.time||'Bilinmiyor'}</dd></div><div><dt>Son başarılı planlı kontrol</dt><dd>{dateLabel(data.lastCheck)}</dd></div><div><dt>Kontrol durumu</dt><dd><Tone tone={data.overdue===false&&Number.isFinite(Date.parse(data.lastCheck))?'ok':'warn'}>{data.overdue===false&&Number.isFinite(Date.parse(data.lastCheck))?'Son kontrol güncel':'Kontrol gerekli'}</Tone></dd></div><div><dt>E-posta uyarı alıcısı</dt><dd><Tone tone={data.alertConfigured===true?'neutral':'warn'}>{data.alertConfigured===true?'Tanımlı':data.alertConfigured===false?'Tanımlı değil':'Bilinmiyor'}</Tone></dd></div></dl><p className="bc-muted text-xs">Zamanlayıcı mevcut yedeği yeniden doğrulayabilir. Alıcı ayarı e-posta teslimini kanıtlamaz.</p></article>
+  <article className="bc-guide-box"><h4 className="font-semibold">Şifreleme ve saklama</h4><dl className="bc-detail-list"><div><dt>Arşiv şifreleme</dt><dd>AES-256-GCM</dd></div><div><dt>Belge klasörü</dt><dd>{data.documents===true?'Tanımlı':data.documents===false?'Tanımlı değil':'Bilinmiyor'}</dd></div><div><dt>Otomatik yerel temizlik</dt><dd>{data.retention?.automatic===true?'Koşullu etkin':data.retention?.automatic===false?'Kapalı':'Durum bilinmiyor'}</dd></div><div><dt>Planlı arşiv saklama</dt><dd>Günlük 30 gün · Haftalık 84 gün · Aylık 1 yıl</dd></div><div><dt>Süresi açısından aday</dt><dd>{data.retention?.eligible??'Bilinmiyor'}{Number.isInteger(data.retention?.eligible)?' arşiv':''}</dd></div></dl><p className="bc-muted text-xs">Süresi dolan planlı arşivler yalnız mevcut doğrulama ve ek kopya koşullarıyla temizlenebilir. Manuel ve sürüm yedekleri otomatik temizliğe dahil edilmez.</p><CenterLink onClick={()=>go('documents')}>Belge koruma</CenterLink></article></div>
+  <Information title="IT sorumlusunun ayarları">Anahtar ayrı güvenli ortamda saklanmalıdır. Sunucu yöneticisi depo, zamanlayıcı, bildirim ve saklama ayarlarını yönetir. Bu ekran ayar değiştirmez veya dosya silmez.</Information>
+  <CenterLink onClick={()=>go('pitr')}>Fiziksel yedek ve PITR koruma ayrıntıları</CenterLink>
+  </>}
+ </div>;
+}

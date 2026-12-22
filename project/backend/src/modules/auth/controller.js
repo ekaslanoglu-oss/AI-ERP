@@ -24,7 +24,7 @@ export function readToken(req,name) {
 // HTTP isteklerini servis çağrılarına çeviren controller fonksiyonlarını üretir.
 export function createAuthController(service,{production,crossSite}) {
  // Üretimde __Host- önekli çerez (Secure, Domain'siz, path=/ zorunlu); geliştirmede düz ad.
- const name=production?'__Host-erp_session':'erp_session';
+ const name=process.env.ERP_RECOVERY_WORKSPACE==='true'?'erp_recovery_workspace_session':production?'__Host-erp_session':'erp_session';
  // Çerez ayarları bir kez hesaplanır.
  const options=cookieOptions(production,crossSite);
  // Route'lara bağlanacak fonksiyonlar.

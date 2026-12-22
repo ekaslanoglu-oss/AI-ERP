@@ -11,8 +11,16 @@ import '@fontsource/space-grotesk/700.css';
 import './index.css';
 // Kök uygulama bileşeni.
 import App from './App.jsx';
+import {createBrowserRouter,RouterProvider} from 'react-router';
+import ManagedGate from './features/backups/ManagedGate.jsx';
 // index.html'deki #root öğesine uygulama çizilir; StrictMode geliştirmede olası hataları ortaya çıkarır.
-createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
+const recoveryWorkspace=document.querySelector('meta[name="erp-recovery-workspace"]')?.content==='true';
+// Keep the session and shell mounted on every route, including legacy bookmarks.
+const router=createBrowserRouter([
+ {path:'/erp/:screen/:part?',element:<App/>},
+ {path:'*',element:<App/>}
+]);
+createRoot(document.getElementById('root')).render(<React.StrictMode>{recoveryWorkspace&&<div role="status" style={{position:'fixed',zIndex:10000,bottom:0,left:0,right:0,background:'#92400e',color:'white',textAlign:'center',padding:'6px 12px',fontSize:13,fontWeight:600,pointerEvents:'none'}}>KURTARILAN ERP — Ayrı çalışma kopyası · Canlı sistem değil · E-posta ve otomatik teslimler kapalı</div>}<ManagedGate><RouterProvider router={router}/></ManagedGate></React.StrictMode>);
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
@@ -20,5 +28,5 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App/></Rea
  * Katman: Frontend / giriş noktası.
  * Vite'ın index.html üzerinden yüklediği ilk dosyadır. Global stilleri (Tailwind) yükler ve React uygulamasını #root
  * öğesine bağlar. StrictMode geliştirme sırasında yan etki hatalarını görünür kılar; üretim davranışını değiştirmez.
- * İleride router, global durum veya hata sınırı (error boundary) sağlayıcıları burada App'i saracaktır.
+ * Yönlendirme sağlayıcısı bakım denetiminin içinde çalışır.
  */

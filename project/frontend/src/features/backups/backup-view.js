@@ -18,7 +18,7 @@ export function actorLabel(actor,user){
  return actor==null?'Bilinmiyor':'Yetkili kullanıcı';
 }
 export const eventName=e=>typeof e?.name==='string'?e.name:typeof e?.name?.name==='string'?e.name.name:'—';
-const operations={create:'Yedekleme',copy:'İkinci kopya',verify:'Bütünlük kontrolü',download:'Yedek indirme',restore:'Test geri yüklemesi',prune:'Otomatik saklama temizliği',expire:'Eski yerel kopya temizliği',alert:'E-posta bildirimi'};
+const operations={create:'Yedekleme',copy:'İkinci kopya',offsite:'Uzak kopya',documents:'Belge sürümü çıkarma',verify:'Bütünlük kontrolü',download:'Yedek indirme',restore:'İzole geri yükleme',cleanup:'Kurtarma temizliği',prune:'Otomatik saklama temizliği',expire:'Eski yerel kopya temizliği',alert:'E-posta bildirimi'};
 const states={start:'başladı',ok:'başarılı',failed:'başarısız',request:'istendi'};
 export function eventParts(e){const [op,state]=String(e?.event??'').split('.');return {op,state};}
 export function eventLabel(e){
@@ -56,6 +56,8 @@ export function backupSummary(data){
 export function health(data,stale=false){
  if(!data||stale)return {tone:'warn',title:'Güncel durum doğrulanamadı',detail:'Sunucuya yeniden bağlanmak için ekranı yenileyin. Önceki bilgiler güncel olmayabilir.'};
  if(data.busy)return {tone:'neutral',title:'Yedek işlemi devam ediyor',detail:'İşlem bitince durumu yenileyin. Yeni yedekleme veya doğrulama başlatılamaz.'};
+ if(data.capacity&&Object.values(data.capacity).some(x=>x&&typeof x==='object'&&['critical','warning','unknown'].includes(x.state)))return {tone:'warn',title:'Depolama kapasitesi kontrolü gerekli',detail:'Boş alan düşük veya ölçülemedi. Canlı PostgreSQL WAL dosyalarını elle silmeyin; IT sorumlusuna başvurun.'};
+ if(data.offsiteState==='unavailable'||data.offsiteState==='reachable'&&data.items?.some(i=>i.offsitePresent!==true))return {tone:'warn',title:'Uzak kopyalar kontrol edilmeli',detail:'Yerel arşivleri koruyun. Uzak depo ve eksik kopyaları IT sorumlusu incelemeli.'};
  if(data.overdue||!data.lastCheck)return {tone:'warn',title:'Otomatik kontrol incelenmeli',detail:'Son 26 saatte doğrulanmış planlı kontrol bulunamadı. Windows zamanlayıcısını kontrol edin.'};
  if(data.mirrorState==='unavailable')return {tone:'warn',title:'İkinci konuma ulaşılamıyor',detail:'Yerel yedekleri koruyun ve sistem yöneticinize bildirin.'};
  if(!data.items?.length)return {tone:'warn',title:'Henüz yedek bulunmuyor',detail:'Yedek oluşturun veya sistem yöneticinizden yardım alın.'};

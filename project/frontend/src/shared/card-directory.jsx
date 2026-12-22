@@ -1,3 +1,4 @@
+import {useDirtyGuard,useListState} from '../app/router.jsx';
 import {useEffect,useState,useRef} from 'react';
 import {api,commandKeys} from '../lib/api.js';
 import {cardQuery} from './card-data.js';
@@ -14,6 +15,7 @@ function Editor({source,save,close,canEdit,Form,label,busy,error,History,onSessi
  const dialog=useRef(null);
  const [row,setRow]=useState(source);
  const dirty=JSON.stringify(row)!==JSON.stringify(source);
+ useDirtyGuard(dirty);
  useEffect(()=>{
   const el=dialog.current;el.showModal();
   return ()=>el.close();
@@ -48,7 +50,7 @@ function Editor({source,save,close,canEdit,Form,label,busy,error,History,onSessi
 }
 
 export function CardDirectory({title,label,base,canUpdate,create,columns,Form,serialize,placeholder,extraFilter,description,History,onSessionExpired}){
- const [filters,setFilters]=useState({q:'',active:''});
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',active:''});
  const [page,setPage]=useState(null),[source,setSource]=useState(null);
  const [error,setError]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false);
  const keys=useRef(commandKeys()),seq=useRef(0);
@@ -60,11 +62,11 @@ export function CardDirectory({title,label,base,canUpdate,create,columns,Form,se
    const data=await api(base+cardQuery(applied,offset));
    if(token!==seq.current)return;
    if(offset>0&&data.total<=offset)return await load(applied,Math.max(0,offset-data.limit));
-   setPage({...data,applied});
+   rememberList({...data,applied});setPage({...data,applied});
   }catch(e){if(token===seq.current){setPage(null);fail(e);}}
   finally{if(token===seq.current)setBusy(false);}
  }
- useEffect(()=>{load(filters);return ()=>{seq.current++;};},[]);
+ useEffect(()=>{load(filters,initialOffset);return ()=>{seq.current++;};},[]);
  async function open(id){
   setBusy(true);setError('');setNote('');keys.current.reset();
   try{setSource(id?(await api(base+'/'+encodeURIComponent(id)+(History?'?history=separate':''))).item:create());}

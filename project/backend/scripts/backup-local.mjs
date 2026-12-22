@@ -54,7 +54,7 @@ function report(){
  if(!backend){console.log('Backend klasöründe çalıştırın.');process.exitCode=1;return;}
  let settings={};
  try{settings=createRequire(join(backend,'package.json'))('dotenv').parse(readFileSync(join(backend,'.env')));}catch{console.log('.env okunamadı. Süreç ayarları kontrol edilecek.');}
- const cfg={...settings,...process.env};
+ let cfg;try{cfg=createRequire(join(backend,'package.json'))('./config/active-state.cjs').resolve({...settings,...process.env});}catch{console.log('Aktif sistem durumu doğrulanamadı.');process.exitCode=1;return;}
  const version=existsSync(join(backend,'src/modules/backups/bundle.js'))?'10.1 işlevleri var':existsSync(join(backend,'src/modules/backups/service.js'))?'10 işlevleri var':'10 dosyaları bulunamadı';
  console.log('Kod:',version);
  const bin=pgBin();

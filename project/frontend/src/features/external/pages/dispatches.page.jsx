@@ -33,9 +33,9 @@ function returnState(d) {
  return [left===0?'Bugün dönmeli':`${left} gün kaldı`,left<=2?TONE.warn:TONE.idle];
 }
 // Dış proses ekranı: dışarıdaki parçalar, gönderilecekler, GKK bekleyenler, geçmiş; gönderim ayrıntısı ve FM-036 formu.
-export default function ExternalPage({user,onSessionExpired}) {
+export default function ExternalPage({openId,requested,setTab,user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code), send=can('external.dispatches.create'), receive=can('external.receipts.receive'), decide=can('external.receipts.decide-quality');
- const [tab,setTab]=useState('outside'),[outside,setOutside]=useState(null),[ready,setReady]=useState(null),[pending,setPending]=useState(null),[history,setHistory]=useState(null);
+ const [outside,setOutside]=useState(null),[ready,setReady]=useState(null),[pending,setPending]=useState(null),[history,setHistory]=useState(null);
  const [suppliers,setSuppliers]=useState(null),[item,setItem]=useState(null),[printing,setPrinting]=useState(false),[q,setQ]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
@@ -55,15 +55,25 @@ export default function ExternalPage({user,onSessionExpired}) {
  const open=id=>getDispatch(id).then(d=>{setItem(d.item);setError('');setNotice('');}).catch(fail);
  async function run(work,message,{reopen=true}={}) {
   setBusy(true);setError('');setNotice('');
-  try {const data=await work();keys.current.reset();setNotice(message);if(reopen&&data?.item?.id)setItem((await getDispatch(data.item.id)).item);await load();return true;}
+  try {const data=await work();keys.current.reset();setNotice(message);if(reopen&&data?.item?.id){if(String(data.item.id)===openId)setItem((await getDispatch(data.item.id)).item);else setTab(data.item.id);}await load();return true;}
   catch(e){fail(e);if(e.code==='VERSION_CONFLICT'&&item)open(item.id);return false;}
   finally{setBusy(false);}
  }
+ useEffect(()=>{
+  setItem(null);setPrinting(false);
+  if(!openId)return;
+  let active=true;
+  setError('');
+  getDispatch(openId).then(d=>{if(active)setItem(d.item);}).catch(e=>{if(active)fail(e);});
+  return ()=>{active=false;};
+ },[openId]);
+ if(openId&&String(item?.id)!==openId)return <div role="status">{error||'Kayıt yükleniyor…'} <button type="button" onClick={()=>setTab(null)}>Listeye dön</button></div>;
  if(printing&&item) return <ProcessForm item={item} onClose={()=>setPrinting(false)}/>;
  const outQty=(outside??[]).reduce((sum,d)=>sum+Number(d.outstanding_quantity),0), late=(outside??[]).filter(d=>d.overdue).length;
  const TABS=[['outside','Dışarıdaki parçalar',outside?.length],...(send?[['ready','Gönderilecekler',ready?.filter(r=>Number(r.operation.remaining)>0&&!r.operation.blocked).length]]:[]),
   ['gkk','GKK bekleyenler',pending?.length],['history','Geçmiş',null]];
- return <section aria-labelledby="external-title" className="rounded-2xl border border-stone-200 bg-white p-6">
+ const tab=TABS.some(([k])=>k===requested)?requested:'outside';
+ return <section aria-labelledby="external-title"  className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="external-title" className="font-semibold">Dış proses</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Dış proses ve fason adımlarına gelen parçalar onaylı tedarikçiye parça parça gönderilir. Dönen parça GKK'ya düşer;
@@ -72,7 +82,7 @@ export default function ExternalPage({user,onSessionExpired}) {
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
-  {item?<Detail key={item.id+':'+item.version} closeLoss={can('external.dispatches.close-loss')} item={item} busy={busy} keys={keys} run={run} send={send} receive={receive} onBack={()=>{setItem(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
+  {item?<Detail key={item.id+':'+item.version} closeLoss={can('external.dispatches.close-loss')} item={item} busy={busy} keys={keys} run={run} send={send} receive={receive} onBack={()=>{setTab(null);setNotice('');}} onPrint={()=>setPrinting(true)}/>:<>
    {/* Özet göstergeler. */}
    <div className="mt-6 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
     {[['Dışarıdaki parti',outside?.length??'…'],['Dışarıdaki adet',outside?qty(outQty):'…'],['Geciken parti',outside?late:'…',late?'text-orange-400':''],['GKK bekleyen',pending?.length??'…',pending?.length?'text-amber-400':'']]
@@ -86,10 +96,10 @@ export default function ExternalPage({user,onSessionExpired}) {
    {(tab==='outside'||tab==='history')&&<form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();load();}}>
     <Field label="Ara (DP no, iş emri, parça, firma, irsaliye)" className="min-w-[16rem] flex-1"><input className="field" maxLength={100} value={q} onChange={e=>setQ(e.target.value)}/></Field>
     <button className={button} disabled={busy}>Ara</button></form>}
-   {tab==='outside'&&<OutsideTable rows={outside} onOpen={open}/>}
+   {tab==='outside'&&<OutsideTable rows={outside} onOpen={setTab}/>}
    {tab==='ready'&&<ReadyList rows={ready} suppliers={suppliers} busy={busy} keys={keys} run={run}/>}
-   {tab==='gkk'&&<GkkList rows={pending} decide={decide} busy={busy} keys={keys} run={run} onOpen={open}/>}
-   {tab==='history'&&<OutsideTable rows={history} onOpen={open} history/>}
+   {tab==='gkk'&&<GkkList rows={pending} decide={decide} busy={busy} keys={keys} run={run} onOpen={setTab}/>}
+   {tab==='history'&&<OutsideTable rows={history} onOpen={setTab} history/>}
   </>}
  </section>;
 }

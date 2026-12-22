@@ -56,12 +56,12 @@ function NoMachines({op}) {
   {op.machine_group_name?<>Bu adımın tezgâh grubunda (<strong>{op.machine_group_name}</strong>) etkin tezgâh yok.</>:'Tanımlı etkin tezgâh yok.'} Yönetici Tanımlar → Makine ve ekipman
   ekranında tezgâhı ekleyip türünü "Tezgâh / makine", grubunu {op.machine_group_name?<strong>{op.machine_group_name}</strong>:'doğru grup'} seçmeli (etkin olmalı); sonra bu ekranı yenileyin.</p>;
 }
-export default function ShopFloorPage({user,onSessionExpired}) {
+export default function ShopFloorPage({user,onSessionExpired,view,setView}) {
  // Kalite kararı izni (K-055): yoksa karar düğmeleri gösterilmez (atölye tableti); asıl denetim backend'de.
  const quality=user.permissions.includes('quality.inspections.decide');
  // Atölye terminali izni (K-063): yoksa (yalnız kalite hesabı) üretim adımlarının düğmeleri görünmez.
  const terminal=user.permissions.includes('production.shop-floor.use');
- const [view,setView]=useState({name:'board'}),[staff,setStaff]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [staff,setStaff]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else{setError(e.message);if(e.code==='PIN_CHANGE_REQUIRED')setView({name:'pin'});}};
  const loadStaff=()=>shopStaff().then(d=>setStaff(d.items)).catch(fail);

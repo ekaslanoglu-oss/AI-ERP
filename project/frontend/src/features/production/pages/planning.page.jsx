@@ -1,3 +1,4 @@
+import {useDirtyGuard} from '../../../app/router.jsx';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Backend isteği ve komut anahtarı.
@@ -14,11 +15,11 @@ function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
 // Üretim → Planlama (Adım 25, K-108): çizelge, tezgâh sırası, çalışma takvimi.
-export default function PlanningPage({user,onSessionExpired}) {
+export default function PlanningPage({requested,setTab,user,onSessionExpired}) {
  const has=code=>user.permissions.includes(code);
  const can={schedule:has('production.schedule.read'),sequence:has('production.schedule.update'),calendar:has('machines.calendars.read'),calendarUpdate:has('machines.calendars.update')};
  const tabs=[['chart','Çizelge',can.schedule],['sequence','Sıra düzenle',can.sequence],['calendar','Çalışma takvimi',can.calendar]].filter(([,,v])=>v);
- const [tab,setTab]=useState(tabs[0]?.[0]??'chart');
+ const tab=tabs.some(([k])=>k===requested)?requested:tabs[0]?.[0];
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[version,setVersion]=useState(0),[schedule,setSchedule]=useState(null);
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
@@ -79,6 +80,7 @@ function Chart({schedule}) {
 // Sıra düzenleme: tezgâh seçilir; sıradaki planlı adımlar yukarı / aşağı taşınır, aynı gruptaki başka tezgâhın adımı bu tezgâha alınır. Kaydedilenler 📌.
 function Sequence({schedule,busy,keys,run}) {
  const [machineId,setMachineId]=useState(''),[list,setList]=useState(null),[dirty,setDirty]=useState(false);
+ useDirtyGuard(dirty);
  const machine=schedule?.machines.find(m=>m.id===machineId)??null;
  // Tezgâh değişince veya çizelge tazelenince liste çizelgedeki sıradan kurulur (başlamış adım taşınmaz).
  useEffect(()=>{if(machine){setList(machine.queue);setDirty(false);}else setList(null);},[machineId,schedule]);
@@ -123,6 +125,7 @@ function Sequence({schedule,busy,keys,run}) {
 // Çalışma takvimi: haftalık çalışma saatleri (gün başına birden çok aralık) ve tatil / özel günler.
 function Calendar({busy,keys,run,fail,can,version}) {
  const [item,setItem]=useState(null),[week,setWeek]=useState(null),[dirty,setDirty]=useState(false),[form,setForm]=useState({day:'',closed:true,start:'08:00',end:'12:00',note:''});
+ useDirtyGuard(dirty);
  useEffect(()=>{api('/machines/calendars/default').then(d=>{setItem(d.item);setWeek(d.item.shifts.map(s=>({...s})));setDirty(false);}).catch(fail);},[version]);
  if(!item||!week) return <p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>;
  const edit=can.calendarUpdate, total=w=>week.filter(s=>s.weekday===w).reduce((sum,s)=>{const m=t=>Number(t.slice(0,2))*60+Number(t.slice(3));return sum+Math.max(0,m(s.end)-m(s.start));},0);

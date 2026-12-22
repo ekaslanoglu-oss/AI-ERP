@@ -1,3 +1,4 @@
+import {useListState} from '../../../app/router.jsx';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
@@ -24,7 +25,7 @@ function Field({label,children,className=''}) {
 // Sevkiyat sekmesi (Adım 12): sevke hazır iş emirlerinden sevkiyat hazırlama, kalite onayı (COC), ana yüklenici denetimi, sevk ve COC çıktısı.
 export default function ShipmentsPage({user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code), manage=can('sales.shipments.manage'), quality=can('quality.inspections.decide');
- const [filters,setFilters]=useState({q:'',status:'open'}),[page,setPage]=useState(null),[ready,setReady]=useState(null),[item,setItem]=useState(null);
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',status:'open'}),[page,setPage]=useState(null),[ready,setReady]=useState(null),[item,setItem]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(null),[printing,setPrinting]=useState(false),[labels,setLabels]=useState(false);
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
@@ -34,11 +35,11 @@ export default function ShipmentsPage({user,onSessionExpired}) {
  async function load(current=filters,offset=0) {
   const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {const response=await listShipments({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});if(manage){setReady(null);const result=await readyShipments();if(ticket===pageTicket.current)setReady(result.items);}}
+  try {const response=await listShipments({...current,offset});if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});if(manage){setReady(null);const result=await readyShipments();if(ticket===pageTicket.current)setReady(result.items);}}
   catch(e){if(ticket!==pageTicket.current)return;fail(e);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load(filters,initialOffset);},[]);// ilk yükleme
  const open=id=>getShipment(id).then(d=>{setItem(d.item);setError('');setNotice('');}).catch(fail);
  // Komut: başarıda ayrıntı ve liste tazelenir.
  async function run(work,message) {

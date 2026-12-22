@@ -1,3 +1,4 @@
+import {useListState} from '../../../app/router.jsx';
 import {taxProps} from '../../../lib/tax-input.js';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
@@ -33,9 +34,9 @@ function ProcessTypePicker({types,value,onChange,disabled}) {
    {on?'✓ ':''}{type.name}</button>;})}</div>;
 }
 // Tedarikçiler (Satın alma): onaylı tedarikçi listesi, yapabildiği dış prosesler ve fason; onay durumu ayrı yetkiyle.
-export default function SuppliersPage({user,onSessionExpired}) {
+export default function SuppliersPage({openId,selectId,user,onSessionExpired}) {
  const can=code=>user.permissions.includes(code);
- const [filters,setFilters]=useState({q:'',active:'true'}),[page,setPage]=useState(null),[item,setItem]=useState(null),[creating,setCreating]=useState(false),[types,setTypes]=useState(null);
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',active:'true'}),[page,setPage]=useState(null),[item,setItem]=useState(null),[creating,setCreating]=useState(false),[types,setTypes]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
@@ -45,18 +46,27 @@ export default function SuppliersPage({user,onSessionExpired}) {
  async function load(current=filters,offset=0) {
   const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {const response=await listSuppliers({...current,offset,limit:50});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  try {const response=await listSuppliers({...current,offset,limit:50});if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});}
   catch(e){if(ticket!==pageTicket.current)return;fail(e);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();api('/settings/process-types').then(d=>setTypes(d.items.filter(x=>x.active))).catch(()=>setTypes(null));},[]);// ilk yükleme
+ useEffect(()=>{load(filters,initialOffset);api('/settings/process-types').then(d=>setTypes(d.items.filter(x=>x.active))).catch(()=>setTypes(null));},[]);// ilk yükleme
  const open=id=>getSupplier(id).then(d=>{setItem(d.item);setCreating(false);setError('');setNotice('');}).catch(fail);
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
-  try {const data=await work();keys.current.reset();setNotice(message);if(data?.item){setItem(data.item);setCreating(false);}await load();return true;}
+  try {const data=await work();keys.current.reset();setNotice(message);if(data?.item){setItem(data.item);setCreating(false);if(!openId)selectId(data.item.id);}await load();return true;}
   catch(e){fail(e);if(e.code==='VERSION_CONFLICT'&&item)open(item.id);return false;}
   finally{setBusy(false);}
  }
+ useEffect(()=>{
+  setItem(null);
+  if(!openId)return;
+  let current=true;
+  setCreating(false);setError('');
+  getSupplier(openId).then(d=>{if(current)setItem(d.item);}).catch(e=>{if(current)fail(e);});
+  return ()=>{current=false;};
+ },[openId]);
+ if(openId&&String(item?.id)!==openId)return <div role="status">{error||'Kayıt yükleniyor…'} <button type="button" onClick={()=>selectId(null)}>Listeye dön</button></div>;
  return <section aria-labelledby="suppliers-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="suppliers-title" className="font-semibold">Tedarikçiler</h2>
@@ -67,7 +77,7 @@ export default function SuppliersPage({user,onSessionExpired}) {
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
   {creating?<CreateSupplier types={types} busy={busy} keys={keys} run={run} onCancel={()=>setCreating(false)}/>
-  :item?<SupplierDetail item={item} types={types} busy={busy} keys={keys} run={run} can={can} onReload={()=>open(item.id)} onBack={()=>{setItem(null);setNotice('');}}/>:<>
+  :item?<SupplierDetail item={item} types={types} busy={busy} keys={keys} run={run} can={can} onReload={()=>open(item.id)} onBack={()=>{selectId(null);setNotice('');}}/>:<>
    <form onSubmit={e=>{e.preventDefault();load(filters);}} className="mt-6 grid gap-4 sm:grid-cols-4">
     <Field label="Ara (kod, unvan)" className="sm:col-span-2"><input className="field" value={filters.q} maxLength={100} disabled={busy} onChange={e=>setFilters({...filters,q:e.target.value})}/></Field>
     <Field label="Durum"><select className="field" value={filters.active} disabled={busy} onChange={e=>setFilters({...filters,active:e.target.value})}>
@@ -79,7 +89,7 @@ export default function SuppliersPage({user,onSessionExpired}) {
     <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-3">Kod</th><th className="py-2 pr-3">Unvan</th>
      <th className="py-2 pr-3">Yapabildiği işler</th><th className="py-2 pr-3">Onay</th><th className="py-2 pr-3">Geçerlilik</th><th className="py-2">Belgeler</th></tr></thead>
     <tbody>{page.items.map(s=><tr key={s.id} className={'border-b border-stone-100 align-top'+(s.active?'':' opacity-60')}>
-     <td className="py-2.5 pr-3"><button type="button" className="font-mono font-semibold text-teal-800 underline underline-offset-4" onClick={()=>open(s.id)}>{s.code}</button></td>
+     <td className="py-2.5 pr-3"><button type="button" className="font-mono font-semibold text-teal-800 underline underline-offset-4" onClick={()=>selectId(s.id)}>{s.code}</button></td>
      <td className="py-2.5 pr-3">{s.legal_name}{!s.active&&<span className="ml-2 text-xs text-slate-500">(pasif)</span>}</td>
      <td className="py-2.5 pr-3"><div className="flex flex-wrap gap-1">{s.process_types.map(x=><span key={x.id} className="rounded-full bg-stone-100 px-2 py-0.5 text-xs">{x.name}</span>)}
       {s.performs_subcontract&&<span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-800">Fason talaşlı</span>}

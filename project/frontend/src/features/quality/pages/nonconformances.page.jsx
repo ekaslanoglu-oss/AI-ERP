@@ -1,3 +1,4 @@
+import {useListState} from '../../../app/router.jsx';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useRef, useEffect, useState } from 'react';
@@ -19,25 +20,32 @@ const num=value=>value===null||value===undefined?'':String(Number(value)).replac
 const query=filters=>{const params=new URLSearchParams(Object.entries(filters).filter(([,v])=>v!==''&&v!==null&&v!==undefined).map(([k,v])=>[k,String(v)]));const t=params.toString();return t?'?'+t:'';};
 // Uygunsuzluklar sekmesi: liste ve UYG raporu (yazdırılabilir). Karar ve kapanış atölye ekranında kalite personelinin PIN'iyle yapılır.
 // onOpenCapa(id): DÖF ekranında o DÖF'ü açar.
-export default function NonconformancesPage({user,onSessionExpired,onOpenCapa}) {
- const [filters,setFilters]=useState({q:'',status:'open'}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[report,setReport]=useState(null);
+export default function NonconformancesPage({openId,selectId,user,onSessionExpired,onOpenCapa}) {
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',status:'open'}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[report,setReport]=useState(null);
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
  useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
   const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {const response=await api('/quality/nonconformances'+query({...current,offset}));if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  try {const response=await api('/quality/nonconformances'+query({...current,offset}));if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});}
   catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
- async function open(id) {
-  try {setReport((await api('/quality/nonconformances/'+encodeURIComponent(id))).item);}
-  catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
- }
- if(report) return <Report item={report} canCreateCapa={user.permissions.includes('quality.corrective-actions.create')} canReadCapa={user.permissions.includes('quality.corrective-actions.read')}
-  onOpenCapa={onOpenCapa} onSessionExpired={onSessionExpired} onClose={()=>setReport(null)}/>;
+ useEffect(()=>{if(!openId)load(page?.applied??filters,page?.offset??initialOffset);},[openId]);// ilk yükleme
+ const open=selectId;
+ useEffect(()=>{
+  if(!openId)return;
+  let active=true;
+  setError('');
+  api('/quality/nonconformances/'+encodeURIComponent(openId)).then(data=>{
+   if(active)setReport(data.item);
+  }).catch(e=>{if(active){if(e.status===401)onSessionExpired();else setError(e.message);}});
+  return ()=>{active=false;};
+ },[openId]);
+ if(openId&&String(report?.id)!==openId)return <div role="status">{error||'Rapor yükleniyor…'} <button onClick={()=>selectId(null)}>Listeye dön</button></div>;
+ if(openId&&report) return <Report item={report} canCreateCapa={user.permissions.includes('quality.corrective-actions.create')} canReadCapa={user.permissions.includes('quality.corrective-actions.read')}
+  onOpenCapa={onOpenCapa} onSessionExpired={onSessionExpired} onClose={()=>{setReport(null);selectId(null);}}/>;
  return <section aria-labelledby="nc-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="nc-title" className="font-semibold">Uygunsuzluklar</h2>
   <p className="mt-2 text-sm text-slate-500">Atölyede hatalı adet girildiğinde veya ilk parça reddedildiğinde açılan UYG raporları. Etkilenen adet karar verilene kadar bloke kalır;

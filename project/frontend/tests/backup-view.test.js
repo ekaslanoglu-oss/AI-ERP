@@ -34,3 +34,9 @@ test('Kullanıcı kimliği tahmin edilmez, indirme isteği teslim sayılmaz',()=
 test('Boyut ve zaman formatları belirsiz veriyi başarı saymaz',()=>{
  assert.equal(sizeLabel(null),'Ölçülemedi');assert.equal(sizeLabel(1e9),'1 GB');assert.equal(dateLabel(null),'Kayıt yok');assert.match(dateLabel('2026-12-16T14:00:00Z'),/17:00:00/);
 });
+
+test('Uzak kopya eksikliği ve ölçülemeyen disk sağlığı başarı değildir',()=>{
+ assert.equal(health({...good,offsiteState:'reachable',items:[{...item(manual),offsitePresent:false}]}).tone,'warn');
+ assert.equal(health({...good,capacity:{local:{state:'critical'}}}).tone,'warn');
+ assert.equal(health({...good,capacity:{mirror:{state:'unknown'}}}).tone,'warn');
+});

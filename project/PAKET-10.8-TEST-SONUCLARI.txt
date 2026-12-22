@@ -1,0 +1,71 @@
+ADMASOL ERP & MES — PAKET 10.8
+Girdi: kullanıcının gönderdiği project(3).zip (10.7.1 kaynakları).
+Test ortamı: Linux, Node.js v24.24.0; gönderilmiş kaynak ve test için
+kullanılan bağımlılıklar. Canlı müşteri veritabanına bağlanılmadı.
+
+SONUÇ
+Backend npm test                     : 241/241 başarılı
+Frontend node --test tests/*.test.js  : 35/35 başarılı
+Recovery Tool node --test test/*.test.mjs : 22/22 başarılı
+Toplam                               : 298 başarılı, 0 başarısız
+Yeni/değişen PITR .mjs sözdizimi     : başarılı
+Dört değişen React JSX dosyası        : Babel JSX ayrıştırması başarılı
+PITR CLI help                        : başarılı
+
+Frontend üretim build'i:
+- npm run build burada Windows'tan gelen node_modules içindeki vite
+  başlatıcısının Linux'ta çalıştırma izni olmadığı için çalışmadı.
+- Vite'ın doğrudan node ile başlatılması da yerel Rollup Linux x64
+  bağımlılığı (@rollup/rollup-linux-x64-gnu) mevcut olmadığı için durdu.
+- Bu bir başarılı üretim build'i değildir. Kullanıcının Windows
+  kurulumunda npm.cmd run build tekrar çalıştırılmalıdır.
+
+Gerçek PostgreSQL 17 PITR laboratuvarı:
+- PostgreSQL 17 araçları bu çalışma ortamında kurulu değildir.
+- Yerel ERP'ye bağlanılmadı. Windows üzerinde gerçek PostgreSQL
+  laboratuvarı (pitr:lab), kurulum ve hedef saat provası bekliyor.
+- Birim testleri gerçek WAL replay veya Windows servis kabulü yerine geçmez.
+
+KAPSAM
+- İki şifreli kopyanın açılarak doğrulanması, farklı veriyle aynı isme
+  yazmanın reddedilmesi, yanlış anahtar, değiştirilmiş GCM arşivi.
+- Güvenli fiziksel paket/tar, yol kaçışı ve link engeli.
+- WAL segment aritmetiği, timeline, aktif nesil ve tarih aralığı.
+- Tam zincirde eksik/bozuk segment veya bozuk temel yedek reddi.
+- İzole kurtarma orkestrasyonu: hedefte pause, read-only, iş verisi
+  okuma ve özel PostgreSQL kapanışı; başarısız işlemin raporu.
+- .erp PITR hedef ve belge onay metasının iki arşiv okuyucusu.
+- Tarih/saat dönüşümü, aralık ve komut üretimindeki UI korumaları.
+- Önceki 10.7.1 ve ERP modüllerinin mevcut birim testleri.
+
+TAMAMLANMADAN CANLIYA ALINMAMASI GEREKEN KONTROLLER
+1. Windows frontend build ve gerçek PostgreSQL 17 laboratuvarı.
+2. Asıl kaynak kimliği ve yetki doğrulaması; fiziksel kapsam kabulü.
+3. Canlı kaynak arşivleme/iki kopya, ilk fiziksel yedek/marker/zincir.
+4. Gerçek hedef zamana geri dönüş, ikinci depodan bağımsız kurtarma.
+5. İsteğe bağlı geçmiş belge seti, .erp adayının izole ERP kabulü,
+   kontrollü aktif geçiş ve geri dönüş.
+6. Ayrı disk ve anahtar koruması, disk/retention/uyarılar, zamanlayıcı
+   ve tam müşteri felaket tatbikatı.
+
+Varsayılan PITR kapalıdır. Migration yoktur. Paket hiçbir kullanıcı
+.env dosyasını, gerçek yedek arşivini, anahtarı veya DB verisini içermez.
+
+=== Yeni backend PITR testleri ===
+✔ Encrypted compressed archive: both copies, no plaintext, duplicate idempotent, conflict refuses overwrite (184.574907ms)
+✔ Cipher tamper, wrong key, name substitution, cluster substitution, decompression limit fail closed (105.980658ms)
+✔ Mirror failure never acknowledges and retry repairs missing copy without overwrite (42.086758ms)
+✔ Meta commit needs authenticated pair; config rejects overlap, symlink, unsafe paths (14.494997ms)
+✔ Pack round trip keeps empty directories, rejects links, no overwrite of existing destination (65.143067ms)
+✔ PG tar extraction preserves only regular files, rejects traversal, symlink and external tablespaces (10.231909ms)
+✔ WAL segment arithmetic includes rollover, target bounds, generation and timeline safety (1.873252ms)
+✔ Archive hook checks actual source and acknowledges both copies; recovery hook restricted to fresh job and verified range (97.441667ms)
+✔ Chain checks all required segments of both copies and denies gap or corrupt mirrored base (580.881865ms)
+✔ Recover starts only a new directory, validates paused target + business readback, stops before success (360.395502ms)
+✔ Read-only connection alone is not proof; failed stop cannot report success (262.65983ms)
+✔ Local-only connection, explicit UTC, reserved ports, isolated restore config and disabled UI (66.503431ms)
+✔ Concurrent maintenance is exclusive and stale lock not automatically reaped (27.940031ms)
+✔ PITR target timestamp stays authenticated in both .erp archive readers; inconsistent document claim refused (4.946649ms)
+
+=== Frontend PITR testleri ===
+✔ İstanbul saati UTC olarak çevrilir, taşan tarih reddedilir (2.104413ms)

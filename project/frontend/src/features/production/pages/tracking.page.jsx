@@ -1,3 +1,4 @@
+import {useListState} from '../../../app/router.jsx';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // Takip tablosu isteği.
@@ -108,7 +109,7 @@ function exportCsv(items) {
 
 // Üretim / Parça Takip Tablosu: her iş emri bir satır; sola kaydırınca sıra ve iş emri sütunları sabit kalır.
 export default function TrackingPage({onSessionExpired}) {
- const [filters,setFilters]=useState({q:'',status:'open',urgent:false}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [filters,setFilters,,remember]=useListState({q:'',status:'open',urgent:false}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const request=useRef(0);
  const changed=page && Object.keys(filters).some(key=>filters[key]!==page.applied[key]);
  async function load(current=filters,offset=0) {
@@ -117,6 +118,7 @@ export default function TrackingPage({onSessionExpired}) {
   try {
    const result=await listTracking({q:current.q.trim()||undefined,status:current.status,urgent:current.urgent?'true':undefined,offset:offset||undefined});
    if(token!==request.current) return;
+   remember({applied:current,offset:0});
    setPage(prev=>({...result,applied:current,items:offset&&prev?[...prev.items,...result.items]:result.items}));
   } catch(e){if(token!==request.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(token===request.current)setBusy(false);}

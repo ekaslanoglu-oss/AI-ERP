@@ -1,3 +1,4 @@
+import {useListState,useDirtyGuard} from '../../../app/router.jsx';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
@@ -122,6 +123,7 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  }
  useEffect(()=>{load();listOrderProcessTypes().then(data=>setTypes(data.items)).catch(()=>setTypes([]));},[id]);// id değişince yeniden yükle
  // Form her değiştiğinde kaydedilmemiş hâli bellekte tutulur (kaydedilince / geri alınınca silinir).
+ useDirtyGuard(Boolean(item&&form&&JSON.stringify(form)!==saved));
  useEffect(()=>{if(item&&form) rememberDraft('order:'+id,{version:item.version,base:saved,form});},[form,saved,item?.version]);// form değişince
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
@@ -242,21 +244,20 @@ function OrderEditor({id,user,onBack,onSessionExpired}) {
  </section>;
 }
 // Siparişler sekmesi: liste ve süzgeçler. Yeni sipariş teklif ekranından ("Siparişe dönüştür") açılır.
-export default function OrdersPage({user,onSessionExpired,initialId=null}) {
- const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(initialId),[busy,setBusy]=useState(false),[error,setError]=useState('');
+export default function OrdersPage({user,onSessionExpired,open,setOpen}) {
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',status:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
  useEffect(()=>()=>{pageTicket.current++;},[]);
  async function load(current=filters,offset=0) {
   const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {const response=await listOrders({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  try {const response=await listOrders({...current,offset});if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});}
   catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
- useEffect(()=>{if(initialId)setOpen(initialId);},[initialId]);
- if(open) return <OrderEditor id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>{setOpen(null);load();}}/>;
+ useEffect(()=>{if(!open)load(page?.applied??filters,page?.offset??initialOffset);},[open]);
+ if(open) return <OrderEditor key={open} id={open} user={user} onSessionExpired={onSessionExpired} onBack={()=>setOpen(null)}/>;
  return <section aria-labelledby="orders-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <h2 id="orders-title" className="font-semibold">Siparişler</h2>
   <p className="mt-2 text-sm text-slate-500">Sipariş, müşterinin kabul ettiği tekliften "Siparişe dönüştür" ile açılır ve müşterinin sipariş numarasıyla (PO) izlenir. Onayda siparişe iş emri numarası verilir.</p>

@@ -1,5 +1,5 @@
 {
-  "migration": "20261214000300-stock-tools.js",
+  "migration": "20261217000100-backup-recovery-permission.js",
   "tables": [
     "system.users",
     "system.roles",

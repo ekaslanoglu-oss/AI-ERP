@@ -1,3 +1,4 @@
+import {useListState,useDirtyGuard} from '../../../app/router.jsx';
 import {allChoices} from '../../../lib/page-data.js';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
@@ -249,6 +250,7 @@ function QuoteEditor({id,user,onBack,onPrint,onSessionExpired,onOpenQuote,onOpen
  }
  useEffect(()=>{load();},[id]);// id değişince yeniden yükle
  // Form her değiştiğinde kaydedilmemiş hâli bellekte tutulur (kaydedilince / geri alınınca silinir).
+ useDirtyGuard(Boolean(item&&form&&JSON.stringify(form)!==saved));
  useEffect(()=>{if(item&&form) rememberDraft('quote:'+id,{version:item.version,base:saved,form});},[form,saved,item?.version]);// form değişince
  // Müşterinin yetkilileri (müşteri okuma izni varsa; seçim kolaylığı).
  useEffect(()=>{if(!item||!can(user,P.customersRead))return;getCustomer(item.customer.id).then(data=>setContacts(data.item.party.contacts)).catch(()=>setContacts([]));},[item?.customer.id]);
@@ -508,8 +510,8 @@ function QuoteDocument({result,onClose}) {
  </div>;
 }
 // Teklifler sekmesi: liste ve süzgeçler; seçilen teklif düzenleme ekranında açılır.
-export default function QuotesPage({user,onSessionExpired,onOpenOrder}) {
- const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+export default function QuotesPage({user,onSessionExpired,onOpenOrder,open,setOpen}) {
+ const [filters,setFilters,initialOffset,rememberList]=useListState({q:'',status:''}),[page,setPage]=useState(null),[creating,setCreating]=useState(false);
  const [printing,setPrinting]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
@@ -517,11 +519,11 @@ export default function QuotesPage({user,onSessionExpired,onOpenOrder}) {
  async function load(current=filters,offset=0) {
   const ticket=++pageTicket.current;
   setBusy(true);setError('');
-  try {const response=await listQuotes({...current,offset});if(ticket!==pageTicket.current)return;setPage({...response,applied:current});}
+  try {const response=await listQuotes({...current,offset});if(ticket!==pageTicket.current)return;rememberList({...response,applied:current});setPage({...response,applied:current});}
   catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{if(!open)load(page?.applied??filters,page?.offset??initialOffset);},[open]);
  // Çıktı: belge isteği tamamlanınca yazdırma görünümü açılır.
  async function print(fetcher) {
   setError('');
@@ -530,7 +532,7 @@ export default function QuotesPage({user,onSessionExpired,onOpenOrder}) {
  }
  if(printing) return <QuoteDocument result={printing} onClose={()=>setPrinting(null)}/>;
  if(open) return <>{error&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-  <QuoteEditor key={open} id={open} user={user} onSessionExpired={onSessionExpired} onPrint={print} onBack={()=>{setOpen(null);load();}} onOpenQuote={setOpen}
+  <QuoteEditor key={open} id={open} user={user} onSessionExpired={onSessionExpired} onPrint={print} onBack={()=>setOpen(null)} onOpenQuote={setOpen}
    onOpenOrder={can(user,P.ordersRead)?onOpenOrder:null}/></>;
  return <section aria-labelledby="quotes-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="quotes-title" className="font-semibold">Teklifler</h2>

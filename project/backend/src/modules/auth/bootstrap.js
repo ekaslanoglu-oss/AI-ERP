@@ -12,6 +12,7 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['system.permissions.read','Yetki kataloğunu görüntüleme'],
  // Değişiklik denetim izini görme.
  ['audit.audit-logs.read','Denetim kayıtlarını görüntüleme'],
+ ['backups.recovery.execute','İzole ortamda yedekten veri kurtarma'],
  // Hassas okuma izini görme.
  ['audit.access-logs.read','Hassas okuma kayıtlarını görüntüleme'],
  // Kullanıcı yönetimi (migration 20261102000100 ile aynı kod ve açıklamalar).

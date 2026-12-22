@@ -1,0 +1,57 @@
+ADMASOL — Paket 10.9.1 Final | Teknik test ve teslim raporu
+Tarih: 21.12.2026
+Kaynak: project(20261221-153454).zip, mevcut 10.8 kaynak kopyası.
+Sürüm: 10.9 + 10.9.1 birleşik. Yeni yedeklerin metadata release alanı 10.9.1.
+Migration: mevcut 53 migration dosyası değişmedi. Bağımlılık sürümleri değişmedi.
+
+BU OTURUMDA ÇALIŞTIRILAN TESTLER (Linux, Node.js 24.24.0)
+------------------------------------------------------
+Backend: npm test                              258 / 258  BAŞARILI
+Frontend: node --test tests/*.test.js            36 / 36   BAŞARILI
+Recovery Tool: node --test test/*.test.mjs       22 / 22   BAŞARILI
+TOPLAM                                          316 / 316  BAŞARILI
+Backend npm run check                            BAŞARILI
+Backend npm run models:check                     BAŞARILI (DB bağlantısı olmadan)
+Değişen backend JS/MJS/CJS node --check           BAŞARILI
+Frontend Babel parser (286 JS/JSX dosyası)        BAŞARILI
+
+ÖZELLİKLERİ KAPSAYAN ÖNEMLİ REGRESYON / YENİ TESTLER
+---------------------------------------------------
+- Mantıksal AES-256-GCM üçüncü kopya, eşleşme, ayrık hedef/capacity, belge-only extraction.
+- Uzak depo kapalı veya kirli: yerel/ikinci kopya korunur; bozuk kopya ezilmez.
+- Otomatik mantıksal saklama: bugünkü yedek, ayrı iki korunmuş kopya; manuel/sürüm yedekleri muaf.
+- Disk politika sınırı/ölçülemeyen konum, üçüncü hedef eksik olduğunda uyarı.
+- PITR soğuk kopya: temel yedek + WAL + metadata, üçüncü hedefte zincir doğrulaması.
+- PITR saklama: güncel nesil ve gerçek drill kanıtı şartı, 2 yeni zincir koruma, eski zincir soğuk hedef,
+  bozuk üçüncü kopya/eşleşmeyen WAL/yarım intent durumunda silmenin engellenmesi.
+- Belge geçmişi: değişen içerik, değişmeyen içerik tekrar saklanmıyor, eski sürüm ayrı çıkartılıyor,
+  bozuk şifreli arşiv reddediliyor, geçmiş sürüm soğuk kopyaya giderken son 2 yerel sürüm korunuyor.
+- Karantina kaldırma: yanlış nesil, belirsiz mail, işlenen outbox, çalışan ERP kilidi ve başarısız
+  güvenlik provası engelleniyor; onay sonrası aktif ve önceki DB değişmiyor.
+- Final durum raporu: geçmiş kontrol ve dosya varlığı tam kabul sayılmıyor.
+- Önceki 10.x testleri dahil: arşiv bütünlüğü, migration uyumu, ayrı çalışma, güvenli geçiş/rollback,
+  PITR tarih ve zincir validasyonu, Windows yönetici iş akışları, bağımsız arşiv kurtarma mantığı.
+
+ÇALIŞTIRILAMAYAN ORTAM TESTLERİ
+------------------------------
+- Vite üretim build denendi. Kaynak ZIP'teki node_modules Windows x64'a ait; Linux yerel
+  @rollup/rollup-linux-x64-gnu paketi yok. Bu ortamda build tamamlanamadı. 286 frontend kaynak dosyasının
+  sözdizimi ve 36 frontend testi geçti. Müşterinin Windows'unda npm.cmd run build zorunlu.
+- PostgreSQL 17 araçları bu çalışma makinesinde kurulu değil. Gerçek pg_basebackup, WAL hook,
+  üçüncü hedeften fiziksel restore, gerçek cutover, PostgreSQL tabanlı entegrasyon testleri
+  ve gerçek Windows Görev Zamanlayıcısı burada çalıştırılmadı.
+- Kullanıcının önceki 10.8 Windows kayıtları: gerçek kaynakta hedef zamanda 4 müşteri (kaynakta 5),
+  92 tablo/53 migration/5 teklif; ayrı PITR provası, iki belgeli .erp adayı, nesil 4→6 geçiş ve geri alma,
+  yeni temel + marker ve yeni nesil verify. Bunlar bu oturumun 10.9.1 gerçek altyapı testleri DEĞİLDİR.
+- Uzak hedef, bağımsız fiziksel disk/ağ depolama, ACL, e-posta teslimi, müşteri anahtar kurtarma ve
+  gerçek kurulum kabulü henüz doğrulanmadı; kurulum kılavuzundaki kontrol listesi ile tamamlanmalıdır.
+- Kod deposu ve gerçek müşteri veritabanı ayrı. Bu paket kullanıcıya ait bilgisayarda herhangi bir
+  işlemi çalıştırmadı; gerçek aktif ERP, veritabanı, zamanlayıcı ve arşivlere dokunmadı.
+
+TESLİM POLİTİKASI
+-----------------
+Overlay ZIP sadece değişen kaynak/doküman dosyaları. Tam kaynak ZIP örnek konfigürasyonları içerir;
+gerçek .env, anahtar, arşiv, veritabanı, node_modules, derlenmiş dist ve makineye özel service/task
+installed.json ile imzasız yerelde derlenmiş EXE dahil edilmez. Tam kaynakta ServiceHost.cs ve mevcut
+kurulum betikleri korunur; imzalı hizmet dağıtımı altyapıya bağlıdır. Dosya listesi ZIP içindedir.
+Önce kılavuzdaki mevcut kurulum kontrolü, sonra gerçek Windows kabul testleri.

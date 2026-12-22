@@ -46,3 +46,9 @@ export { bootstrapAdmin } from './bootstrap.js';
  * validPassword, hashPassword ve emailValue users modülüne açılır: yönetici kullanıcı oluştururken veya geçici parola verirken
  * giriş ile birebir aynı e-posta ve parola kuralları uygulanır (kural kopyası yok).
  */
+
+// Recovery password challenge reuses auth repository and distributed rate limits.
+export function buildRecoveryConfirmation({db,models,secret}){
+ const service=createAuthService(createAuthRepository(db,models),secret);
+ return (req,jobId)=>service.confirmRecovery(req.auth,req.body?.password,req.clientIp||req.ip,req.requestId,jobId);
+}
