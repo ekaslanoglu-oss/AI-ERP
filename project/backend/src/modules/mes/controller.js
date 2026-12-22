@@ -1,6 +1,6 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context,sendCommand as send } from '../../core/http.js';
-// Tezgâh duruşu ofis uçlarının işleyicileri (Adım 37, K-123). İş kuralları downtime.js'te.
+// Tezgâh duruşu ofis uçlarının işleyicileri (Adım 40, K-126). İş kuralları downtime.js'te.
 export function createMesController(downtime) {
  return {
   listDowntime:asyncHandler(async(req,res)=>res.json(await downtime.list(req.query))),

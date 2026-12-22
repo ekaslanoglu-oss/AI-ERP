@@ -139,7 +139,7 @@ const presentOrder=row=>({id:row.id,number:row.number,kind:row.kind,status:row.s
 const brief=row=>({id:row.id,number:row.number,status:row.status,version:row.version});
 const planBrief=row=>({id:row.id,version:row.version,next_due_on:row.next_due_on,active:row.active});
 // Tezgâh bakımı servisi.
-// downtime: mes modülünün duruş işlemleri (K-123). Arıza bildirimi ve planlı bakımın başlaması tezgâha bakım duruşu açar,
+// downtime: mes modülünün duruş işlemleri (K-126). Arıza bildirimi ve planlı bakımın başlaması tezgâha bakım duruşu açar,
 // emrin tamamlanması / iptali kapatır (aynı transaction; tezgâh satırı bu modülde FOR UPDATE kilitli).
 export function createMaintenance(db,{downtime}) {
  if(!downtime) throw new Error('createMaintenance: downtime (mes) işlemleri gerekli.');
@@ -169,7 +169,7 @@ export function createMaintenance(db,{downtime}) {
   const [row]=await query(`SELECT ${ORDER_COLUMNS} FROM ${ORDER_FROM} WHERE o.id=CAST(:id AS bigint)`,{id},t);
   return row??null;
  }
- // Emir kaydı (tezgâh kilitli). Arıza emri tezgâhı hemen durdurur: aynı transaction'da bakım duruşu açılır (K-123).
+ // Emir kaydı (tezgâh kilitli). Arıza emri tezgâhı hemen durdurur: aynı transaction'da bakım duruşu açılır (K-126).
  // staff: tabletten bildiren personel (PIN'li; audit'e ve duruşa yazılır), ofiste null.
  async function insertOrder(t,context,{input,machine,machineId,source,staff=null}) {
   const [{year}]=await query(`SELECT extract(year FROM (now() AT TIME ZONE 'Europe/Istanbul'))::int AS year`,{},t);
@@ -356,7 +356,7 @@ export function createMaintenance(db,{downtime}) {
     return {status:200,body:brief(row)};
    });
   },
-  // Tabletten arıza bildirimi (K-123; production modülü çağırır, çağıranın transaction'ında; PIN'i production doğruladı).
+  // Tabletten arıza bildirimi (K-126; production modülü çağırır, çağıranın transaction'ında; PIN'i production doğruladı).
   // Ofisteki arıza bildirimiyle aynı kayıt: BKM numarası, tezgâh kilidi, bakım duruşu. Tezgâhta açık başka duruş varsa arızaya devredilir.
   async reportBreakdown(t,context,{machineId,description,downtimeReasonId=null,staff}) {
    requireTransaction(t);

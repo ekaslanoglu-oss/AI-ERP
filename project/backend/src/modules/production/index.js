@@ -31,7 +31,7 @@ import { createTracking } from './tracking.js';
 import { buildNonconformanceOperations,buildMeasurementOperations,buildBalloonListReader,buildCmmProgramGuard,buildColumnMappingReader } from '../quality/index.js';
 // Tezgâh kilidi (machines, K-106) ve çizelge girdisi: takvim + bakım (K-108).
 import { buildMaintenanceGuard,buildScheduleInputs,buildBreakdownReporter } from '../machines/index.js';
-// Tezgâh duruşu (mes, K-123): iş başlatma / yeni ayarda açık duruş, tablet duruş komutları, pano.
+// Tezgâh duruşu (mes, K-126): iş başlatma / yeni ayarda açık duruş, tablet duruş komutları, pano.
 import { buildDowntimeOperations } from '../mes/index.js';
 // Planlama (Adım 25, K-108).
 import { createPlanning } from './planning.js';

@@ -1,5 +1,5 @@
-# Adım 37 — Tezgâh duruşu (K-123)
-22 Aralık 2026 • Durum: **uygulandı** (dal `ekim-calisma`). Canlı Neon'a migration `20261222000100-downtime-logs` gönderimden önce uygulanır (`btree_gist` eklentisi gerekir; Neon'da var).
+# Adım 40 — Tezgâh duruşu (K-126)
+22 Aralık 2026 • Durum: **uygulandı** (dal `ekim-calisma`). Canlı Neon'a migration `20261222000400-downtime-logs` gönderimden önce uygulanır (`btree_gist` eklentisi gerekir; Neon'da var).
 
 ## Kararlar (kullanıcı, 22 Aralık)
 - Açık duruşlu tezgâhta iş başlatma / yeni ayar yalnız onayla; onaysız 409 `MACHINE_DOWNTIME_OPEN`.
@@ -19,7 +19,7 @@
 - Tablet (`/production/shop-floor/machines`, `.../:id/actions/start-downtime|end-downtime`): PIN, idempotent komut, terminal hesabı (`SHOP_TERMINAL_REQUIRED`), talaşlı yetki (`STAFF_NOT_AUTHORIZED_FOR_DOWNTIME`), etkin tezgâh (`INVALID_MACHINE`), etkin neden (`INVALID_REASON`), açıklama zorunluluğu (`DOWNTIME_NOTE_REQUIRED`), BAKIM seçilemez (`SYSTEM_REASON_FROM_MAINTENANCE`), ikinci açık duruş `DOWNTIME_ALREADY_OPEN`, açık duruş yoksa `NO_OPEN_DOWNTIME`, emre bağlıyı bitirme `DOWNTIME_LINKED_TO_MAINTENANCE`. ARIZA: arıza emri açılır (audit'te bildiren personel), önceki açık duruş kesintisiz arızaya devredilir.
 - Başlat / yeni ayar: `end_downtime: true` verilmişse açık duruş `operation_start` ile kapanır (adımın audit'inde `downtime_closed`); emre bağlı duruşta `MACHINE_UNDER_MAINTENANCE` (bakım denetimi zaten engeller). Adım ayrıntısındaki tezgâh listesi açık duruşu taşır.
 - Bakım emri: arıza açılınca duruş açar (neden verilmezse ARIZA; BAKIM rolündeki neden reddedilir), planlı bakım başlayınca BAKIM duruşu; tamamla / iptalde kapanır ve tezgâhı hâlâ durduran emir varsa onun duruşu aynı andan açılır.
-- Ofis (`/api/v1/mes/downtime`): liste (tezgâh, neden, İstanbul günü aralığı, süren / biten; özet aralıkla kırpılmış dakika, neden bazında), ayrıntı, seçenekler; geçmişe kayıt (gelecek `DOWNTIME_IN_FUTURE`, ters aralık `INVALID_PERIOD`, çakışma `DOWNTIME_OVERLAP`, sistem nedeni reddedilir); düzeltme (sürüm, gerekçe zorunlu, yeniden açılmaz `DOWNTIME_CANNOT_REOPEN`, emre bağlıda yalnız açıklama). Audit: `mes.downtime.started|ended|recorded|corrected`.
+- Ofis (`/api/v1/mes/downtime`): liste (tezgâh, neden, İstanbul günü aralığı, süren / biten; özet aralıkla kırpılmış dakika, neden bazında), ayrıntı, seçenekler; geçmişe kayıt (gelecek `DOWNTIME_IN_FUTURE`; tarayıcı saati farkı için en çok 2 dk ilerideki zaman sunucunun şimdisine çekilir, ters aralık `INVALID_PERIOD`, çakışma `DOWNTIME_OVERLAP`, sistem nedeni reddedilir); düzeltme (sürüm, gerekçe zorunlu, yeniden açılmaz `DOWNTIME_CANNOT_REOPEN`, emre bağlıda yalnız açıklama). Audit: `mes.downtime.started|ended|recorded|corrected`.
 - Tanımlar: açık duruşlu tezgâh pasife alınmaz (`MACHINE_HAS_OPEN_DOWNTIME`).
 - Pano: açık duruşlu ve arızada olmayan tezgâh `stopped` ("Duruşta"); arıza / bakım `down` önceliklidir.
 

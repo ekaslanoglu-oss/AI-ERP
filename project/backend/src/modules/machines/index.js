@@ -14,7 +14,7 @@ export { MACHINES_PERMISSIONS } from './policies.js';
 export { executeCommand } from './service.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
-// Tezgâh duruşu (mes, K-123): arıza bildirimi / planlı bakım başlangıcı duruş açar, emrin tamamlanması / iptali kapatır.
+// Tezgâh duruşu (mes, K-126): arıza bildirimi / planlı bakım başlangıcı duruş açar, emrin tamamlanması / iptali kapatır.
 import { buildDowntimeOperations } from '../mes/index.js';
 // production modülü için: atölyede tezgâh kilidi (çağıranın transaction'ında; bakımdaki tezgâhta başlatma / yeni ayar 409).
 export const buildMaintenanceGuard=db=>createMaintenanceGuard(db);

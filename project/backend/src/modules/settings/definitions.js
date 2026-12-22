@@ -2,7 +2,7 @@
 import { HttpError } from '../../core/http-error.js';
 // Ortak tanım listesi servisi ve alan ayrıştırıcıları.
 import { createDefinitionService,activeReference,text,optional,choice,flag,reference,pattern } from '../../core/definitions.js';
-// Tezgâh duruşu (mes, K-123): açık duruşu olan tezgâh pasife alınmaz.
+// Tezgâh duruşu (mes, K-126): açık duruşu olan tezgâh pasife alınmaz.
 import { buildDowntimeOperations } from '../mes/index.js';
 // Girdi hatası.
 import { bad } from '../../core/validation.js';
@@ -32,7 +32,7 @@ export const buildMachines=db=>createDefinitionService(db,{name:'settings.machin
   if(values.machine_group_id && values.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE_GROUP');
   if(values.kind==='machine' && !values.machine_group_id && values.active!==false) throw new HttpError(422,'MACHINE_GROUP_REQUIRED_FOR_MACHINE');
   await activeReference(transaction,'system.machine_groups',values.machine_group_id,'INVALID_MACHINE_GROUP',{allowInactiveId:current?.machine_group_id});
-  // Açık duruşu olan tezgâh pasife alınmaz (K-123): önce duruş kapatılmalı (tablet, ofis veya bakım emri).
+  // Açık duruşu olan tezgâh pasife alınmaz (K-126): önce duruş kapatılmalı (tablet, ofis veya bakım emri).
   if(current?.active && values.active===false && await buildDowntimeOperations(transaction.sequelize).hasOpen(transaction,current.id)) throw new HttpError(409,'MACHINE_HAS_OPEN_DOWNTIME');
  }});
 // Neden listeleri (K-117; PDF Bölüm 4 "definitions"): duruş nedeni (arıza bakım emrinde) ve hurda / uygunsuzluk nedeni (UYG kararında). Kod + ad.
@@ -40,7 +40,7 @@ const reasonList=(key,table,action)=>db=>createDefinitionService(db,{name:'setti
  order:'t.active DESC,t.code',select:'t.id::text AS id,t.code,t.name,t.active,t.version',
  fields:{code:pattern(/^[A-Z0-9][A-Z0-9-]{0,19}$/,'INVALID_CODE',{upper:true}),name:text(100,'INVALID_NAME')},
  conflicts:{[table.split('.')[1]+'_code_unique']:'DUPLICATE_CODE'}});
-// Duruş nedeni (K-123 ile genişledi): kod + ad + kategori (planlı / plansız; OEE kullanılabilirliği) + açıklama zorunlu mu (ör. Diğer).
+// Duruş nedeni (K-126 ile genişledi): kod + ad + kategori (planlı / plansız; OEE kullanılabilirliği) + açıklama zorunlu mu (ör. Diğer).
 // Sistem nedenleri (system_role: ARIZA → breakdown, BAKIM → maintenance) bakım emrinin duruşunda kullanılır: silinmez, pasife alınmaz,
 // kodu ve kategorisi değişmez; adı değişebilir. Eski istemci kategori göndermezse plansız, açıklama zorunluluğu göndermezse hayır sayılır.
 const withDefault=(field,fallback)=>({...field,parse:value=>field.parse(value===undefined?fallback:value)});

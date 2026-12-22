@@ -25,7 +25,7 @@ import { PartiesPage } from './features/accounting/index.js';
 import { PartsPage,PartEngineeringPage,WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor,PlanningPage,canUsePlanning } from './features/production/index.js';
 // Tezgâh bakımı (K-106).
 import { MaintenancePage,canReadMaintenance } from './features/machines/index.js';
-// Tezgâh duruşları (K-123).
+// Tezgâh duruşları (K-126).
 import { DowntimePage,canReadDowntime } from './features/mes/index.js';
 // Uygunsuzluk raporları (Adım 11).
 import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports,AuditsPage,canReadAudits,CmmProgramsPage,canReadCmmPrograms,ColumnMappingsPage,canReadColumnMappings,HoldsPage,canReadHolds } from './features/quality/index.js';

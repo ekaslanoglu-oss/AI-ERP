@@ -128,7 +128,7 @@ export async function loadSchedule(db,t,inputs,now) {
 }
 
 // Makine panosu (Ana Sayfa): aynı çizelge, salt okuma.
-// Tezgâh duruşu (K-123): açık duruş her tezgâha "downtime" olarak eklenir. Durum önceliği: arıza / bakım (down) > duruş (stopped) > ayar > çalışıyor > boşta.
+// Tezgâh duruşu (K-126): açık duruş her tezgâha "downtime" olarak eklenir. Durum önceliği: arıza / bakım (down) > duruş (stopped) > ayar > çalışıyor > boşta.
 // Mevcut durum adları değişmez; yalnız açık duruşu olan ve arızada olmayan tezgâh 'stopped' olur.
 export function withDowntime(board,open) {
  return {...board,machines:board.machines.map(m=>{

@@ -41,7 +41,7 @@ const STATUS={running:['Çalışıyor','bg-emerald-400/15 text-emerald-300'],set
 const hours=minutes=>minutes==null?'—':minutes<60?`${minutes} dk`:`${(minutes/60).toLocaleString('tr-TR',{maximumFractionDigits:1})} sa`;
 const job=j=>`${j.work_order_number} · ${j.step_no}. adım`;
 // Durum ışığı renkleri (tasarımdaki tezgâh kartı: yeşil çalışıyor, sarı ayar, gri boşta).
-// Duruş (K-123): tablette açılan duruş, turuncu.
+// Duruş (K-126): tablette açılan duruş, turuncu.
 const STATUS_COLOR={running:'#34d399',setup:'#fbbf24',down:'#f87171',stopped:'#fb923c',idle:'#64748b'};
 // Kart başlığındaki durum sayıları (tasarım: "Çalışıyor 6 · Ayar 1 …").
 function Weekly({rows}){

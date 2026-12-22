@@ -1,4 +1,4 @@
-// Tezgâh duruşu (Adım 37, K-123; MES'in ilk parçası): tablet duruş komutları, atölye ile ilişki (iş başlatma / yeni ayar, adet kaydı),
+// Tezgâh duruşu (Adım 40, K-126; MES'in ilk parçası): tablet duruş komutları, atölye ile ilişki (iş başlatma / yeni ayar, adet kaydı),
 // bakım emri bağlantısı (arıza, planlı bakım, üst üste gelen emirler), eşzamanlı istekler, ofis listesi / geçmişe kayıt / düzeltme, tanımlar.
 import test from 'node:test';
 import assert from 'node:assert/strict';

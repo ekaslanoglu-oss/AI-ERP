@@ -1,5 +1,5 @@
 {
-  "migration": "20261222000100-downtime-logs.js",
+  "migration": "20261222000400-downtime-logs.js",
   "tables": [
     "system.users",
     "system.roles",

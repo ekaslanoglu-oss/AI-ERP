@@ -1,5 +1,5 @@
 /** TASARIM_ADAYI: Planlı/plansız duruş nedenleri.
- * Uygulanmayacak (K-123): duruş nedenleri K-117'deki system.downtime_reasons tablosunda tutulur (kategori ve sistem rolü migration 20261222000100 ile eklendi);
+ * Uygulanmayacak (K-126): duruş nedenleri K-117'deki system.downtime_reasons tablosunda tutulur (kategori ve sistem rolü migration 20261222000400 ile eklendi);
  * mes.downtime_logs.reason_id o tabloya bağlıdır. Bu taslak tablo oluşturmaz.
  * Kaynak: docs/v3/data-dictionary.md ve catalogs/tables.json.
  */

@@ -18,7 +18,7 @@ import { buildQualityRouter } from './modules/quality/index.js';
 import { buildPurchasingRouter } from './modules/purchasing/index.js';
 // Tezgâh bakımı (machines).
 import { buildMachinesRouter } from './modules/machines/index.js';
-// Tezgâh duruşu (mes, K-123).
+// Tezgâh duruşu (mes, K-126).
 import { buildMesRouter } from './modules/mes/index.js';
 import { buildExternalRouter } from './modules/external/index.js';
 // Depo / stok.

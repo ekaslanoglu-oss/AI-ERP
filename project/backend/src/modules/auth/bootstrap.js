@@ -159,7 +159,7 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['quality.holds.read','Kalite blokajlarını görüntüleme'],
  ['quality.holds.create','Kalite blokajı koyma (lot, yarı mamul, sevk edilecek parça)'],
  ['quality.holds.release','Kalite blokajı kararı (serbest / red)'],
- // Tezgâh duruşu (K-123; migration 20261222000100 ile aynı kod ve açıklamalar).
+ // Tezgâh duruşu (K-126; migration 20261222000400 ile aynı kod ve açıklamalar).
  ['mes.downtime.read','Tezgâh duruş kayıtlarını görüntüleme'],
  ['mes.downtime.correct','Tezgâh duruşunu ofisten düzeltme ve geçmişe duruş kaydetme'],
  // Planlama (K-108; migration 20261213000300 ile aynı kod ve açıklamalar).

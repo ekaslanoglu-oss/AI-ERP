@@ -67,7 +67,7 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.post('/shop-floor/operations/:id/actions/new-setup',shop,controller.newSetup);
  router.post('/shop-floor/operations/:id/actions/record',shop,controller.record);
  router.post('/shop-floor/operations/:id/actions/complete',shop,controller.complete);
- // Tezgâh duruşu (K-123): liste her iki hesapla; başlat / bitir yalnız atölye terminali hesabından (serviste denetlenir).
+ // Tezgâh duruşu (K-126): liste her iki hesapla; başlat / bitir yalnız atölye terminali hesabından (serviste denetlenir).
  router.get('/shop-floor/machines',shop,controller.shopMachines);
  router.post('/shop-floor/machines/:id/actions/start-downtime',shop,controller.startDowntime);
  router.post('/shop-floor/machines/:id/actions/end-downtime',shop,controller.endDowntime);

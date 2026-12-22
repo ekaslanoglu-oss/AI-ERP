@@ -1,6 +1,6 @@
 # Operatör vardiya ve canlı üretim
 
-Durum: KISMEN UYGULANDI. **Tezgâh duruşu uygulandı** (Adım 37, K-123): `downtime.js` (işlemler + ofis servisi), `routes.js` / `controller.js` / `policies.js`, `/api/v1/mes/downtime` (liste, seçenekler, ayrıntı, `actions/record`, `:id/actions/correct`). Tablet duruş komutları production modülünde (`/production/shop-floor/machines/...`), bakım emri bağlantısı machines modülünde; ikisi de `buildDowntimeOperations` (index.js) kullanır. mes başka modülü içe aktarmaz.
+Durum: KISMEN UYGULANDI. **Tezgâh duruşu uygulandı** (Adım 40, K-126): `downtime.js` (işlemler + ofis servisi), `routes.js` / `controller.js` / `policies.js`, `/api/v1/mes/downtime` (liste, seçenekler, ayrıntı, `actions/record`, `:id/actions/correct`). Tablet duruş komutları production modülünde (`/production/shop-floor/machines/...`), bakım emri bağlantısı machines modülünde; ikisi de `buildDowntimeOperations` (index.js) kullanır. mes başka modülü içe aktarmaz.
 
 Diğer kaynaklar (`shifts`, `assignments`, `operation-runs`, `production-reports`, `machine-state`, `oee`, `sync-conflicts`) ve `service.js`, `repository.js`, `schemas.js`, `presenter.js`, `events.js`, `subscribers.js` PLANLANDI taslağıdır; canlı endpoint yoktur (404). Duruş nedenleri `system.downtime_reasons` (Tanımlar), `mes.downtime_reasons` kullanılmaz.
 

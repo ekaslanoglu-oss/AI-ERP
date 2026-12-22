@@ -9,7 +9,7 @@ export function createMesRouter(controller,{guard,authenticate,requirePermission
  const router=Router();
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.use(guard,authenticate);
- // Tezgâh duruşu (K-123): ofis listesi, ayrıntı, seçim listeleri; geçmişe kayıt ve düzeltme ayrı izinle.
+ // Tezgâh duruşu (K-126): ofis listesi, ayrıntı, seçim listeleri; geçmişe kayıt ve düzeltme ayrı izinle.
  router.get('/downtime',requirePermission(P.downtimeRead),controller.listDowntime);
  router.get('/downtime/options',requirePermission(P.downtimeRead),controller.downtimeOptions);
  router.get('/downtime/:id',requirePermission(P.downtimeRead),controller.getDowntime);

@@ -1,15 +1,15 @@
-/** UYGULANDI: mes.downtime_logs Model.init eşdeğeri. Tabloyu yalnız migration 20261222000100-downtime-logs.js oluşturur. */
+/** UYGULANDI: mes.downtime_logs Model.init eşdeğeri. Tabloyu yalnız migration 20261222000400-downtime-logs.js oluşturur. */
 import { DataTypes } from 'sequelize';
 import { commonAttributes } from './identity-common.js';
 // Duruş kaydının kaynağı ve kapanış şekli (migration CHECK listeleriyle aynı).
 export const DOWNTIME_SOURCES=Object.freeze(['shop_floor','office','maintenance']);
 export const DOWNTIME_END_SOURCES=Object.freeze(['shop_floor','office','maintenance','operation_start']);
-// Tezgâh duruş aralığı ve nedeni (Adım 37, K-123).
+// Tezgâh duruş aralığı ve nedeni (Adım 40, K-126).
 export const modelPlan = Object.freeze({
   "schema": "mes",
   "table": "downtime_logs",
   "model": "DowntimeLog",
-  "purpose": "Tezgâh duruş aralığı ve nedeni: tablet (PIN), ofis (geçmişe kayıt / düzeltme) veya bakım emri açar; tezgâh başına tek açık duruş, aralıklar üst üste binmez (K-123)",
+  "purpose": "Tezgâh duruş aralığı ve nedeni: tablet (PIN), ofis (geçmişe kayıt / düzeltme) veya bakım emri açar; tezgâh başına tek açık duruş, aralıklar üst üste binmez (K-126)",
   "phase": "V1",
   "status": "MODEL_VE_MIGRATION_UYGULANDI",
   "immutable": false,
@@ -36,8 +36,8 @@ export const modelPlan = Object.freeze({
   ],
   "constraints": ["ended_at > started_at", "kapanış alanları birlikte", "bakım kaynağı ⇔ bakım emri", "tezgâhta aralıklar üst üste binmez (EXCLUDE gist)",
    "tezgâh başına tek açık duruş"],
-  "source": "K-123",
-  "migration": "20261222000100-downtime-logs.js",
+  "source": "K-126",
+  "migration": "20261222000400-downtime-logs.js",
   "modelPath": "backend/src/models/mes-downtime-logs.model.js",
   "ownerModules": ["mes"]
 });

@@ -1,5 +1,5 @@
 'use strict';
-// Tezgâh duruş kaydı (Adım 37, K-123; MES'in ilk parçası).
+// Tezgâh duruş kaydı (Adım 40, K-126; MES'in ilk parçası).
 // 1) btree_gist eklentisi: aynı tezgâhta üst üste binen duruş aralığını veritabanı düzeyinde engelleyen dışlama kısıtı için (bigint = ile aralık &&).
 // 2) system.downtime_reasons (K-117) genişletilir: kategori (planlı / plansız; OEE kullanılabilirliği için), açıklama zorunlu mu, sistem rolü
 //    (breakdown: arıza emriyle açılan duruş, maintenance: planlı bakım başlayınca açılan duruş). Sistem rolü tekildir; satır silinmez, kodu değişmez.
@@ -85,12 +85,12 @@ WITH admin_role AS (
 INSERT INTO core.audit_logs(action, entity_type, entity_id, after, request_id, reason, actor_kind)
 SELECT 'system.permission.created', 'system.permissions', p.id::text,
  jsonb_build_object('code', p.code, 'description', p.description),
- 'migration:20261222000100-downtime-logs', 'Tezgâh duruşu izinleri eklendi.', 'system'
+ 'migration:20261222000400-downtime-logs', 'Tezgâh duruşu izinleri eklendi.', 'system'
 FROM new_permissions p
 UNION ALL
 SELECT 'system.role-permission.granted', 'system.role_permissions', l.id::text,
  jsonb_build_object('role_id', l.role_id::text, 'permission_id', l.permission_id::text),
- 'migration:20261222000100-downtime-logs', 'Tezgâh duruşu izinleri system_admin rolüne verildi (geçici; Q13).', 'system'
+ 'migration:20261222000400-downtime-logs', 'Tezgâh duruşu izinleri system_admin rolüne verildi (geçici; Q13).', 'system'
 FROM links l;
 `, { transaction });
   });

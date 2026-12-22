@@ -1,4 +1,4 @@
-// Tezgâh duruşu (Adım 37, K-123) birim testleri: girdi kuralları, pano durum önceliği, iş başlatmada açık duruş kuralı (DB'siz).
+// Tezgâh duruşu (Adım 40, K-126) birim testleri: girdi kuralları, pano durum önceliği, iş başlatmada açık duruş kuralı (DB'siz).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordInput,correctInput,listQuery,instantValue,noteValue,createDowntimeOperations } from '../../src/modules/mes/downtime.js';

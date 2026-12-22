@@ -21,7 +21,7 @@ export function createProductionController(service,plan,shop,machines=null,track
   newSetup:asyncHandler(async(req,res)=>send(res,await shop.newSetup(context(req),req.params.id,req.body))),
   record:asyncHandler(async(req,res)=>send(res,await shop.record(context(req),req.params.id,req.body))),
   complete:asyncHandler(async(req,res)=>send(res,await shop.complete(context(req),req.params.id,req.body))),
-  // Tezgâh duruşu (K-123).
+  // Tezgâh duruşu (K-126).
   shopMachines:asyncHandler(async(req,res)=>res.json(await shop.machines(req.query))),
   startDowntime:asyncHandler(async(req,res)=>send(res,await shop.startDowntime(context(req),req.params.id,req.body))),
   endDowntime:asyncHandler(async(req,res)=>send(res,await shop.endDowntime(context(req),req.params.id,req.body))),

@@ -749,7 +749,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   const old=ok(await command('/settings/definitions/scrap-reasons',{code:'ESKI',name:'Eski neden'}),201).item;
   ok(await command(`/settings/definitions/scrap-reasons/${old.id}/actions/update`,{version:old.version,code:'ESKI',name:'Eski neden',active:false}));
   const downtime=ok(await command('/settings/definitions/downtime-reasons',{code:'ELK',name:'Elektrik arızası'}),201).item;
-  // Varsayılan nedenler migration'la gelir (K-123: ARIZA ve BAKIM sistem nedeni); eklenen neden listede.
+  // Varsayılan nedenler migration'la gelir (K-126: ARIZA ve BAKIM sistem nedeni); eklenen neden listede.
   const downtimeCodes=ok(await get('/settings/definitions/downtime-reasons')).items.map(x=>x.code);
   for(const code of ['ELK','ARIZA','BAKIM']) assert.ok(downtimeCodes.includes(code),code);
   const viewer=await userWith('reasons_viewer',['settings.definitions.read']);

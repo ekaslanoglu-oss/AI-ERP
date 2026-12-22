@@ -1,5 +1,5 @@
 /** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Tezgâh duruşu (Adım 37, K-123).
+// Tezgâh duruşu (Adım 40, K-126).
 import { createDowntimeOperations,createDowntimeOffice } from './downtime.js';
 import { createMesController } from './controller.js';
 import { createMesRouter } from './routes.js';
@@ -26,7 +26,7 @@ export function buildMesRouter({db,guard,authenticate,requirePermission}) {
  * --------------------------
  * Katman: mes modülü / public arayüz (modülün tek giriş kapısı) — Operatör vardiya ve canlı üretim.
  * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller mes modülünün iç dosyalarını doğrudan import etmez.
- * Durum: tezgâh duruşu UYGULANDI (Adım 37, K-123; mes.downtime_logs, nedenler system.downtime_reasons). Vardiya, atama, operasyon oturumu,
+ * Durum: tezgâh duruşu UYGULANDI (Adım 40, K-126; mes.downtime_logs, nedenler system.downtime_reasons). Vardiya, atama, operasyon oturumu,
  * üretim bildirimi, makine durumu, OEE ve çevrimdışı çakışma PLANLANDI: executeCommand (service.js) PlannedFeatureError fırlatır (fail-closed),
  * uçları 404 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
  * Bağımlılık yönü: production → machines → mes; mes başka modülü içe aktarmaz (döngü yok).

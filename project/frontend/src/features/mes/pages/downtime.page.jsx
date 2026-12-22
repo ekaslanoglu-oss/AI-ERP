@@ -21,7 +21,7 @@ const istanbulDay=offset=>new Date(Date.now()+offset*86400000).toLocaleDateStrin
 function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
-// Üretim → Duruşlar (K-123): tezgâh duruşlarının listesi, neden bazında süre özeti, unutulmuş duruşun geçmişe kaydı ve düzeltme.
+// Üretim → Duruşlar (K-126): tezgâh duruşlarının listesi, neden bazında süre özeti, unutulmuş duruşun geçmişe kaydı ve düzeltme.
 // Tablette açılan duruşlar ve bakım emirlerinin duruşları burada görünür. Bakım emrine bağlı duruşun zamanı ve nedeni emirden gelir; yalnız açıklaması düzeltilir.
 export default function DowntimePage({user,onSessionExpired}) {
  const canCorrect=canCorrectDowntime(user);

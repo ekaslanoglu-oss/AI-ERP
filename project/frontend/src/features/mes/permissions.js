@@ -1,3 +1,3 @@
-// Ekran görünürlüğü (K-123). Backend denetiminin yerine geçmez.
+// Ekran görünürlüğü (K-126). Backend denetiminin yerine geçmez.
 export const canReadDowntime=user=>user.permissions.includes('mes.downtime.read');
 export const canCorrectDowntime=user=>user.permissions.includes('mes.downtime.correct');

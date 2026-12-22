@@ -5,7 +5,7 @@ function queryString(values) {
  const params=new URLSearchParams(Object.entries(values).filter(([,value])=>value!==undefined&&value!==null&&String(value).trim()!=='').map(([key,value])=>[key,String(value).trim()]));
  const text=params.toString(); return text?'?'+text:'';
 }
-// Tezgâh duruşları (K-123): liste + özet, seçenekler, ayrıntı, geçmişe kayıt, düzeltme.
+// Tezgâh duruşları (K-126): liste + özet, seçenekler, ayrıntı, geçmişe kayıt, düzeltme.
 export const listDowntime=filters=>api('/mes/downtime'+queryString(filters));
 export const downtimeOptions=()=>api('/mes/downtime/options');
 export const getDowntime=id=>api('/mes/downtime/'+encodeURIComponent(id));

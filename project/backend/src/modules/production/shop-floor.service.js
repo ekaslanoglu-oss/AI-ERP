@@ -89,7 +89,7 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-// downtime: tezgâh duruşu (mes, K-123; açık duruş kontrolü, tablet duruş komutları). breakdowns: tabletten arıza bildirimi (machines; BKM + bakım duruşu).
+// downtime: tezgâh duruşu (mes, K-126; açık duruş kontrolü, tablet duruş komutları). breakdowns: tabletten arıza bildirimi (machines; BKM + bakım duruşu).
 export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,downtime,breakdowns=null,schedule=null,skills=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
  // Duruş işlemleri verilmeden kurulan servis (yalnız okuma yapan birim testleri) tezgâhlı komutta durur: kontrol sessizce atlanmaz (fail-closed).
  const needDowntime=()=>{if(!downtime) throw new Error('createShopFloorService: downtime (mes) işlemleri gerekli.');return downtime;};
@@ -173,7 +173,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     nonconformances:opReports.map(({operation_id:_o,...n})=>n)};
    if(single) {
     item.sheet=await repository.sheet(op.id,t);
-    // Başlat / yeni ayar formu seçilen tezgâhta açık duruş varsa uyarır (K-123).
+    // Başlat / yeni ayar formu seçilen tezgâhta açık duruş varsa uyarır (K-126).
     const open=await needDowntime().openByMachine(t);
     item.machines=(await repository.machines(op.machine_group_id,t)).map(m=>({...m,downtime:downtimeBrief(open.get(m.id))}));
    }
@@ -229,7 +229,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   await maintenance.assertMachineAvailable(machine.id,t);
   return machine;
  }
- // Tezgâhta açık duruş (K-123): iş başlatma ve yeni ayar onaysız 409 MACHINE_DOWNTIME_OPEN; onaylıysa (end_downtime) duruş aynı transaction'da kapanır.
+ // Tezgâhta açık duruş (K-126): iş başlatma ve yeni ayar onaysız 409 MACHINE_DOWNTIME_OPEN; onaylıysa (end_downtime) duruş aynı transaction'da kapanır.
  // Tezgâh satırı bakım denetiminde FOR SHARE kilitli: aynı anda açılan duruş ya bu kontrolden önce görünür ya da başlatmadan sonra açılır.
  // Adet kaydı, bitirme ve kalite kararları duruşa dokunmaz (duruştan önce üretilen parça kaydedilebilir).
  async function closeDowntimeForWork(t,context,machine,{confirm,person}) {
@@ -237,7 +237,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   const closed=await needDowntime().closeForWork(t,context,{machineId:machine.id,confirm,staff:person});
   return closed?{id:closed.id,minutes:closed.minutes}:null;
  }
- // Tezgâh duruşu komutu (K-123): PIN (kendi transaction'ı) → idempotent komut → tezgâh kilidi (FOR UPDATE; bakım komutlarıyla aynı satır ve kip).
+ // Tezgâh duruşu komutu (K-126): PIN (kendi transaction'ı) → idempotent komut → tezgâh kilidi (FOR UPDATE; bakım komutlarıyla aynı satır ve kip).
  // İş emri kilitlenmez: atölye komutlarının sırası iş emri → tezgâh olduğu için kilitlenme (deadlock) oluşmaz.
  // Yalnız atölye terminali hesabından (K-063) ve talaşlı adımda çalışan / başlatan personelle (K-062).
  async function machineAct(context,{id,name,input},work) {
@@ -667,7 +667,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     return reply(workOrder,op.id);
    });
   },
-  // --- Tezgâh duruşu (K-123) ---
+  // --- Tezgâh duruşu (K-126) ---
   // Tablet tezgâh listesi: durum (bakımda / duruşta / çalışıyor / boşta), açık duruş, durduran bakım emri, başlamış adım sayısı; neden listesi.
   async machines(query) {
    const filter=machineListQuery(query);

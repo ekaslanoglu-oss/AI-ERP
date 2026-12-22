@@ -110,7 +110,7 @@ export function createShopFloorRepository(db) {
   // Seçilebilecek makineler: etkin tezgâhlar (grup verilmişse o grup).
   machines:(groupId,transaction)=>query(`SELECT id::text AS id,code,name,machine_group_id::text AS machine_group_id FROM system.machines
    WHERE active AND kind='machine' ${groupId?'AND machine_group_id=CAST(:groupId AS bigint)':''} ORDER BY code`,{groupId},transaction),
-  // Tablet tezgâh listesi (K-123): etkin tezgâhlar ve üzerlerinde başlamış adım sayısı (adımın tezgâhı son ayardaki tezgâhtır).
+  // Tablet tezgâh listesi (K-126): etkin tezgâhlar ve üzerlerinde başlamış adım sayısı (adımın tezgâhı son ayardaki tezgâhtır).
   downtimeMachines:(groupId,transaction)=>query(`SELECT m.id::text AS id,m.code,m.name,m.machine_group_id::text AS machine_group_id,g.name AS machine_group_name,
     (SELECT count(*)::int FROM production.work_order_operations op JOIN production.work_orders w ON w.id=op.work_order_id
       JOIN LATERAL (SELECT s.machine_id FROM production.operation_setups s WHERE s.operation_id=op.id ORDER BY s.setup_no DESC LIMIT 1) ls ON true

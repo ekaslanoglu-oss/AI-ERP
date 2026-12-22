@@ -221,10 +221,15 @@ export function createDowntimeOffice(db,operations) {
  }
  const now=async t=>(await query('SELECT now() AS now',{},t))[0].now.toISOString();
  // Zaman kuralı: başlangıç < bitiş, ikisi de şimdiden sonra olamaz.
+ // Ofis zamanları gelecekte olamaz. Tarayıcı saati sunucudan biraz ileri olabilir (ör. "şimdi" ile kapatma):
+ // en çok CLOCK_SKEW_MS ilerideki zaman sunucunun şimdisine çekilir, daha ilerisi reddedilir. Düzeltilmiş aralık döner.
+ const CLOCK_SKEW_MS=2*60*1000;
  function checkPeriod(startedAt,endedAt,current) {
-  if(startedAt>current) throw new HttpError(422,'DOWNTIME_IN_FUTURE');
-  if(endedAt!==null && endedAt>current) throw new HttpError(422,'DOWNTIME_IN_FUTURE');
-  if(endedAt!==null && endedAt<=startedAt) throw new HttpError(422,'INVALID_PERIOD');
+  const limit=Date.parse(current)+CLOCK_SKEW_MS;
+  const clamp=value=>{if(value===null) return null;if(Date.parse(value)>limit) throw new HttpError(422,'DOWNTIME_IN_FUTURE');return value>current?current:value;};
+  const period={startedAt:clamp(startedAt),endedAt:clamp(endedAt)};
+  if(period.endedAt!==null && period.endedAt<=period.startedAt) throw new HttpError(422,'INVALID_PERIOD');
+  return period;
  }
  async function write(work) {
   try { return await work(); }
@@ -269,11 +274,11 @@ export function createDowntimeOffice(db,operations) {
     if(!machine || !machine.active || machine.kind!=='machine') throw new HttpError(422,'INVALID_MACHINE');
     const reasonRow=await operations.usableReason(t,input.reasonId,input.note);
     if(reasonRow.system_role) throw new HttpError(422,'SYSTEM_REASON_FROM_MAINTENANCE');
-    checkPeriod(input.startedAt,input.endedAt,await now(t));
-    if(await overlaps(t,{machineId:input.machineId,startedAt:input.startedAt,endedAt:input.endedAt})) throw new HttpError(409,'DOWNTIME_OVERLAP');
+    const period=checkPeriod(input.startedAt,input.endedAt,await now(t));
+    if(await overlaps(t,{machineId:input.machineId,...period})) throw new HttpError(409,'DOWNTIME_OVERLAP');
     const [row]=await query(`INSERT INTO mes.downtime_logs(created_by,updated_by,machine_id,reason_id,source,note,started_at,ended_at,end_source)
      VALUES(:actorId,:actorId,CAST(:machineId AS bigint),CAST(:reasonId AS bigint),'office',:note,CAST(:startedAt AS timestamptz),CAST(:endedAt AS timestamptz),'office')
-     RETURNING id::text AS id,version`,{actorId:context.actor.id,...input},t);
+     RETURNING id::text AS id,version`,{actorId:context.actor.id,...input,...period},t);
     const current=await detailRow(t,row.id);
     await audit(t,context,{action:'mes.downtime.recorded',entityId:row.id,after:{...auditView(current),minutes:current.minutes}});
     return {status:201,body:{id:row.id,version:row.version}};
@@ -295,14 +300,14 @@ export function createDowntimeOffice(db,operations) {
     if(!open && input.endedAt===null) throw new HttpError(422,'DOWNTIME_CANNOT_REOPEN');
     const reasonRow=await operations.usableReason(t,input.reasonId,input.note,{allowInactiveId:current.reason_id});
     if(reasonRow.system_role && reasonRow.id!==current.reason_id) throw new HttpError(422,'SYSTEM_REASON_FROM_MAINTENANCE');
-    checkPeriod(input.startedAt,input.endedAt,await now(t));
-    if(await overlaps(t,{machineId:head.machine_id,startedAt:input.startedAt,endedAt:input.endedAt,exceptId:targetId})) throw new HttpError(409,'DOWNTIME_OVERLAP');
+    const period=checkPeriod(input.startedAt,input.endedAt,await now(t));
+    if(await overlaps(t,{machineId:head.machine_id,...period,exceptId:targetId})) throw new HttpError(409,'DOWNTIME_OVERLAP');
     // Açık duruşa bitiş verilirse ofisten kapanmış olur.
-    const closing=open && input.endedAt!==null;
+    const closing=open && period.endedAt!==null;
     const [row]=await query(`UPDATE mes.downtime_logs SET reason_id=CAST(:reasonId AS bigint),started_at=CAST(:startedAt AS timestamptz),ended_at=CAST(:endedAt AS timestamptz),
      note=:note,end_source=CASE WHEN :closing THEN 'office' ELSE end_source END,version=version+1,updated_at=now(),updated_by=:actorId
      WHERE id=CAST(:id AS bigint) AND version=:version RETURNING id::text AS id,version`,
-     {reasonId:input.reasonId,startedAt:input.startedAt,endedAt:input.endedAt,note:input.note,closing,actorId:context.actor.id,id:targetId,version:input.version},t);
+     {reasonId:input.reasonId,startedAt:period.startedAt,endedAt:period.endedAt,note:input.note,closing,actorId:context.actor.id,id:targetId,version:input.version},t);
     updated(row);
     const after=await detailRow(t,targetId);
     await audit(t,context,{action:'mes.downtime.corrected',entityId:targetId,reason:input.correctionReason,before:auditView(current),after:{...auditView(after),minutes:after.minutes}});
@@ -315,7 +320,7 @@ export function createDowntimeOffice(db,operations) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: mes modülü / tezgâh duruş kaydı (Adım 37, K-123; MES'in ilk parçası). Tablo mes.downtime_logs, nedenler system.downtime_reasons (K-117).
+ * Katman: mes modülü / tezgâh duruş kaydı (Adım 40, K-126; MES'in ilk parçası). Tablo mes.downtime_logs, nedenler system.downtime_reasons (K-117).
  * Duruş tezgâha yazılır, işleme değil: bir tezgâhta aynı anda birden fazla açık işlem olabilir; OEE işlemi ayar zamanlarıyla eşler.
  * Açanlar: atölye tableti (production modülü, PIN'li personel), bakım emri (machines modülü: arıza bildirimi, planlı bakım başlangıcı), ofis (geçmişe kayıt).
  * Kapatanlar: tablet, ofis düzeltmesi, bakım emrinin tamamlanması / iptali, tezgâhta onaylı iş başlatma / yeni ayar.

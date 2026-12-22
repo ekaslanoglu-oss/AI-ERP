@@ -67,7 +67,7 @@ const limits=ch=>ch.kind==='attribute'?'uygun / uygun değil':`${num(ch.nominal)
 const toMeasurement=(ch,value,extra={})=>value===''||value===undefined?null:{characteristic_id:ch.id,...(ch.kind==='attribute'?{ok:value==='true'}:{value:decimal(value)}),...extra};
 // Atölye sekmesi: iş listesi, adım ekranı, kalite kutusu, PIN değiştirme.
 // Seçilecek tezgâh yok: adımın tezgâh grubunda etkin tezgâh tanımlı değil (liste yalnız o gruptaki etkin tezgâhları gösterir).
-// Seçilen tezgâhta açık duruş (K-123): başlatma / yeni ayar duruşu kapatır, operatör onaylar. Bakım emrine bağlı duruş tabletten kapanmaz.
+// Seçilen tezgâhta açık duruş (K-126): başlatma / yeni ayar duruşu kapatır, operatör onaylar. Bakım emrine bağlı duruş tabletten kapanmaz.
 const minutes=value=>value===null||value===undefined?'':value<60?`${value} dk`:`${Math.floor(value/60)} sa ${value%60} dk`;
 function DowntimeNotice({machine,checked,onChange}) {
  const d=machine?.downtime;
@@ -154,7 +154,7 @@ function Board({openOperation,fail}) {
   </article>)}
  </div>;
 }
-// Tezgâhlar (K-123): her tezgâhın durumu; duruş başlat (neden + açıklama; ARIZA arıza emri açar) / duruşu bitir.
+// Tezgâhlar (K-126): her tezgâhın durumu; duruş başlat (neden + açıklama; ARIZA arıza emri açar) / duruşu bitir.
 // Duruşu talaşlı adımı başlatan veya çalışan personel açar / kapatır; bakım emrine bağlı duruş emirle kapanır.
 const MACHINE_STATE={idle:['Boşta','border-stone-300'],running:['Çalışıyor','border-teal-600 bg-teal-50/50'],stopped:['Duruşta','border-amber-500 bg-amber-50'],maintenance:['Bakımda','border-red-500 bg-red-50']};
 const machineStaff=s=>s.starts_machining===true||s.works_machining===true;

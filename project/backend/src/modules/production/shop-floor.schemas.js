@@ -35,7 +35,7 @@ const measurements=(list,options)=>{
  return list.map(item=>measurement(item,options));
 };
 // Başlat: tezgâhlı adımda makine.
-// end_downtime (K-123): seçilen tezgâhta açık duruş varsa operatör "işi başlatınca duruş kapanır" uyarısını onayladı. Verilmezse hayır.
+// end_downtime (K-126): seçilen tezgâhta açık duruş varsa operatör "işi başlatınca duruş kapanır" uyarısını onayladı. Verilmezse hayır.
 function endDowntime(body) {
  if(body.end_downtime===undefined || body.end_downtime===null) return false;
  if(typeof body.end_downtime!=='boolean') throw bad('INVALID_END_DOWNTIME');
@@ -53,7 +53,7 @@ export function newSetupInput(body) {
  if(body.reason===undefined || body.reason===null || (typeof body.reason==='string' && !body.reason.trim())) throw bad('REASON_REQUIRED');
  return {...person(body),machineId:optionalId(body.machine_id,'INVALID_MACHINE'),reason:requiredText(body.reason,500,'INVALID_REASON'),endDowntime:endDowntime(body)};
 }
-// Tezgâh duruşu başlatma (K-123): neden ve açıklama (nedende zorunluysa servis denetler). ARIZA nedeni arıza emri (BKM) açar.
+// Tezgâh duruşu başlatma (K-126): neden ve açıklama (nedende zorunluysa servis denetler). ARIZA nedeni arıza emri (BKM) açar.
 export function downtimeStartInput(body) {
  plainBody(body,['staff_id','pin','reason_id','note']);
  return {...person(body),reasonId:bodyId(body.reason_id,'INVALID_REASON'),note:note(body.note,1000,'INVALID_NOTE')};
