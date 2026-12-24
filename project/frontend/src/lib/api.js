@@ -572,6 +572,13 @@ const messages={
  INVALID_SALE_MATERIAL:'Metali seçin.',INVALID_SALE_FORM:'Biçimi seçin.',AMOUNT_CURRENCY_TOGETHER:'Tutar girilirse para birimi de seçilmeli.',INVALID_SOLD_ON:'Satış gününü seçin.',
  SOLD_IN_FUTURE:'Satış günü bugünden ileri olamaz.',INVALID_BUYER:'Alıcı zorunlu, en çok 200 karakter.',INVALID_WEIGHT:'Kiloyu kontrol edin (en çok 3 ondalık).',
  INVALID_AMOUNT:'Tutarı kontrol edin (en çok 2 ondalık).',SALE_CANCELLED:'Satış zaten iptal edilmiş.',INVALID_MONTH:'Ay aralığını kontrol edin.',REPORT_RANGE_TOO_LONG:'Rapor en çok 36 ay kapsar.',
+ // Şüpheli malzeme (K-128).
+ SUSPECT_MATERIAL:'Bu iş emrine şüpheli ya da sahte çıkmış malzeme gitti; kalite onayı verilemez ve sevk edilemez. Kalite → Şüpheli malzeme ekranına bakın.',
+ SUSPECT_CASE_EXISTS:'Bu malzeme için zaten geçerli bir şüpheli malzeme kaydı var.',SUSPECT_CASE_DECIDED:'Bu kayıt için karar zaten verilmiş. Güncel hâl yüklendi.',
+ SUSPECT_CASE_NOT_COUNTERFEIT:'Sevk engeli yalnız "sahte" kararından sonra tek tek kaldırılır.',HOLD_IN_SUSPECT_CASE:'Bu blokaj açık bir şüpheli malzeme kaydına ait; karar Kalite → Şüpheli malzeme ekranından verilir.',
+ NOT_PURCHASED_PART:'Yalnız dışarıdan hazır gelen parça için kayıt açılır.',INVALID_SUSPICION:'Neden şüphelendiğinizi yazın (en çok 2000 karakter).',INVALID_CLEARANCE_NOTE:'Neden sevk edilebileceğini yazın (en çok 2000 karakter).',
+ WORK_ORDER_NOT_AFFECTED:'Bu iş emrinde artık bu malzeme yok. Güncel hâli için sayfayı yenileyin.',ALREADY_CLEARED:'Bu iş emrinin engeli zaten kaldırılmış.',LOT_ON_LOAN:'Partiden personelde zimmetli olan var; önce iade alın.',
+ INVALID_PARTY_KIND:'Kime haber verildiğini seçin.',INVALID_PARTY_NAME:'Firma / kişi zorunlu, en çok 200 karakter.',INVALID_NOTIFIED_ON:'Bildirim gününü seçin.',NOTIFIED_IN_FUTURE:'Bildirim günü bugünden ileri olamaz.',
  // Risk ve fırsat kaydı (K-124).
  INVALID_SCORE:'Olasılık ve etki 1 ile 5 arasında seçilmeli.',RESIDUAL_INCOMPLETE:'Önlem sonrası puan için olasılık ve etkinin ikisi de seçilmeli.',
  INVALID_RISK_KIND:'Risk mi fırsat mı seçin.',INVALID_RISK_CATEGORY:'Kaynağı seçin.',INVALID_RISK_TITLE:'Başlık zorunlu, en çok 200 karakter.',

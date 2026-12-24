@@ -102,6 +102,10 @@ import { defineModel as defineRiskAction } from './quality-risk-actions.model.js
 // Hurda kaydı ve satışı (migration 20261222000300, K-125).
 import { defineModel as defineScrapRecord } from './quality-scrap-records.model.js';
 import { defineModel as defineScrapSale } from './quality-scrap-sales.model.js';
+// Şüpheli malzeme (migration 20261224000100, K-128).
+import { defineModel as defineSuspectMaterialCase } from './quality-suspect-material-cases.model.js';
+import { defineModel as defineSuspectMaterialClearance } from './quality-suspect-material-clearances.model.js';
+import { defineModel as defineSuspectMaterialNotification } from './quality-suspect-material-notifications.model.js';
 // CMM programları (migration 20261219000200).
 import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
 // CMM sütun eşleme (migration 20261219000300).
@@ -257,6 +261,9 @@ export function initModels(sequelize) {
     RiskAction: defineRiskAction(sequelize),
     ScrapRecord: defineScrapRecord(sequelize),
     ScrapSale: defineScrapSale(sequelize),
+    SuspectMaterialCase: defineSuspectMaterialCase(sequelize),
+    SuspectMaterialClearance: defineSuspectMaterialClearance(sequelize),
+    SuspectMaterialNotification: defineSuspectMaterialNotification(sequelize),
     // CMM programları (migration 20261219000200).
     CmmProgram: defineCmmProgram(sequelize),
     ColumnMapping: defineColumnMapping(sequelize),

@@ -193,9 +193,13 @@ export function createHolds(db,{production,nonconformances,staffAccounts}) {
     if(reject && hold.target_type!=='stock_lot' && input.rejectedQuantity===null) throw new HttpError(422,'REJECTED_QUANTITY_REQUIRED');
     if(hold.target_type==='stock_lot' && input.rejectedQuantity!==null) throw new HttpError(422,'INVALID_REJECTED_QUANTITY');
     if(reject && input.rejectedQuantity!==null && units(input.rejectedQuantity)>units(hold.quantity)) throw new HttpError(422,'REJECTED_QUANTITY_EXCEEDS_HOLD');
+    // Açık şüpheli malzeme kaydının blokajı yalnız o kayıttaki kararla kalkar (K-128).
+    const inSuspectCase=async()=>{if((await query(`SELECT 1 FROM quality.suspect_material_cases WHERE hold_id=CAST(:id AS bigint) AND status='open'`,{id:hold.id},t)).length) throw new HttpError(409,'HOLD_IN_SUSPECT_CASE');};
+    if(hold.target_type!=='stock_lot') await inSuspectCase();
     let report=null, extra={};
     if(hold.target_type==='stock_lot') {
      const [lot]=await write(`SELECT id::text AS id,status,gkk_number FROM stock.lots WHERE id=CAST(:id AS bigint) FOR UPDATE`,{id:hold.lot_id},t);
+     await inSuspectCase();
      if(reject) {
       const [{open}]=await query(`SELECT count(*)::int AS open FROM stock.reservations WHERE lot_id=CAST(:id AS bigint) AND status='active'`,{id:lot.id},t);
       if(open) throw new HttpError(409,'LOT_RESERVED');

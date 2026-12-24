@@ -168,6 +168,23 @@ export async function scrapFromNonconformance(t,{ncId,quantity,reasonId=null,act
  return {id,number};
 }
 
+// Partiden hurda (çağıranın transaction'ında, parti kilitliyken; bakiye denetimi çağırandadır): 'scrap' hareketi stoktan düşer, hurda kaydı açılır.
+// Kullananlar: stoktan elle hurda ve sahte çıkan malzeme (suspect-material.js).
+export async function scrapLot(t,context,{lot,balance,quantity,reasonId=null,description}) {
+ requireTransaction(t);
+ const actorId=context.actor.id, requestId=context.requestId, number=await newNumber(t,'quality.scrap',formatScrapNumber,actorId);
+ const [{id:movementId}]=await select(t,`INSERT INTO stock.movements(created_by,lot_id,item_id,kind,quantity,reason) VALUES(:actorId,CAST(:lotId AS bigint),CAST(:itemId AS bigint),'scrap',
+  CAST(:quantity AS numeric),:reason) RETURNING id::text AS id`,{actorId,lotId:lot.id,itemId:lot.item_id,quantity:'-'+quantity,reason:`Hurda ${number}: ${description}`.slice(0,1000)});
+ await select(t,`UPDATE stock.lots SET version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{id:lot.id,actorId});
+ const cost=await lotPurchaseCost(t,lot.id);
+ const id=await insertRecord(t,{number,source:'stock',lotId:lot.id,movementId,quantity,reasonId,description,cost,actorId});
+ await appendAudit(t,{entityType:'quality.scrap_records',entityId:id,actorId,requestId,action:'quality.scrap.created',after:{number,source:'stock',lot_id:lot.id,gkk_number:lot.gkk_number,quantity,
+  reason_id:reasonId,description,unit_cost:cost?.unitCost??null,currency:cost?.currency??null,cost_source:cost?.source??null}});
+ await appendAudit(t,{entityType:'stock.lots',entityId:lot.id,actorId,requestId,action:'stock.lot.scrapped',reason:description,before:{balance:trimDecimal(balance)},
+  after:{balance:unitsText(units(balance)-units(quantity)),quantity:'-'+quantity,scrap_number:number,gkk_number:lot.gkk_number,lot_no:lot.lot_no}});
+ return {id,number};
+}
+
 export function createScrap(db) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
@@ -244,18 +261,7 @@ export function createScrap(db) {
     const after=units(stock.balance)-units(input.quantity);
     if(after<0n) throw new HttpError(409,'INSUFFICIENT_STOCK');
     if(lot.status==='released' && after<units(stock.reserved)) throw new HttpError(409,'STOCK_RESERVED');
-    const number=await newNumber(t,'quality.scrap',formatScrapNumber,context.actor.id);
-    const [{id:movementId}]=await write(`INSERT INTO stock.movements(created_by,lot_id,item_id,kind,quantity,reason) VALUES(:actorId,CAST(:lotId AS bigint),CAST(:itemId AS bigint),'scrap',
-     CAST(:quantity AS numeric),:reason) RETURNING id::text AS id`,{actorId:context.actor.id,lotId:lot.id,itemId:lot.item_id,quantity:'-'+input.quantity,
-     reason:`Hurda ${number}: ${input.description}`.slice(0,1000)},t);
-    await write(`UPDATE stock.lots SET version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{id:lot.id,actorId:context.actor.id},t);
-    const cost=await lotPurchaseCost(t,lot.id);
-    const id=await insertRecord(t,{number,source:'stock',lotId:lot.id,movementId,quantity:input.quantity,reasonId:input.reasonId,description:input.description,cost,actorId:context.actor.id});
-    await audit(t,context,{action:'quality.scrap.created',entityId:id,after:{number,source:'stock',lot_id:lot.id,gkk_number:lot.gkk_number,quantity:input.quantity,
-     reason_id:input.reasonId,description:input.description,unit_cost:cost?.unitCost??null,currency:cost?.currency??null,cost_source:cost?.source??null}});
-    await appendAudit(t,{entityType:'stock.lots',entityId:lot.id,actorId:context.actor.id,requestId:context.requestId,action:'stock.lot.scrapped',reason:input.description,
-     before:{balance:trimDecimal(stock.balance)},after:{balance:unitsText(after),
-      quantity:'-'+input.quantity,scrap_number:number,gkk_number:lot.gkk_number,lot_no:lot.lot_no}});
+    const {id}=await scrapLot(t,context,{lot,balance:stock.balance,quantity:input.quantity,reasonId:input.reasonId,description:input.description});
     return result(t,id,201);
    });
   },

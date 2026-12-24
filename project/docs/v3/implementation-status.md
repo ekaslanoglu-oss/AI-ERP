@@ -1,3 +1,8 @@
+# 24 Aralık 2026 — Adım 42: Şüpheli malzeme (K-128)
+Migration `20261224000100-suspect-material`: `quality.suspect_material_cases` (`SML-YYYY-NNNN`), `suspect_material_clearances`, `suspect_material_notifications`; `stock.lots` GKK öncesi de kilitlenebilir; izinler `quality.suspect-material.read|create|decide`.
+`quality/suspect-material.js` (`/quality/suspect-material`: liste, `options`, ayrıntı, açma, `decide`, `clear-work-order`, `notify`); sevkiyat kapısı `buildSuspectMaterialGate` (kalite onayı ve sevk, `SUSPECT_MATERIAL`); hurda `scrapLot`. Ekran Kalite → Şüpheli malzeme. Kalite 501'leri: `documents`, `inspections`.
+Düzeltme: hazır gelen parçada depodayken reddedilen adet artık sevk edilebilir sayılmaz. Ayrıntı: [042](../implementation/042-supheli-malzeme.md).
+
 # 22 Aralık 2026 — Adım 39: Hurda (K-125)
 Migration `20261222000300-scrap`: `quality.scrap_records` (`HRD-YYYY-NNNN`), `quality.scrap_sales` (`HST-YYYY-NNNN`); `stock.movements` 'scrap' türü; izinler `quality.scrap.read|manage|sales`.
 `quality/scrap.js` (`/quality/scrap`: liste, `options`, `lots`, `report`, `sales` (liste / kayıt / iptal), ayrıntı, stoktan hurda, hurda alanı, imha, maliyet). UYG hurda kararı ve yeniden işlem reddi `scrapFromNonconformance` ile kayıt açar (`nonconformances.js`). Ekran Kalite → Hurda (kayıtlar, satışlar, rapor); stok hareket defterinde "Hurda".

@@ -114,7 +114,7 @@ function cancelInput(body) {
 }
 // Sevkiyat servisi. production: iş emri kilidi, sevk edilebilir adet ve sevkiyat adımının ilerletilmesi (production public index);
 // companyProfile: COC çıktısındaki firma bilgileri (settings); nonconformances: denetimde reddedilen adet için UYG (quality); staffAccounts: kaydedenin personeli (users).
-export function createShipments(db,{production,companyProfile,fai,nonconformances,staffAccounts}) {
+export function createShipments(db,{production,companyProfile,fai,suspectMaterial,nonconformances,staffAccounts}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const transaction=work=>db.transaction(work);
@@ -212,9 +212,13 @@ export function createShipments(db,{production,companyProfile,fai,nonconformance
   async approve(context,id,body) {
    const targetId=recordId(id), input=approveInput(body);
    return runCommand(transaction,context,{name:'sales.shipments.approve',parts:{id:targetId,body:input}},async t=>{
+    // Kilit sırası sevk ile aynı: önce iş emri, sonra sevkiyat.
+    await production.lockForShipment(t,found(await get(targetId,t)).work_order_id);
     const row=await locked(t,targetId,input.version,['draft']);
     // K-107: "İlk ürün" işaretli iş emrinde onaylı FAI olmadan COC verilmez.
     await fai.assertShippable(t,row.work_order_id);
+    // K-128: şüpheli ya da sahte çıkmış malzeme giden iş emri onaylanmaz ve sevk edilmez.
+    await suspectMaterial.assertShippable(t,row.work_order_id);
     const coc=formatCocNumber(await nextNumber(t,{kind:'quality.coc',year:0,actorId:context.actor.id}));
     await write(`UPDATE sales.shipments SET status='approved',coc_number=:coc,quality_approved_at=now(),quality_approved_by=:actorId,quality_note=:note,version=version+1,
      updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId,coc,note:input.note,actorId:context.actor.id},t);
@@ -286,6 +290,8 @@ export function createShipments(db,{production,companyProfile,fai,nonconformance
     if(!row.customer_po) throw new HttpError(409,'CUSTOMER_PO_REQUIRED');
     // K-107: onaylı FAI olmadan sevk edilmez (kalite onayından sonra iş emrine ilk ürün işareti konmuş olabilir).
     await fai.assertShippable(t,row.work_order_id);
+    // K-128: şüpheli ya da sahte çıkmış malzeme giden iş emri onaylanmaz ve sevk edilmez.
+    await suspectMaterial.assertShippable(t,row.work_order_id);
     await write(`UPDATE sales.shipments SET status='shipped',shipped_on=CAST(:shippedOn AS date),waybill_no=:waybillNo,carrier=:carrier,shipped_at=now(),shipped_by=:actorId,
      version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
      {id:targetId,shippedOn:input.shippedOn,waybillNo:input.waybillNo,carrier:input.carrier,actorId:context.actor.id},t);

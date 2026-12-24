@@ -29,6 +29,9 @@ export const canReadManagementReviews=user=>user.permissions.includes('quality.m
 // Hurda (K-125).
 export { default as ScrapPage } from './pages/scrap.page.jsx';
 export const canReadScrap=user=>user.permissions.includes('quality.scrap.read');
+// Şüpheli malzeme (K-128).
+export { default as SuspectMaterialPage } from './pages/suspect-material.page.jsx';
+export const canReadSuspectMaterial=user=>user.permissions.includes('quality.suspect-material.read');
 // Risk ve fırsat kaydı (K-124).
 export { default as RisksPage } from './pages/risks.page.jsx';
 export const canReadRisks=user=>user.permissions.includes('quality.risks.read');

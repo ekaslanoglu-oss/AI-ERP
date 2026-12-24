@@ -1,5 +1,5 @@
 {
-  "migration": "20261222000300-scrap.js",
+  "migration": "20261224000100-suspect-material.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -116,6 +116,9 @@
     "quality.risk_reviews",
     "quality.risk_actions",
     "quality.scrap_records",
-    "quality.scrap_sales"
+    "quality.scrap_sales",
+    "quality.suspect_material_cases",
+    "quality.suspect_material_clearances",
+    "quality.suspect_material_notifications"
   ]
 }

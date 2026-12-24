@@ -65,7 +65,9 @@ export function computeFlow(workOrderQuantity,operations,nonconformances) {
    previousGood=good-waiting;previousHeld=waiting;
   } else if(isPurchasedPartStep(op) && units(op.external_sent??'0')>0n) {
    // Hazır parça (K-111): sonraki miktarlı adım yalnız depodan üretime verilen parçayı kullanır; depoda bekleyen "held" olur (K-104).
-   previousGood=units(op.external_accepted??'0')-waiting;previousHeld=waiting;
+   // Depodayken reddedilen adet (blokaj reddi K-121, sahte parça K-128) depodan çıkmış sayılır ama kullanılamaz: kurtarılmadıkça sonraki adıma geçmez.
+   const recoveredHold=sum(list.filter(n=>n.source==='quality_hold').map(n=>units(n.recovered_quantity)));
+   previousGood=units(op.external_accepted??'0')-waiting-holdRejected+recoveredHold;previousHeld=waiting;
   }
   // held: önceki dış proses adımından depoda bekleyen adet; passed: bu adımdan sonrakine geçen (sağlam − depoda bekleyen).
   return {...op,quantity_step:quantityStep,side_step:side,good,nonconforming,recovered,consumed,available,held,waiting,passed:good-waiting,

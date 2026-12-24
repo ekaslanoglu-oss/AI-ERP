@@ -760,7 +760,20 @@
   {
     "name": "quality.suspect_material_cases",
     "file": "./quality-suspect-material-cases.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261224000100-suspect-material.js"
+  },
+  {
+    "name": "quality.suspect_material_clearances",
+    "file": "./quality-suspect-material-clearances.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261224000100-suspect-material.js"
+  },
+  {
+    "name": "quality.suspect_material_notifications",
+    "file": "./quality-suspect-material-notifications.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261224000100-suspect-material.js"
   },
   {
     "name": "sales.customers",

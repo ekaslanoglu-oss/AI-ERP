@@ -190,6 +190,6 @@ test('Quality audits: plan, perform, findings, CAPA from finding, close: SQL and
   assert.deepEqual(ok(await get('/quality/audits')).items,[]);
   assert.equal(ok(await get('/quality/audits?status=closed')).items[0].id,audit.id);
   // Planlanan diğer kalite kaynakları hâlâ 501.
-  assert.equal((await get('/quality/suspect-material')).res.status,501);
+  assert.equal((await get('/quality/documents')).res.status,501);
  });
 });

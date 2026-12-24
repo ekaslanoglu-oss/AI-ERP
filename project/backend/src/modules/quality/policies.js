@@ -29,6 +29,8 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  // Risk ve fırsat kaydı (K-124; migration 20261222000200): görüntüleme, ekleme/düzenleme/gözden geçirme/önlem, kapatma.
  // Hurda (K-125; migration 20261222000300): görüntüleme / rapor, stoktan hurda + hurda alanı + imha + maliyet, satış.
  scrapRead:'quality.scrap.read',scrapManage:'quality.scrap.manage',scrapSales:'quality.scrap.sales',
+ // Şüpheli malzeme (K-128; migration 20261224000100): görüntüleme, kayıt açma + bildirim, karar + iş emrinin sevk engelini kaldırma.
+ suspectRead:'quality.suspect-material.read',suspectCreate:'quality.suspect-material.create',suspectDecide:'quality.suspect-material.decide',
  risksRead:'quality.risks.read',risksManage:'quality.risks.manage',risksClose:'quality.risks.close',
  auditsRead:'quality.audits.read',auditsCreate:'quality.audits.create',auditsRecord:'quality.audits.record-finding',auditsClose:'quality.audits.close',
 });
