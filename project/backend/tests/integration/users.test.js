@@ -371,8 +371,8 @@ test('Users module: SQL and HTTP integration',async t=>{
   assert.deepEqual([deletion.before.code,deletion.before.name,deletion.before.permission_codes],['gecici_rol','Geçici rol',['users.users.read']]);
   // Silinen rolün kodu yeniden kullanılabilir.
   assert.equal((await command('/users/roles',{code:'gecici_rol',name:'Geçici rol'},adminCookie)).res.status,201);
-  // Kullanıcı silme ucu yok; yetkinlikler 501.
-  assert.equal((await request('/users/users/'+user.id,{method:'DELETE',cookie:adminCookie})).res.status,404);assert.equal((await request('/users/skills',{cookie:adminCookie})).res.status,501);
+  // Kullanıcı silme ucu yok; yetkinlikler uygulandı (K-117).
+  assert.equal((await request('/users/users/'+user.id,{method:'DELETE',cookie:adminCookie})).res.status,404);assert.equal((await request('/users/skills',{cookie:adminCookie})).res.status,200);
  // Alt test sonu.
  });
 // Ana test sonu.

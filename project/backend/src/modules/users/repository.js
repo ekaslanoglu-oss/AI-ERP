@@ -57,7 +57,8 @@ export function createUsersRepository(db) {
   // Tek kullanıcı (rolleriyle); lock verilirse satır kilitlenir.
   async getUser(id,transaction,{lock=false}={}) {
    // Kilitli okumada önce satır kilitlenir (rol alt sorgusu kilitlenmez).
-   if(lock) await write('SELECT id FROM system.users WHERE id=CAST(:id AS bigint) FOR UPDATE',{id},transaction);
+   // NO KEY: tekrar istek kaydı (created_by) kişinin kendi satırını paylaşımlı tutar; tam kilit, birbirini aynı anda değiştiren iki yöneticide kilitlenme (500) yapar.
+   if(lock) await write('SELECT id FROM system.users WHERE id=CAST(:id AS bigint) FOR NO KEY UPDATE',{id},transaction);
    // Kullanıcı satırı.
    const rows=await query(`SELECT ${USER_COLUMNS} FROM system.users u WHERE u.id=CAST(:id AS bigint)`,{id},transaction);
    // Satır veya null.

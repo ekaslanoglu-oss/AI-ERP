@@ -135,7 +135,7 @@ test('Scrap: records from nonconformance and stock, quarantine and destruction, 
   assert.deepEqual([fromNc.reason.code,fromNc.nonconformance.part_no,fromNc.nonconformance.work_order.number,fromNc.cost,fromNc.created_by],['OLCU','HRD-100',wo.number,null,'Kalite Müdürü']);
   // Rapora ikinci kayıt açılmaz.
   await assert.rejects(rows(`INSERT INTO quality.scrap_records(number,source,nonconformance_id,quantity) VALUES('HRD-2026-9998','nonconformance',CAST(:id AS bigint),'1') RETURNING id`,
-   {id:fromNc.nonconformance.id}),/scrap_records_nonconformance_unique/);
+   {id:fromNc.nonconformance.id}),error=>error.parent?.constraint==='scrap_records_nonconformance_unique');
  });
 
  let bar,lot,fromStock;
