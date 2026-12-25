@@ -12,7 +12,7 @@ const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short
 const canManage=user=>user.permissions.includes('quality.column-mappings.manage');
 const empty={name:'',software:'',delimiter:'auto',decimal_separator:'comma',has_header:true,header_row:'1',balloon_column:'',value_column:'',balloon_prefix:'',notes:'',active:true};
 
-// Kalite → CMM sütun eşleme (K-120): rapor biçimi başına şablon. Tablette CMM raporu bu şablonla okunur ve ölçü alanlarına dolar.
+// Tanımlar → CMM rapor ayarı (K-120): rapor biçimi başına şablon. Tablette CMM raporu bu şablonla okunur ve ölçü alanlarına dolar.
 export default function ColumnMappingsPage({user,onSessionExpired}) {
  const [items,setItems]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[editing,setEditing]=useState(null);
  async function load() {
@@ -28,8 +28,9 @@ export default function ColumnMappingsPage({user,onSessionExpired}) {
    onDone={async item=>{setEditing(null);setNotice(`"${item.name}" kaydedildi.`);await load();}}/></section>;
  return <section aria-labelledby="mappings-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
-   <div><h2 id="mappings-title" className="font-semibold">CMM sütun eşleme</h2>
-    <p className="mt-2 text-sm text-slate-500">CMM raporunun hangi sütununun balon no, hangisinin ölçülen değer olduğunu rapor biçimi başına bir kez tanımlayın.
+   <div><h2 id="mappings-title" className="font-semibold">CMM rapor ayarı</h2>
+    <p className="mt-2 text-sm text-slate-500">CMM raporundaki değerlerin atölyede ölçü alanlarına kendiliğinden dolması için. Raporun hangi sütununda balon no, hangisinde ölçülen değer olduğunu bir kez tanıtın
+     (ör. "No" → balon no, "Actual" → ölçülen değer); aynı biçimdeki raporlarda yeniden gerekmez.
      Atölyede ilk parça ölçümü ve adet kaydında "CMM raporundan doldur" ile rapor (CSV / TXT dosyası ya da Excel'den yapıştırma) okunur. Rapor sisteme kaydedilmez.</p></div>
    {canManage(user)&&<button type="button" className={button} onClick={()=>setEditing({})}>Yeni şablon</button>}
   </div>
@@ -108,6 +109,6 @@ function MappingForm({item,onDone,onCancel,onSessionExpired}) {
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: Frontend / quality — "CMM sütun eşleme" ekranı (K-120). Şablon listesi, ekle / düzenle (pasife alma), örnek raporla deneme (tarayıcıda).
+ * Katman: Frontend / quality — "CMM rapor ayarı" ekranı (K-120; menüde Tanımlar altında). Şablon listesi, ekle / düzenle (pasife alma), örnek raporla deneme (tarayıcıda).
  * Düğmeler izne göre görünür; asıl denetim backend'de (quality.column-mappings.*). Tablette kullanımı: features/quality/cmm-import-panel.jsx.
  */

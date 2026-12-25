@@ -64,12 +64,13 @@ export function firstPieceDecisionInput(body) {
 }
 // Adet kaydı: sağlam + hatalı (tam sayı), not, örnek ölçümleri; hatalı > 0 → uygunsuzluk açıklaması zorunlu.
 export function recordInput(body) {
- plainBody(body,['staff_id','pin','good_quantity','nonconforming_quantity','notes','nonconformance_description','measurements']);
+ plainBody(body,['staff_id','pin','good_quantity','nonconforming_quantity','notes','nonconformance_description','measurements','extra_confirmed']);
+ if(body.extra_confirmed!==undefined && typeof body.extra_confirmed!=='boolean') throw bad('INVALID_QUANTITY');
  const good=count(body.good_quantity,'INVALID_QUANTITY'), nonconforming=count(body.nonconforming_quantity??'0','INVALID_QUANTITY');
  if(Number(good)+Number(nonconforming)<=0) throw bad('INVALID_QUANTITY');
  const description=note(body.nonconformance_description,2000,'INVALID_DESCRIPTION');
  if(Number(nonconforming)>0 && !description) throw bad('NONCONFORMANCE_DESCRIPTION_REQUIRED');
- return {...person(body),good,nonconforming,notes:note(body.notes,1000,'INVALID_NOTE'),description:Number(nonconforming)>0?description:null,
+ return {...person(body),good,nonconforming,...(body.extra_confirmed?{extraConfirmed:true}:{}),notes:note(body.notes,1000,'INVALID_NOTE'),description:Number(nonconforming)>0?description:null,
   measurements:measurements(body.measurements,{piece:true})};
 }
 // Yalnız personel + PIN (kontrol onayı, adımı bitirme).

@@ -172,7 +172,8 @@
   {
     "name": "core.files",
     "file": "./core-files.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000100-documents.js"
   },
   {
     "name": "core.file_versions",
@@ -692,12 +693,32 @@
   {
     "name": "quality.documents",
     "file": "./quality-documents.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000100-documents.js"
   },
   {
     "name": "quality.document_revisions",
     "file": "./quality-document-revisions.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000100-documents.js"
+  },
+  {
+    "name": "quality.audit_files",
+    "file": "./quality-audit-files.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000200-audit-files.js"
+  },
+  {
+    "name": "stock.finished_lots",
+    "file": "./stock-finished-lots.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000300-finished-goods.js"
+  },
+  {
+    "name": "stock.finished_requests",
+    "file": "./stock-finished-requests.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000300-finished-goods.js"
   },
   {
     "name": "quality.certificates",
@@ -720,6 +741,24 @@
     "name": "quality.signatures",
     "file": "./quality-signatures.model.js",
     "status": "TASARIM_ADAYI"
+  },
+  {
+    "name": "quality.objectives",
+    "file": "./quality-objectives.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000400-quality-objectives.js"
+  },
+  {
+    "name": "quality.objective_checks",
+    "file": "./quality-objective-checks.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000400-quality-objectives.js"
+  },
+  {
+    "name": "quality.objective_misses",
+    "file": "./quality-objective-misses.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000400-quality-objectives.js"
   },
   {
     "name": "quality.risks",

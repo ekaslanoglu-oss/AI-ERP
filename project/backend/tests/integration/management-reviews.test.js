@@ -218,6 +218,6 @@ test('Management reviews: plan, live and frozen figures, comments, decisions, CA
    'quality.management-review.action-updated','quality.management-review.action-completed','quality.management-review.action-completed','quality.management-review.action-completed',
    'quality.management-review.closed']);
   // Kalan kalite kaynakları hâlâ 501.
-  assert.equal((await get('/quality/documents')).res.status,501);
+  assert.equal((await get('/quality/inspections')).res.status,501);
  });
 });

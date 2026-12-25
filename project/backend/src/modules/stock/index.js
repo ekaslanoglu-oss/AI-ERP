@@ -12,7 +12,11 @@ import { buildItemKinds } from './item-kinds.js';
 import { createStockController } from './controller.js';
 import { createStockRouter } from './routes.js';
 // Modüller arası: iş emri kilidi (production), hesaba bağlı personel (users).
-import { buildWorkOrderLock,buildSemiFinishedOperations } from '../production/index.js';
+import { buildWorkOrderLock,buildSemiFinishedOperations,buildFinishedGoodsOperations } from '../production/index.js';
+// Bitmiş ürün deposu (K-132): FAI ve şüpheli malzeme kapıları, UYG (quality).
+import { createFinishedGoods } from './finished-goods.js';
+import { buildFaiGate,buildSuspectMaterialGate,buildNonconformanceOperations } from '../quality/index.js';
+export { FINISHED_REQUEST_STATUSES,formatFinishedNumber,finishedStoreInput,finishedRequestInput,finishedDecisionInput } from './finished-goods.js';
 import { buildStaffAccountReader,buildStaffPins,buildStaffReader } from '../users/index.js';
 // Satın alma talebi (K-087).
 import { buildPurchaseRequestOperations,buildPurchaseOrderOperations } from '../purchasing/index.js';
@@ -30,7 +34,8 @@ export function buildStockRouter({db,guard,authenticate,requirePermission,secret
  const pins=buildStaffPins(db,{secret});
  const stock=createStock(db,{production:buildWorkOrderLock(db),staffAccounts:buildStaffAccountReader(db),purchasing:buildPurchaseRequestOperations(db),purchaseOrders:buildPurchaseOrderOperations(db),
   pins,staff:buildStaffReader(db)});
- return createStockRouter(createStockController(stock,createInstruments(db),createSemiFinished(db,{production:buildSemiFinishedOperations(db),pins})),{guard,authenticate,requirePermission},{itemKinds:buildItemKinds(db)});
+ return createStockRouter(createStockController(stock,createInstruments(db),createSemiFinished(db,{production:buildSemiFinishedOperations(db),pins}),
+  createFinishedGoods(db,{production:buildFinishedGoodsOperations(db),gates:[buildFaiGate(db),buildSuspectMaterialGate(db)],nonconformances:buildNonconformanceOperations(db),staffAccounts:buildStaffAccountReader(db)})),{guard,authenticate,requirePermission},{itemKinds:buildItemKinds(db)});
 }
 
 /*

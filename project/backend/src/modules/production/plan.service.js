@@ -200,7 +200,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const warnings=[];
     const toolIds=[...new Set(rows.flatMap(row=>(row.sheet?.tools??[]).map(tool=>String(tool.item_id))))];
     const availableTools=new Set((toolIds.length?await repository.toolItems(toolIds,t):[])
-     .filter(x=>x.active&&['cutting_tool','holder'].includes(x.kind)).map(x=>x.id));
+     .filter(x=>x.active&&x.kind_usage==='tool').map(x=>x.id));
     const usable=rows.filter(r=>{
      const type=found_.types.get(r.operation_type_id);
      const keep=ok(found_.types,r.operation_type_id)&&ok(found_.processes,r.process_type_id)&&executionAllowed(type,r.execution);

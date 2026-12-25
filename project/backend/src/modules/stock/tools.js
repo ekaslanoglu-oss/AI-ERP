@@ -20,7 +20,7 @@ const queries={
 };
 export function validateIssue(lot,quantity){
  if(lot.item_active===false)throw new HttpError(422,'ITEM_INACTIVE');
- if(!['cutting_tool','holder'].includes(lot.item_kind))throw bad('INVALID_TOOL');
+ if(lot.item_kind_usage!=='tool')throw bad('INVALID_TOOL');
  if(lot.status!=='released')throw new HttpError(409,'LOT_NOT_RELEASED');
  if(units(quantity)>units(lot.balance)-units(lot.reserved))throw new HttpError(409,'STOCK_NOT_AVAILABLE');
 }
@@ -62,7 +62,7 @@ export function toolService({query,write,transaction,audit,getLot,quantityValue}
     if(!['usage','sharpening'].includes(kind))throw bad('INVALID_TOOL');
     const minutes=quantityValue(body.minutes,'INVALID_QUANTITY',{positive:kind==='usage'});
     const machine=body.machine_id==null?null:bodyId(body.machine_id,'INVALID_MACHINE');
-    if(!(await query("SELECT id FROM stock.items WHERE id=:item AND active AND kind IN ('cutting_tool','holder') FOR SHARE",{item},t)).length)throw bad('INVALID_TOOL');
+    if(!(await query("SELECT i.id FROM stock.items i WHERE i.id=:item AND i.active AND i.kind IN (SELECT k.key FROM stock.item_kinds k WHERE k.usage='tool') FOR SHARE OF i",{item},t)).length)throw bad('INVALID_TOOL');
     if(machine&&!(await query(queries.machines+' AND id=:machine FOR SHARE',{machine},t)).length)throw bad('INVALID_MACHINE');
     key=(await write(`INSERT INTO stock.tool_life_events(item_id,machine_id,kind,minutes,occurred_at,created_by,updated_by)
      VALUES(:item,:machine,:kind,:minutes,now(),:actor,:actor) RETURNING id::text AS id`,{item,machine,kind,minutes,actor},t))[0].id;

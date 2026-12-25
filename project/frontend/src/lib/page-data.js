@@ -11,9 +11,13 @@ const queues=[
  ['inbox','Atölye kalite kutusu',['production.shop-floor.use','quality.inspections.decide'],'/production/shop-floor/inbox'],
  ['receipts','Dış proses GKK',['external.dispatches.read','external.receipts.decide-quality'],'/external/receipts?status=pending&limit=100'],
  ['lots','Mal kabul GKK',['stock.items.read','stock.lots.decide-quality'],'/stock/lots?status=quarantine&limit=100'],
+ ['finished','Bitmiş ürün çekme',['stock.lots.decide-quality'],'/stock/finished-goods/requests?status=pending&limit=100'],
  ['instruments','Kalibrasyon',['stock.instruments.read'],'/stock/instruments'],
  ['shipments','Sevkiyat',['sales.shipments.read','quality.inspections.decide'],'/sales/shipments?status=open&limit=100'],
- ['nonconformances','Uygunsuzluklar',['quality.nonconformances.read'],'/quality/nonconformances?status=open&limit=100']
+ ['nonconformances','Uygunsuzluklar',['quality.nonconformances.read'],'/quality/nonconformances?status=open&limit=100'],
+ ['documents','Dokümanlar',['quality.documents.create','quality.documents.release'],'/quality/documents?view=attention&limit=100'],
+ ['objectives','Kalite hedefleri',['quality.objectives.read'],'/quality/objectives?attention=explanation&limit=100'],
+ ['audits','Denetimler',['quality.audits.read'],'/quality/audits?status=attention&limit=100']
 ];
 export const visibleQueues=rights=>queues.filter(([,,codes])=>codes.some(code=>rights.includes(code)));
 export async function qualityData(request,sources){

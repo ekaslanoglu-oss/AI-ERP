@@ -1,4 +1,5 @@
 // React kancaları.
+import LinkedDocuments from '../../quality/linked-documents.jsx';
 import { useEffect, useRef, useState } from 'react';
 // Atölye istekleri.
 import { shopStaff,shopBoard,shopInbox,shopOperation,shopCommand } from '../api.js';
@@ -98,7 +99,7 @@ export default function ShopFloorPage({user,onSessionExpired}) {
   {notice&&<p role="status" className="rounded-xl bg-teal-50 p-4 text-base text-teal-900">{notice}</p>}
   {error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-base text-red-800">{error}</p>}
   {view.name==='board'&&<Board {...props}/>}
-  {view.name==='operation'&&<Operation key={view.id} id={view.id} {...props} onBack={()=>setView({name:'board'})}/>}
+  {view.name==='operation'&&<Operation key={view.id} id={view.id} {...props} user={user} onBack={()=>setView({name:'board'})}/>}
   {view.name==='inbox'&&<Inbox {...props}/>}
   {view.name==='pin'&&<PinChange staff={staff} run={run} onDone={()=>{loadStaff();setView({name:'board'});}}/>}
  </section>;
@@ -145,7 +146,7 @@ function Board({openOperation,fail}) {
 // Adım ekranı: föy, adetler, ilk parça, adet kaydı, kayıtlar, uygunsuzluklar.
 // Planlanandan farklı tezgâh uyarısı (K-061).
 const Deviation=({planned,actual})=>planned&&actual&&planned!==actual?<span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">planlanandan farklı (plan: {planned})</span>:null;
-function Operation({id,staff,run,fail,onBack,quality,terminal}) {
+function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
  const [op,setOp]=useState(null),[form,setForm]=useState(null);
  const load=()=>shopOperation(id).then(d=>setOp(d.item)).catch(fail);
  useEffect(()=>{load();},[id]);// adım değişince
@@ -174,6 +175,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
   {op.quantity_step&&<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[['Gelen (kullanılabilir)',op.available],['Sağlam',op.good],['Hatalı',op.nonconforming],['Kalan',op.remaining]].map(([l,v])=>
    <div key={l} className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-slate-500">{l}</p><p className="text-2xl font-semibold">{qty(v)}</p></div>)}</div>}
   {Number(op.lost_quantity)>0&&<p className="rounded-xl border border-amber-500 p-3">Kesinleşen dış proses kaybı · {qty(op.lost_quantity)} adet</p>}
+  <LinkedDocuments user={user} by={{work_order_id:op.work_order.id}} title="Teknik resim ve dokümanlar" empty="Bu işe bağlı geçerli doküman yok."/>
   {sheet&&<details className="rounded-xl border border-stone-200 p-3 text-sm"><summary className="cursor-pointer font-medium">Operasyon föyü</summary>
    <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-3">{[['Sıra',sheet.sequence_label],['Kalıp no',sheet.fixture_no],['Mengene no',sheet.vise_no],['CAM / program',[sheet.cam_program_no,sheet.cam_program_revision].filter(Boolean).join(' rev. ')],
     ['Birim süre (dk)',num(sheet.cycle_minutes)],['Ayar süresi (dk)',num(sheet.setup_minutes)],['Ham malzeme',sheet.raw_material_size],['Ölçüm oranı',sheet.measurement_ratio?num(sheet.measurement_ratio)+'%':'']]
@@ -259,7 +261,7 @@ function Operation({id,staff,run,fail,onBack,quality,terminal}) {
   if(form.name==='record') {
    const measurements=(v.pieces??[]).flatMap(piece=>op.characteristics.map(ch=>toMeasurement(ch,piece.values[ch.id],{piece_no:Number(piece.piece_no)})).filter(Boolean));
    return act(`/operations/${op.id}/actions/record`,{...p,good_quantity:String(v.good??'').trim(),nonconforming_quantity:String(v.nonconforming||'0').trim(),notes:v.notes||null,
-    nonconformance_description:v.description||null,measurements},'Adet kaydedildi.');
+    nonconformance_description:v.description||null,measurements,...(extraOf(op,v)>0&&v.extra?{extra_confirmed:true}:{})},'Adet kaydedildi.');
   }
   if(form.name==='complete') return act(`/operations/${op.id}/actions/complete`,{...p,...(v.short?.trim()?{short_close_reason:v.short.trim()}:{})},'Adım bitirildi.');
  }
@@ -273,6 +275,8 @@ function FirstPieceSummary({op}) {
    <td className="py-1 font-semibold">{ch.balloon_no}</td><td>{ch.description}</td><td>{limits(ch)}</td>
    <td>{list.length?list.map(m=><span key={m.id} className={'mr-2 '+(m.result==='fail'?'font-semibold text-red-700':'text-teal-800')}>{m.value!==null?num(m.value):(m.attribute_ok?'Uygun':'Uygun değil')}</span>):<span className="text-amber-700">ölçülmedi</span>}</td></tr>;})}</tbody></table>;
 }
+// Fazla üretim (K-132): girilen toplam, kalan adedi kaç aşıyor (yalnız izinli adımda).
+const extraOf=(op,v)=>op.extra_allowed?Math.max(0,Number(v.good||0)+Number(v.nonconforming||0)-Math.max(0,Number(op.remaining??0))):0;
 // Adet kaydı formu: sağlam, hatalı, açıklama, örnek ölçümleri.
 function RecordForm({op,form,setForm,mappings=[]}) {
  const v=form.values, set=(key,value)=>setForm({...form,values:{...v,[key]:value}});
@@ -285,6 +289,8 @@ function RecordForm({op,form,setForm,mappings=[]}) {
    <Field label="Sağlam adet"><input className={input} inputMode="numeric" required value={v.good??''} onChange={e=>set('good',e.target.value.replace(/\D/g,''))}/></Field>
    <Field label="Hatalı adet"><input className={input} inputMode="numeric" value={v.nonconforming??''} onChange={e=>set('nonconforming',e.target.value.replace(/\D/g,''))}/></Field>
   </div>
+  {extraOf(op,v)>0&&<label className="flex items-start gap-3 rounded-xl bg-amber-50 p-3 text-base text-amber-900"><input type="checkbox" required className="mt-1 h-5 w-5" checked={v.extra===true} onChange={e=>set('extra',e.target.checked)}/>
+   <span>İş emrindeki adedi <strong>{qty(extraOf(op,v))} adet</strong> aşıyorsunuz. Fazla parça ürettiğimi onaylıyorum; artan sağlam parça bitmiş ürün deposuna alınacak.</span></label>}
   {Number(v.nonconforming)>0&&<Field label="Uygunsuzluk açıklaması (rapor açılır)"><textarea className={input} rows={3} required maxLength={2000} value={v.description??''} onChange={e=>set('description',e.target.value)}/></Field>}
   <Field label="Not (isteğe bağlı)"><input className={input} maxLength={1000} value={v.notes??''} onChange={e=>set('notes',e.target.value)}/></Field>
   {op.characteristics.length>0&&<div className="space-y-2 rounded-xl bg-stone-50 p-3">

@@ -1,3 +1,5 @@
+// Dosya akışını yanıta bağlamak için.
+import { pipeline } from 'node:stream/promises';
 // Express'in route grubu sınıfı.
 import { Router } from 'express';
 // Ortak HTTP hata sınıfı.
@@ -7,9 +9,9 @@ import { asyncHandler,commandContext as context,sendCommand as send } from '../.
 // Uç izinleri.
 import { QUALITY_PERMISSIONS as P } from './policies.js';
 // contract.json'da tanımlı ama henüz uygulanmamış kalite kaynakları (501); bunların dışındaki bilinmeyen adresler 404.
-const PLANNED=['/documents','/inspections'];
+const PLANNED=['/inspections'];
 // /api/v1/quality altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,reviews,risks,scrap,suspectMaterial,{guard,authenticate,requirePermission}) {
+export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,reviews,risks,scrap,suspectMaterial,documents,objectives,{guard,authenticate,requirePermission}) {
  const router=Router();
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.use(guard,authenticate);
@@ -48,8 +50,18 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  fai('approve',P.faiApprove,faiReports.approve);
  fai('reject',P.faiApprove,faiReports.reject);
  // Denetimler (K-118): liste, denetçi seçenekleri, ayrıntı, planlama ve komutlar. auditors, :id'den önce tanımlanır.
+ // Dosya yükleme ve indirme (ortak: denetim, doküman).
+ const receiveFile=service=>asyncHandler(async(req,res)=>{
+  if(!req.is('application/octet-stream')) throw new HttpError(415,'FILE_TYPE_NOT_ALLOWED');
+  res.status(201).json({file:await service.upload(context(req),req.query.name,req)});});
+ async function sendFile(res,file) {
+  res.attachment(file.name);res.set({'Content-Type':'application/octet-stream','Content-Length':String(file.size)});
+  await pipeline(file.stream(),res).catch(error=>{if(!res.headersSent) throw error;});
+ }
  router.get('/audits',requirePermission(P.auditsRead),asyncHandler(async(req,res)=>res.json(await audits.list(req.query))));
  router.get('/audits/auditors',requirePermission(P.auditsRead),asyncHandler(async(_req,res)=>res.json(await audits.auditors())));
+ router.post('/audits/files',requirePermission(P.auditsRecord),receiveFile(audits));
+ router.get('/audits/files/:id/file',requirePermission(P.auditsRead),asyncHandler(async(req,res)=>sendFile(res,await audits.file(req.params.id))));
  router.get('/audits/:id',requirePermission(P.auditsRead),asyncHandler(async(req,res)=>res.json(await audits.detail(req.params.id))));
  router.post('/audits',requirePermission(P.auditsCreate),asyncHandler(async(req,res)=>send(res,await audits.create(context(req),req.body))));
  const auditAction=(name,permission,work)=>router.post('/audits/:id/actions/'+name,requirePermission(permission),
@@ -60,6 +72,8 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  auditAction('record-finding',P.auditsRecord,audits.recordFinding);
  auditAction('update-finding',P.auditsRecord,audits.updateFinding);
  auditAction('close-finding',P.auditsRecord,audits.closeFinding);
+ auditAction('add-file',P.auditsRecord,audits.addFile);
+ auditAction('remove-file',P.auditsRecord,audits.removeFile);
  auditAction('close',P.auditsClose,audits.close);
  // CMM programları (K-119): liste, seçenekler, ayrıntı, kayıt, düzeltme, geçersiz yapma. options, :id'den önce tanımlanır.
  router.get('/cmm-programs',requirePermission(P.cmmRead),asyncHandler(async(req,res)=>res.json(await cmmPrograms.list(req.query))));
@@ -96,6 +110,19 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  reviewAction('complete-action',P.reviewsRecord,reviews.completeAction);
  reviewAction('close',P.reviewsClose,reviews.close);
  // Risk ve fırsat kaydı (K-124): liste, özet, personel seçenekleri, ayrıntı, ekleme ve komutlar. summary / staff, :id'den önce tanımlanır.
+ // Kalite hedefleri (K-133).
+ router.get('/objectives',requirePermission(P.objectivesRead),asyncHandler(async(req,res)=>res.json(await objectives.list(req.query))));
+ router.get('/objectives/staff',requirePermission(P.objectivesRead),asyncHandler(async(_req,res)=>res.json(await objectives.staff())));
+ router.get('/objectives/:id',requirePermission(P.objectivesRead),asyncHandler(async(req,res)=>res.json(await objectives.detail(req.params.id))));
+ router.post('/objectives',requirePermission(P.objectivesManage),asyncHandler(async(req,res)=>send(res,await objectives.create(context(req),req.body))));
+ const objectiveAction=(name,permission,work)=>router.post('/objectives/:id/actions/'+name,requirePermission(permission),
+  asyncHandler(async(req,res)=>send(res,await work(context(req),req.params.id,req.body))));
+ objectiveAction('update',P.objectivesManage,objectives.update);
+ objectiveAction('record-result',P.objectivesManage,objectives.recordResult);
+ objectiveAction('recalculate',P.objectivesManage,objectives.recalculate);
+ objectiveAction('explain',P.objectivesExplain,objectives.explain);
+ objectiveAction('close',P.objectivesManage,objectives.close);
+ objectiveAction('cancel',P.objectivesManage,objectives.cancel);
  router.get('/risks',requirePermission(P.risksRead),asyncHandler(async(req,res)=>res.json(await risks.list(req.query))));
  router.get('/risks/summary',requirePermission(P.risksRead),asyncHandler(async(_req,res)=>res.json(await risks.summary())));
  router.get('/risks/staff',requirePermission(P.risksRead),asyncHandler(async(_req,res)=>res.json(await risks.staff())));
@@ -128,6 +155,17 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  router.post('/suspect-material',requirePermission(P.suspectCreate),asyncHandler(async(req,res)=>send(res,await suspectMaterial.create(context(req),req.body))));
  for(const [name,permission,work] of [['decide',P.suspectDecide,suspectMaterial.decide],['clear-work-order',P.suspectDecide,suspectMaterial.clearWorkOrder],['notify',P.suspectCreate,suspectMaterial.notify]])
   router.post('/suspect-material/:id/actions/'+name,requirePermission(permission),asyncHandler(async(req,res)=>send(res,await work(context(req),req.params.id,req.body))));
+ // Doküman yönetimi (K-130): liste, seçenekler, diğer ekranların bağlı belgeleri, dosya yükleme (ham gövde) / indirme, komutlar. Sabit yollar :id'den önce tanımlanır.
+ router.get('/documents',requirePermission(P.documentsRead),asyncHandler(async(req,res)=>res.json(await documents.list(req.query,req.auth))));
+ router.get('/documents/options',requirePermission(P.documentsCreate),asyncHandler(async(req,res)=>res.json(await documents.options(req.query))));
+ router.get('/documents/linked',requirePermission(P.documentsRead),asyncHandler(async(req,res)=>res.json(await documents.linked(req.query))));
+ router.post('/documents/files',requirePermission(P.documentsCreate),receiveFile(documents));
+ router.get('/documents/revisions/:id/file',requirePermission(P.documentsRead),asyncHandler(async(req,res)=>sendFile(res,await documents.file(req.params.id,req.auth))));
+ router.get('/documents/:id',requirePermission(P.documentsRead),asyncHandler(async(req,res)=>res.json(await documents.detail(req.params.id,req.auth))));
+ router.post('/documents',requirePermission(P.documentsCreate),asyncHandler(async(req,res)=>send(res,await documents.create(context(req),req.body))));
+ for(const [name,permission,work] of [['update',P.documentsCreate,documents.update],['revise',P.documentsCreate,documents.revise],['review',P.documentsCreate,documents.review],
+  ['release',P.documentsRelease,documents.release],['reject',P.documentsRelease,documents.reject],['obsolete',P.documentsObsolete,documents.obsolete]])
+  router.post('/documents/:id/actions/'+name,requirePermission(permission),asyncHandler(async(req,res)=>send(res,await work(context(req),req.params.id,req.body))));
  // Planlanan kalite kaynakları henüz uygulanmadı (sahte başarı yok); diğer modüllerle aynı biçimde tanımsız adres 404.
  for(const path of PLANNED) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));

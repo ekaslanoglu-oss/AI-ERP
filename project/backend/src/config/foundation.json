@@ -1,5 +1,5 @@
 {
-  "migration": "20261224000100-suspect-material.js",
+  "migration": "20261225000400-quality-objectives.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -119,6 +119,15 @@
     "quality.scrap_sales",
     "quality.suspect_material_cases",
     "quality.suspect_material_clearances",
-    "quality.suspect_material_notifications"
+    "quality.suspect_material_notifications",
+    "core.files",
+    "quality.documents",
+    "quality.document_revisions",
+    "quality.audit_files",
+    "stock.finished_lots",
+    "stock.finished_requests",
+    "quality.objectives",
+    "quality.objective_checks",
+    "quality.objective_misses"
   ]
 }

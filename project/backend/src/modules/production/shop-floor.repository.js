@@ -16,7 +16,7 @@ const OPERATION_STATE=`op.id::text AS id,op.work_order_id::text AS work_order_id
  op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.started_at,op.completed_at,op.short_close_reason,sts.full_name AS started_by_name,cps.full_name AS completed_by_name,
  ot.code AS type_code,ot.category,COALESCE(ot.requires_machine_group,false) AS requires_machine_group,COALESCE(ot.name,pt.name) AS type_name,
  sh.measurement_ratio::text AS sheet_ratio,
- (COALESCE(e.good,0)+CASE WHEN ot.code='shipping' THEN COALESCE(sv.shipped,0) ELSE 0 END+COALESCE(xr.accepted,0))::text AS good_entries,COALESCE(sv.shipped,0)::text AS shipped_quantity,(COALESCE(e.nc,0)+COALESCE(xr.rejected,0))::text AS nc_entries,
+ (COALESCE(e.good,0)+CASE WHEN ot.code='shipping' THEN COALESCE(sv.shipped,0) ELSE 0 END+COALESCE(xr.accepted,0))::text AS good_entries,COALESCE(sv.shipped,0)::text AS shipped_quantity,(COALESCE(e.nc,0)+COALESCE(xr.rejected,0))::text AS nc_entries,COALESCE(e.extra,0)::text AS extra_entries,
  op.process_type_id::text AS process_type_id,op.process_standard,COALESCE(xd.sent,0)::text AS external_sent,COALESCE(xr.accepted,0)::text AS external_accepted,
  COALESCE(xr.rejected,0)::text AS external_rejected,COALESCE(xw.forwarded,0)::text AS external_forwarded,COALESCE(xd.lost,0)::text AS external_lost,(COALESCE(xd.sent,0)-COALESCE(xd.lost,0)-COALESCE(xr.accepted,0)-COALESCE(xr.rejected,0))::text AS external_open,COALESCE(e.pending,0)::int AS pending_entries,COALESCE(e.active,0)::int AS entry_count,
  ls.id::text AS last_setup_id,ls.setup_no AS last_setup_no,ls.first_piece_status AS last_first_piece,lm.code AS last_machine_code,
@@ -28,6 +28,7 @@ const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.o
  LEFT JOIN system.machines pm ON pm.id=COALESCE(sms.machine_id,op.machine_id) LEFT JOIN production.work_order_operation_sheets sh ON sh.operation_id=op.id
  LEFT JOIN system.staff sts ON sts.id=op.started_by_staff_id LEFT JOIN system.staff cps ON cps.id=op.completed_by_staff_id
  LEFT JOIN LATERAL (SELECT sum(x.good_quantity) FILTER (WHERE x.check_status<>'cancelled') AS good,sum(x.nonconforming_quantity) FILTER (WHERE x.check_status<>'cancelled') AS nc,
+  sum(x.extra_quantity) FILTER (WHERE x.check_status<>'cancelled') AS extra,
   count(*) FILTER (WHERE x.check_status='pending') AS pending,count(*) FILTER (WHERE x.check_status<>'cancelled') AS active
   FROM production.operation_entries x WHERE x.operation_id=op.id) e ON true
  LEFT JOIN LATERAL (SELECT s.id,s.setup_no,s.first_piece_status,s.machine_id FROM production.operation_setups s WHERE s.operation_id=op.id ORDER BY s.setup_no DESC LIMIT 1) ls ON true
@@ -67,6 +68,10 @@ export function createShopFloorRepository(db) {
   // Kalite blokajı (K-121): iş emri başına sevk edilecek parçalardaki etkin blokaj adedi.
   shippingHolds:(workOrderIds,transaction)=>workOrderIds.length?query(`SELECT work_order_id::text AS id,sum(quantity)::text AS quantity FROM quality.quality_holds
    WHERE target_type='shipping' AND status='active' AND work_order_id IN (:workOrderIds) GROUP BY work_order_id`,{workOrderIds},transaction):Promise.resolve([]),
+  // Bitmiş ürün deposu (K-132): iş emrine çekilen (onaylı) ve iş emrinden depoya giren (geri alınan ve hatalı bulunan hariç) adet.
+  finishedTotals:(ids,transaction)=>ids.length?query(`SELECT w.id::text AS id,COALESCE((SELECT sum(q.quantity) FROM stock.finished_requests q WHERE q.work_order_id=w.id AND q.status='approved'),0)::text AS received,
+   COALESCE((SELECT sum(f.quantity-f.rejected_quantity) FROM stock.finished_lots f WHERE f.work_order_id=w.id AND f.cancelled_at IS NULL),0)::text AS stored
+   FROM production.work_orders w WHERE w.id IN (:ids)`,{ids},transaction):Promise.resolve([]),
   workOrderHead:(id,transaction)=>query(`SELECT ${WORK_ORDER_HEAD} FROM ${WORK_ORDER_FROM} WHERE w.id=CAST(:id AS bigint)`,{id},transaction).then(one),
   // İş emirlerinin adım durumları (sıralı).
   // Depo (K-081): iş emrinin çıkışı tamamlanmamış etkin malzeme tahsisi sayısı (stock şeması; salt okuma).
@@ -97,14 +102,14 @@ export function createShopFloorRepository(db) {
    .then(rows=>rows.map(r=>({...r,started_at:iso(r.started_at),decided_at:iso(r.decided_at)}))):Promise.resolve([]),
   entries:(operationIds,transaction)=>operationIds.length?query(`SELECT e.id::text AS id,e.operation_id::text AS operation_id,e.setup_id::text AS setup_id,e.entry_no,
    e.performed_by_staff_id::text AS performed_by_staff_id,ps.full_name AS performed_by_name,e.recorded_at,e.good_quantity::text AS good_quantity,
-   e.nonconforming_quantity::text AS nonconforming_quantity,e.notes,e.check_status,e.checked_at,cs.full_name AS checked_by_name,e.cancelled_at,cu.full_name AS cancelled_by_name,e.cancel_reason
+   e.nonconforming_quantity::text AS nonconforming_quantity,e.extra_quantity::text AS extra_quantity,e.notes,e.check_status,e.checked_at,cs.full_name AS checked_by_name,e.cancelled_at,cu.full_name AS cancelled_by_name,e.cancel_reason
    FROM production.operation_entries e JOIN system.staff ps ON ps.id=e.performed_by_staff_id LEFT JOIN system.staff cs ON cs.id=e.checked_by_staff_id
    LEFT JOIN system.users cu ON cu.id=e.cancelled_by WHERE e.operation_id IN (:operationIds) ORDER BY e.operation_id,e.entry_no`,{operationIds},transaction)
    .then(rows=>rows.map(r=>({...r,recorded_at:iso(r.recorded_at),checked_at:iso(r.checked_at),cancelled_at:iso(r.cancelled_at)}))):Promise.resolve([]),
   setup:(id,transaction)=>query(`SELECT id::text AS id,operation_id::text AS operation_id,setup_no,first_piece_status FROM production.operation_setups WHERE id=CAST(:id AS bigint)`,
    {id},transaction).then(one),
   entry:(id,transaction)=>query(`SELECT id::text AS id,operation_id::text AS operation_id,entry_no,performed_by_staff_id::text AS performed_by_staff_id,good_quantity::text AS good_quantity,
-   nonconforming_quantity::text AS nonconforming_quantity,check_status FROM production.operation_entries WHERE id=CAST(:id AS bigint)`,{id},transaction).then(one),
+   nonconforming_quantity::text AS nonconforming_quantity,extra_quantity::text AS extra_quantity,check_status FROM production.operation_entries WHERE id=CAST(:id AS bigint)`,{id},transaction).then(one),
   // Makine (atölyede seçilen).
   machine:(id,transaction)=>query(`SELECT id::text AS id,code,kind,active,machine_group_id::text AS machine_group_id FROM system.machines WHERE id=CAST(:id AS bigint)`,{id},transaction).then(one),
   // Seçilebilecek makineler: etkin tezgâhlar (grup verilmişse o grup).
@@ -134,14 +139,14 @@ export function createShopFloorRepository(db) {
    await write(`UPDATE production.operation_setups SET first_piece_status=:status,decided_at=now(),decided_by_staff_id=CAST(:staffId AS bigint),decision_note=:note,
     version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND first_piece_status='pending' RETURNING id`,{id,status,staffId,note,actorId},transaction);
   },
-  async insertEntry(operationId,{setupId,staffId,good,nonconforming,notes,approved,actorId},transaction) {
-   const [row]=await write(`INSERT INTO production.operation_entries(created_by,updated_by,operation_id,setup_id,entry_no,performed_by_staff_id,good_quantity,nonconforming_quantity,
+  async insertEntry(operationId,{setupId,staffId,good,nonconforming,extra='0',notes,approved,actorId},transaction) {
+   const [row]=await write(`INSERT INTO production.operation_entries(created_by,updated_by,operation_id,setup_id,entry_no,performed_by_staff_id,good_quantity,nonconforming_quantity,extra_quantity,
     notes,check_status,checked_at,checked_by_staff_id)
     SELECT :actorId,:actorId,CAST(:operationId AS bigint),CAST(:setupId AS bigint),COALESCE(max(entry_no),0)+1,CAST(:staffId AS bigint),CAST(:good AS numeric),
-     CAST(:nonconforming AS numeric),:notes,CASE WHEN :approved THEN 'approved' ELSE 'pending' END,CASE WHEN :approved THEN now() END,
+     CAST(:nonconforming AS numeric),CAST(:extra AS numeric),:notes,CASE WHEN :approved THEN 'approved' ELSE 'pending' END,CASE WHEN :approved THEN now() END,
      CASE WHEN :approved THEN CAST(:staffId AS bigint) END
     FROM production.operation_entries WHERE operation_id=CAST(:operationId AS bigint) RETURNING id::text AS id,entry_no`,
-    {operationId,setupId,staffId,good,nonconforming,notes,approved,actorId},transaction);
+    {operationId,setupId,staffId,good,nonconforming,extra,notes,approved,actorId},transaction);
    return row;
   },
   async approveEntry(id,{staffId,actorId},transaction) {

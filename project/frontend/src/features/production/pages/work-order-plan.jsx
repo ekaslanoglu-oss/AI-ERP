@@ -1,3 +1,6 @@
+import LinkedDocuments from '../../quality/linked-documents.jsx';
+// Bitmiş ürün deposu bölümü (K-132).
+import { WorkOrderFinished } from '../../stock/pages/finished-goods.jsx';
 import RouteHistory from './routings.page.jsx';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
@@ -331,6 +334,8 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
      run(()=>saveRouting(plan.routing?.id,body,keys.current.keyFor({routing:plan.routing?.id,body})),'Standart rota kaydedildi.');}}>Standart rota olarak kaydet</button>
     <span className="text-xs text-slate-500">{plan.routing?'Mevcut standart rota: '+plan.routing.source_work_order_number+' · '+plan.routing.steps+' adım':'Bu revizyonun standart rotası yok.'}</span>
    </div>}
+  <LinkedDocuments user={user} by={{work_order_id:id}} onSessionExpired={onSessionExpired} title="Teknik resim ve dokümanlar"/>
+  {plan.status!=='cancelled'&&<WorkOrderFinished id={id} user={user} status={plan.status} onSessionExpired={onSessionExpired}/>}
   {plan.part_revision?.bom_id&&<Requirements id={id} user={user} plan={plan} onSessionExpired={onSessionExpired}/>}
   {['released','completed'].includes(plan.status)&&<Progress id={id} user={user} onSessionExpired={onSessionExpired}/>}
   {plan.status==='planned'&&can(user,P.workOrdersRelease)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">

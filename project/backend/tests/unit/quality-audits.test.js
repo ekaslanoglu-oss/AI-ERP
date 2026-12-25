@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AUDIT_TYPES,AUDIT_STATUSES,FINDING_KINDS,CAPA_REQUIRED_KINDS,formatAuditNumber,createInput,updateInput,performInput,findingInput,findingUpdateInput,
- findingCloseInput,closeInput,cancelInput,listQuery,independenceWarning } from '../../src/modules/quality/audits.js';
+ findingCloseInput,fileAddInput,fileRemoveInput,closeInput,cancelInput,listQuery,independenceWarning } from '../../src/modules/quality/audits.js';
 const code=work=>{try{work();}catch(error){return error.message;}return null;};
 const plan={audit_type:'internal',department:'production',scope:'Talaşlı imalat prosesi',clauses:'8.5.1, 8.5.2',planned_on:'2027-01-15',auditor_staff_id:'4'};
 
@@ -46,6 +46,11 @@ test('Audit perform, findings, close and cancel bodies',()=>{
 
 test('Audit list filter and independence warning',()=>{
  assert.equal(listQuery({}).status,'active');
+ assert.equal(listQuery({status:'attention'}).status,'attention');
+ assert.equal(code(()=>fileAddInput({version:0,description:'x'})),'DOCUMENT_FILE_REQUIRED');
+ assert.equal(code(()=>fileAddInput({version:0,location:'y'.repeat(301)})),'INVALID_DOCUMENT_LOCATION');
+ assert.deepEqual(fileAddInput({version:1,location:' Arşiv '}),{version:1,fileId:null,location:'Arşiv',description:null});
+ assert.equal(code(()=>fileRemoveInput({version:1})),'INVALID_FILE');
  assert.equal(listQuery({status:'all',type:'customer'}).type,'customer');
  assert.equal(code(()=>listQuery({status:'open'})),'INVALID_FILTER');
  assert.equal(code(()=>listQuery({type:'x'})),'INVALID_FILTER');

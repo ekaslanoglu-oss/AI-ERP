@@ -39,6 +39,14 @@ import { createSuspectMaterial,createSuspectMaterialGate } from './suspect-mater
 export { SUSPECT_TARGETS,SUSPECT_STATUSES,NOTIFIED_PARTIES,formatSuspectNumber } from './suspect-material.js';
 // sales modülü için: şüpheli / sahte malzeme giden iş emrinin sevkiyatını durduran kapı (çağıranın transaction'ında).
 export const buildSuspectMaterialGate=db=>createSuspectMaterialGate(db);
+// Doküman yönetimi (K-130); dosya içeriği files modülünün deposunda.
+import { createDocuments } from './documents.js';
+import { buildFileStore } from '../files/index.js';
+export { DOCUMENT_CATEGORIES } from './documents.js';
+// Kalite hedefleri (K-133).
+import { createObjectives,createObjectiveChecks } from './objectives.js';
+// sales modülü için: sevkiyat çıkınca etkin hedeflerin yeniden hesabı (çağıranın transaction'ında).
+export const buildObjectiveChecks=_db=>createObjectiveChecks();
 // Risk ve fırsat kaydı (K-124).
 import { createRisks } from './risks.js';
 export { RISK_KINDS,RISK_CATEGORIES,RISK_LEVELS,REVIEW_MONTHS,riskLevel,formatRiskNumber } from './risks.js';
@@ -62,15 +70,16 @@ const buildHolds=db=>{const shipping=buildShippingOperations(db), external=build
 const buildSuspectMaterial=db=>createSuspectMaterial(db,{production:{...buildShippingOperations(db),externalChanged:buildExternalStepOperations(db).externalChanged},
  nonconformances:createNonconformances(db),staffAccounts:buildStaffAccountReader(db)});
 // Katmanları bağlayıp hazır Express router döndürür.
-export function buildQualityRouter({db,guard,authenticate,requirePermission}) {
+export function buildQualityRouter({db,guard,authenticate,requirePermission,fileStorageDir}) {
+ const files=buildFileStore(db,{dir:fileStorageDir});
  const correctiveActions=createCorrectiveActions(db);
- return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db),createCmmPrograms(db),createColumnMappings(db),buildHolds(db),createManagementReviews(db),createRisks(db),createScrap(db),buildSuspectMaterial(db),{guard,authenticate,requirePermission});
+ return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db,{files}),createCmmPrograms(db),createColumnMappings(db),buildHolds(db),createManagementReviews(db),createRisks(db),createScrap(db),buildSuspectMaterial(db),createDocuments(db,{files}),createObjectives(db),{guard,authenticate,requirePermission});
 }
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: quality modülü / public arayüz (modülün tek giriş kapısı). Durum: uygunsuzluk (UYG) raporu UYGULANDI (Adım 11);
- * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu (K-107) denetimler (K-118) CMM programları (K-119), CMM sütun eşleme (K-120) kalite blokajı (K-121) , yönetim gözden geçirmesi (K-123) , risk kaydı (K-124), hurda (K-125) ve şüpheli malzeme (K-128) UYGULANDI; doküman ve diğer kaynaklar PLANLANDI (501).
+ * balon listesi (quality.control_plans/characteristics, K-090) UYGULANDI; DÖF (CAPA, K-094) UYGULANDI; FAI raporu (K-107) denetimler (K-118) CMM programları (K-119), CMM sütun eşleme (K-120) kalite blokajı (K-121) , yönetim gözden geçirmesi (K-123) , risk kaydı (K-124), hurda (K-125) ve şüpheli malzeme (K-128) UYGULANDI; doküman (K-130) ve kalite hedefleri (K-133) UYGULANDI; diğer kaynaklar PLANLANDI (501).
  * Ölçüm değerleri (quality.measurements) atölye akışının parçası olarak production modülünün transaction'ında yazılır.
  */

@@ -139,6 +139,7 @@ function Detail({item,busy,manage,quality,keys,run,onBack,onPrint,onLabels}) {
    {row('Denetimi kaydeden',s.inspection&&s.inspection.recorded_by)}{row('Sevk tarihi',s.shipped_on&&day(s.shipped_on))}{row('İrsaliye no',s.waybill_no)}{row('Taşıyıcı / teslim alan',s.carrier)}
    {row('Sevk eden',s.shipped_by)}
   </dl>
+  {s.finished_sources?.length>0&&<p className="rounded-lg bg-stone-50 p-3 text-sm"><span className="font-semibold">Bitmiş ürün deposundan gelen parçalar: </span>{sources(s)}</p>}
   {s.inspection_measurements?.length>0&&<Measurements rows={s.inspection_measurements}/>}
   {[['Teslimat adresi',s.delivery_address],['Not',s.notes],['Kalite notu',s.quality_note],['Denetim notu',s.inspection?.note],['İptal gerekçesi',s.cancel_reason]].filter(([,v])=>v).map(([l,v])=><p key={l} className="rounded-lg bg-stone-50 p-3 text-sm"><span className="font-medium">{l}:</span> {v}</p>)}
   {/* Eylem düğmeleri. */}
@@ -230,6 +231,8 @@ function Measurements({rows}) {
 }
 const cell='border border-stone-500 px-2 py-1.5 align-top';
 const head='border border-stone-500 bg-sky-50 px-2 py-1.5 text-left text-[9px] font-bold uppercase';
+// Bitmiş ürün deposundan bu iş emrine geçen parçaların kaynağı (K-132); iş emrinin tamamı içindir, sevkiyat başına ayrılmaz.
+const sources=s=>s.finished_sources.map(x=>`${qty(x.quantity)} adet · iş emri ${x.work_order_number}${x.lot_no?' · kafile '+x.lot_no:''} (${x.number})`).join(', ');
 // COC (uygunluk sertifikası) çıktısı: sade form; firmanın şablonu geldiğinde ona göre düzenlenecek.
 function Certificate({item,onClose}) {
  const s=item, c=s.certificate, row=(label,value)=><tr><th className={head+' w-1/3'}>{label}</th><td className={cell}>{value||'—'}</td></tr>;
@@ -245,6 +248,7 @@ function Certificate({item,onClose}) {
     {row('Üretici',[c.company.legal_name??c.company.short_name,c.company.address].filter(Boolean).join(' — '))}
     {row('Müşteri',s.customer.name)}{row('Teslimat adresi',s.delivery_address)}{row('Müşteri sipariş no (PO)',s.order.customer_po??'—')}{row('Parça no',s.line.part_no)}{row('Parça adı',s.line.part_name)}
     {row('Resim revizyonu',s.line.drawing_revision)}{row('Malzeme',s.line.material_grade)}{row('Kafile no',s.line.lot_no)}{row('İş emri no',s.work_order.number)}
+    {s.finished_sources?.length>0&&row('Bu iş emrine stoktan eklenen parçalar',sources(s))}
     {row('Sevk no',s.number)}{row('Sevk adedi',qty(s.quantity))}{row('Belge tarihi',time(c.issued_at))}
    </tbody></table>
    <p className="mt-5 leading-5">Bu belgede tanımlanan ürünlerin, sipariş şartlarına, ilgili teknik resim ve şartnamelere uygun olarak üretildiğini, gerekli kontrol ve muayenelerden

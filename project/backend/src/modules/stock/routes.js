@@ -38,6 +38,17 @@ export function createStockRouter(controller,{guard,authenticate,requirePermissi
  router.get('/semi-finished',readLots,controller.listSemiFinished);
  router.post('/semi-finished/receipts/:receiptId/actions/store',requirePermission(P.lotsReceive),controller.storeSemiFinished);
  router.post('/semi-finished/:id/actions/issue',requirePermission(P.issue),controller.issueSemiFinished);
+ // Bitmiş ürün deposu (K-132): artan parça → depoya al (mal kabul yetkisi) → iş emrine çekme isteği (planlama veya depo) → kalite onayı (GKK yetkisi).
+ const F=controller.finished, readFinished=(req,res,next)=>requirePermission([P.lotsDecide,P.itemsRead,P.requestsCreate].find(code=>req.auth?.permissions?.includes(code))??P.itemsRead)(req,res,next);
+ const requestFinished=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.reserve)?P.reserve:P.requestsCreate)(req,res,next);
+ router.get('/finished-goods',readFinished,F.list);
+ router.get('/finished-goods/surplus',readFinished,F.surplus);
+ router.get('/finished-goods/requests',readFinished,F.requests);
+ router.post('/finished-goods',requirePermission(P.lotsReceive),F.store);
+ router.post('/finished-goods/requests',requestFinished,F.request);
+ router.post('/finished-goods/requests/:id/actions/cancel',requestFinished,F.withdraw);
+ router.post('/finished-goods/requests/:id/actions/decide',requirePermission(P.lotsDecide),F.decide);
+ router.post('/finished-goods/:id/actions/cancel',requirePermission(P.lotsReceive),F.cancel);
  // Çıkış istekleri (K-085): planlama açar, depo karşılar.
  const readRequests=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.requestsCreate)?P.requestsCreate:P.reservationsRead)(req,res,next);
  router.get('/requests',readRequests,controller.listRequests);

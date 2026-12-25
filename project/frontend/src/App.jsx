@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useState } from 'react';
 // Backend'e istek atan yardımcı (çerez, başlık ve hata mesajlarını yönetir).
 import { api } from './lib/api.js';
+import CapsLock from './shared/components/caps-lock.jsx';
 // Giriş ekranı arka planı (uydu, yıldızlar, uçak, CNC; logo görselin içinde) ve dik ekranda ayrıca gösterilen parlayan logo (beyaz yazılı).
 import loginBackground from './assets/login-background.jpg';
 import loginLogo from './assets/login-logo.png';
@@ -26,7 +27,7 @@ import { PartsPage,PartEngineeringPage,WorkOrdersPage,ShopFloorPage,TrackingPage
 // Tezgâh bakımı (K-106).
 import { MaintenancePage,canReadMaintenance } from './features/machines/index.js';
 // Uygunsuzluk raporları (Adım 11).
-import { NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports,AuditsPage,canReadAudits,CmmProgramsPage,canReadCmmPrograms,ColumnMappingsPage,canReadColumnMappings,HoldsPage,canReadHolds,ManagementReviewsPage,canReadManagementReviews,RisksPage,canReadRisks,ScrapPage,canReadScrap,SuspectMaterialPage,canReadSuspectMaterial } from './features/quality/index.js';
+import { DocumentsPage,canReadDocuments,NonconformancesPage,canReadNonconformances,QualityDashboardPage,canReadQualityDashboard,ControlPlansPage,canReadControlPlans,CorrectiveActionsPage,canReadCorrectiveActions,FaiReportsPage,canReadFaiReports,AuditsPage,canReadAudits,CmmProgramsPage,canReadCmmPrograms,ColumnMappingsPage,canReadColumnMappings,HoldsPage,canReadHolds,ManagementReviewsPage,canReadManagementReviews,RisksPage,ObjectivesPage,canReadObjectives,canReadRisks,ScrapPage,canReadScrap,SuspectMaterialPage,canReadSuspectMaterial } from './features/quality/index.js';
 // Tedarikçiler (Satın alma) ve dış proses gönderimi / GKK.
 import { clearUnsavedDrafts } from './shared/unsaved-drafts.js';
 import { SuppliersPage,PurchaseOrdersPage,SupplierEvaluationsPage,canReadSuppliers,canReadPurchaseRequests,canReadPurchaseOrders,canReadEvaluations } from './features/purchasing/index.js';
@@ -125,6 +126,7 @@ function Login({onLogin,initialError}) {
        className="absolute right-3 top-1/2 -translate-y-1/2 text-sky-200/70 hover:text-white focus-visible:outline-2">
        <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>{visible&&<path d="M4 4l16 16"/>}</svg>
       </button></div>
+     <CapsLock/>
      {/* Beni hatırla (yalnız e-posta) ve şifremi unuttum (yönetici bilgisi). */}
      <div className="flex items-center justify-between text-xs text-sky-100/80">
       <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={remember} disabled={busy} onChange={e=>setRemember(e.target.checked)}
@@ -139,7 +141,7 @@ function Login({onLogin,initialError}) {
       {busy?'Giriş yapılıyor…':'Giriş Yap'}
      </button>
     </form>
-    <p className={'mt-6 text-center text-[0.6875rem] text-sky-100/60 [@media(max-height:560px)]:mt-3'}>© {new Date().getFullYear()} ADMASOL – Güvenliğiniz Bizim İçin Öncelik</p>
+    <p className={'mt-6 text-center text-[0.6875rem] text-sky-100/60 [@media(max-height:560px)]:mt-3'}>© {new Date().getFullYear()} Admasol Mühendislik</p>
    </section>
   </div>
  {/* Sayfa sonu. */}
@@ -204,7 +206,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['planning','Planlama',canUsePlanning(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['maintenance','Bakım',canReadMaintenance(user)]]],
-  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['column-mappings','CMM sütun eşleme',canReadColumnMappings(user)],['holds','Kalite blokajları',canReadHolds(user)],['management-reviews','Yönetim gözden geçirmesi',canReadManagementReviews(user)],['risks','Risk ve fırsatlar',canReadRisks(user)],['scrap','Hurda',canReadScrap(user)],['suspect-material','Şüpheli malzeme',canReadSuspectMaterial(user)]]],
+  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['documents','Dokümanlar',canReadDocuments(user)],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['holds','Kalite blokajları',canReadHolds(user)],['management-reviews','Yönetim gözden geçirmesi',canReadManagementReviews(user)],['objectives','Kalite hedefleri',canReadObjectives(user)],['risks','Risk ve fırsatlar',canReadRisks(user)],['scrap','Hurda',canReadScrap(user)],['suspect-material','Şüpheli malzeme',canReadSuspectMaterial(user)]]],
   ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
@@ -214,7 +216,7 @@ function Workspace({user,onLogout,onRefresh}) {
    ['parts','Parça kartları',user.permissions.includes('production.parts.read')],
    ['part-revisions','Revizyon, rota, reçete',user.permissions.includes('production.parts.read')],
    ['skills','Personel yetkinlikleri',user.permissions.includes('users.skills.read')],
-   ['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['company','Firma bilgileri',canReadCompanyProfile(user)]]],
+   ['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['column-mappings','CMM rapor ayarı',canReadColumnMappings(user)],['company','Firma bilgileri',canReadCompanyProfile(user)]]],
   ['admin','Yönetim',[['backups','Yedekleme ve geri yükleme',user.roles.includes('system_admin')&&canReadAuditLogs(user)],['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
    ['access','Hassas okumalar',canReadAccessLogs(user)],['deliveries','Teslim hataları',canReadFailedDeliveries(user)]]],
   ['account','Hesabım',[['account','Hesap & erişim',true]]],
@@ -376,7 +378,9 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='audits'&&<AuditsPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='management-reviews'&&<ManagementReviewsPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='scrap'&&<ScrapPage user={user} onSessionExpired={expired}/>}
+   {view==='documents'&&<DocumentsPage user={user} onSessionExpired={expired}/>}
    {view==='suspect-material'&&<SuspectMaterialPage user={user} onSessionExpired={expired}/>}
+   {view==='objectives'&&<ObjectivesPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='risks'&&<RisksPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='quality-home'&&<QualityDashboardPage user={user} onSessionExpired={expired} onOpen={open}/>}
    {view==='returns'&&<ReturnsPage user={user} onSessionExpired={expired} onOpenNonconformances={canReadNonconformances(user)?()=>open('nonconformances'):null}/>}

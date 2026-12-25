@@ -11,7 +11,8 @@ const OPERATIONS_SQL=`SELECT op.id::text AS operation_id,w.id::text AS work_orde
  op.machine_id::text AS plan_machine_id,ls.machine_id::text AS setup_machine_id,op.machine_group_id::text AS machine_group_id,mg.name AS machine_group_name,
  ms.machine_id::text AS slot_machine_id,sl.position AS slot_position,
  COALESCE(ot.name,pt.name) AS type_name,op.description,l.part_no,l.description AS part_name,
- COALESCE(op.planned_quantity,w.quantity)::text AS quantity,COALESCE(e.good,0)::text AS good,COALESCE(e.nc,0)::text AS nonconforming,
+ -- Bitmiş ürün deposundan çekilen adet kadar az üretilir (K-132).
+ GREATEST(LEAST(COALESCE(op.planned_quantity,w.quantity),w.quantity-COALESCE((SELECT sum(q.quantity) FROM stock.finished_requests q WHERE q.work_order_id=w.id AND q.status='approved'),0)),0)::text AS quantity,COALESCE(e.good,0)::text AS good,COALESCE(e.nc,0)::text AS nonconforming,
  sh.cycle_minutes::text AS cycle_minutes,sh.setup_minutes::text AS setup_minutes,op.started_at,ls.first_piece_status,
  to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date
  FROM production.work_order_operations op JOIN production.work_orders w ON w.id=op.work_order_id

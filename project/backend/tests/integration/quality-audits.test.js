@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { mkdtemp,rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Sequelize } from 'sequelize';
 import settings from '../../config/values.cjs';
 import { initModels } from '../../src/models/index.js';
@@ -22,14 +25,15 @@ import { url,resetTestDatabase } from './test-db.js';
 // Denetimler (K-118): plan → yapıldı → bulgular → (majör / minör DÖF ile) → kapanış; bağımsızlık uyarısı; DÖF kapanınca bulgu kapanır.
 test('Quality audits: plan, perform, findings, CAPA from finding, close: SQL and HTTP integration',async t=>{
  await resetTestDatabase();
+ const dir=await mkdtemp(join(tmpdir(),'erp-audit-'));
  const db=new Sequelize(url,{...settings.connectionOptions(process.env.DB_SSL==='true'),pool:{max:12,min:0}});
  const models=initModels(db);let server;
- t.after(async()=>{if(server) await new Promise(resolve=>{server.close(resolve);server.closeIdleConnections();});await db.close();});
+ t.after(async()=>{if(server) await new Promise(resolve=>{server.close(resolve);server.closeIdleConnections();});await db.close();await rm(dir,{recursive:true,force:true});});
  const rows=(sql,replacements={})=>db.query(sql,{replacements,type:Sequelize.QueryTypes.SELECT});
  const adminPassword='Audit-admin-password-2026!';
  await bootstrapAdmin(db,models,{email:'qa-admin@example.test',fullName:'Kalite Yöneticisi',password:adminPassword});
  const origin='http://localhost:5173',secret='qa-integration-secret-'.repeat(3),guard=requestGuard([origin]);
- const authenticate=buildAuthenticator({db,models,secret}),deps={db,guard,authenticate,requirePermission};
+ const authenticate=buildAuthenticator({db,models,secret}),deps={db,guard,authenticate,requirePermission,fileStorageDir:dir};
  server=createApp({proxySigning:{secret:null,siteOrigins:[]},authRouter:buildAuthRouter({db,models,secret,origins:[origin]}),auditRouter:buildAuditRouter(deps),
   usersRouter:buildUsersRouter({...deps,secret}),settingsRouter:buildSettingsRouter(deps),accountingRouter:buildAccountingRouter(deps),salesRouter:buildSalesRouter(deps),
   productionRouter:buildProductionRouter({...deps,secret}),qualityRouter:buildQualityRouter(deps),purchasingRouter:buildPurchasingRouter(deps),
@@ -180,6 +184,49 @@ test('Quality audits: plan, perform, findings, CAPA from finding, close: SQL and
   assert.equal(audits.filter(x=>x.action==='quality.audit.finding-closed').length,3);
  });
 
+ await t.test('Files (K-131): upload, attach, download, remove, permissions; attention view',async()=>{
+  const upload=(name,content,as=cookie)=>fetch(base+'/quality/audits/files?name='+encodeURIComponent(name),{method:'POST',headers:{Origin:origin,'X-ERP-Request':'1','Content-Type':'application/octet-stream',Cookie:as},body:content});
+  const pdf='%PDF-1.4 rapor';
+  assert.equal((await upload('rapor.pdf',pdf,reader)).status,403);
+  assert.equal((await upload('rapor.pdf','değil')).status,415);
+  const uploaded=await upload('Denetim raporu.pdf',pdf);assert.equal(uploaded.status,201);
+  const file=(await uploaded.json()).file;
+  audit=await auditOf(audit.id);
+  assert.deepEqual([audit.files,audit.uploads_enabled],[[],true]);
+  fails(await act(audit.id,'add-file',{version:audit.version,description:'x'}),'DOCUMENT_FILE_REQUIRED');
+  assert.equal((await act(audit.id,'add-file',{version:audit.version,file_id:file.id},{as:reader})).res.status,403);
+  const key=randomUUID(),body={version:audit.version,file_id:file.id,description:'Kuruluşun raporu'};
+  audit=ok(await act(audit.id,'add-file',body,{key}),201).item;
+  assert.equal((await act(audit.id,'add-file',body,{key})).res.status,201);// tekrar istek ikinci kayıt açmaz
+  audit=await auditOf(audit.id);
+  assert.deepEqual(audit.files.map(f=>[f.file.name,f.description,f.created_by]),[['Denetim raporu.pdf','Kuruluşun raporu','Kalite Yöneticisi']]);
+  fails(await act(audit.id,'add-file',{version:audit.version,file_id:file.id}),'FILE_NOT_AVAILABLE',422);// bağlı dosya ikinci kez bağlanmaz
+  const download=await fetch(base+'/quality/audits/files/'+audit.files[0].id+'/file',{headers:{Origin:origin,'X-ERP-Request':'1',Cookie:reader}});
+  assert.deepEqual([download.status,await download.text()],[200,pdf]);
+  // Eski yüklemelerin temizliği denetime bağlı dosyayı silmez, bağlanmamışı siler.
+  const orphan=(await (await upload('bos.pdf','%PDF-1.4 sahipsiz')).json()).file;
+  await db.query('ALTER TABLE core.files DISABLE TRIGGER files_guard');
+  await db.query(`UPDATE core.files SET created_at=now()-interval '2 days'`);
+  await db.query('ALTER TABLE core.files ENABLE TRIGGER files_guard');
+  assert.equal((await upload('yeni.pdf','%PDF-1.4 yeni')).status,201);
+  assert.deepEqual((await rows(`SELECT id::text AS id FROM core.files WHERE id IN (CAST(:a AS bigint),CAST(:b AS bigint))`,{a:file.id,b:orphan.id})).map(x=>x.id),[file.id]);
+  audit=ok(await act(audit.id,'add-file',{version:audit.version,location:'Kalite dolabı, klasör 3'}),201).item;
+  assert.equal((await get('/quality/audits/files/'+audit.files[1].id+'/file')).res.status,404);
+  const removed=audit.files[0].id;
+  audit=ok(await act(audit.id,'remove-file',{version:audit.version,audit_file_id:removed})).item;
+  assert.deepEqual(audit.files.map(f=>f.location),['Kalite dolabı, klasör 3']);
+  fails(await act(audit.id,'remove-file',{version:audit.version,audit_file_id:removed}),'INVALID_FILE',422);
+  assert.equal((await get('/quality/audits/files/'+removed+'/file')).res.status,404);
+  assert.equal((await rows(`SELECT count(*)::int AS n FROM core.audit_logs WHERE action IN ('quality.audit.file-added','quality.audit.file-removed')`))[0].n,3);
+  // Kalite ana ekranı: geciken, 30 gün içindeki ve kapanmamış denetim görünür; daha uzak plan ve iptal görünmez.
+  const plan=async offset=>ok(await command('/quality/audits',{audit_type:'internal',scope:'Plan '+offset,planned_on:istanbul(offset),auditor_name:'Denetçi'}),201).item;
+  const late=await plan(-3),near=await plan(30),far=await plan(31);
+  assert.deepEqual(ok(await get('/quality/audits?status=attention',reader)).items.map(x=>x.id).sort(),[audit.id,late.id,near.id].sort());
+  for(const x of [late,near,far]) ok(await act(x.id,'cancel',{version:x.version,reason:'Deneme'}));
+  assert.deepEqual(ok(await get('/quality/audits?status=attention')).items.map(x=>x.id),[audit.id]);
+  fails(await act(far.id,'add-file',{version:far.version+1,location:'x'}),'AUDIT_FILES_LOCKED',409);
+ });
+
  await t.test('Close: all findings closed; closed audit is read-only',async()=>{
   audit=await auditOf(audit.id);
   assert.ok(audit.findings.every(f=>f.status==='closed'));
@@ -187,9 +234,11 @@ test('Quality audits: plan, perform, findings, CAPA from finding, close: SQL and
   audit=ok(await act(audit.id,'close',{version:audit.version,note:'Bütün bulgular kapandı'})).item;
   assert.deepEqual([audit.status,audit.closed.note],['closed','Bütün bulgular kapandı']);
   fails(await act(audit.id,'record-finding',{version:audit.version,kind:'minor',description:'x'}),'AUDIT_NOT_PERFORMED',409);
+  fails(await act(audit.id,'add-file',{version:audit.version,location:'x'}),'AUDIT_FILES_LOCKED',409);
+  assert.equal((await auditOf(audit.id)).files.length,1);// kapanan denetimin dosyaları okunur
   assert.deepEqual(ok(await get('/quality/audits')).items,[]);
   assert.equal(ok(await get('/quality/audits?status=closed')).items[0].id,audit.id);
   // Planlanan diğer kalite kaynakları hâlâ 501.
-  assert.equal((await get('/quality/documents')).res.status,501);
+  assert.equal((await get('/quality/inspections')).res.status,501);
  });
 });

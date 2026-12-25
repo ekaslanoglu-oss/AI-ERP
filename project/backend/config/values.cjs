@@ -75,8 +75,11 @@ function readEnvironment(source = process.env) {
   const mail=Object.freeze({logoUrl,enabled:mailEnabled==='true',apiKey:cleanMail('BREVO_API_KEY',1024),from:mailAddress('MAIL_FROM'),
     fromName:cleanMail('MAIL_FROM_NAME',150),replyTo:mailAddress('MAIL_REPLY_TO')});
   if(mail.enabled&&(!mail.apiKey||!mail.from)) throw new Error('MAIL_ENABLED için BREVO_API_KEY ve MAIL_FROM gerekli.');
+  // Yüklenen dosyaların klasörü (K-130); boşsa dosya yükleme kapalıdır. Göreli yol çalışma dizinine göre değişeceği için reddedilir.
+  const fileStorageDir=(source.FILE_STORAGE_DIR||'').trim();
+  if(fileStorageDir&&!require('node:path').isAbsolute(fileStorageDir)) throw new Error('FILE_STORAGE_DIR tam yol olmalı.');
   // Doğrulanmış ayarlar değiştirilemez (frozen) nesne olarak döner.
-  return Object.freeze({ mail, outboxRunner:outboxRunnerValue==='on',authSecret,sessionSameSite,trustProxy,proxySigningSecret,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
+  return Object.freeze({ mail, fileStorageDir, outboxRunner:outboxRunnerValue==='on',authSecret,sessionSameSite,trustProxy,proxySigningSecret,port, nodeEnv, clientUrl, clientOrigins: Object.freeze(clientOrigins), databaseUrl,
     // DB bağlantısında SSL kullanılıp kullanılmayacağı.
     ssl: source.DB_SSL === 'true' });
 // readEnvironment sonu.

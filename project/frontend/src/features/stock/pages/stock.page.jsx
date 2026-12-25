@@ -8,6 +8,8 @@ import {collectPages} from '../../../lib/collect-pages.js';
 const allRows=(load,filters)=>collectPages(offset=>load({...filters,limit:100,offset}),row=>row.id??(row.receipt?.id!=null?'receipt:'+row.receipt.id:null));
 import Tools from './tools.jsx';
 import Documents from './documents.jsx';
+// Bitmiş ürün deposu (K-132).
+import FinishedGoods from './finished-goods.jsx';
 import { commandKeys } from '../../../lib/api.js';
 // Hammadde biçimi ve ölçüsü (Çubuk / Levha; teklif ve siparişle ortak bileşen).
 import MaterialSize from '../../../shared/components/material-size.jsx';
@@ -31,7 +33,9 @@ const LEDGER={transfer_out:['Transfer çıkışı','bg-orange-400/15 text-orange
  gkk_released:['GKK serbest','bg-emerald-400/15 text-emerald-300'],gkk_rejected:['GKK ret','bg-red-400/15 text-red-300'],reserved:['Tahsis','bg-sky-400/15 text-sky-300'],
  reservation_released:['Tahsis iptali','bg-slate-400/15 text-slate-300'],issue:['Çıkış (teslim)','bg-orange-400/15 text-orange-300'],return:['İade','bg-emerald-400/15 text-emerald-300'],
  adjustment:['Sayım düzeltmesi','bg-amber-400/15 text-amber-300'],scrap:['Hurda','bg-red-400/15 text-red-300'],semi_stored:['Yarı mamul depoya girdi','bg-emerald-400/15 text-emerald-300'],
- semi_issued:['Yarı mamul üretime verildi','bg-orange-400/15 text-orange-300'],calibration:['Kalibrasyon','bg-sky-400/15 text-sky-300']};
+ semi_issued:['Yarı mamul üretime verildi','bg-orange-400/15 text-orange-300'],
+ finished_stored:['Bitmiş ürün depoya girdi','bg-emerald-400/15 text-emerald-300'],finished_issued:['Bitmiş ürün iş emrine verildi','bg-orange-400/15 text-orange-300'],
+ finished_rejected:['Bitmiş ürün hatalı bulundu','bg-red-400/15 text-red-300'],finished_cancelled:['Bitmiş ürün girişi geri alındı','bg-slate-400/15 text-slate-300'],calibration:['Kalibrasyon','bg-sky-400/15 text-sky-300']};
 // Teslim alan (K-103): personel listeden seçilir, kişi kendi PIN'ini girer (atölye PIN'i). PIN ekranda gizlidir, kaydedilmez.
 function useOptions(key,load,set,fail){
  useEffect(()=>{
@@ -105,6 +109,7 @@ export default function StockPage({user,onSessionExpired}) {
  const TABS=[...(can('stock.items.read')?[['items','Stok kartları',low||null]]:[]),
   ...(can('stock.reservations.read')||can('stock.requests.create')?[['requests','Çıkış istekleri',(requests??[]).filter(r=>r.overdue||r.shortage).length||null]]:[]),['lots','Lotlar / GKK',lotStatus==='quarantine'?quarantine||null:null],
   ['semi','Yarı mamul',(semi??[]).filter(x=>x.status==='awaiting').length||null],
+  ['finished','Bitmiş ürün',null],
   ...documents,...tools,
   ['locations','Raflar',(locations??[]).filter(l=>l.percent>=80).length||null],
   ...(can('stock.instruments.read')?[['instruments','Ölçüm aletleri',(instruments??[]).filter(i=>['expired','due_soon','none','failed'].includes(i.calibration_state)).length||null]]:[]),
@@ -137,6 +142,7 @@ export default function StockPage({user,onSessionExpired}) {
   {active==='items'&&<ItemsTab items={shown} kinds={kinds} {...props}/>}
   {active==='lots'&&<LotsTab lots={lots} items={items} locations={locations} {...props}/>}
   {active==='semi'&&<SemiFinishedTab items={semi} locations={locations} {...props}/>}
+  {active==='finished'&&<FinishedGoods locations={locations} {...props}/>}
   {active==='locations'&&<LocationsTab locations={locations} {...props}/>}
   {active==='requests'&&<RequestsTab requests={requests} items={items} {...props}/>}
   {active==='instruments'&&<InstrumentsTab instruments={instruments} {...props}/>}
@@ -194,8 +200,8 @@ function ItemsTab({items,kinds,busy,keys,run,can}) {
       {can('stock.items.manage')&&<button type="button" className="text-xs text-teal-800 underline" onClick={()=>setEdit({id:i.id,min:i.min_quantity??'',active:i.active})}>Düzenle</button>}</div>}</td></tr>)}</tbody></table></div>}
  </div>;
 }
-// Stok türleri (K-109): depo kendi türünü ekler (ad, kod ön eki, kullanım). Ön ek eklendikten sonra değişmez; sistem türleri silinmez ve kullanımı
-// değişmez. Kartı olan tür silinmez, pasife alınır (pasif türde yeni kart açılmaz).
+// Stok türleri (K-109): depo kendi türünü ekler (ad, kod ön eki, kullanım). Ön ek eklendikten sonra değişmez; hazır (sistem) türlerin kullanımı
+// değişmez. Kartı olmayan tür, hazır türler dahil silinir (K-129); kartı olan silinmez, pasife alınır (pasif türde yeni kart açılmaz).
 function KindsPanel({kinds,busy,keys,run,can}) {
  const [form,setForm]=useState(null);
  const manage=can('stock.items.manage');
@@ -225,7 +231,7 @@ function KindsPanel({kinds,busy,keys,run,can}) {
     <td className="py-2 pr-3 font-mono">{k.prefix}</td><td className="py-2 pr-3">{USAGES[k.usage]}</td><td className="py-2 pr-3">{k.item_count}</td>
     <td className="py-2 text-right">{manage&&<span className="flex justify-end gap-3">
      <button type="button" className="text-xs text-teal-800 underline" onClick={()=>setForm({id:k.id,version:k.version,name:k.name,prefix:k.prefix,usage:k.usage,active:k.active,system:k.is_system})}>Düzenle</button>
-     {!k.is_system&&k.item_count===0&&<button type="button" className="text-xs text-red-700 underline" disabled={busy} onClick={()=>remove(k)}>Sil</button>}</span>}</td></tr>)}</tbody></table></div>
+     {k.item_count===0&&<button type="button" className="text-xs text-red-700 underline" disabled={busy} onClick={()=>remove(k)}>Sil</button>}</span>}</td></tr>)}</tbody></table></div>
  </div>;
 }
 // Lotlar: mal kabul, GKK kararı, sayım düzeltmesi.
@@ -418,8 +424,8 @@ function LocationContents({id,version}) {
  useEffect(()=>{let live=true;setError('');getLocation(id).then(d=>{if(live)setData(d);}).catch(e=>{if(live)setError(e.message);});return ()=>{live=false;};},[id,version]);// raf veya doluluk değişince
  if(error) return <p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>;
  if(!data) return <p className="mt-2 text-sm text-slate-500">Yükleniyor…</p>;
- const {lots,semi_finished:semi}=data;
- if(!lots.length&&!semi.length) return <p role="status" className="mt-2 text-sm text-slate-500">Bu raf boş.</p>;
+ const {lots,semi_finished:semi,finished_goods:finished=[]}=data;
+ if(!lots.length&&!semi.length&&!finished.length) return <p role="status" className="mt-2 text-sm text-slate-500">Bu raf boş.</p>;
  // Malzeme özeti: aynı stok kartının lotları toplanır.
  const summary=[...lots.reduce((map,l)=>{const row=map.get(l.item.id)??{item:l.item,balance:0,count:0};row.balance+=Number(l.balance);row.count+=1;return map.set(l.item.id,row);},new Map()).values()];
  return <div className="mt-2 space-y-4">
@@ -448,6 +454,13 @@ function LocationContents({id,version}) {
       <span className="block text-xs text-slate-500">{[x.work_order.part_no,x.work_order.part_name,x.work_order.lot_no?'Lot '+x.work_order.lot_no:null].filter(Boolean).join(' · ')}</span></td>
      <td className="py-2 pr-3"><span className="font-semibold">{qty(x.remaining)}</span> / {qty(x.quantity)}</td>
      <td className="py-2">{day(x.stored_on)}</td></tr>)}</tbody></table></div>}
+  {finished.length>0&&<div className="overflow-x-auto"><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Bitmiş ürün</h4>
+   <table className="mt-2 w-full min-w-[720px] text-left text-sm">
+    <thead className="border-b border-stone-200 text-xs text-slate-500"><tr><th className="py-2 pr-3">Kayıt no</th><th className="py-2 pr-3">Parça / iş emri</th><th className="py-2 pr-3">Rafta</th><th className="py-2">Depo girişi</th></tr></thead>
+    <tbody>{finished.map(x=><tr key={x.id} className="border-b border-stone-100 align-top">
+     <td className="py-2 pr-3 font-mono">{x.number}</td>
+     <td className="py-2 pr-3"><span className="font-mono">{x.work_order.part_no}</span>{x.work_order.drawing_revision?' rev. '+x.work_order.drawing_revision:''}<span className="block text-xs text-slate-500">{[x.work_order.part_name,x.work_order.number,x.work_order.lot_no?'Lot '+x.work_order.lot_no:null].filter(Boolean).join(' · ')}</span></td>
+     <td className="py-2 pr-3 font-semibold">{qty(x.remaining)}</td><td className="py-2">{day(x.stored_on)}</td></tr>)}</tbody></table></div>}
  </div>;
 }
 // Raflar (K-083): doluluk oranı çubuklu tablo; kapasite adet, doluluk raftaki (reddedilmemiş) lotların bakiyesi.
@@ -714,7 +727,7 @@ function Ledger({items,onSessionExpired}) {
     <td className="whitespace-nowrap py-2.5 pr-3">{time(e.at)}</td><td className="py-2.5 pr-3"><Chip tone={tone}>{label}</Chip></td>
     <td className="py-2.5 pr-3">{e.item?<><span className="font-mono">{e.item.code}</span><span className="block text-xs text-slate-500">{e.item.name}</span></>:'—'}</td>
     <td className="py-2.5 pr-3 font-mono text-xs">{e.reference??'—'}</td>
-    <td className={'py-2.5 pr-3 font-semibold '+(n===null?'':n<0?'text-orange-400':'text-emerald-300')}>{n===null?'—':(n>0&&['receipt','return','adjustment','semi_stored'].includes(e.kind)?'+':'')+qty(e.quantity)}</td>
+    <td className={'py-2.5 pr-3 font-semibold '+(n===null?'':n<0?'text-orange-400':'text-emerald-300')}>{n===null?'—':(n>0&&['receipt','return','adjustment','semi_stored','finished_stored'].includes(e.kind)?'+':'')+qty(e.quantity)}</td>
     <td className="py-2.5 pr-3 font-mono">{e.work_order?.number??'—'}</td><td className="py-2.5 pr-3">{e.actor??'—'}</td>
     <td className="py-2.5 pr-3">{e.counterpart??'—'}</td><td className="py-2.5 text-xs text-slate-500">{e.detail??''}</td></tr>;})}</tbody></table></div>
   {page.has_more&&<button type="button" className={ghost+' mt-3'} disabled={loading||filtersPending(page,filters)} onClick={()=>load(filters,page.items.length)}>Daha fazla göster</button>}</>}

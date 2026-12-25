@@ -4,13 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 // Backend'e istek atan ortak yardımcı ve tekrar koruması anahtarları.
 import { api,commandKeys } from '../../../lib/api.js';
 // Bulgudan DÖF açma formu ve DÖF durum adları.
+// Dosya seçme penceresi, yükleme ve açma.
+import { FilePicker } from '../file-picker.jsx';
+import { canView,downloadFile,fileSize,uploadFile,viewFile } from '../document-files.js';
 import { OpenCapaForm,CAPA_STATUS } from './corrective-actions.page.jsx';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const danger='rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-800 hover:bg-red-50 disabled:opacity-50';
 export const AUDIT_TYPES={internal:'İç denetim',customer:'Müşteri denetimi',certification:'Belgelendirme kuruluşu'};
 export const AUDIT_STATUS={planned:'Planlandı',performed:'Yapıldı',closed:'Kapandı',cancelled:'İptal'};
-const FILTERS={active:'Planlanan ve yapılan',planned:'Planlandı',performed:'Yapıldı',closed:'Kapandı',cancelled:'İptal',all:'Tümü'};
+const FILTERS={active:'Planlanan ve yapılan',attention:'İşlem bekleyen (30 gün)',planned:'Planlandı',performed:'Yapıldı',closed:'Kapandı',cancelled:'İptal',all:'Tümü'};
 export const FINDING_KINDS={major:'Majör uygunsuzluk',minor:'Minör uygunsuzluk',observation:'Gözlem',improvement:'İyileştirme fırsatı'};
 const DEPARTMENTS={production:'Üretim',quality:'Kalite',planning:'Planlama',sales:'Satış',warehouse:'Depo',purchasing:'Satın alma',management:'Yönetim',other:'Diğer'};
 const NEEDS_CAPA=['major','minor'];
@@ -181,12 +184,53 @@ function Detail({id,user,onBack,onSessionExpired,onOpenCapa}) {
     onSessionExpired={onSessionExpired} onCancel={()=>setCapaFor(null)} onCreated={async created=>{setCapaFor(null);await load();setNotice(`DÖF ${created.number} açıldı.`);}}/></div>}
    {performed&&can(user,'record-finding')&&<FindingForm busy={busy} onSave={body=>run('record-finding',{version:item.version,...body},'Bulgu eklendi.')}/>}
   </div>}
+  <AuditFiles key={item.id} item={item} user={user} busy={busy} run={run} onSessionExpired={onSessionExpired}/>
   {performed&&can(user,'close')&&<div className="mt-6 rounded-xl border border-stone-200 p-4">
    <h3 className="text-sm font-semibold">Denetimi kapat</h3>
    {openFindings.length?<p className="mt-2 text-xs text-slate-500">Kapatmak için açık bulgular kapanmalı: {openFindings.map(f=>f.sequence).join(', ')}.</p>
     :<CloseForm busy={busy} onClose={note=>run('close',{version:item.version,note},'Denetim kapandı.')}/>}
   </div>}
  </section>;
+}
+
+// Denetim dosyaları (K-131): rapor, kanıt fotoğrafı vb. Kapanan / iptal edilen denetimde yalnız okunur.
+function AuditFiles({item,user,busy,run,onSessionExpired}) {
+ const empty={file:null,location:'',description:''};
+ const [value,setValue]=useState(empty),[adding,setAdding]=useState(false),[working,setWorking]=useState(false),[error,setError]=useState(''),[removing,setRemoving]=useState(null);
+ const editable=['planned','performed'].includes(item.status)&&can(user,'record-finding'), locked=busy||working;
+ // Yüklenen dosyanın kimliği saklanır: kayıt başarısız olursa aynı dosya yeniden gönderilmez.
+ const uploaded=useRef({file:null,id:null});
+ async function attempt(work) {
+  setWorking(true);setError('');
+  try {await work();} catch(e){if(e.status===401)onSessionExpired();else setError(e.message);} finally{setWorking(false);}
+ }
+ const add=e=>{e.preventDefault();attempt(async()=>{
+  if(value.file&&uploaded.current.file!==value.file) uploaded.current={file:value.file,id:(await uploadFile(value.file,'audits')).id};
+  const body={version:item.version,file_id:value.file?uploaded.current.id:null,location:value.location.trim()||null,description:value.description.trim()||null};
+  if(await run('add-file',body,'Dosya eklendi.')){setValue(empty);setAdding(false);}
+ });};
+ return <div className="mt-6">
+  <h3 className="text-sm font-semibold">Dosyalar</h3>
+  {error&&<p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+  {!item.files.length&&<p className="mt-2 text-sm text-slate-400">Dosya yok.</p>}
+  <ul className="mt-2 space-y-2">{item.files.map(f=><li key={f.id} className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-100 pb-2 text-sm">
+   <div className="min-w-0"><p className="break-all">{f.description??f.file?.name??f.location}</p>
+    <p className="break-all text-xs text-slate-500">{[f.file&&`${f.file.name} (${fileSize(f.file.size)})`,f.location&&'Yeri: '+f.location,`${f.created_by??'—'}, ${time(f.created_at)}`].filter(Boolean).join(' · ')}</p></div>
+   <div className="flex gap-2">
+    {canView(f.file)&&<button type="button" className={ghost} disabled={locked} onClick={()=>attempt(()=>viewFile(f,'audits'))}>Aç</button>}
+    {f.file&&<button type="button" className={ghost} disabled={locked} onClick={()=>attempt(()=>downloadFile(f,'audits'))}>İndir</button>}
+    {editable&&(removing===f.id?<><button type="button" className={danger} disabled={locked} onClick={async()=>{if(await run('remove-file',{version:item.version,audit_file_id:f.id},'Dosya kaldırıldı.'))setRemoving(null);}}>Evet, kaldır</button>
+      <button type="button" className={ghost} onClick={()=>setRemoving(null)}>Vazgeç</button></>
+     :<button type="button" className={ghost} disabled={locked} onClick={()=>setRemoving(f.id)}>Kaldır</button>)}
+   </div></li>)}</ul>
+  {editable&&(adding?<form className="mt-3 grid gap-3 rounded-xl border border-stone-200 p-4 sm:grid-cols-4" onSubmit={add}>
+    <FilePicker enabled={item.uploads_enabled} value={value} onChange={setValue} disabled={locked}/>
+    <label className="text-sm sm:col-span-4"><span className="mb-1 block font-medium">Açıklama (isteğe bağlı)</span>
+     <input className="field" maxLength={200} value={value.description} disabled={locked} placeholder="ör. Denetim raporu" onChange={e=>setValue({...value,description:e.target.value})}/></label>
+    <div className="flex gap-2 sm:col-span-4"><button className={button} disabled={locked||(!value.file&&!value.location.trim())}>{working?'Yükleniyor…':'Kaydet'}</button>
+     <button type="button" className={ghost} disabled={locked} onClick={()=>{setAdding(false);setValue(empty);}}>Vazgeç</button></div></form>
+   :<button type="button" className={ghost+' mt-3'} disabled={locked} onClick={()=>setAdding(true)}>Denetime dosya ekle</button>)}
+ </div>;
 }
 
 function Finding({f,item,user,busy,run,canCapa,canReadCapa,onOpenCapa,onStartCapa}) {
@@ -257,5 +301,5 @@ function CloseForm({busy,onClose}) {
  * --------------------------
  * Katman: Frontend / quality özelliği — "Denetimler" ekranı (K-118). Liste (durum, tür, arama; geciken plan kırmızı), yeni plan / plan düzeltme
  * (denetçi personelden ya da elle; iç denetimde denetçi denetlenen bölümdeyse uyarı, engel yok), yapıldı kaydı, bulgular (tür, madde, açıklama),
- * bulgudan DÖF açma (OpenCapaForm), gözlem / iyileştirme fırsatını notla kapatma, kapanış ve iptal. Düğmeler izne göre görünür; asıl denetim backend'de.
+ * dosyalar (AuditFiles, K-131), bulgudan DÖF açma (OpenCapaForm), gözlem / iyileştirme fırsatını notla kapatma, kapanış ve iptal. Düğmeler izne göre görünür; asıl denetim backend'de.
  */

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api,commandKeys } from '../../../lib/api.js';
 import { listRevisions,getRevision,revisionCommand,getRouting,getBom,saveBom } from '../api.js';
+import LinkedDocuments from '../../quality/linked-documents.jsx';
 import { PRODUCTION_PERMISSIONS as P,can } from '../permissions.js';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
@@ -45,7 +46,7 @@ export default function PartEngineeringPage({user,onSessionExpired}) {
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}
   {form?.name==='create'&&<CreateForm form={form} setForm={setForm} busy={busy} fail={fail}
    onSubmit={body=>run(()=>revisionCommand(null,null,body,keys.current.keyFor(body)),'Revizyon taslak olarak açıldı.')}/>}
-  {item&&form?.name!=='create'?<Detail {...{item,form,setForm,busy,manageRevisions,manageBoms,command,fail,keys,run}} onBack={()=>{setItem(null);setNotice('');}}/>:!form&&<>
+  {item&&form?.name!=='create'?<Detail {...{user,item,form,setForm,busy,manageRevisions,manageBoms,command,fail,keys,run}} onBack={()=>{setItem(null);setNotice('');}}/>:!form&&<>
    <form className="mt-6 flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();load();}}>
     <Field label="Durum"><select className="field !py-2" value={status} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
      <option value="all">Hepsi</option><option value="draft">Taslak</option><option value="released">Yayında</option><option value="obsolete">Geçersiz</option></select></Field>
@@ -87,7 +88,7 @@ function CreateForm({form,setForm,busy,fail,onSubmit}) {
   </form>}
  </div>;
 }
-function Detail({item,form,setForm,busy,manageRevisions,manageBoms,command,fail,keys,run,onBack}) {
+function Detail({user,item,form,setForm,busy,manageRevisions,manageBoms,command,fail,keys,run,onBack}) {
  const [routing,setRouting]=useState(null),[bom,setBom]=useState(null);
  useEffect(()=>{
   let live=true;setRouting(null);setBom(null);
@@ -107,6 +108,7 @@ function Detail({item,form,setForm,busy,manageRevisions,manageBoms,command,fail,
    {item.status==='obsolete'&&<div className="sm:col-span-2"><dt className="text-slate-500">Geçersiz kılınma</dt><dd>{[item.obsoleted_by,time(item.obsoleted_at),item.obsolete_reason].filter(Boolean).join(' · ')}</dd></div>}
    {item.notes&&<div className="sm:col-span-3"><dt className="text-slate-500">Not</dt><dd className="whitespace-pre-wrap">{item.notes}</dd></div>}
   </dl>
+  <LinkedDocuments user={user} by={{part_revision_id:item.id}} title="Teknik resim ve dokümanlar"/>
   {manageRevisions&&!form&&<div className="flex flex-wrap gap-2">
    {item.status==='draft'&&<button type="button" className={ghost} disabled={busy} onClick={()=>setForm({name:'edit',revision:item.revision??'',notes:item.notes??''})}>Düzenle</button>}
    {item.status==='draft'&&<button type="button" className={button} disabled={busy} onClick={()=>{

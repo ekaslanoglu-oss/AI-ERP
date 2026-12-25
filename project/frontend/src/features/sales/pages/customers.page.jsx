@@ -1,3 +1,4 @@
+import LinkedDocuments from '../../quality/linked-documents.jsx';
 import {taxProps} from '../../../lib/tax-input.js';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
@@ -192,6 +193,7 @@ function CustomerDetail({id,user,onChanged,onSessionExpired}) {
    {editable&&<button className={button} disabled={busy}>{busy?'Kaydediliyor…':'Değişiklikleri kaydet'}</button>}
   </form>
   {can(user,P.requirementsRead)&&<Requirements customer={item} user={user} onChanged={()=>load()} onSessionExpired={onSessionExpired}/>}
+  <LinkedDocuments user={user} by={{customer_id:id}} onSessionExpired={onSessionExpired} title="Müşteri dokümanları"/>
  </div>;
 // CustomerDetail sonu.
 }

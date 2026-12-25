@@ -17,6 +17,9 @@ export const DEPARTMENTS=Object.freeze(['production','quality','planning','sales
 export const FINDING_KINDS=Object.freeze(['major','minor','observation','improvement']);
 export const CAPA_REQUIRED_KINDS=Object.freeze(['major','minor']);
 export const MAX_FINDINGS=200;
+export const MAX_FILES=50;
+// Kalite ana ekranı: plan tarihine bu kadar gün kalan denetim "yaklaşan" sayılır (K-131).
+export const UPCOMING_DAYS=30;
 // DNT-YYYY-NNNN.
 export const formatAuditNumber=(year,value)=>`DNT-${year}-${String(value).padStart(4,'0')}`;
 
@@ -62,11 +65,18 @@ export function findingCloseInput(body) {
  plainBody(body,['version','finding_id','note']);
  return {version:versionValue(body.version),findingId:bodyId(body.finding_id,'INVALID_FINDING'),note:requiredText(body.note,1000,'INVALID_CLOSE_NOTE',{multiline:true})};
 }
+export function fileAddInput(body) {
+ plainBody(body,['version','file_id','location','description']);
+ const fileId=body.file_id===undefined||body.file_id===null?null:bodyId(body.file_id,'INVALID_FILE'), location=optionalText(body.location,300,'INVALID_DOCUMENT_LOCATION');
+ if(!fileId && !location) throw bad('DOCUMENT_FILE_REQUIRED');
+ return {version:versionValue(body.version),fileId,location,description:optionalText(body.description,200,'INVALID_FILE_DESCRIPTION')};
+}
+export function fileRemoveInput(body) {plainBody(body,['version','audit_file_id']);return {version:versionValue(body.version),auditFileId:bodyId(body.audit_file_id,'INVALID_FILE')};}
 export function closeInput(body) {plainBody(body,['version','note']);return {version:versionValue(body.version),note:longText(body.note,1000,'INVALID_CLOSE_NOTE')};}
 export function cancelInput(body) {plainBody(body,['version','reason']);return {version:versionValue(body.version),reason:requiredText(body.reason,500,'INVALID_CANCEL_REASON',{multiline:true})};}
 export function listQuery(query={}) {
  onlyQuery(query,['q','status','type','limit','offset']);
- if(query.status!==undefined && !['active',...AUDIT_STATUSES,'all'].includes(query.status)) throw bad('INVALID_FILTER');
+ if(query.status!==undefined && !['active','attention',...AUDIT_STATUSES,'all'].includes(query.status)) throw bad('INVALID_FILTER');
  if(query.type!==undefined && query.type!=='' && !AUDIT_TYPES.includes(query.type)) throw bad('INVALID_FILTER');
  return {q:searchText(query.q),status:query.status??'active',type:query.type||null,...paging(query)};
 }
@@ -95,7 +105,7 @@ const presentFinding=row=>({id:row.id,sequence:row.sequence,kind:row.kind,clause
  closed:row.closed_at?{at:iso(row.closed_at),by:row.closed_by_name??null,note:row.close_note}:null,
  capa:row.capa_id?{id:row.capa_id,number:row.capa_number,status:row.capa_status}:null});
 
-export function createAudits(db) {
+export function createAudits(db,{files}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const transaction=work=>db.transaction(work);
@@ -109,7 +119,12 @@ export function createAudits(db) {
    FROM quality.audit_findings f LEFT JOIN system.users cu ON cu.id=f.created_by LEFT JOIN system.users clu ON clu.id=f.closed_by
    LEFT JOIN quality.corrective_actions c ON c.audit_finding_id=f.id AND c.status<>'cancelled'
    WHERE f.audit_id=CAST(:id AS bigint) ORDER BY f.sequence`,{id},t);
-  return {...present(row),findings:findings.map(presentFinding)};
+  const attached=await query(`SELECT af.id::text AS id,af.location,af.description,af.created_at,u.full_name AS created_by_name,f.name,f.extension,f.size_bytes::text AS size
+   FROM quality.audit_files af LEFT JOIN core.files f ON f.id=af.file_id LEFT JOIN system.users u ON u.id=af.created_by
+   WHERE af.audit_id=CAST(:id AS bigint) AND af.removed_at IS NULL ORDER BY af.id`,{id},t);
+  return {...present(row),findings:findings.map(presentFinding),uploads_enabled:files.enabled,
+   files:attached.map(f=>({id:f.id,file:f.name?{name:f.name,extension:f.extension,size:Number(f.size)}:null,location:f.location??null,description:f.description??null,
+    created_at:iso(f.created_at),created_by:f.created_by_name??null}))};
  }
  const result=async(t,id,status=200)=>({status,body:{item:await detail(t,id)}});
  // Kilitli başlık: yoksa 404, sürüm farklıysa 409, durum beklenen değilse 409.
@@ -141,10 +156,13 @@ export function createAudits(db) {
   plannedOn:input.plannedOn,staff:input.auditorStaffId,name:input.auditorName});
  const planAudit=input=>({audit_type:input.auditType,organization:input.organization,department:input.department,scope:input.scope,clauses:input.clauses,
   planned_on:input.plannedOn,auditor_staff_id:input.auditorStaffId,auditor_name:input.auditorName});
+ const OPEN=['planned','performed'];// dosya eklenip kaldırılabilen durumlar
  return Object.freeze({
   async list(rawQuery) {
    const filter=listQuery(rawQuery), where=[], values={limit:filter.limit,offset:filter.offset};
    if(filter.status==='active') where.push(`a.status IN ('planned','performed')`);
+   // Bekleyen iş: gecikmiş / 30 gün içindeki plan ve yapılmış ama kapanmamış denetim (en eski plan önce).
+   else if(filter.status==='attention') {where.push(`(a.status='performed' OR (a.status='planned' AND a.planned_on<=(now() AT TIME ZONE 'Europe/Istanbul')::date+CAST(:days AS integer)))`);values.days=UPCOMING_DAYS;}
    else if(filter.status!=='all'){where.push('a.status=:status');values.status=filter.status;}
    if(filter.type){where.push('a.audit_type=:type');values.type=filter.type;}
    if(filter.q){where.push(`(a.number ILIKE :q ESCAPE '\\' OR a.scope ILIKE :q ESCAPE '\\' OR a.organization ILIKE :q ESCAPE '\\' OR a.clauses ILIKE :q ESCAPE '\\'
@@ -156,7 +174,7 @@ export function createAudits(db) {
       (SELECT count(*)::int FROM quality.audit_findings f WHERE f.audit_id=a.id AND f.status='open') AS findings_open,
       (SELECT count(*)::int FROM quality.audit_findings f WHERE f.audit_id=a.id AND f.kind='major') AS findings_major,
       (SELECT count(*)::int FROM quality.audit_findings f WHERE f.audit_id=a.id AND f.kind='minor') AS findings_minor
-     FROM ${FROM} ${sql} ORDER BY (a.status IN ('planned','performed')) DESC,a.planned_on DESC,a.id DESC LIMIT :limit OFFSET :offset`,values,t);
+     FROM ${FROM} ${sql} ORDER BY (a.status IN ('planned','performed')) DESC,${filter.status==='attention'?'a.planned_on,a.id':'a.planned_on DESC,a.id DESC'} LIMIT :limit OFFSET :offset`,values,t);
     const [{total}]=await query(`SELECT count(*)::int AS total FROM ${FROM} ${sql}`,values,t);
     return {items:rows.map(present),total,limit:filter.limit,offset:filter.offset};
    });
@@ -267,6 +285,41 @@ export function createAudits(db) {
     return result(t,targetId);
    });
   },
+  upload:(context,name,stream)=>files.save(context,name,stream),
+  // Denetime bağlı ve kaldırılmamış dosyanın içeriği.
+  async file(auditFileId) {
+   const [row]=await query(`SELECT file_id::text AS file_id FROM quality.audit_files WHERE id=CAST(:id AS bigint) AND removed_at IS NULL`,{id:recordId(auditFileId)});
+   if(!row?.file_id) throw new HttpError(404,'NOT_FOUND');
+   return files.read(row.file_id);
+  },
+  // Dosya kapanmamış denetime eklenir ve kaldırılır; kaldırılan kayıt ve dosyası saklanır, listede görünmez.
+  async addFile(context,id,body) {
+   const targetId=recordId(id), input=fileAddInput(body);
+   return runCommand(transaction,context,{name:'quality.audits.add-file',parts:{id:targetId,body:input}},async t=>{
+    const row=await locked(t,targetId,input.version,OPEN,'AUDIT_FILES_LOCKED');
+    const [{count}]=await query(`SELECT count(*)::int AS count FROM quality.audit_files WHERE audit_id=CAST(:id AS bigint) AND removed_at IS NULL`,{id:targetId},t);
+    if(count>=MAX_FILES) throw new HttpError(422,'TOO_MANY_FILES');
+    const file=input.fileId?await files.claim(t,input.fileId,context.actor.id):null;
+    const [{id:auditFileId}]=await write(`INSERT INTO quality.audit_files(created_by,audit_id,file_id,location,description)
+     VALUES(:actorId,CAST(:id AS bigint),CAST(:fileId AS bigint),:location,:description) RETURNING id::text AS id`,
+     {actorId:context.actor.id,id:targetId,fileId:input.fileId,location:input.location,description:input.description},t);
+    await bump(t,targetId,context.actor.id);
+    await audit(t,context,{action:'quality.audit.file-added',entityId:targetId,after:{number:row.number,audit_file_id:auditFileId,file_id:input.fileId,name:file?.name??null,location:input.location,description:input.description}});
+    return result(t,targetId,201);
+   });
+  },
+  async removeFile(context,id,body) {
+   const targetId=recordId(id), input=fileRemoveInput(body);
+   return runCommand(transaction,context,{name:'quality.audits.remove-file',parts:{id:targetId,body:input}},async t=>{
+    const row=await locked(t,targetId,input.version,OPEN,'AUDIT_FILES_LOCKED');
+    const [removed]=await write(`UPDATE quality.audit_files SET removed_at=now(),removed_by=:actorId,updated_at=now(),updated_by=:actorId,version=version+1
+     WHERE id=CAST(:fileId AS bigint) AND audit_id=CAST(:id AS bigint) AND removed_at IS NULL RETURNING file_id::text AS file_id,location,description`,{id:targetId,fileId:input.auditFileId,actorId:context.actor.id},t);
+    if(!removed) throw new HttpError(422,'INVALID_FILE');
+    await bump(t,targetId,context.actor.id);
+    await audit(t,context,{action:'quality.audit.file-removed',entityId:targetId,before:{audit_file_id:input.auditFileId,...removed},after:{number:row.number}});
+    return result(t,targetId);
+   });
+  },
   // Kapanış: bütün bulgular kapanmış olmalı (bulgusuz denetim de kapanır).
   async close(context,id,body) {
    const targetId=recordId(id), input=closeInput(body);
@@ -312,5 +365,6 @@ export async function closeFindingByCapa(t,{findingId,capaNumber,actorId}) {
  * türüdür. Plan bilgisi yalnız planlıyken değişir; denetçi personel listesinden seçilir ya da adı yazılır. İç denetimde denetçinin görev bölümü denetlenen
  * bölümle aynıysa independence_warning döner (engellemez). Bulgular yapılmış denetime girilir; majör / minör bulgu DÖF ile kapanır (DÖF kapanınca
  * closeFindingByCapa), gözlem / iyileştirme notla. Denetim bütün bulgular kapanınca kapanır. Bulgu komutları da denetimin sürümüyle kilitlenir.
+ * Dosyalar (K-131) kapanmamış denetime eklenir (quality.audit_files); içerik files modülünün deposundadır. 'attention' görünümü Kalite ana ekranını besler.
  * Her komut Idempotency-Key + sürüm kilidi + audit ile tek transaction'dadır.
  */

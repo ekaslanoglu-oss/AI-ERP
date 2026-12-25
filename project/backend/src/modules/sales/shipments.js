@@ -114,7 +114,7 @@ function cancelInput(body) {
 }
 // Sevkiyat servisi. production: iş emri kilidi, sevk edilebilir adet ve sevkiyat adımının ilerletilmesi (production public index);
 // companyProfile: COC çıktısındaki firma bilgileri (settings); nonconformances: denetimde reddedilen adet için UYG (quality); staffAccounts: kaydedenin personeli (users).
-export function createShipments(db,{production,companyProfile,fai,suspectMaterial,nonconformances,staffAccounts}) {
+export function createShipments(db,{production,companyProfile,fai,suspectMaterial,nonconformances,staffAccounts,objectives}) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
  const write=(sql,replacements,transaction)=>{requireTransaction(transaction);return query(sql,replacements,transaction);};
  const transaction=work=>db.transaction(work);
@@ -130,7 +130,10 @@ export function createShipments(db,{production,companyProfile,fai,suspectMateria
  // Kalan sevk edilebilir adet (BigInt): üretimden gelen toplam − sevke ayrılan/sevk edilen.
  async function remaining(t,workOrders) {
   const totals=await production.shippableTotals(t,workOrders), held=await heldByWorkOrder(workOrders.map(w=>w.id),t);
-  return new Map(workOrders.map(w=>[w.id,(totals.get(w.id)??0n)-(held.get(w.id)??0n)]));
+  // Müşteriye sipariş adedinden (müşteriden dönen dahil) fazlası gönderilmez; artan parça bitmiş ürün deposuna alınır (K-132).
+  const returned=new Map((workOrders.length?await query(`SELECT s.work_order_id::text AS id,sum(x.quantity)::text AS quantity FROM sales.returns x JOIN sales.shipments s ON s.id=x.shipment_id
+   WHERE s.work_order_id IN (:ids) AND x.status IN ('received','closed') GROUP BY s.work_order_id`,{ids:workOrders.map(w=>w.id)},t):[]).map(row=>[row.id,units(row.quantity)]));
+  return new Map(workOrders.map(w=>{const total=totals.get(w.id)??0n, wanted=units(w.quantity)+(returned.get(w.id)??0n);return [w.id,(total<wanted?total:wanted)-(held.get(w.id)??0n)];}));
  }
  // Komut: sürüm ve durum denetimiyle kilitli kayıt.
  const locked=async(t,id,version,statuses)=>{
@@ -182,7 +185,11 @@ export function createShipments(db,{production,companyProfile,fai,suspectMateria
     const row=found(await get(value,t)), base=present(row);
     // Denetim formu kalite onaylı kayıtta, girilmiş ölçüler denetimden sonra gösterilir (K-122).
     const item={...base,inspection_characteristics:row.status==='approved'?await characteristics(t,row.work_order_id):[],
-     inspection_measurements:row.inspection_result?await measurements(t,value):[]};
+     inspection_measurements:row.inspection_result?await measurements(t,value):[],
+     // Bitmiş ürün deposundan gelen parçaların kaynağı (K-132): izlenebilirlik için COC'de de yazılır.
+     finished_sources:await query(`SELECT f.number,w.number AS work_order_number,l.lot_no,sum(q.quantity)::text AS quantity FROM stock.finished_requests q JOIN stock.finished_lots f ON f.id=q.lot_id
+      JOIN production.work_orders w ON w.id=f.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id WHERE q.work_order_id=CAST(:id AS bigint) AND q.status='approved'
+      GROUP BY f.id,w.number,l.lot_no ORDER BY f.id`,{id:row.work_order_id},t)};
     if(!row.coc_number) return {item};
     const {profile}=await companyProfile.get(t);
     return {item:{...item,certificate:{coc_number:row.coc_number,issued_at:iso(row.quality_approved_at),approved_by:row.quality_approved_by_name??null,
@@ -309,6 +316,8 @@ export function createShipments(db,{production,companyProfile,fai,suspectMateria
        AND NOT EXISTS (SELECT 1 FROM sales.order_lines l WHERE l.order_id=sales.orders.id AND l.status='open') RETURNING id`,{id:row.order_id,actorId:context.actor.id},t)).length>0;
      }
     }
+    // K-133: sevk yılının kalite hedefleri bu sevkiyatla yeniden hesaplanır.
+    await objectives.shipmentShipped(t,context,targetId);
     await audit(t,context,{action:'sales.shipment.shipped',entityId:targetId,before:{status:row.status},after:{status:'shipped',number:row.number,coc_number:row.coc_number,quantity:row.quantity,
      shipped_on:input.shippedOn,waybill_no:input.waybillNo,work_order:row.work_order_number,work_order_completed:progress.completed,order_line_completed:lineCompleted,order_completed:orderCompleted}});
     return reply(t,targetId);

@@ -4,7 +4,7 @@ import {collectPages} from '../../../lib/collect-pages.js';
 import {listItems,listLots} from '../api.js';
 
 const button='rounded-lg bg-teal-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50';
-const tool=i=>['cutting_tool','holder'].includes(i.kind);
+const tool=i=>i.kind_usage==='tool';
 const date=x=>new Date(x).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'});
 const qty=x=>String(x).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace('.',',');
 const captions={units:'Birim tanımları stok kartlarının mevcut adet hesabını değiştirmez.',

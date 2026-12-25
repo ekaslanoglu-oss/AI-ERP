@@ -20,7 +20,7 @@ export const canReadAudits=user=>user.permissions.includes('quality.audits.read'
 // CMM programları (K-119): parça revizyonu başına program kaydı; programsız parçada atölyede CMM adımı başlamaz.
 export { default as CmmProgramsPage } from './pages/cmm-programs.page.jsx';
 export const canReadCmmPrograms=user=>user.permissions.includes('quality.cmm-programs.read');
-// CMM sütun eşleme (K-120).
+// CMM rapor ayarı (sütun eşleme, K-120); menüde Tanımlar altında.
 export { default as ColumnMappingsPage } from './pages/column-mappings.page.jsx';
 export const canReadColumnMappings=user=>user.permissions.includes('quality.column-mappings.read');
 // Yönetim gözden geçirmesi (K-123).
@@ -29,10 +29,16 @@ export const canReadManagementReviews=user=>user.permissions.includes('quality.m
 // Hurda (K-125).
 export { default as ScrapPage } from './pages/scrap.page.jsx';
 export const canReadScrap=user=>user.permissions.includes('quality.scrap.read');
+// Doküman yönetimi (K-130); LinkedDocuments parça, iş emri, atölye ve müşteri ekranlarında kullanılır.
+export { default as DocumentsPage } from './pages/documents.page.jsx';
+export { default as LinkedDocuments } from './linked-documents.jsx';
+export const canReadDocuments=user=>user.permissions.includes('quality.documents.read');
 // Şüpheli malzeme (K-128).
 export { default as SuspectMaterialPage } from './pages/suspect-material.page.jsx';
 export const canReadSuspectMaterial=user=>user.permissions.includes('quality.suspect-material.read');
 // Risk ve fırsat kaydı (K-124).
+export { default as ObjectivesPage } from './pages/objectives.page.jsx';
+export const canReadObjectives=user=>user.permissions.includes('quality.objectives.read');
 export { default as RisksPage } from './pages/risks.page.jsx';
 export const canReadRisks=user=>user.permissions.includes('quality.risks.read');
 // Kalite blokajı (K-121).

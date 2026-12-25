@@ -44,7 +44,7 @@ test('Bekleyen GKK, açık uygunsuzluk veya stok varken adım kapanmaz',async()=
   if(condition==='gkk')Object.assign(state,{external_open:'98',good_entries:'0',external_accepted:'0',external_forwarded:'0'});
   const svc=createShopFloorService({
    workOrderHead:async()=>({id:'3',status:'released',quantity:'100'}),
-   operationStates:async()=>[state,next],completeOperation:async()=>{completed++;},audit:async()=>{}
+   finishedTotals:async()=>[],operationStates:async()=>[state,next],completeOperation:async()=>{completed++;},audit:async()=>{}
   },{nonconformances:{forOperations:async()=>condition==='ncr'?[{operation_id:'1',status:'open',recovered_quantity:'0'}]:[]}});
   await svc.externalChanged({},{actorId:'4'},'3');
   assert.equal(completed,condition==='done'?1:0,condition);

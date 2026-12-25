@@ -234,6 +234,6 @@ test('Scrap: records from nonconformance and stock, quarantine and destruction, 
   const trail=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type='quality.scrap_records' AND entity_id=:id ORDER BY id`,{id:fromNc.id})).map(x=>x.action);
   assert.deepEqual(trail,['quality.scrap.created','quality.scrap.quarantined','quality.scrap.destroyed','quality.scrap.cost-set']);
   assert.equal((await rows(`SELECT count(*)::int AS n FROM core.audit_logs WHERE action='stock.lot.scrapped' AND entity_id=:id`,{id:lot.id}))[0].n,2);
-  assert.equal((await get('/quality/documents')).res.status,501);
+  assert.equal((await get('/quality/inspections')).res.status,501);
  });
 });

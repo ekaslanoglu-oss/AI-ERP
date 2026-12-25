@@ -48,8 +48,11 @@ export function listQuery(raw={}) {
 
 // Malzemenin gittiği iş emirleri (c = suspect_material_cases): parti → çıkışı iadesinden fazla olan iş emirleri; hazır parça → üretime verilmişse kendi iş emri.
 // Her sorguda yeniden hesaplanır: malzeme depoya bütünüyle iade edilirse iş emri listeden düşer.
-const AFFECTED=`(SELECT m.work_order_id FROM stock.movements m WHERE m.lot_id=c.lot_id AND m.kind IN ('issue','return') GROUP BY m.work_order_id HAVING sum(m.quantity)<0
- UNION SELECT y.work_order_id FROM stock.wip_lots y WHERE y.id=c.wip_lot_id AND y.issued_quantity>0)`;
+// Bitmiş ürün deposu (K-132): bu iş emirlerinden depoya girip başka iş emrine çekilen parça da izlenir (zincirleme).
+const AFFECTED=`(WITH RECURSIVE direct AS (SELECT m.work_order_id FROM stock.movements m WHERE m.lot_id=c.lot_id AND m.kind IN ('issue','return') GROUP BY m.work_order_id HAVING sum(m.quantity)<0
+ UNION SELECT y.work_order_id FROM stock.wip_lots y WHERE y.id=c.wip_lot_id AND y.issued_quantity>0),
+ reached AS (SELECT work_order_id FROM direct UNION SELECT q.work_order_id FROM reached a JOIN stock.finished_lots f ON f.work_order_id=a.work_order_id
+  JOIN stock.finished_requests q ON q.lot_id=f.id AND q.status='approved') SELECT work_order_id FROM reached)`;
 const NOT_CLEARED=order=>`NOT EXISTS (SELECT 1 FROM quality.suspect_material_clearances k WHERE k.case_id=c.id AND k.work_order_id=${order})`;
 const COLUMNS=`c.id::text AS id,c.number,c.target_type,c.description,c.status,c.version,c.created_at,cu.full_name AS created_by_name,c.decided_at,du.full_name AS decided_by_name,c.decision_note,
  c.lot_id::text AS lot_id,l.gkk_number,l.lot_no,l.heat_no,l.certificate_no,l.status AS lot_status,i.code AS item_code,i.name AS item_name,i.unit,
@@ -143,8 +146,9 @@ export function createSuspectMaterial(db,{production,nonconformances,staffAccoun
    return transaction(async t=>{
     const item=presentCase(found(await get(t,value)));
     const orders=await query(`SELECT w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,ol.part_no,ol.description AS part_name,o.customer_po,cs.code AS customer_code,p.legal_name AS customer_name,
-      CASE WHEN c.lot_id IS NOT NULL THEN (SELECT -sum(m.quantity) FROM stock.movements m WHERE m.lot_id=c.lot_id AND m.work_order_id=w.id AND m.kind IN ('issue','return'))
-       ELSE (SELECT y.issued_quantity FROM stock.wip_lots y WHERE y.id=c.wip_lot_id) END::text AS used_quantity,
+      COALESCE(CASE WHEN c.lot_id IS NOT NULL THEN (SELECT -sum(m.quantity) FROM stock.movements m WHERE m.lot_id=c.lot_id AND m.work_order_id=w.id AND m.kind IN ('issue','return'))
+       ELSE (SELECT y.issued_quantity FROM stock.wip_lots y WHERE y.id=c.wip_lot_id AND y.work_order_id=w.id) END,
+       (SELECT sum(q.quantity) FROM stock.finished_requests q WHERE q.work_order_id=w.id AND q.status='approved'))::text AS used_quantity,
       k.note AS clearance_note,k.created_at AS cleared_at,ku.full_name AS cleared_by,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id::text,'number',s.number,'status',s.status,'quantity',s.quantity::text,'coc_number',s.coc_number,'shipped_on',to_char(s.shipped_on,'YYYY-MM-DD')) ORDER BY s.id)
        FROM sales.shipments s WHERE s.work_order_id=w.id AND s.status NOT IN ('cancelled','rejected')),'[]'::jsonb) AS shipments

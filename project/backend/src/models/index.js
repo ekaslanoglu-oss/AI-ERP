@@ -95,6 +95,10 @@ import { defineModel as defineQualityAuditFinding } from './quality-audit-findin
 import { defineModel as defineManagementReview } from './quality-management-reviews.model.js';
 import { defineModel as defineManagementReviewParticipant } from './quality-management-review-participants.model.js';
 import { defineModel as defineManagementReviewAction } from './quality-management-review-actions.model.js';
+// Kalite hedefleri (migration 20261225000400, K-133).
+import { defineModel as defineQualityObjective } from './quality-objectives.model.js';
+import { defineModel as defineQualityObjectiveCheck } from './quality-objective-checks.model.js';
+import { defineModel as defineQualityObjectiveMiss } from './quality-objective-misses.model.js';
 // Risk ve fırsat kaydı (migration 20261222000200, K-124).
 import { defineModel as defineRisk } from './quality-risks.model.js';
 import { defineModel as defineRiskReview } from './quality-risk-reviews.model.js';
@@ -106,6 +110,13 @@ import { defineModel as defineScrapSale } from './quality-scrap-sales.model.js';
 import { defineModel as defineSuspectMaterialCase } from './quality-suspect-material-cases.model.js';
 import { defineModel as defineSuspectMaterialClearance } from './quality-suspect-material-clearances.model.js';
 import { defineModel as defineSuspectMaterialNotification } from './quality-suspect-material-notifications.model.js';
+// Dosya ve doküman (migration 20261225000100, K-130).
+import { defineModel as defineStoredFile } from './core-files.model.js';
+import { defineModel as defineDocument } from './quality-documents.model.js';
+import { defineModel as defineFinishedLot } from './stock-finished-lots.model.js';
+import { defineModel as defineFinishedRequest } from './stock-finished-requests.model.js';
+import { defineModel as defineQualityAuditFile } from './quality-audit-files.model.js';
+import { defineModel as defineDocumentRevision } from './quality-document-revisions.model.js';
 // CMM programları (migration 20261219000200).
 import { defineModel as defineCmmProgram } from './quality-cmm-programs.model.js';
 // CMM sütun eşleme (migration 20261219000300).
@@ -256,6 +267,9 @@ export function initModels(sequelize) {
     ManagementReview: defineManagementReview(sequelize),
     ManagementReviewParticipant: defineManagementReviewParticipant(sequelize),
     ManagementReviewAction: defineManagementReviewAction(sequelize),
+    QualityObjective: defineQualityObjective(sequelize),
+    QualityObjectiveCheck: defineQualityObjectiveCheck(sequelize),
+    QualityObjectiveMiss: defineQualityObjectiveMiss(sequelize),
     Risk: defineRisk(sequelize),
     RiskReview: defineRiskReview(sequelize),
     RiskAction: defineRiskAction(sequelize),
@@ -264,6 +278,12 @@ export function initModels(sequelize) {
     SuspectMaterialCase: defineSuspectMaterialCase(sequelize),
     SuspectMaterialClearance: defineSuspectMaterialClearance(sequelize),
     SuspectMaterialNotification: defineSuspectMaterialNotification(sequelize),
+    StoredFile: defineStoredFile(sequelize),
+    Document: defineDocument(sequelize),
+    DocumentRevision: defineDocumentRevision(sequelize),
+    QualityAuditFile: defineQualityAuditFile(sequelize),
+    FinishedLot: defineFinishedLot(sequelize),
+    FinishedRequest: defineFinishedRequest(sequelize),
     // CMM programları (migration 20261219000200).
     CmmProgram: defineCmmProgram(sequelize),
     ColumnMapping: defineColumnMapping(sequelize),

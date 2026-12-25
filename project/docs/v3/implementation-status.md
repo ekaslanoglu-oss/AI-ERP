@@ -1,3 +1,19 @@
+# 25 Aralık 2026 — Kalite hedefleri (K-133, Adım 45)
+Migration `20261225000400-quality-objectives` (`quality.objectives`, `objective_checks`, `objective_misses`, `corrective_actions.objective_miss_id`). Ayrıntı: `../implementation/045-kalite-hedefleri.md`. 35 entegrasyon dosyası, birim ve ekran testleri geçti; akış tarayıcıda denendi. Canlı Neon'a uygulanmadı.
+
+# 25 Aralık 2026 — Bitmiş ürün deposu ve fazla üretim (K-132, Adım 44)
+Migration `20261225000300-finished-goods` (`stock.finished_lots`, `stock.finished_requests`, `operation_entries.extra_quantity`). Ayrıntı: `../implementation/044-bitmis-urun-deposu.md`. 34 entegrasyon dosyası, birim ve ekran testleri geçti; akış tarayıcıda denendi. Canlı Neon'a uygulanmadı.
+
+# 25 Aralık 2026 — Denetim dosyaları ve ana ekran bölümü (K-131)
+Migration `20261225000200-audit-files` (`quality.audit_files`). `quality/audits.js` (`add-file`, `remove-file`, `status=attention`), ortak `file-picker.jsx`. CMM sütun eşleme ekranı "CMM rapor ayarı" adıyla Tanımlar altında.
+
+# 25 Aralık 2026 — Adım 43: Doküman yönetimi (K-130)
+Migration `20261225000100-documents`. `quality/documents.js`, `files/store.js` (`FILE_STORAGE_DIR`). Ekran Kalite → Dokümanlar; parça, iş emri, atölye, müşteri, Kalite ana ekranı ve YGG bağlantıları. Kalite 501'i: yalnız `inspections`. Ayrıntı: [043](../implementation/043-dokuman-yonetimi.md).
+
+# 25 Aralık 2026 — Hazır stok türleri silinebilir (K-129)
+Migration yok. `stock/item-kinds.js`: kartı olmayan hazır tür silinir. `stock/tools.js` ve plan kopyalama, takımı sabit anahtar yerine türün kullanımından (`usage='tool'`) tanır; lot yanıtında `item.kind_usage`.
+Testler: `tests/integration/stock.test.js`, birim `tools`.
+
 # 24 Aralık 2026 — Adım 42: Şüpheli malzeme (K-128)
 Migration `20261224000100-suspect-material`: `quality.suspect_material_cases` (`SML-YYYY-NNNN`), `suspect_material_clearances`, `suspect_material_notifications`; `stock.lots` GKK öncesi de kilitlenebilir; izinler `quality.suspect-material.read|create|decide`.
 `quality/suspect-material.js` (`/quality/suspect-material`: liste, `options`, ayrıntı, açma, `decide`, `clear-work-order`, `notify`); sevkiyat kapısı `buildSuspectMaterialGate` (kalite onayı ve sevk, `SUSPECT_MATERIAL`); hurda `scrapLot`. Ekran Kalite → Şüpheli malzeme. Kalite 501'leri: `documents`, `inspections`.

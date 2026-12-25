@@ -27,7 +27,7 @@ test('Transfer requires an entire released, unreserved lot and a different shelf
 test('Document routes require read and the specific command permission',async t=>{
  const pass=(_req,_res,next)=>next();
  const handler=(type,action)=>(_req,res)=>res.json([type,action]);
- const controller=new Proxy({toolList:handler,toolDetail:handler,toolCommand:handler,documentList:handler,documentDetail:handler,documentCommand:handler},{get:(obj,key)=>obj[key]??pass});
+ const controller=new Proxy({toolList:handler,toolDetail:handler,toolCommand:handler,documentList:handler,documentDetail:handler,documentCommand:handler,finished:new Proxy({},{get:()=>pass})},{get:(obj,key)=>obj[key]??pass});
  const requirePermission=code=>(req,res,next)=>req.get('x-test')?.split(',').includes(code)?next():res.sendStatus(403);
  const app=express();
  app.use(createStockRouter(controller,{guard:pass,authenticate:pass,requirePermission}));

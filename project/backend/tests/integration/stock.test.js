@@ -58,7 +58,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   for(const code of ['purchasing.requests.read','purchasing.requests.approve','stock.requests.create','stock.instruments.read','stock.instruments.manage','stock.calibrations.record','stock.items.read','stock.items.manage','stock.lots.receive','stock.lots.decide-quality','stock.reservations.reserve','stock.issues.issue',
    'stock.movements.adjust','stock.reservations.read']) assert.ok(me.permissions.includes(code),code);
   const tables=(await rows(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema='stock'`)).map(r=>r.name).sort();
-  assert.deepEqual(tables,['calibrations', 'instruments', 'issues', 'item_kinds', 'items', 'locations', 'lots', 'movements', 'requests', 'reservations', 'stocktake_lines', 'stocktakes', 'tool_life_events', 'tool_loan_lines', 'tool_loans', 'transfer_lines', 'transfers', 'units', 'warehouses', 'wip_issues', 'wip_lots']);
+  assert.deepEqual(tables,['calibrations', 'finished_lots', 'finished_requests', 'instruments', 'issues', 'item_kinds', 'items', 'locations', 'lots', 'movements', 'requests', 'reservations', 'stocktake_lines', 'stocktakes', 'tool_life_events', 'tool_loan_lines', 'tool_loans', 'transfer_lines', 'transfers', 'units', 'warehouses', 'wip_issues', 'wip_lots']);
   assert.deepEqual(ok(await get('/stock/tool-loans')).items,[]);
  });
 
@@ -288,8 +288,8 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   fails(await command('/stock/items',body,{as:viewer}),'FORBIDDEN',403);
  });
 
- // K-109: stok türleri kullanıcı tanımıdır (ad, kod ön eki, kullanım); sistem türleri silinmez.
- await t.test('Item kinds: user-defined kinds, prefix codes, usage filter, protected system kinds',async()=>{
+ // K-109: stok türleri kullanıcı tanımıdır (ad, kod ön eki, kullanım); kartı olmayan tür, hazır türler dahil silinir (K-129).
+ await t.test('Item kinds: user-defined kinds, prefix codes, usage filter, deletable system kinds',async()=>{
   const list=ok(await get('/stock/item-kinds')).items;
   assert.deepEqual(list.filter(k=>k.is_system).map(k=>[k.key,k.prefix,k.usage]).sort(),
    [['consumable','SM','other'],['cutting_tool','KT','tool'],['holder','TT','tool'],['raw_material','HM','raw_material']]);
@@ -319,11 +319,22 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   const raw=ok(await get('/stock/items?usage=raw_material&limit=100')).items;
   assert.ok(raw.some(i=>i.code==='PR-0001')&&raw.every(i=>i.kind_usage==='raw_material'));
   fails(await get('/stock/items?usage=x'),'INVALID_FILTER',400);
-  // Sistem türü: silinmez, kullanımı değişmez; adı değişebilir.
+  // Hazır tür: kartı varken silinmez, kullanımı değişmez; adı değişebilir.
   const rawKind=ok(await get('/stock/item-kinds')).items.find(k=>k.key==='raw_material');
-  fails(await command(`/stock/item-kinds/${rawKind.id}/actions/delete`,{version:rawKind.version}),'SYSTEM_DEFINITION',422);
+  fails(await command(`/stock/item-kinds/${rawKind.id}/actions/delete`,{version:rawKind.version}),'DEFINITION_IN_USE',409);
   fails(await command(`/stock/item-kinds/${rawKind.id}/actions/update`,{version:rawKind.version,name:'Hammadde',prefix:'HM',usage:'other',active:true}),'READ_ONLY_FIELD',422);
   assert.equal(ok(await command(`/stock/item-kinds/${rawKind.id}/actions/update`,{version:rawKind.version,name:'Ham malzeme',prefix:'HM',usage:'raw_material',active:true})).item.name,'Ham malzeme');
+  // K-129: kartı olmayan hazır tür silinir; aynı ön ekle yeniden eklenebilir ve takım gibi kullanılan her tür takımhanede geçerlidir.
+  await db.query(`DELETE FROM stock.items i WHERE i.kind='holder' AND NOT EXISTS (SELECT 1 FROM stock.lots l WHERE l.item_id=i.id)`);
+  const holder=ok(await get('/stock/item-kinds')).items.find(k=>k.key==='holder');
+  assert.deepEqual([holder.is_system,holder.item_count],[true,0]);
+  ok(await command(`/stock/item-kinds/${holder.id}/actions/delete`,{version:holder.version}));
+  assert.ok(!ok(await get('/stock/item-kinds')).items.some(k=>k.key==='holder'));
+  const again=ok(await command('/stock/item-kinds',{name:'Tutucu',prefix:'TT',usage:'tool'}),201).item;
+  assert.deepEqual([again.key,again.is_system],['tt',false]);
+  const chuck=ok(await command('/stock/items',{name:'Pens tutucu',kind:'tt'}),201).item;
+  ok(await command('/stock/tool-life',{item_id:chuck.id,machine_id:null,kind:'usage',minutes:'5'}),201);
+  fails(await command('/stock/tool-life',{item_id:raw[0].id,machine_id:null,kind:'usage',minutes:'5'}),'INVALID_TOOL',400);
   // Kullanılmamış tür silinir; DB: kind yabancı anahtarı, ön ek değişmez (trigger).
   const spare=ok(await command('/stock/item-kinds',{name:'Bağlantı elemanı',prefix:'BE',usage:'other'}),201).item;
   ok(await command(`/stock/item-kinds/${spare.id}/actions/delete`,{version:spare.version}));
@@ -405,7 +416,7 @@ test('Stock items, lots, GKK, reservations, issues, returns and adjustments: SQL
   assert.equal((await lotOf(x.id)).available,'2');
   const key=randomUUID();
   for(let i=0;i<2;i++)ok(await command('/stock/tool-life',{item_id:tool.id,kind:'usage',minutes:'32.5'},{key}),201);
-  assert.equal(ok(await get('/stock/tool-life')).items.length,1);
+  assert.equal(ok(await get('/stock/tool-life')).items.filter(e=>e.item_id===tool.id).length,1);
   await assert.rejects(db.query('DELETE FROM stock.tool_life_events'),/salt eklemedir/);
  });
 

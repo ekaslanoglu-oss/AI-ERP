@@ -3,6 +3,8 @@ import {filtersPending} from '../../../lib/page-data.js';
 import { useEffect, useRef, useState } from 'react';
 // Backend'e istek atan ortak yardımcı ve tekrar koruması anahtarları.
 import { api,commandKeys } from '../../../lib/api.js';
+// Kalite hedefi yazımı ("en az %95").
+import { amountText,targetText } from './objectives.page.jsx';
 // Karardan DÖF açma formu ve DÖF durum adları.
 import { OpenCapaForm,CAPA_STATUS } from './corrective-actions.page.jsx';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
@@ -149,8 +151,11 @@ function Figures({k,f}) {
   {line('Kaynak',counts(f.nonconformities.by_source,NC_SOURCES))}{line('Karar',counts(f.nonconformities.by_disposition,DISPOSITIONS))}
   {line('DÖF',`dönemde açılan ${f.corrective_actions.opened} · kapanan ${f.corrective_actions.closed} · şu an açık ${f.corrective_actions.open_now} (gecikmiş ${f.corrective_actions.overdue_now})`)}</>;
  if(k==='audits') return <>{line('Yapılan denetim',`${f.audits.performed} (${counts(f.audits.by_type,AUDIT_TYPES)})`)}
-  {line('Bulgular',counts(f.audits.findings,FINDING_KINDS))}{line('Şu an açık bulgu',f.audits.open_findings_now)}</>;
+  {line('Bulgular',counts(f.audits.findings,FINDING_KINDS))}{line('Şu an açık bulgu',f.audits.open_findings_now)}
+  {f.documents&&line('Dokümanlar',`geçerli ${f.documents.active} · onay bekleyen ${f.documents.pending} · gözden geçirmesi geciken ${f.documents.review_overdue}`)}</>;
  if(k==='suppliers') return line('Tamamlanan değerlendirme',f.suppliers.evaluated?`${f.suppliers.evaluated} tedarikçi · ortalama ${f.suppliers.average_score} puan · A ${f.suppliers.grades.A} · B ${f.suppliers.grades.B} · C ${f.suppliers.grades.C}`:'yok');
+ if(k==='quality_objectives') return f.objectives?.total?<>{line('Hedefler',`${f.objectives.total} hedef · tutan ${f.objectives.met} · tutmayan ${f.objectives.missed}${f.objectives.no_data?` · sonucu yok ${f.objectives.no_data}`:''}${f.objectives.explanation_waiting?` · açıklama bekleyen ${f.objectives.explanation_waiting}`:''}`)}
+  <ul className="mt-1 list-disc pl-5">{f.objectives.items.map(o=><li key={o.number} className={o.outcome==='missed'?'text-red-700':''}>{o.title} ({o.year}): hedef {targetText(o)}, sonuç {amountText(o.value,o.unit)}</li>)}</ul></>:null;
  if(k==='risks') return f.risks?<>{line('Etkin risk',`${f.risks.active-f.risks.opportunities} (yüksek ${f.risks.high} · orta ${f.risks.medium} · düşük ${f.risks.low}) · fırsat ${f.risks.opportunities}`)}
   {line('Gecikme',`gözden geçirmesi geciken ${f.risks.review_overdue} · açık önlem ${f.risks.actions_open} (gecikmiş ${f.risks.actions_overdue})`)}</>:null;
  if(k==='delivery') return <>{line('Sevk edilen',`${f.delivery.shipped} sevkiyat · zamanında ${f.delivery.on_time} · geç ${f.delivery.late}${f.delivery.no_due_date?` · termini yok ${f.delivery.no_due_date}`:''}`)}

@@ -30,7 +30,7 @@ const KIND_KEY=/^[a-z][a-z_]{1,39}$/;
 export const LOT_STATUSES=Object.freeze(['quarantine','released','rejected','held']);
 // Hareket defteri olay türleri (K-103).
 export const LEDGER_KINDS=Object.freeze(['item_created','receipt','gkk_released','gkk_rejected','reserved','reservation_released','issue','return','adjustment',
- 'transfer_out','transfer_in','scrap','semi_stored','semi_issued','calibration']);
+ 'transfer_out','transfer_in','scrap','semi_stored','semi_issued','finished_stored','finished_issued','finished_rejected','finished_cancelled','calibration']);
 // Her kaynak aynı sütunları verir: at, kind, ref_id, item_id, item_code, item_name, reference (GKK / fiş / lot), quantity (işaretli), work_order_id,
 // work_order_number, actor_id (işlemi yapan hesap), counterpart (teslim alan / tedarikçi / karar veren personel), detail.
 const LEDGER_SQL=`
@@ -62,6 +62,17 @@ const LEDGER_SQL=`
   y.created_by,NULL,y.notes
  FROM stock.wip_lots y JOIN external.receipts er ON er.id=y.receipt_id JOIN production.work_orders w ON w.id=y.work_order_id JOIN sales.order_lines ol ON ol.id=w.order_line_id
   LEFT JOIN stock.locations lc ON lc.id=y.location_id WHERE NOT y.legacy
+ UNION ALL
+ SELECT f.created_at,'finished_stored',f.id,NULL,fl.part_no,'Bitmiş ürün',concat_ws(' · ',f.number,'raf '||flc.code),f.quantity,f.work_order_id,fw.number,f.created_by,NULL,f.notes
+ FROM stock.finished_lots f JOIN production.work_orders fw ON fw.id=f.work_order_id JOIN sales.order_lines fl ON fl.id=fw.order_line_id JOIN stock.locations flc ON flc.id=f.location_id
+ UNION ALL
+ SELECT f.cancelled_at,'finished_cancelled',f.id,NULL,fl.part_no,'Bitmiş ürün',f.number,-f.quantity,f.work_order_id,fw.number,f.cancelled_by,NULL,f.cancel_reason
+ FROM stock.finished_lots f JOIN production.work_orders fw ON fw.id=f.work_order_id JOIN sales.order_lines fl ON fl.id=fw.order_line_id WHERE f.cancelled_at IS NOT NULL
+ UNION ALL
+ SELECT q.decided_at,CASE WHEN q.status='approved' THEN 'finished_issued' ELSE 'finished_rejected' END,q.id,NULL,fl.part_no,'Bitmiş ürün',f.number,-COALESCE(q.defective_quantity,q.quantity),q.work_order_id,fw.number,
+  q.decided_by,NULL,q.decision_note
+ FROM stock.finished_requests q JOIN stock.finished_lots f ON f.id=q.lot_id JOIN production.work_orders fw ON fw.id=q.work_order_id JOIN sales.order_lines fl ON fl.id=fw.order_line_id
+ WHERE q.status='approved' OR q.defective_quantity IS NOT NULL
  UNION ALL
  SELECT x.created_at,'semi_issued',x.id,NULL,ol.part_no,'Yarı mamul',er.number,-x.quantity,x.work_order_id,w.number,x.created_by,x.received_by,x.notes
  FROM stock.wip_issues x JOIN stock.wip_lots y ON y.id=x.wip_lot_id JOIN external.receipts er ON er.id=y.receipt_id JOIN production.work_orders w ON w.id=x.work_order_id
@@ -169,7 +180,7 @@ const LOT_COLUMNS=`t.id::text AS id,
  (SELECT max(m.id)::text FROM stock.movements m WHERE m.lot_id=t.id) AS last_move,
  (SELECT d.id::text FROM stock.transfer_lines x JOIN stock.transfers d ON d.id=x.transfer_id WHERE x.lot_id=t.id AND d.status='dispatched') AS transit_id,t.gkk_number,t.lot_no,t.heat_no,t.certificate_no,to_char(t.received_on,'YYYY-MM-DD') AS received_on,t.received_quantity::text AS received_quantity,
  t.location_id::text AS location_id,lc.code AS location_code,t.notes,t.status,t.decision_note,t.decided_at,du.full_name AS decided_by_name,ds.full_name AS decided_by_staff_name,t.waybill_no,t.version,t.created_at,cu.full_name AS created_by_name,
- t.item_id::text AS item_id,i.code AS item_code,i.name AS item_name,i.kind AS item_kind,i.active AS item_active,i.material_grade,i.dimensions,
+ t.item_id::text AS item_id,i.code AS item_code,i.name AS item_name,i.kind AS item_kind,(SELECT k.usage FROM stock.item_kinds k WHERE k.key=i.kind) AS item_kind_usage,i.active AS item_active,i.material_grade,i.dimensions,
  t.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,t.purchase_request_id::text AS purchase_request_id,pr.number AS purchase_request_number,
  t.purchase_order_line_id::text AS purchase_order_line_id,pol.line_no AS purchase_order_line_no,po.id::text AS purchase_order_id,po.number AS purchase_order_number,${BALANCE}::text AS balance,${RESERVED}::text AS reserved`;
 const LOT_FROM=`stock.lots t JOIN stock.items i ON i.id=t.item_id LEFT JOIN purchasing.requests pr ON pr.id=t.purchase_request_id
@@ -181,7 +192,7 @@ export const presentLot=row=>{const balance=units(row.balance), reserved=units(r
   received_quantity:n(row.received_quantity),location:row.location_id?{id:row.location_id,code:row.location_code}:null,notes:row.notes??null,status:row.status,waybill_no:row.waybill_no??null,version:row.version,
   created_at:iso(row.created_at),created_by:row.created_by_name??null,
   decision:row.status==='quarantine'?null:{note:row.decision_note??null,decided_at:iso(row.decided_at),decided_by:row.decided_by_staff_name??row.decided_by_name??null},
-  item:{id:row.item_id,code:row.item_code,name:row.item_name,kind:row.item_kind,material_grade:row.material_grade??null,dimensions:row.dimensions??null},
+  item:{id:row.item_id,code:row.item_code,name:row.item_name,kind:row.item_kind,kind_usage:row.item_kind_usage??null,material_grade:row.material_grade??null,dimensions:row.dimensions??null},
   supplier:row.supplier_id?{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name}:null,
   purchase_request:row.purchase_request_id?{id:row.purchase_request_id,number:row.purchase_request_number}:null,
   purchase_order:row.purchase_order_line_id?{id:row.purchase_order_id,number:row.purchase_order_number,line_id:row.purchase_order_line_id,line_no:row.purchase_order_line_no}:null,
@@ -189,9 +200,11 @@ export const presentLot=row=>{const balance=units(row.balance), reserved=units(r
 // Raf (K-083): doluluk = raftaki (reddedilmemiş) lotların bakiyesi + raftaki yarı mamulün kalanı (K-088) / kapasite.
 const LOCATION_COLUMNS=`c.id::text AS id,c.code,c.name,c.warehouse_id::text AS warehouse_id,c.capacity::text AS capacity,c.active,c.version,
  (COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE l.location_id=c.id AND l.status<>'rejected'),0)
-  +COALESCE((SELECT sum(y.quantity-y.issued_quantity-y.rejected_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0))::text AS used,
+  +COALESCE((SELECT sum(y.quantity-y.issued_quantity-y.rejected_quantity) FROM stock.wip_lots y WHERE y.location_id=c.id),0)
+  +COALESCE((SELECT sum(f.quantity-f.issued_quantity-f.rejected_quantity) FROM stock.finished_lots f WHERE f.location_id=c.id AND f.cancelled_at IS NULL),0))::text AS used,
  ((SELECT count(*) FROM stock.lots l WHERE l.location_id=c.id AND l.status<>'rejected' AND (SELECT sum(m.quantity) FROM stock.movements m WHERE m.lot_id=l.id)>0)
-  +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity+y.rejected_quantity<y.quantity))::int AS lot_count`;
+  +(SELECT count(*) FROM stock.wip_lots y WHERE y.location_id=c.id AND y.issued_quantity+y.rejected_quantity<y.quantity)
+  +(SELECT count(*) FROM stock.finished_lots f WHERE f.location_id=c.id AND f.cancelled_at IS NULL AND f.issued_quantity+f.rejected_quantity<f.quantity))::int AS lot_count`;
 const presentLocation=row=>{const used=units(row.used), capacity=units(row.capacity);
  return {id:row.id,warehouse_id:row.warehouse_id??null,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,
   free:unitsText(capacity-used<0n?0n:capacity-used),percent:capacity>0n?Number((used*10000n)/capacity)/100:0};};
@@ -367,7 +380,12 @@ export function createStock(db,{production,staffAccounts,purchasing,purchaseOrde
      WHERE y.location_id=CAST(:id AS bigint) AND y.issued_quantity+y.rejected_quantity<y.quantity ORDER BY y.stored_on,y.id LIMIT 500`,{id:value},t)).map(row=>({id:row.id,gkk_number:row.gkk_number,
       quantity:n(row.quantity),issued_quantity:n(row.issued_quantity),remaining:unitsText(units(row.quantity)-units(row.issued_quantity)),stored_on:row.stored_on??null,
       work_order:{id:row.work_order_id,number:row.work_order_number,is_urgent:row.is_urgent===true,part_no:row.part_no,part_name:row.part_name??null,lot_no:row.lot_no??null}}));
-    return {location,lots,semi_finished:semi};
+    // Bitmiş ürün (K-132): raftaki kalan.
+    const finished=(await query(`SELECT f.id::text AS id,f.number,(f.quantity-f.issued_quantity-f.rejected_quantity)::text AS remaining,to_char(f.stored_on,'YYYY-MM-DD') AS stored_on,w.id::text AS work_order_id,
+      w.number AS work_order_number,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no FROM stock.finished_lots f JOIN production.work_orders w ON w.id=f.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id
+     WHERE f.location_id=CAST(:id AS bigint) AND f.cancelled_at IS NULL AND f.issued_quantity+f.rejected_quantity<f.quantity ORDER BY f.stored_on,f.id LIMIT 500`,{id:value},t)).map(row=>({id:row.id,number:row.number,
+      remaining:n(row.remaining),stored_on:row.stored_on,work_order:{id:row.work_order_id,number:row.work_order_number,part_no:row.part_no,part_name:row.part_name??null,drawing_revision:row.drawing_revision??null,lot_no:row.lot_no??null}}));
+    return {location,lots,semi_finished:semi,finished_goods:finished};
    });
   },
   async createLocation(context,body) {

@@ -209,7 +209,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   fails(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'10'}),{as:terminal}),'QUALITY_ACCOUNT_REQUIRED',403);
   const recorded=await after(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'10'})));
   assert.deepEqual([recorded.good,recorded.remaining,recorded.entries[0].check_status,recorded.entries[0].checked_by_name],['10','0','approved','Kalite Deneme']);
-  fails(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'1'})),'QUANTITY_EXCEEDS_AVAILABLE',409);
+  fails(await shop(`/operations/${step(1)}/actions/record`,as(inspector,{good_quantity:'1'})),'EXTRA_NOT_CONFIRMED',409);
   ok(await shop(`/operations/${step(1)}/actions/complete`,as(inspector)));
  });
 
@@ -284,7 +284,7 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   assert.deepEqual(result.entries[0].measurements.map(m=>m.result),['pass','fail']);
   assert.equal(result.entries[0].nonconformance_numbers.length,1);
   assert.deepEqual([result.sampling.ratio,result.sampling.required,result.sampling.measured],['50.00',4,2]);
-  fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'2'})),'QUANTITY_EXCEEDS_AVAILABLE',409);
+  fails(await shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'2'})),'EXTRA_NOT_CONFIRMED',409);
   // Kalan 1 parça için eşzamanlı iki kayıt: biri kazanır.
   const both=await Promise.all([1,2].map(()=>shop(`/operations/${id}/actions/record`,as(operator,{good_quantity:'1'}))));
   assert.deepEqual(both.map(r=>r.res.status).sort(),[200,409]);

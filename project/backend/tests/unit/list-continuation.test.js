@@ -8,7 +8,7 @@ import {createShopFloorService} from '../../src/modules/production/shop-floor.se
 const rows=n=>Array.from({length:n},(_,i)=>({id:String(i+1),quantity:'5',received_quantity:'0'}));
 const transaction=fn=>fn({});
 const database=n=>({transaction,query:async(sql,{replacements:r})=>{
- if(sql.includes('GROUP BY work_order_id'))return [];
+ if(sql.includes('GROUP BY work_order_id')||sql.includes('GROUP BY s.work_order_id'))return [];
  assert.match(sql,/OFFSET :offset/);
  return rows(n).slice(r.offset,r.offset+Number(sql.match(/LIMIT (\d+) OFFSET/)[1]));
 }});
@@ -32,7 +32,7 @@ test('Mal kabul 201. kalemi fiyat olmadan getirir',async()=>{
 });
 test('Dış proses adımları sayfa başına bir toplu okumayla hesaplanır',async()=>{
  let reads=0;
- const repo={transaction,operationStates:async ids=>{
+ const repo={transaction,finishedTotals:async()=>[],operationStates:async ids=>{
   reads++;
   return ids.map(id=>({id,work_order_id:id,execution:'external_process',step_no:1,good_entries:'0',nc_entries:'0',type_code:'coat',status:'planned',external_sent:'0',external_accepted:'0',external_rejected:'0',external_open:'0'}));
  }};
@@ -48,7 +48,7 @@ test('Dış proses adımları sayfa başına bir toplu okumayla hesaplanır',asy
  assert.equal(last.next_offset,null);
 });
 test('Atölye panosu ve iki kalite kuyruğu bağımsız devam eder',async()=>{
- const repo={transaction,board:async({offset})=>rows(101).slice(offset),operationStates:async()=>[],
+ const repo={transaction,finishedTotals:async()=>[],board:async({offset})=>rows(101).slice(offset),operationStates:async()=>[],
   pendingEntries:async(t,offset)=>rows(201).slice(offset),pendingSetups:async(t,offset)=>rows(2).slice(offset)};
  const svc=createShopFloorService(repo,{nonconformances:{forOperations:async()=>[],openList:async()=>[]}});
  assert.equal((await svc.board({})).next_offset,100);

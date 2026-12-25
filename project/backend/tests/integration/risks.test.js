@@ -194,6 +194,6 @@ test('Risks: scoring, review schedule, immutable review history, actions, CAPA f
   const trail=(await rows(`SELECT action FROM core.audit_logs WHERE entity_type='quality.risks' AND entity_id=:id ORDER BY id`,{id:supplier.id})).map(x=>x.action);
   assert.deepEqual(trail,['quality.risk.created','quality.risk.action-added','quality.risk.action-added','quality.risk.action-added','quality.risk.action-updated',
    'quality.risk.action-completed','quality.risk.action-completed','quality.risk.action-completed','quality.risk.closed']);
-  assert.equal((await get('/quality/documents')).res.status,501);
+  assert.equal((await get('/quality/inspections')).res.status,501);
  });
 });

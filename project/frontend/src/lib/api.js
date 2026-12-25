@@ -505,6 +505,14 @@ const messages={
  DUPLICATE_MEASUREMENT:'Aynı parça ve ölçü iki kez girilmiş.',
  FAILED_PIECES_NOT_COUNTED:'Tolerans dışı ölçülen parçalar hatalı adede sayılmalı.',
  NOT_A_QUANTITY_STEP:'Bu adımda adet girilmez; yalnız başlatılıp bitirilir.',
+ EXTRA_NOT_CONFIRMED:'Girilen adet iş emrindeki adedi aşıyor. Fazla üretimse formdaki onayı işaretleyip yeniden kaydedin.',
+ QUANTITY_EXCEEDS_SURPLUS:'Depoya yalnız siparişten artan parça alınır; girilen adet artandan fazla. Güncel hâl için sayfayı yenileyin.',
+ QUANTITY_EXCEEDS_NEED:'İş emrinin bu kadar parçaya ihtiyacı yok (üretilmiş, üretimde olan veya daha önce istenen parçalar düşülür).',
+ FINISHED_PART_MISMATCH:'Depodaki parça bu iş emrinin parçasıyla veya resim revizyonuyla aynı değil.',
+ FINISHED_LOT_USED:'Bu kayıttan parça verilmiş, istenmiş veya kayıt zaten geri alınmış; giriş geri alınamaz.',
+ FINISHED_REQUEST_DECIDED:'Bu istek zaten karara bağlanmış. Güncel hâl için sayfayı yenileyin.',
+ INVALID_FINISHED_LOT:'Bitmiş ürün kaydı bulunamadı.',
+ FINISHED_GOODS_LINKED:'Bu iş emrine bitmiş ürün deposundan parça verilmiş veya istenmiş; iptal edilemez. Bekleyen istek varsa önce onu geri alın.',
  QUANTITY_EXCEEDS_AVAILABLE:'Girilen adet, önceki adımdan gelen sağlam adedi aşıyor.',
  NONCONFORMANCE_DESCRIPTION_REQUIRED:'Hatalı adet veya red için uygunsuzluk açıklaması yazın.',
  INVALID_DESCRIPTION:'Açıklama en çok 2000 karakter olabilir.',
@@ -541,7 +549,7 @@ const messages={
  ALREADY_EFFECTIVE:'Bu DÖF için etkin kararı zaten verilmiş.',
  OWNER_NOT_ACTIVE:'Seçilen sorumlu etkin bir kullanıcı değil.',
  NONCONFORMANCE_NOT_FOUND:'Uygunsuzluk raporu bulunamadı.',
- INVALID_SOURCE:'DÖF yalnız bir kaynaktan açılır: uygunsuzluk raporu, denetim bulgusu, YGG kararı ya da risk önlemi.',
+ INVALID_SOURCE:'DÖF yalnız bir kaynaktan açılır: uygunsuzluk raporu, denetim bulgusu, YGG kararı, risk önlemi ya da tutmayan kalite hedefi.',
  // Denetimler (K-118).
  AUDITOR_REQUIRED:'Denetçiyi personelden seçin ya da adını yazın (ikisinden biri).',AUDITOR_NOT_ACTIVE:'Seçilen denetçi etkin bir personel değil.',INVALID_AUDITOR:'Denetçi bilgisi geçersiz (ad en çok 120 karakter).',
  ORGANIZATION_REQUIRED:'Dış denetimde denetleyen kuruluşu yazın.',INVALID_ORGANIZATION:'Kuruluş adı en çok 200 karakter.',INVALID_AUDIT_TYPE:'Denetim türünü seçin.',
@@ -552,6 +560,7 @@ const messages={
  INVALID_FINDING_KIND:'Bulgu türünü seçin.',INVALID_CLAUSE:'Madde en çok 100 karakter.',INVALID_FINDING_DESCRIPTION:'Bulgu açıklaması zorunlu, en çok 4000 karakter.',
  INVALID_FINDING:'Bulgu bulunamadı.',FINDING_NOT_FOUND:'Bulgu bulunamadı.',TOO_MANY_FINDINGS:'Bir denetime en çok 200 bulgu girilir.',
  FINDING_CLOSED:'Bulgu kapanmış (ya da denetim yapılmış durumda değil). Güncel hâl yüklendi.',FINDING_HAS_CAPA:'Bulgunun açık DÖF\'ü var; bulgu DÖF üzerinden yürür.',
+ AUDIT_FILES_LOCKED:'Kapanmış veya iptal edilmiş denetimin dosyaları değişmez. Güncel hâl yüklendi.',TOO_MANY_FILES:'Bir denetime en çok 50 dosya eklenir.',INVALID_FILE_DESCRIPTION:'Dosya açıklaması en çok 200 karakter.',
  FINDING_NEEDS_CAPA:'Majör / minör bulgu notla kapatılmaz; DÖF açın, DÖF kapanınca bulgu kapanır.',FINDINGS_OPEN:'Kapatmak için bütün bulgular kapanmış olmalı.',
  // Yönetim gözden geçirmesi (K-123).
  PARTICIPANTS_REQUIRED:'En az bir katılımcı seçin.',TOO_MANY_PARTICIPANTS:'En çok 50 katılımcı seçilebilir.',DUPLICATE_PARTICIPANT:'Aynı kişi iki kez seçilmiş.',
@@ -573,6 +582,14 @@ const messages={
  SOLD_IN_FUTURE:'Satış günü bugünden ileri olamaz.',INVALID_BUYER:'Alıcı zorunlu, en çok 200 karakter.',INVALID_WEIGHT:'Kiloyu kontrol edin (en çok 3 ondalık).',
  INVALID_AMOUNT:'Tutarı kontrol edin (en çok 2 ondalık).',SALE_CANCELLED:'Satış zaten iptal edilmiş.',INVALID_MONTH:'Ay aralığını kontrol edin.',REPORT_RANGE_TOO_LONG:'Rapor en çok 36 ay kapsar.',
  // Şüpheli malzeme (K-128).
+ FILE_STORAGE_DISABLED:'Dosya yükleme bu sunucuda henüz açık değil.',FILE_MISSING:'Dosya sunucuda bulunamadı. Sistem yöneticinize bildirin.',FILE_TOO_LARGE:'Dosya çok büyük (DWG ve STEP 100 MB, diğerleri 25 MB).',
+ FILE_TYPE_NOT_ALLOWED:'Bu dosya türü yüklenemez. PDF, Word, Excel, JPG, PNG, DWG veya STEP seçin.',FILE_CONTENT_MISMATCH:'Dosyanın içeriği uzantısına uymuyor ya da dosya bozuk.',FILE_EMPTY:'Dosya boş.',
+ INVALID_FILE_NAME:'Dosya adı geçersiz ya da çok uzun.',FILE_NOT_AVAILABLE:'Yüklenen dosya kullanılamıyor. Dosyayı yeniden seçin.',INVALID_FILE:'Dosyayı yeniden seçin.',
+ INVALID_DOCUMENT_CATEGORY:'Doküman türünü seçin.',INVALID_DOCUMENT_CODE:'Doküman kodunu yazın (en çok 60 karakter).',INVALID_DOCUMENT_TITLE:'Doküman adını yazın (en çok 200 karakter).',
+ INVALID_ISSUER:'Yayınlayan kurum en çok 120 karakter.',INVALID_REVIEW_MONTHS:'Gözden geçirme aralığı 1–60 ay olmalı.',INVALID_DOCUMENT_NOTES:'Not en çok 1000 karakter.',INVALID_DOCUMENT_REVISION:'Revizyonu yazın (en çok 30 karakter).',
+ INVALID_CHANGE_NOTE:'Değişiklik notu en çok 1000 karakter.',INVALID_DOCUMENT_LOCATION:'Dosyanın yeri en çok 300 karakter.',DOCUMENT_FILE_REQUIRED:'Dosya ekleyin veya dosyanın yerini yazın.',DRAWING_PART_REQUIRED:'Teknik resim için parça revizyonunu seçin.',
+ DOCUMENT_CUSTOMER_MISMATCH:'Seçilen parça bu müşteriye ait değil.',DOCUMENT_CODE_EXISTS:'Bu kodla bir doküman zaten var.',DOCUMENT_REVISION_EXISTS:'Bu dokümanda aynı revizyon zaten var.',DOCUMENT_REVISION_PENDING:'Onay bekleyen bir revizyon var. Önce ona karar verilmeli.',
+ DOCUMENT_REVISION_DECIDED:'Bu revizyon için karar zaten verilmiş. Güncel hâl yüklendi.',DOCUMENT_SELF_APPROVAL:'Kendi eklediğiniz revizyona siz karar veremezsiniz.',DOCUMENT_OBSOLETE:'Doküman yürürlükten kalkmış; değiştirilemez.',DOCUMENT_NOT_RELEASED:'Dokümanın geçerli revizyonu yok.',
  SUSPECT_MATERIAL:'Bu iş emrine şüpheli ya da sahte çıkmış malzeme gitti; kalite onayı verilemez ve sevk edilemez. Kalite → Şüpheli malzeme ekranına bakın.',
  SUSPECT_CASE_EXISTS:'Bu malzeme için zaten geçerli bir şüpheli malzeme kaydı var.',SUSPECT_CASE_DECIDED:'Bu kayıt için karar zaten verilmiş. Güncel hâl yüklendi.',
  SUSPECT_CASE_NOT_COUNTERFEIT:'Sevk engeli yalnız "sahte" kararından sonra tek tek kaldırılır.',HOLD_IN_SUSPECT_CASE:'Bu blokaj açık bir şüpheli malzeme kaydına ait; karar Kalite → Şüpheli malzeme ekranından verilir.',
@@ -581,6 +598,12 @@ const messages={
  INVALID_PARTY_KIND:'Kime haber verildiğini seçin.',INVALID_PARTY_NAME:'Firma / kişi zorunlu, en çok 200 karakter.',INVALID_NOTIFIED_ON:'Bildirim gününü seçin.',NOTIFIED_IN_FUTURE:'Bildirim günü bugünden ileri olamaz.',
  // Risk ve fırsat kaydı (K-124).
  INVALID_SCORE:'Olasılık ve etki 1 ile 5 arasında seçilmeli.',RESIDUAL_INCOMPLETE:'Önlem sonrası puan için olasılık ve etkinin ikisi de seçilmeli.',
+ INVALID_METRIC:'Ölçüyü seçin.',INVALID_OBJECTIVE_YEAR:'Yıl geçersiz.',INVALID_DIRECTION:'En az mı en çok mu seçin.',INVALID_OBJECTIVE_TITLE:'Hedefin adı zorunlu, en çok 200 karakter.',
+ INVALID_TARGET:'Hedef değeri sayı olmalı (en çok 2 ondalık); yüzde ve puan hedefi 100\'ü geçemez.',INVALID_UNIT:'Birim zorunlu, en çok 30 karakter.',INVALID_OBJECTIVE_OWNER:'Sorumluyu seçin.',
+ OBJECTIVE_OWNER_NOT_ACTIVE:'Seçilen sorumlu etkin bir personel değil.',OBJECTIVE_EXISTS:'Bu yıl için aynı ölçüden bir hedef zaten var.',OBJECTIVE_ENDED:'Hedef kapanmış ya da iptal edilmiş; değiştirilemez.',
+ INVALID_RESULT:'Sonuç sayı olmalı (en çok 2 ondalık).',INVALID_MEASURED_ON:'Sonucun gününü seçin.',MEASURED_IN_FUTURE:'Sonucun günü bugünden ileri olamaz.',MEASURED_BEFORE_LAST:'Bu günden daha yeni bir sonuç girilmiş.',
+ RESULT_IS_CALCULATED:'Bu hedefin sonucunu program hesaplar.',RESULT_IS_MANUAL:'Bu hedefin sonucu elle girilir.',INVALID_CAUSE:'Neden tutmadığını yazın (en çok 2000 karakter).',INVALID_PLAN:'Ne yapılacağını yazın (en çok 2000 karakter).',
+ MISS_NOT_FOUND:'Tutmayan hedef kaydı bulunamadı.',EXPLANATION_REQUIRED:'Önce hedefin neden tutmadığı ve ne yapılacağı yazılmalı.',INVALID_END_NOTE:'Not zorunlu, en çok 1000 karakter.',
  INVALID_RISK_KIND:'Risk mi fırsat mı seçin.',INVALID_RISK_CATEGORY:'Kaynağı seçin.',INVALID_RISK_TITLE:'Başlık zorunlu, en çok 200 karakter.',
  INVALID_RISK_DESCRIPTION:'Açıklama en çok 4000 karakter.',INVALID_RISK_OWNER:'Sorumluyu seçin.',RISK_OWNER_NOT_ACTIVE:'Seçilen sorumlu etkin bir personel değil.',
  RISK_CLOSED:'Kayıt kapanmış; değiştirilemez. Güncel hâl yüklendi.',REVIEWED_IN_FUTURE:'Gözden geçirme günü bugünden ileri olamaz.',
@@ -617,7 +640,7 @@ const messages={
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.
 // idempotencyKey: veri değiştiren komutlarda tekrar koruması anahtarı (aynı işlem tekrar gönderilirse aynı anahtar).
-export async function api(path,{method='GET',body,idempotencyKey,binary=false}={}) {
+export async function api(path,{method='GET',body,file,idempotencyKey,binary=false}={}) {
  // API adresi yoksa istek atılmaz.
  if(!base)throw new Error('Uygulamanın API adresi ayarlanmamış. Sistem yöneticinize bildirin.');
  // Sunucu yanıtı.
@@ -630,11 +653,11 @@ export async function api(path,{method='GET',body,idempotencyKey,binary=false}={
   // Ağ hatası yakalanır.
   try{
    // Çerezler gönderilir (credentials), CSRF başlığı eklenir, gövde varsa JSON tipi, anahtar varsa Idempotency-Key.
-   response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(body?{'Content-Type':'application/json'}:{}),
+   response=await fetch(base+path,{method,credentials:'include',headers:{'X-ERP-Request':'1',...(file?{'Content-Type':'application/octet-stream'}:body?{'Content-Type':'application/json'}:{}),
     // Tekrar koruması başlığı.
     ...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},
     // Gövde JSON'a çevrilir; 30 sn'de yanıt gelmezse istek iptal edilir.
-    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(path.startsWith('/backups')?3600000:30000)});
+    body:file??(body?JSON.stringify(body):undefined),signal:AbortSignal.timeout(path.startsWith('/backups')?3600000:file||binary?600000:30000)});
   // Sunucuya ulaşılamadı veya zaman aşımı.
   }catch{throw new Error('Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');}
   if(!edgeRejected(response)||attempt>=waits.length) break;

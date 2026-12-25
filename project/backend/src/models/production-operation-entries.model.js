@@ -127,6 +127,8 @@ export function defineModel(sequelize) {
   recorded_at:{type:DataTypes.DATE,allowNull:false},
   good_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
   nonconforming_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false},
+  // İş emrinden gelen adedi aşan kısım (fazla üretim, K-132).
+  extra_quantity:{type:DataTypes.DECIMAL(18,4),allowNull:false,defaultValue:'0'},
   notes:{type:DataTypes.TEXT,allowNull:true},
   check_status:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['pending','approved','cancelled']]}},
   checked_at:{type:DataTypes.DATE,allowNull:true},

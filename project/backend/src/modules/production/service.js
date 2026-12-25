@@ -151,6 +151,8 @@ export function createProductionOperations(repository) {
    if(open.some(row=>!['planned','released'].includes(row.status))) throw new HttpError(409,'WORK_ORDER_STARTED');
    // Adım 11: herhangi bir adımı başlamış iş emri iptal edilemez.
    if((await repository.startedWorkOrders(open.map(row=>row.id),transaction)).length) throw new HttpError(409,'WORK_ORDER_STARTED');
+   // Bitmiş ürün deposundan parça çekilmiş veya istenmiş iş emri iptal edilemez: parça kaybolur (K-132).
+   if((await repository.finishedLinked(open.map(row=>row.id),transaction)).length) throw new HttpError(409,'FINISHED_GOODS_LINKED');
    await repository.cancelWorkOrders(open.map(row=>row.id),reason,meta.actorId,transaction);
    for(const row of open) await audit(transaction,{...meta,reason},{action:'production.work-order.cancelled',entityType:'production.work_orders',entityId:row.id,
     before:{status:row.status},after:{status:'cancelled',number:row.number}});
