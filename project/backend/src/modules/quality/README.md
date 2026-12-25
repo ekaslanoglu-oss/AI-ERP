@@ -1,6 +1,6 @@
 # Kontrol uygunsuzluk ve kalite yönetimi
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Durum: **UYGULANDI** (`inspections` hariç). Bağımsız `/quality/inspections` ucu 501 döner; muayene sevkiyat ekranında yapılır (K-122). `documents` için dosya yükleme `FILE_STORAGE_DIR` tanımlıysa açıktır (K-130). Ayrıca kalite hedefleri (`objectives.js`, K-133).
 
 Schema: `quality`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
 

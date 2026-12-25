@@ -18,9 +18,9 @@ const Alert=({children})=>children?<p role="alert" className="mt-4 rounded-xl bg
 function Field({label,children,className=''}) {return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;}
 
 // Kalite → Dokümanlar (K-130): belge kartı ve revizyonları. Revizyonu ekleyenden başkası onaylar; onaylanınca eskisi geçersiz olur.
-export default function DocumentsPage({user,onSessionExpired}) {
+export default function DocumentsPage({user,initialId=null,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',view:'active',category:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+ const [open,setOpen]=useState(initialId),[creating,setCreating]=useState(false);
  const ticket=useRef(0), waiting=filtersPending(page,filters);
  useEffect(()=>()=>{ticket.current++;},[]);
  async function load(current=filters,offset=0) {

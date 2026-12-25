@@ -1,17 +1,16 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
-// Modülün olay sözleşmesi bilgisi.
-export { modulePlan } from './events.js';
+// Bildirimler (K-134): zildeki uyarılar.
+import { requireSession } from '../auth/index.js';
+import { buildSources } from './sources.js';
+import { createNotifications } from './service.js';
+import { createNotificationsRouter } from './routes.js';
+export { createNotifications,markReadInput,sortAlerts } from './service.js';
+// Katmanları bağlayıp hazır Express router döndürür.
+export function buildNotificationsRouter({db,guard,authenticate}) {
+ return createNotificationsRouter(createNotifications(db,buildSources(db)),{guard,authenticate,requireSession});
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: notifications modülü / public arayüz (modülün tek giriş kapısı) — Bildirim görev ve iç talepler.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller notifications modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "core" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: notifications, preferences, tasks, internal-requests.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: notifications modülü / public arayüz. Yalnız bildirim listesi ve "okundu" UYGULANDI; tercihler, görevler ve iç talepler PLANLANDI (contract.json).
  */

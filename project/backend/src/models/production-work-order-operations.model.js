@@ -141,5 +141,7 @@ export function defineModel(sequelize) {
   completed_at:{type:DataTypes.DATE,allowNull:true},
   completed_by_staff_id:{...idField('completed_by_staff_id'),allowNull:true},
   short_close_reason:{type:DataTypes.TEXT,allowNull:true},
+  // Atlanan adım (K-136): bitmiş sayılır, adet akışına girmez.
+  skipped:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
  },{sequelize,schema:'production',tableName:'work_order_operations',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

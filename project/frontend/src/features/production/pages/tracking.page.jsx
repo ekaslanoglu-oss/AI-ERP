@@ -2,30 +2,32 @@
 import { useEffect, useRef, useState } from 'react';
 // Takip tablosu isteği.
 import { listTracking } from '../api.js';
+// Süzgeç değişince eski sayfanın devamı yüklenmesin (ortak denetim).
+import { filtersPending } from '../../../lib/page-data.js';
 
 // Biçimler.
 const day=value=>value?new Date(value.length===10?value+'T00:00:00Z':value).toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:value.length===10?'UTC':'Europe/Istanbul'}):'';
 const quantity=value=>value==null?'':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const list=values=>(values??[]).filter(Boolean).join(', ');
 const FILTERS={open:'Açık',completed:'Tamamlanan',all:'Tümü'};
-const STATE={done:['Tamam','text-teal-700'],active:['Devam ediyor','text-amber-700'],pending:['Bekliyor','text-slate-400'],rejected:['Red','text-red-700'],partial:['Kısmi','text-amber-700'],missing:['Program yok','text-red-700']};
+const STATE={done:['Tamam','text-teal-700'],active:['Devam ediyor','text-amber-700'],pending:['Bekliyor','text-slate-400'],rejected:['Red','text-red-700'],partial:['Kısmi','text-amber-700'],missing:['Program yok','text-red-700'],skipped:['Atlandı','text-slate-500']};
 // Adım hücresi: durum + (varsa) bitiş/başlangıç tarihi.
 const stateText=cell=>!cell?'':cell.state==='done'?(cell.end?day(cell.end):'Tamam'):cell.state==='active'?`Devam ediyor${cell.start?' ('+day(cell.start)+')':''}`:STATE[cell.state]?.[0]??'';
 const State=({cell})=>!cell?<Dash/>:<span className={'whitespace-nowrap '+(STATE[cell.state]?.[1]??'')}>{cell.state==='done'?'✓ ':''}{stateText(cell)}</span>;
 const Dash=()=><span className="text-slate-400">—</span>;
 const Text=({value})=>value?<span>{value}</span>:<Dash/>;
 // Bölümdeki adımlar tek tek (ör. 1. op, 2. op): yapılan yeşil, iş emrinin bulunduğu adım sarı (devam eden; yoksa bölüm sıradaysa ilk bekleyen).
-const CHIP={done:'bg-emerald-500/25 text-emerald-800',current:'bg-amber-400/40 text-amber-900',pending:'text-slate-500'};
+const CHIP={done:'bg-emerald-500/25 text-emerald-800',current:'bg-amber-400/40 text-amber-900',pending:'text-slate-500',skipped:'text-slate-500 line-through'};
 function stepMarks(cell,current) {
  const steps=cell?.steps??[], anyActive=steps.some(s=>s.state==='active'), firstPending=steps.findIndex(s=>s.state==='pending');
- return steps.map((s,i)=>({...s,mark:s.state==='done'?'done':s.state==='active'||(current&&!anyActive&&i===firstPending)?'current':'pending'}));
+ return steps.map((s,i)=>({...s,mark:s.state==='done'||s.state==='skipped'?s.state:s.state==='active'||(current&&!anyActive&&i===firstPending)?'current':'pending'}));
 }
 const Steps=({cell,current,label})=>!cell?<Dash/>:<span className="flex flex-nowrap gap-1">{stepMarks(cell,current).map((s,i)=>
  <span key={i} title={s.name} className={'rounded px-1.5 py-0.5 '+CHIP[s.mark]}>{s.mark==='done'?'✓ ':''}{label?label(s,i):s.name}</span>)}</span>;
-const stepsText=(cell,label)=>(cell?.steps??[]).map((s,i)=>`${label?label(s,i):s.name} (${s.state==='done'?'tamam':s.state==='active'?'devam':'bekliyor'})`).join(', ');
+const stepsText=(cell,label)=>(cell?.steps??[]).map((s,i)=>`${label?label(s,i):s.name} (${s.state==='done'?'tamam':s.state==='active'?'devam':s.state==='skipped'?'atlandı':'bekliyor'})`).join(', ');
 const opLabel=(_s,i)=>`${i+1}. op`;
 
-// Sütunlar: [grup, başlık, ekran değeri (satır, şu anki adımlar), Excel değeri, adım (renk için)]. Modülü henüz olmayan sütunlar (CMM programlama, fatura) boş gelir.
+// Sütunlar: [grup, başlık, ekran değeri (satır, şu anki adımlar), Excel değeri, adım (renk için)]. Fatura sütunu muhasebe yapılmadığı için boş gelir.
 const C=(label,show,text,step=null)=>({label,show,text,step});
 const GROUPS=[
  ['İş emri',[
@@ -112,7 +114,7 @@ function exportCsv(items) {
 export default function TrackingPage({onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',status:'open',urgent:false}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const request=useRef(0);
- const changed=page && Object.keys(filters).some(key=>filters[key]!==page.applied[key]);
+ const changed=filtersPending(page,filters);
  async function load(current=filters,offset=0) {
   const token=++request.current;
   setBusy(true);setError('');
@@ -134,7 +136,7 @@ export default function TrackingPage({onSessionExpired}) {
     <p className="mt-1 text-sm text-slate-600">Her iş emri bir satır. Bilgiler iş emri adımlarından, kalite kayıtlarından ve sevkiyatlardan otomatik dolar.
      <span className="ml-1 inline-block rounded bg-emerald-500/20 px-1.5">yeşil</span> yapılan adım, <span className="inline-block rounded bg-amber-400/30 px-1.5">sarı</span> iş emrinin şu an bulunduğu adım.
      Bir bölümde birden çok adım varsa (ör. 1. op, 2. op) her adım kendi rengiyle gösterilir.
-     CMM programlama ve fatura sütunları ilgili modüller eklenince dolacak.</p></div>
+     Fatura sütunu şimdilik boş kalır.</p></div>
    <button type="button" disabled={!page?.items.length} onClick={()=>exportCsv(page.items)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50 disabled:opacity-50">Excel'e aktar</button>
   </div>
   <form onSubmit={e=>{e.preventDefault();load(filters);}} className="mt-5 flex flex-wrap items-end gap-3">

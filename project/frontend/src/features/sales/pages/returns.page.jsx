@@ -19,7 +19,7 @@ function Field({label,children,className=''}) {
 }
 const Chip=({status})=><span className={'inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold '+STATUS[status][1]}>{STATUS[status][0]}</span>;
 // Müşteri iadeleri: sevk edilmiş sevkiyattan kayıt, giriş kalitede teslim alma (UYG açılır), UYG kararından sonra kapatma.
-export default function ReturnsPage({user,onSessionExpired,onOpenNonconformances}) {
+export default function ReturnsPage({user,initialId=null,onSessionExpired,onOpenNonconformances}) {
  const can=code=>user.permissions.includes(code), create=can('sales.returns.create'), receive=can('sales.returns.receive');
  const [status,setStatus]=useState('open'),[q,setQ]=useState(''),[items,setItems]=useState(null),[item,setItem]=useState(null),[form,setForm]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -29,7 +29,7 @@ export default function ReturnsPage({user,onSessionExpired,onOpenNonconformances
   setBusy(true);setError('');
   try{setItems((await listReturns({status:value,q,limit:100})).items);}catch(e){fail(e);}finally{setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load();if(initialId)open(initialId);},[]);// ilk yükleme; aramadan gelinirse kayıt açılır
  const open=id=>getReturn(id).then(d=>{setItem(d.item);setForm(null);setError('');}).catch(fail);
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');

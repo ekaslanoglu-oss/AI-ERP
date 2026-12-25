@@ -16,7 +16,7 @@ const WORK_ORDERS_SQL=where=>`SELECT w.id::text AS id,w.number,w.status,w.is_urg
  FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id
  JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties pa ON pa.id=c.party_id
  WHERE ${where} ORDER BY w.is_urgent DESC,COALESCE(l.due_date,o.due_date) NULLS LAST,w.number LIMIT :limit OFFSET :offset`;
-const OPERATIONS_SQL=`SELECT op.id::text AS id,op.work_order_id::text AS work_order_id,op.step_no,op.status,op.execution,op.started_at,op.completed_at,
+const OPERATIONS_SQL=`SELECT op.id::text AS id,op.work_order_id::text AS work_order_id,op.step_no,op.status,op.skipped,op.execution,op.started_at,op.completed_at,
  ot.code,ot.category,COALESCE(ot.name,pt.name) AS name,pm.code AS planned_machine,
  -- Dış proses aşaması: siparişte bu proses için yazılan aşama, yoksa proses türünün varsayılan aşaması.
  CASE WHEN op.process_type_id IS NOT NULL THEN COALESCE((SELECT x.stage FROM sales.order_line_processes x JOIN production.work_orders w2 ON w2.order_line_id=x.order_line_id
@@ -48,13 +48,13 @@ const joined=list=>unique(list).join(', ')||null;
 const GKK=['raw_material_inspection','incoming_inspection'], MATERIAL=['raw_material_order','part_order'];
 const isCmm=op=>/cmm/i.test(op.name??'');
 // Tek adımın durumu.
-const stepState=op=>op.status==='completed'?'done':op.status==='planned'?'pending':'active';
+const stepState=op=>op.skipped?'skipped':op.status==='completed'?'done':op.status==='planned'?'pending':'active';
 // Adım kümesinin durumu: yok (null) / bekliyor / devam ediyor / tamamlandı; başlangıç en erken başlama, bitiş hepsi bitince en geç bitiş.
 // steps: kümedeki her adım sırasıyla (ad, durum); bölümde birden çok adım varsa ekranda her biri kendi rengiyle gösterilir (1. op yeşil, 2. op sarı).
 function stepCell(ops,extra={}) {
  if(!ops.length) return null;
  const done=ops.every(op=>op.status==='completed'), started=ops.some(op=>op.status!=='planned');
- return {state:done?'done':started?'active':'pending',start:iso(ops.map(op=>op.started_at).filter(Boolean).sort()[0]),
+ return {state:ops.every(op=>op.skipped)?'skipped':done?'done':started?'active':'pending',start:iso(ops.map(op=>op.started_at).filter(Boolean).sort()[0]),
   end:done?iso(ops.map(op=>op.completed_at).filter(Boolean).sort().at(-1)):null,names:unique(ops.map(op=>op.name)),
   by:unique(ops.flatMap(op=>[op.started_by,...(op.performers??[])])),steps:ops.map(op=>({step_no:op.step_no,name:op.name,state:stepState(op)})),...extra};
 }

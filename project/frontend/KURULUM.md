@@ -12,4 +12,6 @@ npm run dev
 
 React 19, Vite 7 ve Tailwind CSS 4 (@tailwindcss/vite) yapılandırıldı. `src/index.css` içinde Tailwind import edilir.
 
-**Durum:** Orijinal ERP modül dosyaları korunmuştur. `src/app/router.jsx` ve `src/app/providers.jsx` PLANLANDI durumunda olduğundan, giriş ekranı mevcut dashboard placeholder bileşenini gösterir. Tam navigasyon, oturum ve API entegrasyonu yapılmış değildir.
+**Durum:** Ekranlar `src/App.jsx` içindeki menüden açılır (router kullanılmaz); oturum ve API bağlantısı çalışır.
+
+Testler: `npm test`. Tarayıcı testi backend klasöründedir: `npm run test:e2e` (ayrı `*_test` veritabanı ve Chrome gerekir).

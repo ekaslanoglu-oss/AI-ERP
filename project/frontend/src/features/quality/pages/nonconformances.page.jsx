@@ -19,7 +19,7 @@ const num=value=>value===null||value===undefined?'':String(Number(value)).replac
 const query=filters=>{const params=new URLSearchParams(Object.entries(filters).filter(([,v])=>v!==''&&v!==null&&v!==undefined).map(([k,v])=>[k,String(v)]));const t=params.toString();return t?'?'+t:'';};
 // Uygunsuzluklar sekmesi: liste ve UYG raporu (yazdırılabilir). Karar ve kapanış atölye ekranında kalite personelinin PIN'iyle yapılır.
 // onOpenCapa(id): DÖF ekranında o DÖF'ü açar.
-export default function NonconformancesPage({user,onSessionExpired,onOpenCapa}) {
+export default function NonconformancesPage({user,initialId=null,onSessionExpired,onOpenCapa}) {
  const [filters,setFilters]=useState({q:'',status:'open'}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[report,setReport]=useState(null);
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
@@ -31,7 +31,7 @@ export default function NonconformancesPage({user,onSessionExpired,onOpenCapa}) 
   catch(e){if(ticket!==pageTicket.current)return;if(e.status===401)onSessionExpired();else setError(e.message);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load();if(initialId)open(initialId);},[]);// ilk yükleme; aramadan gelinirse kayıt açılır
  async function open(id) {
   try {setReport((await api('/quality/nonconformances/'+encodeURIComponent(id))).item);}
   catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}

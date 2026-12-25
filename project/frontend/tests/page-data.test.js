@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {allChoices,filtersPending,qualityData,visibleQueues,openJobs} from '../src/lib/page-data.js';
@@ -48,4 +49,17 @@ test('Uzun VKN yapıştırılırken kırpılmaz, seçilen hane değiştirilebili
  let prevented=0;
  for(const end of [0,1])field.onPaste({currentTarget:{value:'0123456789',selectionStart:0,selectionEnd:end,setCustomValidity(){},reportValidity(){}},clipboardData:{getData:()=> '2'},preventDefault:()=>prevented++});
  assert.equal(prevented,1);
+});
+test('Süzgeç denetimi: çok alan, geri alma, sayfa yokken ve yalnız sunucuda olan alan',()=>{
+ const page={applied:{q:'',status:'open',urgent:false}};
+ assert.equal(filtersPending(page,{q:'',status:'open',urgent:false}),false);
+ for(const change of [{q:'IE'},{status:'all'},{urgent:true}])assert.equal(filtersPending(page,{q:'',status:'open',urgent:false,...change}),true,JSON.stringify(change));
+ assert.equal(filtersPending(null,{q:'x'}),false);
+ assert.equal(filtersPending({applied:{q:'',kind:'tool'}},{q:''}),true);
+});
+test('Üretim takibinde yeni süzgeç uygulanmadan eski listeye satır eklenemez',async()=>{
+ // Eski hatanın (BUG-005) tekrarını önler: devam isteği uygulanmış süzgeçle gider ve düğme değişiklikte kapanır.
+ const source=await readFile(new URL('../src/features/production/pages/tracking.page.jsx',import.meta.url),'utf8');
+ assert.match(source,/changed=filtersPending\(page,filters\)/);
+ assert.match(source,/disabled=\{busy\|\|changed\} onClick=\{\(\)=>load\(page\.applied,page\.items\.length\)\}/);
 });

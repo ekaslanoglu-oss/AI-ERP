@@ -1,11 +1,9 @@
-# Kayıt ve alan yetkili global arama
+# Genel arama
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Uygulanan (K-135): `GET /search/search?q=`. Üst çubuktaki kutu kayıtları numara, kod, parça, müşteri ve benzeri alanlardan bulur.
 
-Schema: `core`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
+- Büyük / küçük ve Türkçe harf farkı yoktur (`ORNEK` = `örnek`); birden çok kelimede hepsi geçmelidir. En az 2 harf.
+- Ayrı izin yoktur: kişi, açabildiği kayıt türlerinde arar. Fiyat ve vergi / kimlik numarası aranmaz.
+- Yeni kayıt türü: modülün `search.js` dosyasına okuyucu, `sources.js`'e izinleriyle satır, ekranda `frontend/src/features/search/index.js` listesine ad ve ekran.
 
-Kaynaklar: `search`, `saved-filters`.
-
-İş kuralları için docs/v3/module-guide.md; eylem/izinler için contract.json; tablo alan ve FK için docs/v3/catalogs/tables.json; ekranlar için docs/v3/catalogs/screens.json.
-
-Diğer modüle yalnız index.js servis kapısından eriş. Çapraz transaction workflow tarafından yönetilir. Model erişimi yalnız sahibi repository'de. İzin kontrolü bitmeden route mount edilmez. Tamamlanma: gerçek model+migration+service+API+ekran+yetki+audit/outbox+bağımlı etkiler+kabul testi.
+Planlanan: kayıtlı süzgeçler (`contract.json`).

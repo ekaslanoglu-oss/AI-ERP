@@ -1,4 +1,5 @@
 // React kancaları.
+import SkipRequests from '../skip-requests.jsx';
 import { useEffect, useRef, useState } from 'react';
 // İş emri istekleri.
 import { listWorkOrders,markWorkOrderUrgent } from '../api.js';
@@ -25,12 +26,12 @@ function dueStyle(value,status) {
  return days<0?'font-semibold text-red-700':days<=7?'font-semibold text-amber-700':'';
 }
 // İş emirleri sekmesi: sipariş iş emri numarası grup başlığı, kalem iş emirleri altında sırayla.
-export default function WorkOrdersPage({user,onSessionExpired}) {
+export default function WorkOrdersPage({user,initialId=null,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',status:'open',urgent:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[urgent,setUrgent]=useState(null);
  const keys=useRef(commandKeys());
  const [operations,setOperations]=useState(false);
  const changed=page&&JSON.stringify(page.applied)!==JSON.stringify(filters);
- const [open,setOpen]=useState(null);
+ const [open,setOpen]=useState(initialId);
  async function load(current=filters,offset=0) {
   setBusy(true);setError('');
   try {setPage({...await listWorkOrders({...current,offset}),applied:current});}
@@ -51,6 +52,7 @@ export default function WorkOrdersPage({user,onSessionExpired}) {
   <h2 id="work-orders-title" className="font-semibold">İş emirleri</h2>
   <p className="mt-2 text-sm text-slate-500">Her sipariş bir iş emri numarası (IE-yıl-sıra) alır; kalemleri bu numaranın altında -001, -002… olarak dizilir. Acil kalemi olan sipariş en üstte,
    sonra en yakın termin gelir. Üretimdeki iş emrinde sıradaki adım görünür; ayrıntıda üretim takibi ve FRM-10 çıktısı vardır.</p>
+  <SkipRequests onOpen={setOpen} onSessionExpired={onSessionExpired}/>
   <button type="button" className={ghost+' mt-4'} aria-expanded={operations} onClick={()=>setOperations(v=>!v)}>{operations?'İş emirlerine dön':'Operasyonları listele'}</button>
   {operations?<Operations onOpen={setOpen} onSessionExpired={onSessionExpired}/>:<>
   {changed&&<p className="mt-3 text-sm">Filtreler değişti. Yeni sonuçlar için Listele düğmesine basın.</p>}

@@ -10,6 +10,10 @@ import { createProductionRouter } from './routes.js';
 export { PRODUCTION_PERMISSIONS } from './policies.js';
 // İş emri numara biçimleri (ekran ve testler).
 export { formatOrderWorkOrderNumber,formatWorkOrderNumber } from './schemas.js';
+// notifications modülü için: zildeki uyarılar (K-134; salt okuma).
+export { createProductionAlerts as buildProductionAlerts } from './alerts.js';
+// search modülü için: genel arama (K-135; salt okuma).
+export { createProductionSearch as buildProductionSearch } from './search.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // sales modülü için: parça kartı ve iş emri işlemleri (çağıranın transaction'ında).
@@ -69,6 +73,6 @@ export function buildProductionRouter({db,guard,authenticate,requirePermission,s
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: production modülü / public arayüz. Durum: parts (okuma/güncelleme) ve work-orders (açılış, okuma, acil işareti)
- * UYGULANDI (Adım 09); iş emri planı (Adım 10); atölye takibi, ilk parça, adet kaydı, kalite onayı (Adım 11, /shop-floor); parça revizyonu durumu, standart rota, reçete (K-116); operations atla / aktar PLANLANDI (501, Q15).
+ * UYGULANDI (Adım 09); iş emri planı (Adım 10); atölye takibi, ilk parça, adet kaydı, kalite onayı (Adım 11, /shop-floor); parça revizyonu durumu, standart rota, reçete (K-116); adım atlama (K-136).
  * Modüller arası erişim yalnız bu dosya üzerinden: sales sipariş onayı buildProductionOperations ile parça kartı ve iş emri açar.
  */

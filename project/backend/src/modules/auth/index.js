@@ -9,7 +9,7 @@ import { createAuthService } from './service.js';
 // Hata sınıfı dışa açılır (app.js hata işleyicisi kullanır).
 export { AuthError } from './errors.js';
 // İzin denetimi ara katmanı diğer modüllere açılır.
-export { requirePermission } from './policies.js';
+export { requirePermission,requireSession } from './policies.js';
 // Parola kuralı ve özetleme: users modülü geçici parola verirken auth ile aynı kuralı kullanır.
 export { validPassword, hashPassword } from './password.js';
 // E-posta normalleştirme kuralı (users modülü kullanıcı oluştururken aynı kuralı kullanır).

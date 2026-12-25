@@ -64,7 +64,7 @@ test('Engineering commands need their manage permission; reads need parts read',
   assert.equal((await send(right)).status,200,path);
  }
  // Atla / aktar hâlâ uygulanmadı (Q15); bilinmeyen revizyon eylemi 404.
- assert.equal((await fetch(base+'/operations/1/actions/skip',{method:'POST',headers:{right:'production.work-orders.read'}})).status,501);
+ assert.equal((await fetch(base+'/operations/1/actions/skip',{method:'POST',headers:{right:'production.work-orders.read'}})).status,404);
  assert.equal((await fetch(base+'/part-revisions/1/actions/delete',{method:'POST',headers:{right:'production.part-revisions.manage'}})).status,404);
  assert.equal(calls.length,10);
 });

@@ -5,7 +5,8 @@ Durum:
 - `company-profile` **UYGULANDI** (Adım 08, 5 Kasım 2026).
 - `process-types` **UYGULANDI** (Adım 09, 9 Kasım 2026): `external.process_types` (dış proses türleri); liste `settings.process-types.read`, ekleme/güncelleme `settings.process-types.update`. sales sipariş kalemleri `buildProcessTypeReader` ile okur.
 - `machine-groups`, `machines`, `operation-types` **UYGULANDI** (Adım 10): tanım listeleri (`core/definitions.js`); izinler `settings.machines.*`, `settings.operation-types.*`.
-- `settings`, `definitions`, `retention-policies` **PLANLANDI**; uçları 501 döner.
+- `definitions` **UYGULANDI** (duruş ve hurda nedenleri K-117, malzeme fiyatları K-098).
+- `settings`, `retention-policies` yapılmadı (gerek görülmedi); uçları 501 döner.
 
 Schema: `core`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
 

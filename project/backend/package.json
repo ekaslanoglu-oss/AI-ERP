@@ -12,6 +12,7 @@
     "db:migrate:status": "sequelize-cli db:migrate:status --options-path ./sequelize-options.cjs",
     "test": "node --test tests/unit/*.test.js",
     "test:integration": "node --test --test-concurrency=1 tests/integration/*.test.js",
+    "test:e2e": "node --test tests/e2e/*.test.js",
     "models:check": "node scripts/check-models.js",
     "admin:create": "node scripts/create-admin.js"
   },

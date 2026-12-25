@@ -69,5 +69,5 @@ export function createSettingsService(repository,{registry=outboxRegistry}={}) {
  * Yeniden deneme komutu tek transaction'dır: Idempotency-Key kaydı → teslim satırı kilidi → sürüm (409 VERSION_CONFLICT)
  * → yalnız 'dead' (409 DELIVERY_NOT_DEAD) → pending + attempts=0 → audit (zorunlu gerekçeyle) → yanıtın saklanması.
  * Çift etki yok: olay bu abone için daha önce işlendiyse (processed_events kanıtı) tüketici etkiyi tekrarlamaz, yalnız
- * teslimi 'done' yapar. settings, definitions ve retention-policies kaynakları PLANLANDI (routes.js 501 döner).
+ * teslimi 'done' yapar. Tanım listeleri definitions.js dosyasındadır; settings ve retention-policies yapılmadı (routes.js 501 döner).
  */

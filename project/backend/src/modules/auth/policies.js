@@ -16,6 +16,13 @@ export function requirePermission(code) {
  };
 // requirePermission sonu.
 }
+// Belirli izin istemeyen ama geçerli oturum isteyen uçlar (ör. bildirimler; içerik kişinin izinlerine göre süzülür).
+export function requireSession(req,_res,next) {
+ if(!req.auth) return next(new AuthError(401,'SESSION_REQUIRED'));
+ // Geçici parolayla giren kullanıcıya kapalı (requirePermission ile aynı kural).
+ if(req.auth.must_change_password!==false) return next(new AuthError(403,'PASSWORD_CHANGE_REQUIRED'));
+ next();
+}
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ

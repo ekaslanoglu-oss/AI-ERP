@@ -25,7 +25,6 @@ export function createSalesRouter(controller,{guard,authenticate,requirePermissi
  router.get('/customer-requirements/:id',requirePermission(P.requirementsRead),controller.getRequirement);
  router.post('/customer-requirements',requirePermission(P.requirementsCreate),controller.createRequirement);
  router.post('/customer-requirements/:id/actions/update',requirePermission(P.requirementsUpdate),controller.updateRequirement);
- // Henüz uygulanmamış kaynaklar.
  // Teklif (Adım 08). Durum eylemleri her biri kendi izniyle.
  router.get('/quotes',requirePermission(P.quotesRead),controller.listQuotes);
  // Fiyat oluşturmada malzeme listesi (K-098); /quotes/:id'den önce.

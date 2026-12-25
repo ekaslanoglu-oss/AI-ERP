@@ -35,7 +35,7 @@ function ProcessTypePicker({types,value,onChange,disabled}) {
    {on?'✓ ':''}{type.name}</button>;})}</div>;
 }
 // Tedarikçiler (Satın alma): onaylı tedarikçi listesi, yapabildiği dış prosesler ve fason; onay durumu ayrı yetkiyle.
-export default function SuppliersPage({user,onSessionExpired}) {
+export default function SuppliersPage({user,initialId=null,onSessionExpired}) {
  const can=code=>user.permissions.includes(code);
  const [filters,setFilters]=useState({q:'',active:'true'}),[page,setPage]=useState(null),[item,setItem]=useState(null),[creating,setCreating]=useState(false),[types,setTypes]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -51,7 +51,7 @@ export default function SuppliersPage({user,onSessionExpired}) {
   catch(e){if(ticket!==pageTicket.current)return;fail(e);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();api('/settings/process-types').then(d=>setTypes(d.items.filter(x=>x.active))).catch(()=>setTypes(null));},[]);// ilk yükleme
+ useEffect(()=>{load();if(initialId)open(initialId);api('/settings/process-types').then(d=>setTypes(d.items.filter(x=>x.active))).catch(()=>setTypes(null));},[]);// ilk yükleme
  const open=id=>getSupplier(id).then(d=>{setItem(d.item);setCreating(false);setError('');setNotice('');}).catch(fail);
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');

@@ -4,7 +4,7 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
  workOrdersRead:'production.work-orders.read',workOrdersMarkUrgent:'production.work-orders.mark-urgent',
  workOrdersUpdate:'production.work-orders.update',workOrdersRelease:'production.work-orders.release',
  // Atölye (Adım 11).
- shopFloorUse:'production.shop-floor.use',operationsCorrect:'production.operations.correct',
+ shopFloorUse:'production.shop-floor.use',operationsCorrect:'production.operations.correct',skipApprove:'production.operations.approve-skip',
  // Revizyon, standart rota, reçete (K-116).
  revisionsManage:'production.part-revisions.manage',routingsManage:'production.routings.manage',bomsManage:'production.boms.manage',
 });

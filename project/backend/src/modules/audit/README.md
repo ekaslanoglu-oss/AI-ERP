@@ -17,4 +17,4 @@ Veri değiştiren her işlem, kendi transaction'ında `appendAudit(transaction, 
 
 Değiştiren/silen uç yoktur (404). Tablolar DB trigger'ıyla salt-eklemedir (UPDATE/DELETE/TRUNCATE → 42501).
 
-`subscribers.js` ve `events.js` taslak/katalogdur; outbox uygulanınca bağlanacak.
+`events.js` olay kataloğudur; bu modülün abonesi yoktur.

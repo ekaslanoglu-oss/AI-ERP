@@ -11,5 +11,5 @@ export const MACHINES_PERMISSIONS=Object.freeze({
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: machines modülü / izin kodları. Route'lar auth modülünün requirePermission'ını bu kodlarla çağırır.
- * Bakım planı ve bakım / arıza emri UYGULANDI (Adım 23). Takvimler PLANLANDI (uçları 501).
+ * Bakım planı ve bakım / arıza emri UYGULANDI (Adım 23). Firma takvimi UYGULANDI (Adım 25, K-108).
  */

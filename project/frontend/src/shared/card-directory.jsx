@@ -47,7 +47,7 @@ function Editor({source,save,close,canEdit,Form,label,busy,error,History,onSessi
  </dialog>;
 }
 
-export function CardDirectory({title,label,base,canUpdate,create,columns,Form,serialize,placeholder,extraFilter,description,History,onSessionExpired}){
+export function CardDirectory({title,label,base,canUpdate,create,columns,Form,serialize,placeholder,extraFilter,description,History,initialId=null,onSessionExpired}){
  const [filters,setFilters]=useState({q:'',active:''});
  const [page,setPage]=useState(null),[source,setSource]=useState(null);
  const [error,setError]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false);
@@ -64,7 +64,7 @@ export function CardDirectory({title,label,base,canUpdate,create,columns,Form,se
   }catch(e){if(token===seq.current){setPage(null);fail(e);}}
   finally{if(token===seq.current)setBusy(false);}
  }
- useEffect(()=>{load(filters);return ()=>{seq.current++;};},[]);
+ useEffect(()=>{load(filters);if(initialId)open(initialId);return ()=>{seq.current++;};},[]);
  async function open(id){
   setBusy(true);setError('');setNote('');keys.current.reset();
   try{setSource(id?(await api(base+'/'+encodeURIComponent(id)+(History?'?history=separate':''))).item:create());}

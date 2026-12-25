@@ -202,6 +202,7 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Atölye takibi ve kalite (migration 20261114000100 ile aynı kod ve açıklamalar).
  ['production.shop-floor.use','Atölye ekranı: personel PIN\'iyle adım başlatma, adet kaydı ve adım bitirme'],
  ['production.operations.correct','Atölye adet kaydını gerekçeyle iptal etme'],
+ ['production.operations.approve-skip','Adım atlama isteğini onaylama veya reddetme (proje yöneticisi)'],
  ['users.staff.pin','Personele geçici atölye PIN\'i verme ve PIN kilidini açma'],
  ['quality.nonconformances.read','Uygunsuzluk raporlarını görüntüleme ve basma'],
  // Kalite kararı (migration 20261115000100, K-055).

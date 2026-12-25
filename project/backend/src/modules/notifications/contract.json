@@ -4,12 +4,12 @@
     {
       "module": "notifications",
       "resource": "notifications",
-      "table": "core.notifications",
+      "table": "core.notification_reads",
       "phase": "V1",
       "actions": [
         "mark-read"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "notifications",
@@ -51,31 +51,21 @@
     {
       "method": "GET",
       "path": "/api/v1/notifications/notifications",
-      "permission": "notifications.notifications.read",
       "module": "notifications",
       "resource": "notifications",
       "auth": "user",
-      "status": "PLANLANDI"
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/notifications/notifications/:id",
-      "permission": "notifications.notifications.read",
-      "module": "notifications",
-      "resource": "notifications",
-      "auth": "user",
-      "status": "PLANLANDI"
+      "permission": null,
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
-      "path": "/api/v1/notifications/notifications/:id/actions/mark-read",
-      "permission": "notifications.notifications.mark-read",
+      "path": "/api/v1/notifications/notifications/actions/mark-read",
       "module": "notifications",
       "resource": "notifications",
       "auth": "user",
-      "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "permission": null,
+      "status": "UYGULANDI",
+      "idempotency": true
     },
     {
       "method": "GET",
@@ -221,8 +211,6 @@
     }
   ],
   "permissions": [
-    "notifications.notifications.read",
-    "notifications.notifications.mark-read",
     "notifications.preferences.read",
     "notifications.preferences.update",
     "notifications.tasks.read",

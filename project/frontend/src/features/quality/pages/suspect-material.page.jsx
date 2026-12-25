@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 // Backend'e istek atan ortak yardımcı ve tekrar koruması anahtarları.
 import { api,commandKeys } from '../../../lib/api.js';
+// Süzgeç değişince eski listenin devamı yüklenmesin.
+import { filtersPending } from '../../../lib/page-data.js';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const danger='rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
@@ -26,13 +28,16 @@ export default function SuspectMaterialPage({user,onSessionExpired}) {
   let live=true;
   const timer=setTimeout(async()=>{
    setError('');
-   try {const result=await api(`/quality/suspect-material?status=${status}${q.trim()?'&q='+encodeURIComponent(q.trim()):''}`);if(live) setData(result);}
+   try {const result=await api(`/quality/suspect-material?status=${status}${q.trim()?'&q='+encodeURIComponent(q.trim()):''}`);if(live) setData({...result,applied:{status,q}});}
    catch(e){if(e.status===401)onSessionExpired();else if(live) setError(e.message);}
   },250);
   return ()=>{live=false;clearTimeout(timer);};
  },[status,q,reload]);// filtre / kayıt değişince
  async function more() {
-  try {const next=await api(`/quality/suspect-material?status=${status}&offset=${data.items.length}${q.trim()?'&q='+encodeURIComponent(q.trim()):''}`);setData(d=>({...next,items:[...d.items,...next.items]}));}
+  // Devam isteği ekrandaki listenin süzgeciyle gider; bu arada liste yenilendiyse sonuç eklenmez.
+  const base=data,{applied}=base;
+  try {const next=await api(`/quality/suspect-material?status=${applied.status}&offset=${base.items.length}${applied.q.trim()?'&q='+encodeURIComponent(applied.q.trim()):''}`);
+   setData(d=>d===base?{...next,applied,items:[...base.items,...next.items]}:d);}
   catch(e){if(e.status===401)onSessionExpired();else setError(e.message);}
  }
  const changed=text=>{setNotice(text);setReload(n=>n+1);};
@@ -64,7 +69,7 @@ export default function SuspectMaterialPage({user,onSessionExpired}) {
     <td className="py-2 pr-3">{c.created_by}<span className="block text-xs text-slate-500">{time(c.created_at)}</span></td>
     <td className="py-2 pr-3"><Badge status={c.status}/>{c.blocked_count>0&&<span className="mt-1 block text-xs text-red-800">{c.blocked_count} iş emri sevk edilemez</span>}</td>
     <td className="py-2"><button type="button" className={ghost} aria-label={c.number+' aç'} onClick={()=>setOpenId(c.id)}>Aç</button></td></tr>)}</tbody></table>
-   {data.has_more&&<button type="button" className={ghost+' mt-3'} onClick={more}>Daha fazla</button>}</div>}
+   {data.has_more&&<button type="button" className={ghost+' mt-3'} disabled={filtersPending(data,{status,q})} onClick={more}>Daha fazla</button>}</div>}
  </section>;
 }
 

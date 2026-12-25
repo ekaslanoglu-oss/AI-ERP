@@ -18,8 +18,10 @@ export { EXTERNAL_PERMISSIONS } from './policies.js';
 // Numara biçimleri ve doğrulayıcılar (ekran ve testler).
 export { EMAIL_DOCUMENTS,supplierEmailTemplate,emailSendInput } from './process-emails.js';
 export { formatDispatchNumber,formatReceiptNumber,DISPATCH_STATUSES,dispatchCreateInput,receiveInput,decideInput } from './dispatches.js';
-// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
+// notifications modülü için: zildeki uyarılar (K-134; salt okuma).
+export { createExternalAlerts as buildExternalAlerts } from './alerts.js';
+// search modülü için: genel arama (K-135; salt okuma).
+export { createExternalSearch as buildExternalSearch } from './search.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.

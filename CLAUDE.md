@@ -5,7 +5,7 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (49 migration, sonuncusu `20261214000300-purchase-order-line-kinds`; Neon'da eksik olanlar canlıya alırken `db:migrate:status` ile görülür):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (73 migration, sonuncusu `20261225000600-operation-skips`; Neon'da eksik olanlar canlıya alırken `db:migrate:status` ile görülür):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17). Yetki yükseltme yok (K-072): sahip olunmayan izin/rol verilemez, kendinden yetkili hesap/rol yönetilemez (etkin system_admin bu ikisinden muaf), kişi kendi rollerini değiştiremez.
@@ -28,12 +28,15 @@ Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerç
 - Stok türleri ve raf içeriği (K-109): `stock/item-kinds.js` (`stock.item_kinds`; depo tür ekler: ad, ön ek → `YM-0001`, kullanım hammadde gibi / takım gibi / diğer; kartı olmayan tür, hazır dört tür dahil silinir, K-129). `stock.items.kind` bu tabloya FK; iş emri planı ve föy türü kullanım alanından bulur. `GET /stock/locations/:id` raf içeriği.
 - Bitmiş ürün deposu (Adım 44, K-132): `stock/finished-goods.js` (artan parça → `BMU-2026-0001` → çekme isteği → kalite onayı); adet hesabı `computeFlow`'un 4. argümanında (`received`, `stored`), fazla üretim `extra_confirmed` ile yalnız ilk işleme adımında. Şüpheli malzeme izi çekilen iş emrine uzanır.
 - Kalite hedefleri (Adım 45, K-133): `quality/objectives.js` (`HDF-2026-0001`; dört ölçü sevk komutunun transaction'ında yeniden hesaplanır, `buildObjectiveChecks`; tutmayan hedefe açıklama, isteğe bağlı DÖF `objective_miss_id`; YGG ve Kalite ana ekranında görünür). Ekran Kalite → Kalite hedefleri.
+- Bildirimler (Adım 47, K-134): `notifications/` (üst çubuktaki zil; uyarılar modüllerin `alerts.js` dosyalarından canlı okunur, `sources.js` izinle toplar; yalnız okundu bilgisi `core.notification_reads`; ayrı izin yok, `requireSession`). Yeni uyarı: `alerts.js` + `sources.js` + frontend `VIEWS`.
+- Genel arama (Adım 48, K-135): `search/` (`GET /search/search?q=`; her modülün `search.js` okuyucusu, `sources.js` izinle toplar; harf katlama `core/search.js`). Ekranlar `initialId` ile kaydı açar. Yeni kayıt türü: `search.js` + `sources.js` + frontend `RECORDS`.
+- Adım atlama (Adım 49, K-136): atölye ister, iş emrinin proje yöneticisi (veya `production.operations.approve-skip`) onaylar; `production.operation_skip_requests`, `work_order_operations.skipped`. `status='completed'` her zaman yapıldı demek değildir, `skipped`'e bak.
 - Entegrasyon testi DB'si: `.env`'deki `TEST_DATABASE_URL` `neondb`'yi gösterir; testler aynı sunucudaki `neondb_test` ile çalıştırılır (adres yalnız komut ortamında değiştirilir).
 - Testler `createApp`'e `proxySigning: {secret: null}` verir (yerel `.env`'de `PROXY_SIGNING_SECRET` olsa da). Birim testleri DB adresi olmadan da geçer; atölye PIN'i kullanan entegrasyon testi `buildProductionRouter`'a `secret` verir.
 - KVKK: şahıs carinin/müşterinin kimlik numarası ayrıntıda okununca `core.access_logs`'a yazılır ("Hassas okumalar").
 - Frontend (ana başlıklar: Satış, Üretim, Kalite, Tanımlar, Yönetim, Hesabım): giriş, hesap, Teklifler, Siparişler, Sevkiyat (COC çıktısı, sevkiyat etiketi), Atölye (tablet), İş emirleri (ayrıntı + üretim takibi + FRM-10), Planlama, Bakım, Uygunsuzluklar, FAI raporları, Tanımlar, Firma bilgileri, Müşteriler, Kullanıcılar, Roller, Denetim kayıtları, Hassas okumalar, Teslim hataları sekmeleri (router yok).
 
-Diğer modüller, modeller (`*.model.js`), workflow'lar, `worker.js`, `middleware/*` ve frontend `features/*` dosyalarının çoğu `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–025; 013 güvenlik düzeltmeleri).
+Yapılmamış modüller (muhasebe, bildirim, rapor, arama, ingest, mes), bazı modeller (`*.model.js`), `worker.js`, `jobs/*` ve bunların frontend `features/*` dosyaları `PLANLANDI` / `TASARIM_ADAYI` taslağıdır ve `PlannedFeatureError` fırlatır. Bir dosyayı çalışıyor sanmadan önce içine bak. Güncel ilerleme: `project/docs/v3/implementation-status.md` ve `project/docs/implementation/` (adım belgeleri 001–025; 013 güvenlik düzeltmeleri).
 
 Canlı ortam: frontend Cloudflare Worker (`admasol-erp.yarenirem-03.workers.dev`, K-092; `*.netlify.app` Türkiye'den açılmıyor), backend Render, DB Neon. Tarayıcı yalnız Worker'a istek atar; `/api/*` imzalı proxy (`frontend/cloudflare/worker.js` → `functions/api/[[path]].js`) ile Render'a gider, doğrudan Render erişimi 403. Canlıya alma sırası: önce Neon migration, sonra push (Render yeniden kurulur). Kullanıcının Worker'ı Git'e bağlı değil: frontend değişince `project/frontend` içinde `npm run build:cloudflare && npx wrangler@4 deploy`; ortağın Worker'ı (`ai-erp`) AI-ERP `main`'e bağlı, push'la yayınlanır. Güvenlik başlıkları `frontend/cloudflare/_headers` (CSP `connect-src 'self'`; `netlify.toml` ile aynı tutulur); `VITE_API_BASE_URL=/api/v1` `.env.production`'dan.
 
@@ -54,7 +57,9 @@ Backend (`project/backend`):
 - `npm run admin:create` — etkileşimli, terminalde kullanıcı çalıştırır.
 - `npm run dev:local` — yerel deneme: API `localhost:3000`'de, `.env`'deki `DEV_DATABASE_URL`'e (Neon `dev` branch) karşı çalışır; canlı DB ile aynıysa başlamaz. Ekran için ayrı terminalde `project/frontend` içinde `npm run dev` (`.env.development.local` yerel API'yi gösterir).
 
-Frontend (`project/frontend`): `npm run dev`, `npm run build`.
+- `npm run test:e2e` — tarayıcı testi (Chrome; `test:integration` ile aynı ortam değişkenleri, ayrı `*_test` DB).
+
+Frontend (`project/frontend`): `npm run dev`, `npm run build`, `npm test`.
 
 ## Çalışma kuralları
 - Yeni migration ekle; mevcut migration'ı değiştirme. Model ve migration aynı değişiklikte.

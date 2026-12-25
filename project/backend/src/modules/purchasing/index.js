@@ -27,8 +27,10 @@ import { buildProcessTypeReader,buildCompanyProfileReader } from '../settings/in
 export { PURCHASING_PERMISSIONS } from './policies.js';
 // Onay kuralları (ekran ve testler).
 export { APPROVAL_STATUSES,effectiveApproval,canReceiveWork,supplierCreateInput,approvalInput } from './suppliers.js';
-// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
+// notifications modülü için: zildeki uyarılar (K-134; salt okuma).
+export { createPurchasingAlerts as buildPurchasingAlerts } from './alerts.js';
+// search modülü için: genel arama (K-135; salt okuma).
+export { createPurchasingSearch as buildPurchasingSearch } from './search.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // external modülü için: gönderimde tedarikçi okuyucusu (çağıranın transaction'ında; etkinlik, onay, yapabildiği türler).

@@ -38,6 +38,8 @@ import { StockPage,canReadStock } from './features/stock/index.js';
 import { ChangePasswordForm } from './features/auth/index.js';
 // Giriş sonrası ana sayfa (üretim özeti) ve kenar menüsü ikonları.
 import { HomePage } from './features/dashboard/index.js';
+import { GlobalSearch } from './features/search/global-search.jsx';
+import { NotificationBell } from './features/notifications/notification-bell.jsx';
 import { Icon } from './shell/icons.jsx';
 
 // Logo işareti: turkuaz kare içinde 'A' harfi; ekran okuyucudan gizli.
@@ -148,43 +150,6 @@ function Login({onLogin,initialError}) {
  </main>;
 // Login sonu.
 }
-// Üst çubuktaki ekran arama kutusu: kullanıcının açabildiği ekranları adına göre bulur (Ctrl+K ile odaklanır, Enter ilk sonucu açar).
-// Kayıt araması (iş emri, parça, müşteri) için backend yok; kutu yalnız ekran bulur, sahte sonuç göstermez.
-function ScreenSearch({screens,onOpen}) {
- const [text,setText]=useState('');
- const [open,setOpen]=useState(false);
- const [active,setActive]=useState(0);
- const fold=value=>value.toLocaleLowerCase('tr-TR');
- const results=text.trim()?screens.filter(([, label,group])=>fold(label+' '+group).includes(fold(text.trim()))).slice(0,8):[];
- // Ctrl+K / Cmd+K: kutuya odaklan.
- useEffect(()=>{const onKey=event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();document.getElementById('screen-search')?.focus();}};
-  window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);},[]);
- const choose=key=>{onOpen(key);setText('');setOpen(false);document.getElementById('screen-search')?.blur();};
- const onKeyDown=event=>{
-  if(event.key==='ArrowDown'){event.preventDefault();setActive(i=>Math.min(i+1,results.length-1));}
-  else if(event.key==='ArrowUp'){event.preventDefault();setActive(i=>Math.max(i-1,0));}
-  else if(event.key==='Enter'&&results[active]){event.preventDefault();choose(results[active][0]);}
-  else if(event.key==='Escape'){setText('');setOpen(false);event.currentTarget.blur();}
- };
- return <div className="relative hidden min-w-[12rem] flex-[0_1_21rem] md:block">
-  <label className="glass-control flex h-11 items-center gap-2.5 rounded-xl px-3.5 text-[var(--muted-2)]">
-   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-   <span className="sr-only">Ekran ara</span>
-   <input id="screen-search" type="search" role="combobox" aria-expanded={open&&results.length>0} aria-controls="screen-search-list" autoComplete="off"
-    value={text} placeholder="Ekran ara…" onChange={e=>{setText(e.target.value);setActive(0);setOpen(true);}}
-    onFocus={()=>setOpen(true)} onBlur={()=>setTimeout(()=>setOpen(false),150)} onKeyDown={onKeyDown}
-    className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--muted-2)]"/>
-   <kbd className="hidden rounded-md border border-[var(--line-2)] px-1.5 py-0.5 text-[11px] lg:inline">Ctrl K</kbd>
-  </label>
-  {open&&text.trim()&&<ul id="screen-search-list" role="listbox" className="absolute inset-x-0 top-12 z-30 overflow-hidden rounded-xl border border-[var(--line-2)] bg-[var(--surface-solid)] py-1 shadow-[var(--shadow)]">
-   {results.length?results.map(([key,label,group],i)=><li key={key} role="option" aria-selected={i===active}>
-    <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>choose(key)} onMouseEnter={()=>setActive(i)}
-     className={'flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-sm '+(i===active?'bg-[var(--accent)]/15 text-[var(--text)]':'text-[var(--text-2)]')}>
-     <span>{label}</span><span className="text-[11px] text-[var(--muted)]">{group}</span></button></li>)
-   :<li className="px-3.5 py-2 text-sm text-[var(--muted)]">Eşleşen ekran yok.</li>}
-  </ul>}
- </div>;
-}
 // Giriş sonrası çalışma alanı: hesap bilgileri, roller, izinler, çıkış.
 function Workspace({user,onLogout,onRefresh}) {
  // İstek sürüyor mu.
@@ -199,6 +164,9 @@ function Workspace({user,onLogout,onRefresh}) {
  const [drawer,setDrawer]=useState(false);
  // Teklif ekranından açılan sipariş (sekmeler arası geçiş; router yok).
  const [orderFocus,setOrderFocus]=useState(null);
+ // Aramadan açılan kayıt ({view,type,id,title}); başka ekran açılınca temizlenir.
+ const [found,setFound]=useState(null);
+ const foundId=key=>found?.view===key?found.id:null;
  // DÖF ekranında açılacak kayıt (UYG raporundan geçiş).
  const [capaFocus,setCapaFocus]=useState(null);
  // Kenar menüsü: ana başlıklar ve altlarındaki ekranlar; yalnız kullanıcının görebildikleri kalır (yalnız arayüz; asıl denetim sunucuda).
@@ -235,7 +203,7 @@ function Workspace({user,onLogout,onRefresh}) {
  // Ekran açar; telefonda çekmece kapanır.
  // visit: her açılışta artar; ekran anahtarı değiştiği için açık ekran (ör. Atölye'de bir iş) kapanıp ana görünümüne döner.
  const [visit,setVisit]=useState(0);
- const open=key=>{setView(key);setVisit(n=>n+1);setOrderFocus(null);setCapaFocus(null);setDrawer(false);setExpanded(new Set());};
+ const open=key=>{setView(key);setVisit(n=>n+1);setOrderFocus(null);setCapaFocus(null);setFound(null);setDrawer(false);setExpanded(new Set());};
  // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
  const SECTIONS=[['GENEL',['home','sales','production','quality','stock','purchasing']],['YÖNETİM',['definitions','admin','account']]];
  const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',stock:'stock',definitions:'settings',admin:'users',account:'user'};
@@ -327,7 +295,10 @@ function Workspace({user,onLogout,onRefresh}) {
       :<><p className="text-[11px] font-semibold uppercase tracking-[1.2px] text-[var(--muted-2)]">{group&&group[1]!==currentLabel?group[1]:'ADMASOL · ERP + MES'}</p>
         <p className="font-display truncate text-2xl font-semibold leading-tight">{currentLabel}</p></>}
     </div>
-    <ScreenSearch screens={searchable} onOpen={open}/>
+    <GlobalSearch screens={searchable} canOpen={key=>tabs.some(([k])=>k===key)} onSessionExpired={expired}
+     onOpen={(key,record)=>{open(key);if(record){if(key==='orders')setOrderFocus(record.id);else if(key==='corrective-actions')setCapaFocus(record.id);else setFound({...record,view:key});}}}/>
+    {/* Bildirimler (K-134). */}
+    <NotificationBell visit={visit} onOpen={(key,id)=>{open(key);if(id)setFound({view:key,id});}} canOpen={key=>tabs.some(([k])=>k===key)} onSessionExpired={expired}/>
     {/* Tema değiştir (koyu / açık). */}
     <button type="button" onClick={switchTheme} aria-label={theme==='light'?'Koyu temaya geç':'Açık temaya geç'} title={theme==='light'?'Koyu tema':'Açık tema'}
      className="glass-control grid h-11 w-11 place-items-center rounded-xl hover:text-[var(--text)]"><Icon name={theme==='light'?'moon':'sun'} size={20}/></button>
@@ -354,45 +325,45 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Teslim hataları sekmesi; yeniden deneme formu izne göre. */}
    {/* Müşteriler sekmesi. */}
    {view==='parties'&&<PartiesPage user={user} onSessionExpired={expired}/>}
-   {view==='parts'&&<PartsPage user={user} onSessionExpired={expired}/>}
+   {view==='parts'&&<PartsPage initialId={foundId('parts')} user={user} onSessionExpired={expired}/>}
    {view==='part-revisions'&&<PartEngineeringPage user={user} onSessionExpired={expired}/>}
    {view==='skills'&&<SkillsPage user={user} onSessionExpired={expired}/>}
-   {view==='customers'&&<CustomersPage user={user} onSessionExpired={expired}/>}
+   {view==='customers'&&<CustomersPage initialId={foundId('customers')} initialQuery={found?.view==='customers'?found.title:''} user={user} onSessionExpired={expired}/>}
    {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}
-   {view==='quotes'&&<QuotesPage user={user} onSessionExpired={expired} onOpenOrder={id=>{open('orders');setOrderFocus(id);}}/>}
+   {view==='quotes'&&<QuotesPage initialId={foundId('quotes')} user={user} onSessionExpired={expired} onOpenOrder={id=>{open('orders');setOrderFocus(id);}}/>}
    {/* Sipariş, iş emri, parça ve dış proses türü sekmeleri (Adım 09). */}
    {view==='orders'&&<OrdersPage key={orderFocus??'list'} user={user} initialId={orderFocus} onSessionExpired={expired}/>}
-   {view==='work-orders'&&<WorkOrdersPage user={user} onSessionExpired={expired}/>}
+   {view==='work-orders'&&<WorkOrdersPage initialId={foundId('work-orders')} user={user} onSessionExpired={expired}/>}
    {/* Üretim / Parça Takip Tablosu. */}
    {view==='tracking'&&<TrackingPage onSessionExpired={expired}/>}
    {/* Sevkiyat, COC ve denetim (Adım 12). */}
-   {view==='shipments'&&<ShipmentsPage user={user} onSessionExpired={expired}/>}
+   {view==='shipments'&&<ShipmentsPage initialId={foundId('shipments')} user={user} onSessionExpired={expired}/>}
    {/* Atölye ve uygunsuzluklar (Adım 11). */}
    {view==='shop-floor'&&<ShopFloorPage user={user} onSessionExpired={expired}/>}
    {view==='planning'&&<PlanningPage user={user} onSessionExpired={expired}/>}
    {view==='maintenance'&&<MaintenancePage user={user} onSessionExpired={expired}/>}
-   {view==='fai-reports'&&<FaiReportsPage user={user} onSessionExpired={expired}/>}
+   {view==='fai-reports'&&<FaiReportsPage initialId={foundId('fai-reports')} user={user} onSessionExpired={expired}/>}
    {view==='cmm-programs'&&<CmmProgramsPage user={user} onSessionExpired={expired}/>}
    {view==='column-mappings'&&<ColumnMappingsPage user={user} onSessionExpired={expired}/>}
    {view==='holds'&&<HoldsPage user={user} onSessionExpired={expired}/>}
-   {view==='audits'&&<AuditsPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
+   {view==='audits'&&<AuditsPage initialId={foundId('audits')} user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='management-reviews'&&<ManagementReviewsPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
-   {view==='scrap'&&<ScrapPage user={user} onSessionExpired={expired}/>}
-   {view==='documents'&&<DocumentsPage user={user} onSessionExpired={expired}/>}
+   {view==='scrap'&&<ScrapPage initialId={foundId('scrap')} user={user} onSessionExpired={expired}/>}
+   {view==='documents'&&<DocumentsPage initialId={foundId('documents')} user={user} onSessionExpired={expired}/>}
    {view==='suspect-material'&&<SuspectMaterialPage user={user} onSessionExpired={expired}/>}
    {view==='objectives'&&<ObjectivesPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
-   {view==='risks'&&<RisksPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
+   {view==='risks'&&<RisksPage initialId={foundId('risks')} user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='quality-home'&&<QualityDashboardPage user={user} onSessionExpired={expired} onOpen={open}/>}
-   {view==='returns'&&<ReturnsPage user={user} onSessionExpired={expired} onOpenNonconformances={canReadNonconformances(user)?()=>open('nonconformances'):null}/>}
-   {view==='nonconformances'&&<NonconformancesPage user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
+   {view==='returns'&&<ReturnsPage initialId={foundId('returns')} user={user} onSessionExpired={expired} onOpenNonconformances={canReadNonconformances(user)?()=>open('nonconformances'):null}/>}
+   {view==='nonconformances'&&<NonconformancesPage initialId={foundId('nonconformances')} user={user} onSessionExpired={expired} onOpenCapa={id=>{open('corrective-actions');setCapaFocus(id);}}/>}
    {view==='corrective-actions'&&<CorrectiveActionsPage key={(capaFocus??'list')+':'+visit} user={user} initialId={capaFocus} onSessionExpired={expired}/>}
    {view==='control-plans'&&<ControlPlansPage user={user} onSessionExpired={expired}/>}
    {/* Dış proses gönderimi, dönüş, GKK ve tedarikçiler. */}
-   {view==='external'&&<ExternalPage user={user} onSessionExpired={expired}/>}
-   {view==='suppliers'&&<SuppliersPage user={user} onSessionExpired={expired}/>}
-   {view==='purchase-orders'&&<PurchaseOrdersPage user={user} onSessionExpired={expired}/>}
+   {view==='external'&&<ExternalPage initialId={foundId('external')} user={user} onSessionExpired={expired}/>}
+   {view==='suppliers'&&<SuppliersPage initialId={foundId('suppliers')} user={user} onSessionExpired={expired}/>}
+   {view==='purchase-orders'&&<PurchaseOrdersPage initialId={foundId('purchase-orders')} user={user} onSessionExpired={expired}/>}
    {view==='supplier-evaluations'&&<SupplierEvaluationsPage user={user} onSessionExpired={expired}/>}
-   {view==='stock'&&<StockPage user={user} onSessionExpired={expired}/>}
+   {view==='stock'&&<StockPage initial={found?.view==='stock'?found:null} user={user} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}

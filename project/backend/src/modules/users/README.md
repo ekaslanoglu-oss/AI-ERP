@@ -1,6 +1,6 @@
 # Kullanıcı, rol ve izin yönetimi
 
-Durum: UYGULANDI — `users`, `roles`, `permissions` (2 Kasım 2026, Adım 05). `skills` (operatör yetkinlikleri) PLANLANDI; `/api/v1/users/skills*` 501 döner. Ayrıntı: `docs/implementation/005-users.md`.
+Durum: UYGULANDI — `users`, `roles`, `permissions` (2 Kasım 2026, Adım 05). `skills` (personel yetkinlikleri) UYGULANDI (K-117). Ayrıntı: `docs/implementation/005-users.md`.
 
 Personel ve görevler (Adım 10, 12 Kasım 2026): `/api/v1/users/staff` ve `/api/v1/users/job-titles` (liste, ekle, `/:id/actions/update`; izinler `users.staff.read/update`, korunan yönetici izinlerine dahil değil). Personel kaydı giriş hesabından bağımsızdır (`user_id` isteğe bağlı, tekil); diğer modüller `buildStaffReader` ile okur. Ayrıntı: `docs/implementation/010-rota.md`.
 

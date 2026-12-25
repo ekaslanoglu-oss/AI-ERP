@@ -826,25 +826,42 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/production/operations/:id/actions/transfer",
-    "permission": "production.operations.transfer",
+    "path": "/api/v1/production/shop-floor/operations/:id/actions/request-skip",
+    "permission": "production.shop-floor.use",
     "module": "production",
     "resource": "operations",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
   },
   {
     "method": "POST",
-    "path": "/api/v1/production/operations/:id/actions/skip",
-    "permission": "production.operations.skip",
+    "path": "/api/v1/production/shop-floor/skip-requests/:id/actions/withdraw",
+    "permission": "production.shop-floor.use",
     "module": "production",
     "resource": "operations",
     "auth": "user",
     "idempotency": true,
-    "status": "PLANLANDI",
-    "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/production/skip-requests",
+    "permission": "production.work-orders.read",
+    "module": "production",
+    "resource": "operations",
+    "auth": "user",
+    "status": "UYGULANDI"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/production/skip-requests/:id/actions/decide",
+    "permission": "production.work-orders.read",
+    "module": "production",
+    "resource": "operations",
+    "auth": "user",
+    "idempotency": true,
+    "status": "UYGULANDI"
   },
   {
     "method": "GET",

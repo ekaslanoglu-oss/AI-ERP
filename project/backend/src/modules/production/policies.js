@@ -8,6 +8,8 @@ export const PRODUCTION_PERMISSIONS=Object.freeze({
  workOrdersUpdate:'production.work-orders.update',workOrdersRelease:'production.work-orders.release',
  // Atölye (Adım 11; migration 20261114000100): PIN'li atölye işlemleri ve kayıt iptali.
  shopFloorUse:'production.shop-floor.use',operationsCorrect:'production.operations.correct',
+ // Adım atlama isteğinin kararı (K-136; migration 20261225000600).
+ skipApprove:'production.operations.approve-skip',
  // Planlama (Adım 25, K-108; migration 20261213000300): çizelge okuma ve tezgâh sırasını elle düzenleme.
  scheduleRead:'production.schedule.read',scheduleUpdate:'production.schedule.update',
  // Parça revizyonu, standart rota ve reçete (K-116; migration 20261218000500). Okuma production.parts.read ile.

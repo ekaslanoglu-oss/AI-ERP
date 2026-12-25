@@ -241,6 +241,18 @@
     "status": "TASARIM_ADAYI"
   },
   {
+    "name": "production.operation_skip_requests",
+    "file": "./production-operation-skip-requests.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000600-operation-skips.js"
+  },
+  {
+    "name": "core.notification_reads",
+    "file": "./core-notification-reads.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261225000500-notification-reads.js"
+  },
+  {
     "name": "core.notification_preferences",
     "file": "./core-notification-preferences.model.js",
     "status": "TASARIM_ADAYI"

@@ -1,6 +1,6 @@
 # Stok lot hareket rezerv ve cihaz
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Durum: **UYGULANDI**. Stok kartları, türler, lot / GKK, rezervasyon, çıkış ve hareketler `stock.js`; depo, sayım, transfer `documents.js`; ölçü birimi, kalibrasyon, takım zimmeti ve ömrü `tools.js`; yarı mamul `semi-finished.js`; bitmiş ürün `finished-goods.js`.
 
 Schema: `stock`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
 

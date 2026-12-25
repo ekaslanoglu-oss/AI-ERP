@@ -1,6 +1,6 @@
 # ERP + MES Backend Kurulum
 
-Bu paket Express + Sequelize başlangıç altyapısıdır. Mevcut plan dosyaları korunmuştur. Model/migration ve modül route dosyalarının çoğu henüz taslaktır ve API olarak bağlanmamıştır.
+ERP + MES sunucusu (Express + Sequelize + PostgreSQL). Hangi modülün çalıştığı `docs/v3/implementation-status.md` belgesindedir; yapılmamış uçlar 501 döner.
 
 1. `npm install`
 2. `.env.example` dosyasını `.env` olarak kopyala ve DATABASE_URL gir (opsiyonel, DB testi için gerekli).

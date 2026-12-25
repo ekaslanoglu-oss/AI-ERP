@@ -115,6 +115,8 @@ import { defineModel as defineStoredFile } from './core-files.model.js';
 import { defineModel as defineDocument } from './quality-documents.model.js';
 import { defineModel as defineFinishedLot } from './stock-finished-lots.model.js';
 import { defineModel as defineFinishedRequest } from './stock-finished-requests.model.js';
+import { defineModel as defineOperationSkipRequest } from './production-operation-skip-requests.model.js';
+import { defineModel as defineNotificationRead } from './core-notification-reads.model.js';
 import { defineModel as defineQualityAuditFile } from './quality-audit-files.model.js';
 import { defineModel as defineDocumentRevision } from './quality-document-revisions.model.js';
 // CMM programları (migration 20261219000200).
@@ -281,6 +283,8 @@ export function initModels(sequelize) {
     StoredFile: defineStoredFile(sequelize),
     Document: defineDocument(sequelize),
     DocumentRevision: defineDocumentRevision(sequelize),
+    NotificationRead: defineNotificationRead(sequelize),
+    OperationSkipRequest: defineOperationSkipRequest(sequelize),
     QualityAuditFile: defineQualityAuditFile(sequelize),
     FinishedLot: defineFinishedLot(sequelize),
     FinishedRequest: defineFinishedRequest(sequelize),

@@ -109,7 +109,7 @@ function OrderForm({initial,suppliers,items,requests,steps,busy,onSubmit,onCance
  </form>;
 }
 // Satın alma siparişleri (K-099; admasol-erp-mes aktarımı): taslak → onay → gönderim → mal kabul (Depo) → teslim alındı.
-export default function PurchaseOrdersPage({user,onSessionExpired}) {
+export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired}) {
  const can=code=>user.permissions.includes(code), canCreate=can('purchasing.orders.create'), canApprove=can('purchasing.orders.approve');
  const [status,setStatus]=useState('active'),[items,setItems]=useState(null),[selected,setSelected]=useState(null),[editing,setEditing]=useState(null),[action,setAction]=useState(null);
  const [refreshRequests,setRefreshRequests]=useState(0),[prices,setPrices]=useState(null),[refreshQuotes,setRefreshQuotes]=useState(0),[quoteGroup,setQuoteGroup]=useState(null);
@@ -144,7 +144,7 @@ export default function PurchaseOrdersPage({user,onSessionExpired}) {
    optional(allChoices(listPurchaseRequests,{status:'open'})),optional(listOrderStepOptions())]);
   setSuppliers(s.items);setStockItems(i.items);setRequests(r.items.filter(x=>!x.purchase_order));setSteps(o.items);
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load();if(initialId)openOrder(initialId);},[]);// ilk yükleme; aramadan gelinirse kayıt açılır
  async function run(work,message,{reopen=null}={}) {
   setBusy(true);setError('');setNotice('');
   try {const result=await work();keys.current.reset();setNotice(typeof message==='function'?message(result):message);setAction(null);setEditing(null);setPrices(null);setRefreshRequests(x=>x+1);

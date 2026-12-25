@@ -431,6 +431,6 @@ export function createUsersService(repository,{secret,hash=hashPassword}={}) {
  * fazla yetkili hesabı (parola sıfırlama, pasife alma/etkinleştirme, düzenleme) veya rolü yönetemez; kendi rollerini değiştiremez.
  * Etkin system_admin ilk iki kuraldan muaftır (kendi rolünden çıkardığı izni geri verebilir).
  * Hedefin yetkisi pasif rolleri de sayar (yeniden etkinleştirilebilirler).
- * Değişiklik içermeyen güncelleme (aynı değerler) kayıt, sürüm ve audit üretmez. Outbox henüz yok; bu komutlar gecikebilen yan
+ * Değişiklik içermeyen güncelleme (aynı değerler) kayıt, sürüm ve audit üretmez. Bu komutlar gecikebilen yan
  * etki (bildirim/e-posta) üretmez.
  */

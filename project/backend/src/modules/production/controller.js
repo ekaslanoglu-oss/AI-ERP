@@ -26,6 +26,10 @@ export function createProductionController(service,plan,shop,machines=null,track
   checkEntry:asyncHandler(async(req,res)=>send(res,await shop.checkEntry(context(req),req.params.id,req.body))),
   disposition:asyncHandler(async(req,res)=>send(res,await shop.disposition(context(req),req.params.id,req.body))),
   closeRework:asyncHandler(async(req,res)=>send(res,await shop.closeRework(context(req),req.params.id,req.body))),
+  requestSkip:asyncHandler(async(req,res)=>send(res,await shop.requestSkip(context(req),req.params.id,req.body))),
+  withdrawSkip:asyncHandler(async(req,res)=>send(res,await shop.withdrawSkip(context(req),req.params.id,req.body))),
+  skipRequests:asyncHandler(async(req,res)=>res.json(await shop.skipRequests(req.auth,req.query))),
+  decideSkip:asyncHandler(async(req,res)=>send(res,await shop.decideSkip(context(req),req.params.id,req.body))),
   cancelEntry:asyncHandler(async(req,res)=>send(res,await shop.cancelEntry(context(req),req.params.id,req.body))),
   // İş emri planı (Adım 10).
   planOptions:asyncHandler(async(_req,res)=>res.json(await plan.options())),

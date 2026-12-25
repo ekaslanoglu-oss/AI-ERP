@@ -165,5 +165,5 @@ export function createPurchaseRequestOperations(db) {
  * Katman: purchasing modülü / satın alma talebi (K-087; firma mimari belgesi Bölüm 08–09). Tablo purchasing.requests.
  * Eksik malzeme talebi depo çıkış isteğinden kendiliğinden (stok yetmiyorsa) veya "Satın almaya aktar" ile açılır; satın alma onaylı tedarikçiyle
  * siparişe çevirir (sipariş no, beklenen teslim); mal kabul talebe bağlanır ve gelen toplam talebi karşılayınca talep teslim alındı olur.
- * Talep satın alma siparişine (purchase-orders.js, K-099) kalem olarak da bağlanabilir; bağlıyken hızlı sipariş ve iptal sipariş üzerinden yürür. Tedarikçi teklifi PLANLANDI. Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir.
+ * Talep satın alma siparişine (purchase-orders.js, K-099) kalem olarak da bağlanabilir; bağlıyken hızlı sipariş ve iptal sipariş üzerinden yürür. Tedarikçi teklifi supplier-quotes.js dosyasındadır (K-112). Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir.
  */

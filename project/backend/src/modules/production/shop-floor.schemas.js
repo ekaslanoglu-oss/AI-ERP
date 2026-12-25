@@ -1,5 +1,5 @@
 // Ortak girdi doğrulayıcıları.
-import { paging,bad,plainBody,requiredText,optionalText,bodyId,onlyQuery,searchText } from '../../core/validation.js';
+import { paging,bad,plainBody,requiredText,optionalText,bodyId,onlyQuery,searchText,versionValue } from '../../core/validation.js';
 // İşaretli ondalık (ölçü değeri).
 import { signedDecimal } from './plan.schemas.js';
 // Sabit listeler.
@@ -82,6 +82,20 @@ export function personInput(body) {
 export function completeInput(body) {
  plainBody(body,['staff_id','pin','short_close_reason']);
  return {...person(body),reason:note(body.short_close_reason,1000,'INVALID_REASON')};
+}
+// Adım atlama isteği (K-136): gerekçe zorunlu.
+export function skipRequestInput(body) {
+ plainBody(body,['staff_id','pin','reason']);
+ if(typeof body.reason!=='string' || !body.reason.trim()) throw bad('REASON_REQUIRED');
+ return {...person(body),reason:requiredText(body.reason,1000,'INVALID_REASON',{multiline:true})};
+}
+// Atlama kararı (proje yöneticisi, kendi oturumuyla): ret notu zorunlu.
+export function skipDecisionInput(body) {
+ plainBody(body,['version','decision','note']);
+ if(!['approved','rejected'].includes(body.decision)) throw bad('INVALID_DECISION');
+ const text=note(body.note,1000,'INVALID_NOTE');
+ if(body.decision==='rejected' && !text) throw bad('REASON_REQUIRED');
+ return {version:versionValue(body.version),decision:body.decision,note:text};
 }
 // Uygunsuzluk kararı (kalite).
 export function dispositionInput(body) {

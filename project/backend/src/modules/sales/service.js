@@ -191,7 +191,7 @@ export function createSalesService(repository,{parties}) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: sales modülü / müşteri servisi: customers, customer-requirements (Adım 07). Teklif (quotes.service.js), sipariş
- * (orders.service.js) ve sevkiyat (shipments.js) ayrı dosyalardadır; returns PLANLANDI. Şahıs müşteri ayrıntısı hassas okuma izine yazılır.
+ * (orders.service.js) ve sevkiyat (shipments.js) ayrı dosyalardadır; iadeler returns.js dosyasındadır (K-115). Şahıs müşteri ayrıntısı hassas okuma izine yazılır.
  * Müşteri oluşturma tek transaction'dır: idempotency kaydı → taraf (accounting public işlemleri; yeni veya var olan, kilitli)
  * → profil → audit. Herhangi bir adım hata verirse taraf ve audit geri alınır.
  * Kod (K-074): tekil üç harf, 'ASE'; verilen kod doluysa 409 CUSTOMER_CODE_TAKEN; verilmezse unvandan ilk boş aday, yoksa 400 CODE_PREFIX_REQUIRED. Bir tarafın tek müşteri profili

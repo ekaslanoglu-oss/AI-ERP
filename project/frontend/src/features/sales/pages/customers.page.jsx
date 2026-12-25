@@ -198,9 +198,9 @@ function CustomerDetail({id,user,onChanged,onSessionExpired}) {
 // CustomerDetail sonu.
 }
 // Müşteriler ekranı: arama, liste, yeni müşteri, ayrıntı.
-export default function CustomersPage({user,onSessionExpired}) {
+export default function CustomersPage({user,initialId=null,initialQuery='',onSessionExpired}) {
  // Süzgeç, sayfa, açık satır, form, durum.
- const [filters,setFilters]=useState({q:'',active:'true'}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+ const [filters,setFilters]=useState({q:initialQuery,active:initialId?'':'true'}),[page,setPage]=useState(null),[open,setOpen]=useState(initialId),[creating,setCreating]=useState(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  // Liste yükler (offset ile).
  const pendingFilters=filtersPending(page,filters);

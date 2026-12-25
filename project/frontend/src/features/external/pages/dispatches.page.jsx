@@ -36,7 +36,7 @@ function returnState(d) {
  return [left===0?'Bugün dönmeli':`${left} gün kaldı`,left<=2?TONE.warn:TONE.idle];
 }
 // Dış proses ekranı: dışarıdaki parçalar, gönderilecekler, GKK bekleyenler, geçmiş; gönderim ayrıntısı ve FM-036 formu.
-export default function ExternalPage({user,onSessionExpired}) {
+export default function ExternalPage({user,initialId=null,onSessionExpired}) {
  const can=code=>user.permissions.includes(code), send=can('external.dispatches.create'), receive=can('external.receipts.receive'), decide=can('external.receipts.decide-quality');
  const [tab,setTab]=useState('outside'),[outside,setOutside]=useState(null),[ready,setReady]=useState(null),[pending,setPending]=useState(null),[history,setHistory]=useState(null);
  const [suppliers,setSuppliers]=useState(null),[item,setItem]=useState(null),[printing,setPrinting]=useState(false),[q,setQ]=useState('');
@@ -54,7 +54,7 @@ export default function ExternalPage({user,onSessionExpired}) {
   catch(e){fail(e);}
   finally{setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load();if(initialId)open(initialId);},[]);// ilk yükleme; aramadan gelinirse kayıt açılır
  const open=id=>getDispatch(id).then(d=>{setItem(d.item);setError('');setNotice('');}).catch(fail);
  async function run(work,message,{reopen=true}={}) {
   setBusy(true);setError('');setNotice('');

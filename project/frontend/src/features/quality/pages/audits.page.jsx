@@ -25,9 +25,9 @@ const can=(user,code)=>user.permissions.includes('quality.audits.'+code);
 const kindClass=kind=>kind==='major'?'bg-red-100 text-red-800':kind==='minor'?'bg-amber-100 text-amber-900':'bg-sky-100 text-sky-900';
 
 // Kalite → Denetimler (K-118): iç ve dış denetimler; plan → yapıldı (bulgular) → kapandı. onOpenCapa(id): DÖF ekranında o DÖF'ü açar.
-export default function AuditsPage({user,onSessionExpired,onOpenCapa}) {
+export default function AuditsPage({user,initialId=null,onSessionExpired,onOpenCapa}) {
  const [filters,setFilters]=useState({q:'',status:'active',type:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+ const [open,setOpen]=useState(initialId),[creating,setCreating]=useState(false);
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
  useEffect(()=>()=>{pageTicket.current++;},[]);

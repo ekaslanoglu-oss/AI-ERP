@@ -67,13 +67,18 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  router.post('/shop-floor/operations/:id/actions/new-setup',shop,controller.newSetup);
  router.post('/shop-floor/operations/:id/actions/record',shop,controller.record);
  router.post('/shop-floor/operations/:id/actions/complete',shop,controller.complete);
+ // Adım atlama (K-136): istek atölyeden PIN'le, karar proje yöneticisinin kendi hesabından.
+ router.post('/shop-floor/operations/:id/actions/request-skip',requirePermission(S),controller.requestSkip);
+ router.post('/shop-floor/skip-requests/:id/actions/withdraw',requirePermission(S),controller.withdrawSkip);
+ // İzin ekranı görmek içindir; kararı kimin verebileceği serviste denetlenir (iş emrinin proje yöneticisi veya onay izni).
+ const skips=(req,res,next)=>requirePermission(req.auth?.permissions?.includes(P.skipApprove)?P.skipApprove:P.workOrdersRead)(req,res,next);
+ router.get('/skip-requests',skips,controller.skipRequests);
+ router.post('/skip-requests/:id/actions/decide',skips,controller.decideSkip);
  router.post('/shop-floor/setups/:id/actions/measure-first-piece',requirePermission(Q),controller.measureFirstPiece);
  router.post('/shop-floor/setups/:id/actions/decide-first-piece',requirePermission(Q),controller.decideFirstPiece);
  router.post('/shop-floor/entries/:id/actions/check',requirePermission(Q),controller.checkEntry);
  router.post('/shop-floor/nonconformances/:id/actions/disposition',requirePermission(Q),controller.disposition);
  router.post('/shop-floor/nonconformances/:id/actions/close-rework',requirePermission(Q),controller.closeRework);
- // Henüz uygulanmamış: iş emri adımı atla / aktar (Q15, karar bekliyor).
- for(const path of ['/operations']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  return router;
 }
@@ -82,7 +87,7 @@ export function createProductionRouter(controller,{guard,authenticate,requirePer
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: production modülü / route tanımları. app.js bunu /api/v1/production altına bağlar.
- * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. Revizyon, rota, reçete K-116; adım atla / aktar 501 (Q15).
+ * Sıra: no-store → CSRF → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici. Revizyon, rota, reçete K-116; adım atlama K-136.
  * Atölye uçları (/shop-floor) production.shop-floor.use ile açılır; kalite kararı uçları ayrıca quality.inspections.decide ister (K-055).
  * İşlemi yapan kişi ve bölümü (kalite) PIN'le serviste belirlenir.
  */

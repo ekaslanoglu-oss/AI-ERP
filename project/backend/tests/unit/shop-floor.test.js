@@ -126,3 +126,14 @@ test('Semi-finished bridge: next step uses only the quantity issued from stock; 
  // İçeride yapılan adımda depo yoktur.
  assert.equal(computeFlow('10',[{id:'1',type_code:'deburring',good_entries:'10',nc_entries:'0'}],[])[0].waiting,0n);
 });
+
+test('Skipped step (K-136) is transparent: the previous good count passes on; first articles rejoin at the next step when the chosen step is skipped',()=>{
+ const op=(id,type_code,good='0',extra={})=>({id,type_code,good_entries:good,nc_entries:'0',planned_quantity:null,execution:'in_house',category:'manual',...extra});
+ const available=list=>list.map(f=>f.available===null?null:unitsText(f.available));
+ assert.deepEqual(available(computeFlow('10',[op('1',null,'8'),op('2',null,'0',{skipped:true}),op('3','shipping')],[])),['10',null,'8']);
+ assert.deepEqual(available(computeFlow('10',[op('1',null,'0',{skipped:true}),op('2',null,'4'),op('3','shipping')],[])),[null,'10','4']);
+ const machining={category:'machining'};
+ const flow=join=>computeFlow('10',[op('1','first_article_production','2',{...machining,planned_quantity:'2'}),op('2','first_article_inspection','2',{planned_quantity:'2'}),
+  op('3',null,'8',machining),op('4',null,'0',{...machining,first_articles_join:true,skipped:join}),op('5',null,'0',machining)],[]);
+ assert.deepEqual(available(flow(true)),['2','2','8',null,'10']);assert.deepEqual(available(flow(false)).slice(3),['10','0']);
+});

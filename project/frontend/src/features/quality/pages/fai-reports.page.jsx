@@ -27,7 +27,7 @@ function Field({label,children,className=''}) {
 }
 const StatusBadge=({status})=><span className={'inline-block rounded-full px-2.5 py-1 text-xs font-semibold '+STATUS_TONE[status]}>{FAI_STATUS[status]}</span>;
 // Kalite → FAI raporları (AS9102 Form 1/2/3; K-107). "İlk ürün" işaretli iş emrinin sevkiyatı onaylı FAI ister.
-export default function FaiReportsPage({user,onSessionExpired}) {
+export default function FaiReportsPage({user,initialId=null,onSessionExpired}) {
  const can={create:user.permissions.includes('quality.fai-reports.create'),submit:user.permissions.includes('quality.fai-reports.submit'),
   approve:user.permissions.includes('quality.fai-reports.approve')};
  const [filters,setFilters]=useState({status:'open',q:''}),[page,setPage]=useState(null),[item,setItem]=useState(null),[creating,setCreating]=useState(false);
@@ -36,7 +36,7 @@ export default function FaiReportsPage({user,onSessionExpired}) {
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
  const load=(current=filters)=>api('/quality/fai-reports'+qs({...current,limit:100})).then(setPage).catch(fail);
  const open=id=>api('/quality/fai-reports/'+encodeURIComponent(id)).then(d=>{setItem(d.item);setCreating(false);}).catch(fail);
- useEffect(()=>{load();if(item)open(item.id);},[version]);// komut sonrası tazele
+ useEffect(()=>{load();if(item)open(item.id);else if(initialId&&!version)open(initialId);},[version]);// komut sonrası tazele
  async function run(work,message) {
   setBusy(true);setError('');setNotice('');
   try {const data=await work();keys.current.reset();setNotice(message);setVersion(v=>v+1);return data??true;}

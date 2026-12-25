@@ -23,7 +23,7 @@ const PLAN_FROM=`production.work_orders w JOIN sales.orders o ON o.id=w.order_id
 const OPERATION_COLUMNS=`op.id::text AS id,op.step_no,op.execution,op.operation_type_id::text AS operation_type_id,ot.name AS operation_type_name,ot.code AS operation_type_code,
  ot.category AS operation_category,ot.requires_machine_group,op.process_type_id::text AS process_type_id,pt.name AS process_type_name,
  op.machine_group_id::text AS machine_group_id,mg.name AS machine_group_name,op.machine_id::text AS machine_id,m.code AS machine_code,
- op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.process_standard,op.status,op.first_piece_required,op.first_piece_waived,op.first_articles_join,op.started_at,op.completed_at,
+ op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.process_standard,op.status,op.skipped,op.first_piece_required,op.first_piece_waived,op.first_articles_join,op.started_at,op.completed_at,
  sts.full_name AS started_by_name,cps.full_name AS completed_by_name,
  COALESCE((SELECT json_agg(json_build_object('id',ch.id::text,'balloon_no',ch.balloon_no,'description',ch.description,'kind',ch.kind,'nominal',ch.nominal::text,
   'lower_limit',ch.lower_limit::text,'upper_limit',ch.upper_limit::text,'unit',ch.unit,'instrument',ch.instrument) ORDER BY ch.sort_order)
@@ -96,6 +96,7 @@ export function createPlanRepository(db) {
     {...cover,id,version,actorId},transaction);
    return row??null;
   },
+  skipPending:(workOrderId,transaction)=>query(`SELECT count(*)::int AS n FROM production.operation_skip_requests WHERE work_order_id=CAST(:workOrderId AS bigint) AND status='pending'`,{workOrderId},transaction).then(rows=>rows[0].n>0),
   // İşlem sırasının başlamamış kısmını yeniden yazar: başlamış adımlar (ilk keep adım) korunur, kalanı silinip sırayla eklenir.
   async replaceOperations(workOrderId,operations,actorId,transaction,keep=0) {
    const planned=`SELECT id FROM production.work_order_operations WHERE work_order_id=CAST(:workOrderId AS bigint) AND status='planned'`;

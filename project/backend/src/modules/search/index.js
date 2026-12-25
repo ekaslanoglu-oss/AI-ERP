@@ -1,17 +1,14 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
-// Modülün olay sözleşmesi bilgisi.
-export { modulePlan } from './events.js';
+// Genel arama (K-135): üst çubuktaki kutu.
+import { requireSession } from '../auth/index.js';
+import { buildSources } from './sources.js';
+import { createSearch } from './service.js';
+import { createSearchRouter } from './routes.js';
+export { createSearch } from './service.js';
+// Katmanları bağlayıp hazır Express router döndürür.
+export const buildSearchRouter=({db,guard,authenticate})=>createSearchRouter(createSearch(buildSources(db)),{guard,authenticate,requireSession});
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: search modülü / public arayüz (modülün tek giriş kapısı) — Kayıt ve alan yetkili global arama.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller search modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "core" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: search, saved-filters.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: search modülü / public arayüz. Kayıt araması UYGULANDI; kayıtlı süzgeçler PLANLANDI (contract.json).
  */

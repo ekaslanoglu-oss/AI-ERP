@@ -1,6 +1,6 @@
 # Fason sevk dönüş ve e-posta
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Durum: **UYGULANDI** (`unmatched-emails` hariç). Gönderim, dönüş, GKK ve kayıp kapatma `dispatches.js`; dış proses siparişleri ve tedarikçiye giden e-posta K-114. Gelen e-posta eşleştirme karar bekliyor (Q11); ucu 501 döner.
 
 Schema: `external`. Faz: `V1_KOSULLU` (kaynakların kendi fazları farklı olabilir).
 

@@ -4,10 +4,10 @@
     {
       "module": "search",
       "resource": "search",
-      "table": "core.saved_filters",
+      "table": null,
       "phase": "V1",
       "actions": [],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "search",
@@ -25,20 +25,11 @@
     {
       "method": "GET",
       "path": "/api/v1/search/search",
-      "permission": "search.search.read",
+      "permission": null,
       "module": "search",
       "resource": "search",
       "auth": "user",
-      "status": "PLANLANDI"
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/search/search/:id",
-      "permission": "search.search.read",
-      "module": "search",
-      "resource": "search",
-      "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "GET",
@@ -82,7 +73,6 @@
     }
   ],
   "permissions": [
-    "search.search.read",
     "search.saved-filters.read",
     "search.saved-filters.create",
     "search.saved-filters.update"

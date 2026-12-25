@@ -1,11 +1,9 @@
-# Bildirim görev ve iç talepler
+# Bildirimler
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Uygulanan (K-134): üst çubuktaki zil. `GET /notifications/notifications` ve `POST /notifications/notifications/actions/mark-read`.
 
-Schema: `core`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
+- Uyarı saklanmaz, kayıtlardan o anda bulunur; sorun giderilince kendiliğinden kaybolur. Yalnız okundu bilgisi `core.notification_reads` tablosundadır.
+- Yeni uyarı eklemek için: ilgili modülün `alerts.js` dosyasına okuyucu, `sources.js` listesine izinleriyle bir satır, ekranda `frontend/src/features/notifications/index.js` listesine hangi ekranın açılacağı.
+- Ayrı izin yoktur: kişi, görebildiği ekranların uyarısını alır. E-posta gönderilmez.
 
-Kaynaklar: `notifications`, `preferences`, `tasks`, `internal-requests`.
-
-İş kuralları için docs/v3/module-guide.md; eylem/izinler için contract.json; tablo alan ve FK için docs/v3/catalogs/tables.json; ekranlar için docs/v3/catalogs/screens.json.
-
-Diğer modüle yalnız index.js servis kapısından eriş. Çapraz transaction workflow tarafından yönetilir. Model erişimi yalnız sahibi repository'de. İzin kontrolü bitmeden route mount edilmez. Tamamlanma: gerçek model+migration+service+API+ekran+yetki+audit/outbox+bağımlı etkiler+kabul testi.
+Görevler ve iç talepler yapılmayacak (kullanıcı kararı, K-134); `contract.json`'daki satırları ilk tasarımdan kalmadır. Tercihler yapılmadı.

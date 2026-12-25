@@ -218,6 +218,7 @@ export function createDispatches(db,{production,suppliers,purchaseOrders,nonconf
     const step=(await production.externalSteps(t,workOrder)).find(item=>item.id===input.operationId);
     if(!step) throw new HttpError(422,'NOT_EXTERNAL_STEP');
     if(step.status==='completed') throw new HttpError(409,'OPERATION_COMPLETED');
+    if(step.skip_pending) throw new HttpError(409,'SKIP_REQUEST_PENDING');
     if(step.blocked) throw new HttpError(409,'PREVIOUS_STEP_NOT_COMPLETED');
     if(units(input.quantity)>step.remaining) throw new HttpError(409,'DISPATCH_QUANTITY_EXCEEDS');
     const supplier=await suppliers.getForWork(t,input.supplierId);
@@ -358,6 +359,6 @@ export function createDispatches(db,{production,suppliers,purchaseOrders,nonconf
  * beklenen dönüş tarihi elle; adım başlar) → dönüş kaydı (GKK no verilir, parça karantinada) → GKK kararı (kalite personeline bağlı hesap: kabul +
  * ret = gelen adet; ret UYG açar) → kabul edilen adet adımın sağlamı olur ve sonraki adım yalnız onu kullanır. Bütün partiler dönüp karar verilince,
  * önceki adımlar bitmiş ve açık UYG yoksa adım kendiliğinden biter. Gönderilen ama GKK kararı verilmemiş adet adımda tüketilmiş sayılır (yeniden gönderilemez).
- * GKK kabulü yarı mamul depoya girer; depodan üretime verilen adet sonraki adıma geçer (stock/semi-finished.js; K-078, K-088). Kayıp kapatma uygulanmıştır. E-posta takibi PLANLANDI.
+ * GKK kabulü yarı mamul depoya girer; depodan üretime verilen adet sonraki adıma geçer (stock/semi-finished.js; K-078, K-088). Kayıp kapatma uygulanmıştır. Tedarikçiye giden e-posta K-114 ile yapılır; gelen e-posta eşleştirme yoktur (Q11).
  * Her komut Idempotency-Key, sürüm kilidi, tek transaction ve audit'lidir; kilit sırası önce iş emri, sonra gönderim / dönüş.
  */

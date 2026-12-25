@@ -10,8 +10,8 @@ import { createMachinesController } from './controller.js';
 import { createMachinesRouter } from './routes.js';
 // Uç izinleri.
 export { MACHINES_PERMISSIONS } from './policies.js';
-// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
+// notifications modülü için: zildeki uyarılar (K-134; salt okuma).
+export { createMachineAlerts as buildMachineAlerts } from './alerts.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // production modülü için: atölyede tezgâh kilidi (çağıranın transaction'ında; bakımdaki tezgâhta başlatma / yeni ayar 409).
@@ -27,6 +27,6 @@ export function buildMachinesRouter({db,guard,authenticate,requirePermission}) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: machines modülü / public arayüz (modülün tek giriş kapısı) — tezgâh bakımı.
- * Durum: bakım planı ve bakım / arıza emri UYGULANDI (Adım 23, K-106); takvimler PLANLANDI (501). Makine ve tezgâh grubu tanımları settings modülündedir.
+ * Durum: bakım planı ve bakım / arıza emri UYGULANDI (Adım 23, K-106); firma takvimi UYGULANDI (Adım 25, K-108). Makine ve tezgâh grubu tanımları settings modülündedir.
  * Diğer modüller bakıma yalnız buradan erişir: production modülü atölyede buildMaintenanceGuard ile tezgâhın bakımda olmadığını denetler.
  */

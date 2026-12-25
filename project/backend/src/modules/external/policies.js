@@ -13,5 +13,5 @@ export const EXTERNAL_PERMISSIONS=Object.freeze({
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: external modülü / izin kodları. GKK kararı ayrı izindir (kalite); gönderim ve dönüş kaydı ofis (planlama / satın alma) içindir.
- * Dış proses siparişi (external.orders), e-posta takibi ve eşleşmeyen e-postalar PLANLANDI (501). Dış proses türleri settings modülündedir.
+ * Dış proses siparişi ve giden e-posta uygulandı (K-114); eşleşmeyen (gelen) e-postalar PLANLANDI (501). Dış proses türleri settings modülündedir.
  */

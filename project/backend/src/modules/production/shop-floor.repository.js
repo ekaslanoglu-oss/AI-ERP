@@ -20,7 +20,7 @@ const OPERATION_STATE=`op.id::text AS id,op.work_order_id::text AS work_order_id
  op.process_type_id::text AS process_type_id,op.process_standard,COALESCE(xd.sent,0)::text AS external_sent,COALESCE(xr.accepted,0)::text AS external_accepted,
  COALESCE(xr.rejected,0)::text AS external_rejected,COALESCE(xw.forwarded,0)::text AS external_forwarded,COALESCE(xd.lost,0)::text AS external_lost,(COALESCE(xd.sent,0)-COALESCE(xd.lost,0)-COALESCE(xr.accepted,0)-COALESCE(xr.rejected,0))::text AS external_open,COALESCE(e.pending,0)::int AS pending_entries,COALESCE(e.active,0)::int AS entry_count,
  ls.id::text AS last_setup_id,ls.setup_no AS last_setup_no,ls.first_piece_status AS last_first_piece,lm.code AS last_machine_code,
- COALESCE(ps.pending,0)::int AS pending_setups`;
+ COALESCE(ps.pending,0)::int AS pending_setups,op.skipped,sk.skip_request`;
 // Planlanan tezgâh (pm): planlamada elle sıraya konmuş planlı adımda o tezgâh (K-108), yoksa iş emri planındaki tezgâh. Atölyede farklı tezgâh seçmek gerekçe ister.
 const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id
  LEFT JOIN external.process_types pt ON pt.id=op.process_type_id LEFT JOIN system.machine_groups mg ON mg.id=op.machine_group_id
@@ -38,6 +38,10 @@ const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.o
  LEFT JOIN LATERAL (SELECT sum(d.quantity) AS sent,sum(d.lost_quantity) AS lost FROM external.dispatches d WHERE d.operation_id=op.id AND d.status<>'cancelled') xd ON true
  LEFT JOIN LATERAL (SELECT sum(r.accepted_quantity) AS accepted,sum(r.rejected_quantity) AS rejected FROM external.receipts r JOIN external.dispatches d ON d.id=r.dispatch_id
   WHERE d.operation_id=op.id AND r.status='decided') xr ON true
+ LEFT JOIN LATERAL (SELECT jsonb_build_object('id',q.id::text,'version',q.version,'status',q.status,'reason',q.reason,'requested_at',q.created_at,'requested_by_name',qs.full_name,
+  'decided_at',q.decided_at,'decided_by_name',COALESCE(qu.full_name,qw.full_name),'decision_note',q.decision_note) AS skip_request FROM production.operation_skip_requests q
+  JOIN system.staff qs ON qs.id=q.requested_by_staff_id LEFT JOIN system.users qu ON qu.id=q.decided_by LEFT JOIN system.staff qw ON qw.id=q.withdrawn_by_staff_id
+  WHERE q.operation_id=op.id ORDER BY q.id DESC LIMIT 1) sk ON true
  LEFT JOIN LATERAL (SELECT sum(y.issued_quantity+y.rejected_quantity) AS forwarded FROM stock.wip_lots y WHERE y.operation_id=op.id) xw ON true`;
 // İş emri başlığı (atölye: fiyat ve müşteri adı yok; müşteri kodu var).
 const WORK_ORDER_HEAD=`w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,w.measurement_ratio::text AS measurement_ratio,w.is_urgent,w.urgent_note,
@@ -57,6 +61,7 @@ export function createShopFloorRepository(db) {
    const sql={operation:`SELECT work_order_id::text AS id FROM production.work_order_operations WHERE id=CAST(:id AS bigint)`,
     setup:`SELECT op.work_order_id::text AS id FROM production.operation_setups s JOIN production.work_order_operations op ON op.id=s.operation_id WHERE s.id=CAST(:id AS bigint)`,
     entry:`SELECT op.work_order_id::text AS id FROM production.operation_entries e JOIN production.work_order_operations op ON op.id=e.operation_id WHERE e.id=CAST(:id AS bigint)`,
+    skip:`SELECT work_order_id::text AS id FROM production.operation_skip_requests WHERE id=CAST(:id AS bigint)`,
     nonconformance:`SELECT work_order_id::text AS id FROM quality.nonconformances WHERE id=CAST(:id AS bigint)`}[kind];
    return one(await query(sql,{id},transaction))?.id??null;
   },
@@ -173,9 +178,41 @@ export function createShopFloorRepository(db) {
    JOIN sales.order_lines l ON l.id=w.order_line_id LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
    LEFT JOIN system.machines m ON m.id=s.machine_id LEFT JOIN system.machines pm ON pm.id=op.machine_id JOIN system.staff st ON st.id=s.started_by_staff_id
    WHERE s.first_piece_status='pending' AND w.status='released' ORDER BY s.started_at,s.id LIMIT 201 OFFSET :offset`,{offset},transaction).then(rows=>rows.map(r=>({...r,started_at:iso(r.started_at)}))),
+  // Adım atlama (K-136).
+  // Adıma bağlı iptal edilmemiş satın alma siparişi kalemi var mı?
+  linkedPurchase:(operationId,transaction)=>query(`SELECT count(*)::int AS n FROM purchasing.order_lines l JOIN purchasing.orders o ON o.id=l.order_id
+   WHERE l.operation_id=CAST(:operationId AS bigint) AND o.status<>'cancelled'`,{operationId},transaction).then(rows=>rows[0].n>0),
+  // İş emrinde seçilen (etkin) proje yöneticisinin kullanıcı hesabı.
+  projectManagerUser:(workOrderId,transaction)=>query(`SELECT s.user_id::text AS id FROM production.work_orders w JOIN system.staff s ON s.id=w.project_manager_id AND s.active
+   WHERE w.id=CAST(:workOrderId AS bigint)`,{workOrderId},transaction).then(rows=>one(rows)?.id??null),
+  async insertSkip({workOrderId,operationId,stepNo,stepName,reason,staffId,actorId},transaction) {
+   const [row]=await write(`INSERT INTO production.operation_skip_requests(created_by,updated_by,work_order_id,operation_id,step_no,step_name,reason,requested_by_staff_id)
+    VALUES(:actorId,:actorId,CAST(:workOrderId AS bigint),CAST(:operationId AS bigint),:stepNo,:stepName,:reason,CAST(:staffId AS bigint)) RETURNING id::text AS id`,
+    {workOrderId,operationId,stepNo,stepName,reason,staffId,actorId},transaction);
+   return row;
+  },
+  skip:(id,transaction)=>query(`SELECT id::text AS id,operation_id::text AS operation_id,step_no,step_name,reason,status,version FROM production.operation_skip_requests WHERE id=CAST(:id AS bigint)`,
+   {id},transaction).then(one),
+  async closeSkip(id,{status,note=null,staffId=null,actorId},transaction) {
+   await write(`UPDATE production.operation_skip_requests SET status=:status,decided_at=now(),decided_by=CASE WHEN :status = 'withdrawn' THEN NULL ELSE CAST(:actorId AS bigint) END,
+    withdrawn_by_staff_id=CAST(:staffId AS bigint),decision_note=:note,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND status='pending' RETURNING id`,
+    {id,status,note,staffId,actorId},transaction);
+  },
+  // Atlanan adım bitmiş sayılır; başlama ve bitiş zamanı onay anıdır, personel yazılmaz.
+  async skipOperation(id,{actorId},transaction) {
+   await write(`UPDATE production.work_order_operations SET status='completed',skipped=true,started_at=now(),completed_at=now(),version=version+1,updated_at=now(),updated_by=:actorId
+    WHERE id=CAST(:id AS bigint) AND status='planned' RETURNING id`,{id,actorId},transaction);
+  },
+  // Karar bekleyen istekler (üretimdeki iş emirleri).
+  pendingSkips:(transaction,{workOrderId=null,offset=0}={})=>query(`SELECT q.id::text AS id,q.version,q.step_no,q.step_name,q.reason,q.created_at AS requested_at,s.full_name AS requested_by_name,
+   w.id::text AS work_order_id,w.number AS work_order_number,l.part_no,l.description AS part_name,pm.full_name AS project_manager_name,mu.id::text AS project_manager_user_id FROM production.operation_skip_requests q JOIN system.staff s ON s.id=q.requested_by_staff_id
+   JOIN production.work_orders w ON w.id=q.work_order_id JOIN sales.order_lines l ON l.id=w.order_line_id JOIN production.work_order_operations op ON op.id=q.operation_id
+   LEFT JOIN system.staff pm ON pm.id=w.project_manager_id AND pm.active LEFT JOIN system.users mu ON mu.id=pm.user_id AND mu.active
+   WHERE q.status='pending' AND w.status='released' AND op.status='planned' ${workOrderId?'AND w.id=CAST(:workOrderId AS bigint)':''} ORDER BY q.id LIMIT 101 OFFSET :offset`,{workOrderId,offset},transaction)
+   .then(rows=>rows.map(r=>({...r,requested_at:iso(r.requested_at)}))),
   // Herhangi bir adımı başlamış iş emirleri (iptal kısıtı).
   startedWorkOrders:(workOrderIds,transaction)=>workOrderIds.length?query(`SELECT DISTINCT work_order_id::text AS id FROM production.work_order_operations
-   WHERE work_order_id IN (:workOrderIds) AND status<>'planned'`,{workOrderIds},transaction):Promise.resolve([]),
+   WHERE work_order_id IN (:workOrderIds) AND status<>'planned' AND NOT skipped`,{workOrderIds},transaction):Promise.resolve([]),
  };
 }
 

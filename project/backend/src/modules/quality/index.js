@@ -6,6 +6,10 @@ import { createQualityRouter } from './routes.js';
 export { QUALITY_PERMISSIONS } from './policies.js';
 // Numara biçimi ve sabitler (ekran ve testler).
 export { formatNonconformanceNumber,DISPOSITIONS,presentNonconformance } from './nonconformances.js';
+// notifications modülü için: zildeki uyarılar (K-134; salt okuma).
+export { createQualityAlerts as buildQualityAlerts } from './alerts.js';
+// search modülü için: genel arama (K-135; salt okuma).
+export { createQualitySearch as buildQualitySearch } from './search.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // production modülü için: atölye işlemlerinde rapor açma, karar ve kapanış (çağıranın transaction'ında).

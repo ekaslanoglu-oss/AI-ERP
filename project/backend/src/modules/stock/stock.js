@@ -209,7 +209,7 @@ const presentLocation=row=>{const used=units(row.used), capacity=units(row.capac
  return {id:row.id,warehouse_id:row.warehouse_id??null,code:row.code,name:row.name??null,capacity:n(row.capacity),active:row.active===true,version:row.version,used:unitsText(used),lot_count:row.lot_count,
   free:unitsText(capacity-used<0n?0n:capacity-used),percent:capacity>0n?Number((used*10000n)/capacity)/100:0};};
 // Kart özeti: serbest, karantinadaki, tahsisli ve kullanılabilir adet; kritik stok altında mı.
-const ITEM_COLUMNS=`i.id::text AS id,i.code,i.name,i.kind,
+export const ITEM_COLUMNS=`i.id::text AS id,i.code,i.name,i.kind,
  (SELECT k.name FROM stock.item_kinds k WHERE k.key=i.kind) AS kind_name,(SELECT k.usage FROM stock.item_kinds k WHERE k.key=i.kind) AS kind_usage,i.material_grade,i.dimensions,i.unit,i.min_quantity::text AS min_quantity,i.notes,i.active,i.version,i.created_at,i.updated_at,
  EXISTS (SELECT 1 FROM stock.lots hl WHERE hl.item_id=i.id) AS has_receipts,
  COALESCE((SELECT sum(m.quantity) FROM stock.movements m JOIN stock.lots l ON l.id=m.lot_id WHERE m.item_id=i.id AND l.status='released'),0)::text AS released,

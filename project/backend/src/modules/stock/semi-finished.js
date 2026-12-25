@@ -39,7 +39,7 @@ const COLUMNS=`r.id::text AS receipt_id,r.number AS gkk_number,r.accepted_quanti
  op.id::text AS operation_id,op.step_no,op.execution,COALESCE(ot.name,pt.name) AS operation_name,op.process_standard,
  (SELECT jsonb_build_object('step_no',n.step_no,'name',COALESCE(nt.name,npt.name),'status',n.status) FROM production.work_order_operations n
   LEFT JOIN production.operation_types nt ON nt.id=n.operation_type_id LEFT JOIN external.process_types npt ON npt.id=n.process_type_id
-  WHERE n.work_order_id=op.work_order_id AND n.step_no>op.step_no
+  WHERE n.work_order_id=op.work_order_id AND n.step_no>op.step_no AND NOT n.skipped
    AND COALESCE(nt.code,'') NOT IN ('raw_material_order','part_order','subcontract_order','first_article_production','first_article_inspection')
   ORDER BY n.step_no LIMIT 1) AS next_step,
  ${STATUS} AS status,y.id::text AS id,y.version,y.quantity::text AS quantity,y.issued_quantity::text AS issued_quantity,y.rejected_quantity::text AS rejected_quantity,y.location_id::text AS location_id,

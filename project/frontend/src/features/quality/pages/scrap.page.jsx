@@ -34,21 +34,21 @@ const StaffSelect=({staff,value,onChange})=><select className="field" required v
  <option value="">Seçin</option>{staff.map(s=><option key={s.id} value={s.id}>{s.full_name}{s.job_title?' · '+s.job_title:''}</option>)}</select>;
 
 // Kalite → Hurda (K-125): kayıtlar (hurdaya ayrıldı → hurda alanında → imha edildi), hurda satışları ve aylık rapor.
-export default function ScrapPage({user,onSessionExpired}) {
+export default function ScrapPage({user,initialId=null,onSessionExpired}) {
  const [tab,setTab]=useState('records');
  const tabs=[['records','Hurda kayıtları'],['sales','Hurda satışları'],['report','Hurda raporu']];
  return <div className="space-y-4">
   <nav className="flex flex-wrap gap-2" aria-label="Hurda bölümleri">{tabs.map(([k,l])=><button key={k} type="button" aria-pressed={tab===k}
    className={'rounded-lg px-3 py-1.5 text-sm '+(tab===k?'bg-teal-800 text-white':'border border-stone-300 bg-white hover:bg-stone-50')} onClick={()=>setTab(k)}>{l}</button>)}</nav>
-  {tab==='records'&&<Records user={user} onSessionExpired={onSessionExpired}/>}
+  {tab==='records'&&<Records user={user} initialId={initialId} onSessionExpired={onSessionExpired}/>}
   {tab==='sales'&&<Sales user={user} onSessionExpired={onSessionExpired}/>}
   {tab==='report'&&<Report onSessionExpired={onSessionExpired}/>}
  </div>;
 }
 
-function Records({user,onSessionExpired}) {
+function Records({user,initialId=null,onSessionExpired}) {
  const [filters,setFilters]=useState({q:'',status:'open',source:''}),[page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+ const [open,setOpen]=useState(initialId),[creating,setCreating]=useState(false);
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
  useEffect(()=>()=>{pageTicket.current++;},[]);

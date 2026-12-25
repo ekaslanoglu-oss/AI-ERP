@@ -63,11 +63,11 @@ function Field({label,children,className=''}) {
 }
 const Empty=({children})=><p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
 // Depo ekranı (firma mimari belgesi Bölüm 07–08): stok kartları, lotlar / GKK, tahsis ve çıkış, hareket defteri.
-export default function StockPage({user,onSessionExpired}) {
+export default function StockPage({user,initial=null,onSessionExpired}) {
  const can=code=>user.permissions.includes(code);
  const [kinds,setKinds]=useState([]);
- const [tab,setTab]=useState('items'),[requests,setRequests]=useState(null),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null),[semi,setSemi]=useState(null);
- const [lotStatus,setLotStatus]=useState('quarantine'),[queries,setQueries]=useState({items:'',lots:''}),[shown,setShown]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [tab,setTab]=useState({stock_lot:'lots',instrument:'instruments'}[initial?.type]??'items'),[requests,setRequests]=useState(null),[instruments,setInstruments]=useState(null),[locations,setLocations]=useState(null),[items,setItems]=useState(null),[lots,setLots]=useState(null),[reservations,setReservations]=useState(null),[moves,setMoves]=useState(null),[semi,setSemi]=useState(null);
+ const [lotStatus,setLotStatus]=useState(initial?.type==='stock_lot'?'all':'quarantine'),[queries,setQueries]=useState({items:initial?.type==='stock_item'?initial.title:'',lots:initial?.type==='stock_lot'?initial.title:''}),[shown,setShown]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
  const begin=useRef(latestRequest());
@@ -145,7 +145,7 @@ export default function StockPage({user,onSessionExpired}) {
   {active==='finished'&&<FinishedGoods locations={locations} {...props}/>}
   {active==='locations'&&<LocationsTab locations={locations} {...props}/>}
   {active==='requests'&&<RequestsTab requests={requests} items={items} {...props}/>}
-  {active==='instruments'&&<InstrumentsTab instruments={instruments} {...props}/>}
+  {active==='instruments'&&<InstrumentsTab instruments={instruments} initialId={initial?.type==='instrument'?initial.id:null} {...props}/>}
   {active==='materials'&&<MaterialsTab reservations={reservations} {...props}/>}
   {active==='ledger'&&<Ledger items={items} onSessionExpired={onSessionExpired}/>}
  </section>;
@@ -506,13 +506,14 @@ function LocationsTab({locations,busy,keys,run,can}) {
 const CAL={valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],due_soon:['7 gün içinde doluyor','bg-amber-400/15 text-amber-300'],expired:['Süresi geçti','bg-orange-400/15 text-orange-300'],
  failed:['Uygun değil','bg-orange-400/15 text-orange-300'],none:['Kalibrasyon yok','bg-slate-400/15 text-slate-300'],out_of_service:['Hizmet dışı','bg-slate-400/15 text-slate-300'],scrapped:['Hurda','bg-slate-400/15 text-slate-300']};
 const EMPTY_INSTRUMENT={code:'',name:'',kind:'',serial_no:'',brand_model:'',measuring_range:'',resolution:'',location:'',interval_months:'',notes:'',status:'in_use'};
-function InstrumentsTab({instruments,busy,keys,run,can,fail}) {
+function InstrumentsTab({instruments,initialId=null,busy,keys,run,can,fail}) {
  const [form,setForm]=useState(null), [detail,setDetail]=useState(null), [cal,setCal]=useState(null), [filter,setFilter]=useState('all');
  const detailRequest=useRef(latestRequest());
  const open=id=>{
   const current=detailRequest.current();
   return getInstrument(id).then(d=>{if(current()){setDetail(d.item);setCal(null);}}).catch(e=>{if(current())fail(e);});
  };
+ useEffect(()=>{if(initialId)open(initialId);},[]);// aramadan gelinirse
  const body=f=>({name:f.name.trim(),kind:text(f.kind),serial_no:text(f.serial_no),brand_model:text(f.brand_model),measuring_range:text(f.measuring_range),resolution:text(f.resolution),
   location:text(f.location),interval_months:f.interval_months===''?null:Number(f.interval_months),notes:text(f.notes)});
  const rows=(instruments??[]).filter(i=>filter==='all'||['expired','due_soon','none','failed'].includes(i.calibration_state));

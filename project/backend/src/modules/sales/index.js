@@ -12,6 +12,10 @@ import { buildPartyOperations } from '../accounting/index.js';
 export { SALES_PERMISSIONS } from './policies.js';
 // Kod yardımcıları (ekran ve testler).
 export { customerCodePrefix,customerCodeCandidates,formatCustomerCode } from './schemas.js';
+// notifications modülü için: zildeki uyarılar (K-134; salt okuma).
+export { createSalesAlerts as buildSalesAlerts } from './alerts.js';
+// search modülü için: genel arama (K-135; salt okuma).
+export { createSalesSearch as buildSalesSearch } from './search.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.

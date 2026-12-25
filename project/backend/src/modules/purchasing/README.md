@@ -1,6 +1,6 @@
 # Tedarik satın alma ve mal kabul
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Durum: **UYGULANDI**. Talep, sipariş, tedarikçi, teklif, değerlendirme, sertifika ve proses onayı. Mal kabul stock modülündedir (`/stock/lots/receive`); buradaki bağımsız mal kabul ucu 501 döner.
 
 Schema: `purchasing`. Faz: `V2` (kaynakların kendi fazları farklı olabilir).
 

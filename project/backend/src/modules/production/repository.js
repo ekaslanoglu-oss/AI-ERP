@@ -140,7 +140,7 @@ export function createProductionRepository(db) {
    WHERE order_line_id IN (:orderLineIds) AND status<>'cancelled' ORDER BY number FOR UPDATE`,{orderLineIds},transaction):Promise.resolve([]),
   // Herhangi bir adımı başlamış iş emirleri (Adım 11; iptal kısıtı).
   startedWorkOrders:(ids,transaction)=>ids.length?query(`SELECT DISTINCT work_order_id::text AS id FROM production.work_order_operations
-   WHERE work_order_id IN (:ids) AND status<>'planned'`,{ids},transaction):Promise.resolve([]),
+   WHERE work_order_id IN (:ids) AND status<>'planned' AND NOT skipped`,{ids},transaction):Promise.resolve([]),
   // Bitmiş ürün deposundan parça çekilmiş veya onay bekleyen isteği olan iş emirleri (K-132).
   finishedLinked:(ids,transaction)=>ids.length?query(`SELECT DISTINCT work_order_id::text AS id FROM stock.finished_requests WHERE work_order_id IN (:ids) AND status IN ('pending','approved')`,{ids},transaction):Promise.resolve([]),
   // İş emirlerini iptal eder.

@@ -24,8 +24,10 @@ import { buildPurchaseRequestOperations,buildPurchaseOrderOperations } from '../
 export { STOCK_PERMISSIONS } from './policies.js';
 // Numara biçimleri ve doğrulayıcılar (ekran ve testler).
 export { ITEM_KINDS,ITEM_KIND_USAGES,ITEM_CODE_PREFIXES,formatItemCode,LEDGER_KINDS,LOT_STATUSES,formatGkkNumber,formatIssueNumber,itemInput,receiveInput,adjustInput,locationInput } from './stock.js';
-// Servis komut çalıştırıcısı (planlanan kaynaklar; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
+// notifications modülü için: zildeki uyarılar (K-134; salt okuma).
+export { createStockAlerts as buildStockAlerts } from './alerts.js';
+// search modülü için: genel arama (K-135; salt okuma).
+export { createStockSearch as buildStockSearch } from './search.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.

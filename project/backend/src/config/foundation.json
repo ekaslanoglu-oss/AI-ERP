@@ -1,5 +1,5 @@
 {
-  "migration": "20261225000400-quality-objectives.js",
+  "migration": "20261225000600-operation-skips.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -128,6 +128,8 @@
     "stock.finished_requests",
     "quality.objectives",
     "quality.objective_checks",
-    "quality.objective_misses"
+    "quality.objective_misses",
+    "core.notification_reads",
+    "production.operation_skip_requests"
   ]
 }

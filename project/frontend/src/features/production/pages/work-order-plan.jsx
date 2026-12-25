@@ -2,6 +2,7 @@ import LinkedDocuments from '../../quality/linked-documents.jsx';
 // Bitmiş ürün deposu bölümü (K-132).
 import { WorkOrderFinished } from '../../stock/pages/finished-goods.jsx';
 import RouteHistory from './routings.page.jsx';
+import SkipRequests from '../skip-requests.jsx';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
 // İş emri planı istekleri.
@@ -45,7 +46,7 @@ const characteristicForm=ch=>({balloon_no:ch.balloon_no??'',description:ch.descr
  upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??''});
 const characteristicBody=ch=>({balloon_no:ch.balloon_no.trim(),description:text(ch.description),kind:ch.kind,unit:text(ch.unit),instrument:text(ch.instrument),
  ...(ch.kind==='variable'?{nominal:toDecimal(ch.nominal),lower_limit:toDecimal(ch.lower_limit),upper_limit:toDecimal(ch.upper_limit)}:{})});
-const operationForm=op=>({key:op.id??crypto.randomUUID(),status:op.status??'planned',execution:op.execution,operation_type_id:op.operation_type_id??'',process_type_id:op.process_type_id??'',
+const operationForm=op=>({key:op.id??crypto.randomUUID(),status:op.status??'planned',skipped:op.skipped===true,execution:op.execution,operation_type_id:op.operation_type_id??'',process_type_id:op.process_type_id??'',
  machine_group_id:op.machine_group_id??'',machine_id:op.machine_id??'',description:op.description??'',document_no:op.document_no??'',planned_quantity:toInput(op.planned_quantity),
  notes:op.notes??'',process_standard:op.process_standard??'',sheet:sheetForm(op.sheet),characteristics:(op.characteristics??[]).map(characteristicForm),first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,open:false,measures:false});
 const toForm=plan=>({...Object.fromEntries(COVER.map(k=>[k,k==='first_article_required'?plan[k]===true:k==='measurement_ratio'?toInput(plan[k]):(plan[k]??'')])),
@@ -133,7 +134,7 @@ function MachinePicker({op,type,options,machines,disabled,onChange}) {
 }
 
 export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
- const [history,setHistory]=useState(false);
+ const [history,setHistory]=useState(false),[progressTurn,setProgressTurn]=useState(0);
  const [plan,setPlan]=useState(null),[form,setForm]=useState(null),[saved,setSaved]=useState(''),[options,setOptions]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reason,setReason]=useState(''),[material,setMaterial]=useState(false),[printing,setPrinting]=useState(null),[template,setTemplate]=useState('in_house');
  const keys=useRef(commandKeys()), optionsRef=useRef(null);
@@ -215,6 +216,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
     {released&&<p className="mt-1 text-xs text-slate-500">Üretime açan: {plan.released_by_name}, {new Date(plan.released_at).toLocaleString('tr-TR')} · malzeme hazır beyanı alındı</p>}</div>
    <button type="button" className={ghost} disabled={busy||dirty} title={dirty?'Önce kaydedin':''} onClick={async()=>{try{setPrinting((await getWorkOrderDocument(id)).item);}catch(e){setError(e.message);}}}>Yazdır (FRM-10)</button>
   </div>
+  {released&&<SkipRequests workOrderId={id} onSessionExpired={onSessionExpired} onDecided={()=>{setProgressTurn(n=>n+1);if(!dirty)load();}}/>}
   {/* Kapak. */}
   <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><legend className="mb-2 text-sm font-semibold">Kapak</legend>
    {/* İmalat yöntemi kapakta yok (K-069): her adımın Yapılış'ında seçilir (Hazır alım, İmalat, Dış proses, Fason). */}
@@ -224,8 +226,8 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
    <Field label="CAM arşiv"><input className="field" value={form.cam_archive} maxLength={200} disabled={disabled} onChange={e=>set('cam_archive',e.target.value)}/></Field>
    <Field label="İş emri başlatma tarihi"><input type="date" className="field" value={form.planned_start_date} disabled={disabled} onChange={e=>set('planned_start_date',e.target.value)}/></Field>
    <Field label="İş emri hedef tarihi"><input type="date" className="field" value={form.target_date} disabled={disabled} onChange={e=>set('target_date',e.target.value)}/></Field>
-   {/* Tasarım arşiv ve proje yöneticisi ekrandan ve FRM-10'dan kaldırıldı; DB alanları duruyor, eski değerler kayıtta korunur. */}
-   {staffSelect('production_manager_id','Üretim müdürü')}{staffSelect('quality_manager_id','Kalite müdürü')}{staffSelect('planning_engineer_id','Üretim planlama mühendisi')}
+   {/* Tasarım arşiv ekrandan ve FRM-10'dan kaldırıldı; DB alanı duruyor, eski değer kayıtta korunur. Proje yöneticisi adım atlamayı onaylar (K-136). */}
+   {staffSelect('project_manager_id','Proje yöneticisi')}{staffSelect('production_manager_id','Üretim müdürü')}{staffSelect('quality_manager_id','Kalite müdürü')}{staffSelect('planning_engineer_id','Üretim planlama mühendisi')}
   </fieldset>
   {/* İşlem sırası. */}
   <div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">İşlem sırası</h3>
@@ -262,7 +264,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
     <tbody>{form.operations.map((op,index)=>{const type=types.get(op.operation_type_id), external=op.execution==='external_process';
      const disabled=busy||!editable||locked(index), measured=type?.measurable===true&&((op.execution==='in_house'&&['machining','inspection'].includes(type?.category))||(op.execution==='purchase'&&type?.category==='inspection'));
      return [<tr key={op.key} className={'border-b border-stone-100 align-top '+(locked(index)?'bg-stone-50':'')}>
-      <td className="py-2 pr-2 pt-3">{index+1}{op.status!=='planned'&&<span className="block text-[10px] text-teal-800">{STEP_STATUS[op.status]}</span>}</td>
+      <td className="py-2 pr-2 pt-3">{index+1}{op.status!=='planned'&&<span className="block text-[10px] text-teal-800">{op.skipped?'Atlandı':STEP_STATUS[op.status]}</span>}</td>
       <td className="py-2 pr-2"><select className={small} value={op.execution} disabled={disabled} onChange={e=>{const execution=e.target.value, keep=execution==='external_process'||allows(type,execution);
        setOp(index,{...op,execution,operation_type_id:keep?op.operation_type_id:'',sheet:execution==='in_house'&&keep?op.sheet:null});}}>
        {Object.entries(EXECUTIONS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td>
@@ -337,7 +339,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   <LinkedDocuments user={user} by={{work_order_id:id}} onSessionExpired={onSessionExpired} title="Teknik resim ve dokümanlar"/>
   {plan.status!=='cancelled'&&<WorkOrderFinished id={id} user={user} status={plan.status} onSessionExpired={onSessionExpired}/>}
   {plan.part_revision?.bom_id&&<Requirements id={id} user={user} plan={plan} onSessionExpired={onSessionExpired}/>}
-  {['released','completed'].includes(plan.status)&&<Progress id={id} user={user} onSessionExpired={onSessionExpired}/>}
+  {['released','completed'].includes(plan.status)&&<Progress key={progressTurn} id={id} user={user} onSessionExpired={onSessionExpired}/>}
   {plan.status==='planned'&&can(user,P.workOrdersRelease)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
    <div className="min-w-64 flex-1"><StockCheck grade={plan.line.material_grade} onSessionExpired={onSessionExpired}/></div>
    <button type="button" className={button} disabled={busy||dirty} title={dirty?'Önce kaydedin':''}
@@ -464,7 +466,7 @@ function Progress({id,user,onSessionExpired}) {
    <tbody>{data.operations.map(op=><tr key={op.id} className="border-b border-stone-100 align-top">
     <td className="py-2 pr-2">{op.step_no}</td>
     <td className="py-2 pr-2">{op.name}{op.setups.length>0&&<span className="block text-xs text-slate-500">{op.setups.map(s=>`ayar ${s.setup_no} ${s.machine_code??''} ${s.first_piece_status==='approved'?'✓':s.first_piece_status==='rejected'?'✗':s.first_piece_status==='pending'?'…':''}`).join(' · ')}</span>}</td>
-    <td className="py-2 pr-2">{STEP_STATUS[op.status]}{op.short_close_reason&&<span className="block text-xs text-red-700">eksik kapatıldı: {op.short_close_reason}</span>}{op.started_at&&<span className="block text-xs text-slate-500">{time(op.started_at)}{op.completed_at&&' → '+time(op.completed_at)}</span>}</td>
+    <td className="py-2 pr-2">{op.skipped?'Atlandı':STEP_STATUS[op.status]}{op.skipped&&op.skip_request&&<span className="block text-xs text-amber-800">{op.skip_request.reason} · onaylayan {op.skip_request.decided_by_name}</span>}{op.short_close_reason&&<span className="block text-xs text-red-700">eksik kapatıldı: {op.short_close_reason}</span>}{op.started_at&&<span className="block text-xs text-slate-500">{time(op.started_at)}{op.completed_at&&!op.skipped&&' → '+time(op.completed_at)}</span>}</td>
     <td className="py-2 pr-2">{op.quantity_step?quantity(op.available):'—'}</td><td className="py-2 pr-2">{op.quantity_step?quantity(op.good):'—'}</td>
     <td className="py-2 pr-2">{op.quantity_step?quantity(op.nonconforming):'—'}{op.nonconformances.map(n=><span key={n.id} className="block text-xs text-red-700">{n.number} {n.disposition?DISPOSITIONS[n.disposition]:'açık'}</span>)}</td>
     <td className="py-2 pr-2 text-xs">{op.entries.map(e=><div key={e.id} className={e.check_status==='cancelled'?'text-slate-400 line-through':''}>
@@ -505,7 +507,7 @@ function WorkOrderDocument({doc,onClose}) {
     <div className="space-y-2"><Box label="Parça tanımı" value={c.part_name}/><Box label="Parça numarası" value={c.part_no}/><Box label="Kafile no" value={c.lot_no}/>
      <Box label="Kafile miktarı" value={quantity(c.lot_quantity)}/><Box label="Ölçüm aralığı" value={c.measurement_ratio?Number(c.measurement_ratio)+'%':''}/></div>
     <div className="flex flex-1 items-center justify-center border border-stone-500 text-[10px] text-stone-400">Parça görseli (dosya deposu kararından sonra)</div>
-    <div className="space-y-2"><Box label="Müşteri" value={c.customer}/><Box label="Üretim müdürü" value={c.production_manager}/>
+    <div className="space-y-2"><Box label="Müşteri" value={c.customer}/><Box label="Proje yöneticisi" value={c.project_manager}/><Box label="Üretim müdürü" value={c.production_manager}/>
      <Box label="Kalite müdürü" value={c.quality_manager}/><Box label="Üretim planlama mühendisi" value={c.planning_engineer}/></div>
    </div>
    <table className="mt-3 w-full border-collapse text-center text-[10px]"><thead><tr>{['Teknik resim rev. no','CAM rev. no','CAM arşiv','İş emri başlatma tarihi','İş emri hedef tarihi','İş emri tamamlanma tarihi']
@@ -587,7 +589,7 @@ function MeasurementForm({doc,form,item,page}) {
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: Frontend / production özelliği — iş emri ayrıntısı (Adım 10, FRM-10).
- * Kapak (yöntem, ilk ürün, ölçüm aralığı, CAM arşivi, tarihler, üç sorumlu — personel listesinden; tasarım arşivi ve proje yöneticisi
+ * Kapak (yöntem, ilk ürün, ölçüm aralığı, CAM arşivi, tarihler, dört sorumlu — personel listesinden; tasarım arşivi
  * ekrandan ve çıktıdan kaldırıldı, gönderimde mevcut değer aynen korunur), işlem sırası (yapılış şekli,
  * işlem türü veya dış proses türü, tezgâh grubu, makine, doküman no, adet, açıklama; talaşlı adımda föy), "Şablonu uygula", "Önceki iş
  * emrinden kopyala", Üretime aç (malzeme hazır beyanı) ve FRM-10 çıktısı (kapak, işlem sırası, operasyon föyleri, boş kumpas formları;

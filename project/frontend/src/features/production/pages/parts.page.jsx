@@ -18,9 +18,9 @@ function PartForm({row,change}){
   <p className="text-sm text-[var(--muted)]">Malzeme bilgileri sonraki siparişlerde öneri olarak kullanılır. Kayıtlı sipariş kalemleri değişmez.</p>
  </>;
 }
-export default function PartsPage({user,onSessionExpired}){
+export default function PartsPage({user,initialId=null,onSessionExpired}){
  if(!can(user,P.partsRead))return null;
- return <CardDirectory title="Parça kartları" label="Parça kartı" base="/production/parts" onSessionExpired={onSessionExpired}
+ return <CardDirectory title="Parça kartları" label="Parça kartı" base="/production/parts" initialId={initialId} onSessionExpired={onSessionExpired}
   description="Parça kartları sipariş onaylandığında otomatik açılır." placeholder="Parça no, ad veya müşteri"
   columns={[['Parça no',r=>r.part_no],['Parça adı',r=>r.name],['Müşteri',r=>r.customer.code+' · '+r.customer.name],['Revizyon',revisions],['Malzeme',r=>r.material_grade]]}
   canUpdate={can(user,P.partsUpdate)} Form={PartForm} History={RevisionHistory} serialize={partBody}/>;

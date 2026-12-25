@@ -508,8 +508,8 @@ function QuoteDocument({result,onClose}) {
  </div>;
 }
 // Teklifler sekmesi: liste ve süzgeçler; seçilen teklif düzenleme ekranında açılır.
-export default function QuotesPage({user,onSessionExpired,onOpenOrder}) {
- const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+export default function QuotesPage({user,initialId=null,onSessionExpired,onOpenOrder}) {
+ const [filters,setFilters]=useState({q:'',status:''}),[page,setPage]=useState(null),[open,setOpen]=useState(initialId),[creating,setCreating]=useState(false);
  const [printing,setPrinting]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);

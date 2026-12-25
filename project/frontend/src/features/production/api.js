@@ -34,6 +34,9 @@ export const shopBoard=filters=>collectPages(offset=>api('/production/shop-floor
 export const shopInbox=()=>collectInbox(offset=>api('/production/shop-floor/inbox?offset='+offset));
 export const shopOperation=id=>api('/production/shop-floor/operations/'+encodeURIComponent(id));
 export const shopCommand=(path,body,key)=>api('/production/shop-floor'+path,{method:'POST',body,idempotencyKey:key});
+// Adım atlama istekleri ve kararı (K-136).
+export const listSkipRequests=filters=>api('/production/skip-requests'+queryString(filters));
+export const decideSkipRequest=(id,body,key)=>api('/production/skip-requests/'+encodeURIComponent(id)+'/actions/decide',{method:'POST',body,idempotencyKey:key});
 // Ofis: iş emri ilerlemesi ve adet kaydı iptali.
 export const getWorkOrderProgress=id=>api('/production/work-orders/'+encodeURIComponent(id)+'/progress');
 export const cancelOperationEntry=(id,body,key)=>api('/production/operation-entries/'+encodeURIComponent(id)+'/actions/cancel',{method:'POST',body,idempotencyKey:key});

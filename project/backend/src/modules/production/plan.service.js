@@ -45,7 +45,7 @@ const presentOperation=op=>({id:op.id,step_no:op.step_no,execution:op.execution,
  operation_type_code:op.operation_type_code??null,operation_category:op.operation_category??null,requires_machine_group:op.requires_machine_group===true,
  process_type_id:op.process_type_id,process_type_name:op.process_type_name??null,machine_group_id:op.machine_group_id,machine_group_name:op.machine_group_name??null,
  machine_id:op.machine_id,machine_code:op.machine_code??null,description:op.description??null,document_no:op.document_no??null,planned_quantity:op.planned_quantity??null,
- notes:op.notes??null,process_standard:op.process_standard??null,status:op.status,sheet:op.sheet?normalizeSheet(op.sheet):null,
+ notes:op.notes??null,process_standard:op.process_standard??null,status:op.status,skipped:op.skipped===true,sheet:op.sheet?normalizeSheet(op.sheet):null,
  characteristics:(op.characteristics??[]).map(ch=>({id:ch.id,...normalizeCharacteristic(ch)})),first_piece_waived:op.first_piece_waived===true,first_articles_join:op.first_articles_join===true,first_piece_required:op.first_piece_required===true,
  started_at:iso(op.started_at),started_by_name:op.started_by_name??null,completed_at:iso(op.completed_at),completed_by_name:op.completed_by_name??null});
 // Standart rota kopyası (K-116): iş emri adımının durum / zaman alanları olmadan kaydı. Şablonda "önceki iş emri" ile aynı süzgeçten geçer.
@@ -252,6 +252,8 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
      if(a!==b){before[key]=a;after[key]=b;}
     }
     const operationsChanged=JSON.stringify(current.map(normalizeOperation))!==JSON.stringify(input.operations.map(normalizeOperation));
+    // Atlama isteği (K-136) bekleyen adım plan değişikliğiyle silinmesin.
+    if(operationsChanged && await repository.skipPending(targetId,t)) throw new HttpError(409,'SKIP_REQUEST_PENDING');
     if(!Object.keys(after).length && !operationsChanged) return {status:200,body:{item:{id:targetId,version:plan.version,status:plan.status}}};
     if(!await repository.updateCover(targetId,input.version,input.cover,context.actor.id,t)) throw new HttpError(409,'VERSION_CONFLICT');
     if(operationsChanged) await repository.replaceOperations(targetId,input.operations,context.actor.id,t,started.length);
@@ -305,6 +307,8 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const execution=op=>{
      const item=done.get(op.id);
      if(!item) return {};
+     // Atlanan adım (K-136) formda gerekçesi ve onaylayanıyla görünür; tarih, adet ve kişi basılmaz.
+     if(item.skipped) return {skipped:true,planned_quantity:null,notes:['ATLANDI: '+(item.skip_request?.reason??''),item.skip_request?.decided_by_name&&'Onaylayan: '+item.skip_request.decided_by_name].filter(Boolean).join(' · ')};
      const entries=item.entries.filter(e=>e.check_status!=='cancelled');
      return {started_at:item.started_at,completed_at:item.completed_at,good:item.quantity_step?item.good:null,nonconforming:item.quantity_step?item.nonconforming:null,
       performed_by:unique([item.started_by_name,...entries.map(e=>e.performed_by_name)]),checked_by:unique(entries.map(e=>e.checked_by_name)),

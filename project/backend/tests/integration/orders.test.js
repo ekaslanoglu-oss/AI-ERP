@@ -297,6 +297,20 @@ test('Orders, parts and work orders: SQL and HTTP integration',async t=>{
   assert.equal((await get('/production/work-orders?status=cancelled')).data.items[0].order.work_order_number,`IE-${year}-0001`);
  });
 
+ await t.test('Home page numbers count every work order, not only the listed page',async()=>{
+  const open=await rows(`SELECT id::text AS id,order_line_id::text AS line FROM production.work_orders WHERE status IN ('planned','released')`);
+  assert.ok(open.length>0);
+  const numbers=async()=>{const d=(await get('/production/work-orders?status=open&limit=1')).data;return [d.active_count,d.overdue_count];};
+  const due=(await rows(`SELECT id::text AS id,to_char(due_date,'YYYY-MM-DD') AS due FROM sales.order_lines WHERE id=CAST(:id AS bigint)`,{id:open[0].line}))[0];
+  const setDue=shift=>db.query(`UPDATE sales.order_lines SET due_date=(now() AT TIME ZONE 'Europe/Istanbul')::date+CAST(:shift AS int) WHERE id=CAST(:id AS bigint)`,{replacements:{shift,id:due.id}});
+  await setDue(0);const [active,late]=await numbers();assert.equal(active,open.length);// bugün terminli olan gecikmiş sayılmaz
+  await setDue(-1);assert.deepEqual(await numbers(),[active,late+1]);
+  // Sayfa boş olsa bile sayılar tam gelir.
+  const empty=(await get('/production/work-orders?status=open&limit=1&offset=1000')).data;
+  assert.deepEqual([empty.items.length,empty.active_count,empty.overdue_count],[0,active,late+1]);
+  await db.query(`UPDATE sales.order_lines SET due_date=CAST(:due AS date) WHERE id=CAST(:id AS bigint)`,{replacements:{due:due.due,id:due.id}});
+ });
+
  await t.test('Copy quote: new number, R0, lines and terms copied, RFQ number cleared',async()=>{
   const copied=await command(`/sales/quotes/${quote.id}/actions/copy`,{});assert.equal(copied.res.status,201,JSON.stringify(copied.data));
   const item=(await get('/sales/quotes/'+copied.data.item.id)).data.item;

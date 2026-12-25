@@ -133,7 +133,7 @@ function Board({openOperation,fail}) {
    <div className="mt-3 flex flex-wrap gap-2">{wo.operations.map(op=><button key={op.id} type="button" onClick={()=>openOperation(op.id)}
     className={'min-w-36 rounded-xl border-2 px-3 py-2 text-left text-sm '+STATUS_STYLE[op.status]+(op.id===wo.current_step_id?' step-current':'')}>
     <span className="block font-semibold">{op.step_no}. {op.name}</span>
-    <span className="block text-xs text-slate-600">{STATUS[op.status]}{op.quantity_step&&op.status!=='planned'?` · ${qty(op.good)}/${qty(op.available)}`:''}{op.machine_code?` · ${op.machine_code}`:''}</span>
+    <span className="block text-xs text-slate-600">{op.skipped?'Atlandı':op.skip_pending?'Atlama onayı bekliyor':STATUS[op.status]}{op.quantity_step&&op.status!=='planned'?` · ${qty(op.good)}/${qty(op.available)}`:''}{op.machine_code?` · ${op.machine_code}`:''}</span>
      {op.schedule&&<span className="block text-xs text-slate-500" title="Planlama sırası (yalnız bilgi; başka iş de başlatılabilir)">Plan: {op.schedule.machine_code} · {op.schedule.position}. sıra</span>}
     {op.first_piece_status&&FIRST_PIECE[op.first_piece_status]&&op.status==='started'&&<span className={'block text-xs '+(op.first_piece_status==='approved'?'text-teal-800':'text-amber-800')}>{FIRST_PIECE[op.first_piece_status]}</span>}
     {Number(op.lost_quantity)>0&&<span className="block text-xs font-semibold text-amber-800">{qty(op.lost_quantity)} adet kayıp</span>}
@@ -162,13 +162,13 @@ function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
  const mayWork=!shipping&&!office&&(terminal||(internal(op.execution)&&op.category==='inspection'));
  const fp=op.last_setup?.first_piece_status, canRecord=mayWork&&op.status==='started'&&op.quantity_step&&(!op.first_piece_required||fp==='approved')&&(op.category!=='inspection'||quality);
  const open=name=>setForm({name,person:blankPerson,values:{}});
- const sheet=op.sheet;
+ const sheet=op.sheet, skip=op.skip_request, skipPending=op.status==='planned'&&skip?.status==='pending';
  return <div className="space-y-5">
   <div><button type="button" onClick={onBack} className="text-base font-medium text-teal-800 underline underline-offset-4">← İş listesi</button>
    <p className="mt-2 text-sm text-slate-600"><span className="font-mono">{op.work_order.number}</span> · <span className="font-mono">{op.work_order.part_no}</span>
     {op.work_order.drawing_revision&&<> rev. {op.work_order.drawing_revision}</>} · {op.work_order.part_name} · kafile {op.work_order.lot_no??'—'} · {op.work_order.material??''}</p>
    <h3 className="mt-1 text-2xl font-semibold">{op.step_no}. {op.name}</h3>
-   <p className="text-base">{STATUS[op.status]}{op.machine_group_name&&<> · {op.machine_group_name}</>}{op.last_setup?.machine_code&&<> · <strong>{op.last_setup.machine_code}</strong> (ayar {op.last_setup.setup_no})<Deviation planned={op.planned_machine_code} actual={op.last_setup.machine_code}/></>}
+   <p className="text-base">{op.skipped?'Atlandı':STATUS[op.status]}{op.machine_group_name&&<> · {op.machine_group_name}</>}{op.last_setup?.machine_code&&<> · <strong>{op.last_setup.machine_code}</strong> (ayar {op.last_setup.setup_no})<Deviation planned={op.planned_machine_code} actual={op.last_setup.machine_code}/></>}
     {op.started_by_name&&<span className="text-sm text-slate-500"> · başlatan {op.started_by_name} {time(op.started_at)}</span>}</p>
    <div className="mt-2 flex flex-wrap gap-1.5">{op.steps.map(s=><span key={s.id} className={'rounded-full border px-2 py-0.5 text-xs '+(s.id===op.id?'border-slate-900 font-semibold':STATUS_STYLE[s.status])}>{s.step_no}. {s.name}</span>)}</div>
   </div>
@@ -185,6 +185,11 @@ function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
     <span className="font-mono">{t.code}</span> · {t.name}{t.dimensions?' · '+t.dimensions:''} · {t.quantity} adet{t.notes?' · '+t.notes:''}</li>)}</ul></div>}
    {sheet.notes&&<p className="mt-2 whitespace-pre-line">{sheet.notes}</p>}</details>}
   {op.notes&&<p className="rounded-xl bg-amber-50 p-3 text-sm">Not: {op.notes}</p>}
+  {/* Adım atlama (K-136): istek, sonucu ve atlanan adım. */}
+  {skip?.status==='pending'&&op.status==='planned'&&<div className="rounded-xl border border-amber-500 p-3 text-base"><p><strong>Atlama onayı bekleniyor.</strong> Proje yöneticisi karar verene kadar bu adım başlatılamaz.</p>
+   <p className="mt-1 text-sm text-slate-600">Neden: {skip.reason} · {skip.requested_by_name}, {time(skip.requested_at)}</p></div>}
+  {skip?.status==='rejected'&&op.status==='planned'&&<p className="rounded-xl bg-red-50 p-3 text-base text-red-800">Atlama isteği reddedildi, bu adım yapılacak. {skip.decided_by_name}: {skip.decision_note}</p>}
+  {op.skipped&&<p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Bu adım yapılmadan geçildi. Neden: {skip?.reason} · onaylayan {skip?.decided_by_name}</p>}
   {op.short_close_reason&&<p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Eksik kapatıldı: {op.short_close_reason}</p>}
   {op.first_articles_join&&<p className="text-sm text-slate-600">Kabul edilen ilk ürünler bu adımda kafileye katılır.</p>}
   {op.side_step&&<p className="text-sm text-slate-600">İlk ürün adımı: ilk ürünler kafileye dahildir; bu adımlar bitmeden seri adımlar başlamaz. Kabul edilen ilk ürünler planda seçilen adımda (seçilmediyse talaşlı adımlardan sonra) kafileye katılır.</p>}
@@ -196,12 +201,14 @@ function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
    depoda bekliyor. Depo → Yarı mamul ekranından "Üretime ver" yapılmadan bu adım {op.status==='planned'?'başlatılamaz':'bu parçaları işleyemez'}.</p>}
   {/* Eylem düğmeleri. */}
   {!form&&<div className="flex flex-wrap gap-3">
-   {op.status==='planned'&&mayWork&&!waitingStock&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}
+   {op.status==='planned'&&mayWork&&!waitingStock&&!skipPending&&<button type="button" className={big} onClick={()=>open('start')}>Başlat</button>}
    {op.status==='started'&&fp==='pending'&&quality&&op.characteristics.length>0&&<button type="button" className={big} onClick={()=>open('measure')}>İlk parça ölçümü</button>}
    {op.status==='started'&&fp==='pending'&&quality&&<button type="button" className={big} onClick={()=>open('decide')}>İlk parça kararı (kalite)</button>}
    {op.status==='started'&&mayWork&&op.quantity_step&&op.last_setup&&fp!=='pending'&&<button type="button" className={ghost} onClick={()=>open('setup')}>Yeni ayar</button>}
    {canRecord&&<button type="button" className={big} onClick={()=>open('record')}>Adet kaydı</button>}
    {op.status==='started'&&mayWork&&<button type="button" className={ghost} onClick={()=>open('complete')}>Adımı bitir</button>}
+   {terminal&&op.skip_allowed&&!skipPending&&<button type="button" className={ghost} onClick={()=>open('skip')}>Bu adımı atlamak istiyorum</button>}
+   {terminal&&skipPending&&<button type="button" className={ghost} onClick={()=>open('withdraw')}>Atlama isteğini geri al</button>}
    <button type="button" className={ghost} onClick={load}>Yenile</button>
   </div>}
   {!quality&&op.status==='started'&&!form&&(fp==='pending'||(op.quantity_step&&op.category==='inspection'))&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">
@@ -216,6 +223,10 @@ function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
      <Field label="Neden farklı tezgâh?"><input className={input} required maxLength={500} value={form.values.machine_reason??''} onChange={e=>setForm({...form,values:{...form.values,machine_reason:e.target.value}})}/></Field></>}
     {op.requires_machine&&op.category==='machining'&&(op.first_piece_waived?<p className="text-sm text-amber-800">Bu adımda ilk parça onayı planda kapatılmış.</p>
      :<p className="text-sm text-slate-600">CNC adımı: ilk parça ölçülüp kalite onaylamadan adet girilemez.</p>)}</>}
+   {form.name==='skip'&&<><h4 className="text-lg font-semibold">Bu adımı atlamak istiyorum</h4>
+    <p className="text-base">İstek proje yöneticisine gider. O onaylayana kadar adım bekler; onaylarsa parçalar sonraki adıma geçer.</p>
+    <Field label="Bu adıma neden gerek yok?"><textarea className={input} rows={3} required maxLength={1000} value={form.values.reason??''} onChange={e=>setForm({...form,values:{...form.values,reason:e.target.value}})}/></Field></>}
+   {form.name==='withdraw'&&<><h4 className="text-lg font-semibold">Atlama isteğini geri al</h4><p className="text-base">Adım normal şekilde yapılabilir.</p></>}
    {form.name==='setup'&&<><h4 className="text-lg font-semibold">Yeni ayar (tezgâh, program veya bağlama değişti)</h4>
     {op.requires_machine&&<Field label="Tezgâh"><select className={input} required value={form.values.machine_id??''} onChange={e=>setForm({...form,values:{...form.values,machine_id:e.target.value}})}>
      <option value="">Seçin…</option>{op.machines.map(m=><option key={m.id} value={m.id}>{m.code}{m.name?' — '+m.name:''}{m.code===op.planned_machine_code?' (planlanan)':''}</option>)}</select></Field>}
@@ -240,7 +251,7 @@ function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
     {op.quantity_step&&Number(op.remaining)>0&&<><p className="rounded-xl bg-red-50 p-3 text-base text-red-800">Kalan {qty(op.remaining)} adet işlenmedi. Adım <strong>eksik kapatılacak</strong>; sonraki adımlar {qty(op.good)} adetle devam eder.</p>
      <Field label="Eksik kapatma gerekçesi (zorunlu)"><input className={input} required maxLength={1000} value={form.values.short??''} onChange={e=>setForm({...form,values:{...form.values,short:e.target.value}})}/></Field></>}
     {op.sampling.required>op.sampling.measured&&<p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Uyarı: ölçüm oranına göre {op.sampling.required} parça ölçülmeliydi, {op.sampling.measured} ölçüldü.</p>}</>}
-   <Person staff={staff} qualityOnly={['decide','measure'].includes(form.name)} allow={['decide','measure'].includes(form.name)?null:stepStaff(op,['start','setup'].includes(form.name)?'start':'work')} op={['decide','measure'].includes(form.name)?null:op} value={form.person} onChange={person=>setForm({...form,person})} label={['decide','measure'].includes(form.name)?'Kalite personeli':'Kim yapıyor?'}/>
+   <Person staff={staff} qualityOnly={['decide','measure'].includes(form.name)} allow={['decide','measure','skip','withdraw'].includes(form.name)?null:stepStaff(op,['start','setup'].includes(form.name)?'start':'work')} op={['decide','measure','skip','withdraw'].includes(form.name)?null:op} value={form.person} onChange={person=>setForm({...form,person})} label={['decide','measure'].includes(form.name)?'Kalite personeli':'Kim yapıyor?'}/>
    <div className="flex flex-wrap gap-3"><button className={form.values.decision==='rejected'?danger:big}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
   </form>}
   <Entries op={op} staff={staff} act={act} quality={quality}/>
@@ -263,6 +274,8 @@ function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
    return act(`/operations/${op.id}/actions/record`,{...p,good_quantity:String(v.good??'').trim(),nonconforming_quantity:String(v.nonconforming||'0').trim(),notes:v.notes||null,
     nonconformance_description:v.description||null,measurements,...(extraOf(op,v)>0&&v.extra?{extra_confirmed:true}:{})},'Adet kaydedildi.');
   }
+  if(form.name==='skip') return act(`/operations/${op.id}/actions/request-skip`,{...p,reason:v.reason.trim()},'İstek proje yöneticisine gönderildi.');
+  if(form.name==='withdraw') return act(`/skip-requests/${skip.id}/actions/withdraw`,{...p},'Atlama isteği geri alındı.');
   if(form.name==='complete') return act(`/operations/${op.id}/actions/complete`,{...p,...(v.short?.trim()?{short_close_reason:v.short.trim()}:{})},'Adım bitirildi.');
  }
 }

@@ -1,3 +1,16 @@
+# 25 Aralık 2026 — Adım atlama (K-136, Adım 49)
+Migration `20261225000600-operation-skips` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/049-adim-atlama.md`.
+
+# 25 Aralık 2026 — Genel arama (K-135, Adım 48)
+Migration yok. Ayrıntı: `../implementation/048-genel-arama.md`. 38 entegrasyon dosyası, birim, ekran ve uçtan uca testler geçti; tarayıcıda denendi.
+
+# 25 Aralık 2026 — Bildirimler (K-134, Adım 47)
+Migration `20261225000500-notification-reads` (`core.notification_reads`). Ayrıntı: `../implementation/047-bildirimler.md`. 37 entegrasyon dosyası, birim, ekran ve uçtan uca testler geçti; zil tarayıcıda denendi. Canlı Neon'a uygulanmadı.
+
+# 25 Aralık 2026 — Kod incelemesi kapanışı (Adım 46)
+
+Teklif e-postası, ana sayfa sayıları ve tarayıcı akışı testleri; şüpheli malzeme listesinde süzgeç düzeltmesi; işi başka dosyada yapılmış 133 boş taslak silindi. Ayrıntı: `docs/implementation/046-kod-incelemesi-kapanisi.md`. Migration yok.
+
 # 25 Aralık 2026 — Kalite hedefleri (K-133, Adım 45)
 Migration `20261225000400-quality-objectives` (`quality.objectives`, `objective_checks`, `objective_misses`, `corrective_actions.objective_miss_id`). Ayrıntı: `../implementation/045-kalite-hedefleri.md`. 35 entegrasyon dosyası, birim ve ekran testleri geçti; akış tarayıcıda denendi. Canlı Neon'a uygulanmadı.
 

@@ -25,9 +25,9 @@ const levelOf=score=>score>=15?'high':score>=8?'medium':'low';
 const Level=({level,score})=><span className={'rounded px-2 py-0.5 text-xs font-semibold '+LEVEL_CLASS[level]}>{score} · {LEVELS[level]}</span>;
 
 // Kalite → Risk ve fırsatlar (K-124): olasılık × etki, önlem sonrası puan, seviyeye göre gözden geçirme, önlemler (sorumlu + son tarih, DÖF), kapanış.
-export default function RisksPage({user,onSessionExpired,onOpenCapa}) {
+export default function RisksPage({user,initialId=null,onSessionExpired,onOpenCapa}) {
  const [filters,setFilters]=useState({q:'',status:'active',level:'',category:'',kind:'',attention:''}),[page,setPage]=useState(null),[summary,setSummary]=useState(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(null),[creating,setCreating]=useState(false);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[open,setOpen]=useState(initialId),[creating,setCreating]=useState(false);
  const pendingFilters=filtersPending(page,filters);
  const pageTicket=useRef(0);
  useEffect(()=>()=>{pageTicket.current++;},[]);

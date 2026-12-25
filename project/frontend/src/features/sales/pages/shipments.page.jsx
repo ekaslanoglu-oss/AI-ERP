@@ -33,7 +33,7 @@ function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
 }
 // Sevkiyat sekmesi (Adım 12): sevke hazır iş emirlerinden sevkiyat hazırlama, kalite onayı (COC), ana yüklenici denetimi, sevk ve COC çıktısı.
-export default function ShipmentsPage({user,onSessionExpired}) {
+export default function ShipmentsPage({user,initialId=null,onSessionExpired}) {
  const can=code=>user.permissions.includes(code), manage=can('sales.shipments.manage'), quality=can('quality.inspections.decide');
  const [filters,setFilters]=useState({q:'',status:'open'}),[page,setPage]=useState(null),[ready,setReady]=useState(null),[item,setItem]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState(null),[printing,setPrinting]=useState(false),[labels,setLabels]=useState(false);
@@ -49,7 +49,7 @@ export default function ShipmentsPage({user,onSessionExpired}) {
   catch(e){if(ticket!==pageTicket.current)return;fail(e);}
   finally{if(ticket===pageTicket.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);// ilk yükleme
+ useEffect(()=>{load();if(initialId)open(initialId);},[]);// ilk yükleme; aramadan gelinirse kayıt açılır
  const open=id=>getShipment(id).then(d=>{setItem(d.item);setError('');setNotice('');}).catch(fail);
  // Komut: başarıda ayrıntı ve liste tazelenir.
  async function run(work,message) {
