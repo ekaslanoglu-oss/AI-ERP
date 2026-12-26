@@ -6,11 +6,12 @@ import { EXTERNAL_PERMISSIONS as E,buildExternalAlerts } from '../external/index
 import { PURCHASING_PERMISSIONS as PU,buildPurchasingAlerts } from '../purchasing/index.js';
 import { MACHINES_PERMISSIONS as M,buildMachineAlerts } from '../machines/index.js';
 import { SALES_PERMISSIONS as SA,buildSalesAlerts } from '../sales/index.js';
+import { STAFF_PERMISSIONS as ST,buildTrainingAlerts } from '../users/index.js';
 const QUALITY_DECIDE='quality.inspections.decide';
 // Bildirim kaynakları (K-134): [ad, bu izinlerden biri yeter, okuyucu]. İzinler ilgili listenin kendi okuma ucuyla aynıdır.
 export function buildSources(db) {
  const production=buildProductionAlerts(db), quality=buildQualityAlerts(db), stock=buildStockAlerts(db), external=buildExternalAlerts(db),
-  purchasing=buildPurchasingAlerts(db), machines=buildMachineAlerts(db), sales=buildSalesAlerts(db);
+  purchasing=buildPurchasingAlerts(db), machines=buildMachineAlerts(db), sales=buildSalesAlerts(db), trainings=buildTrainingAlerts(db);
  return Object.freeze([
   ['İş emri terminleri',[PR.workOrdersRead],production.dueWorkOrders],
   ['Atölye kontrolleri',[PR.shopFloorUse,QUALITY_DECIDE],production.pendingEntries],
@@ -25,6 +26,8 @@ export function buildSources(db) {
   ['Tedarikçi sertifikaları',[PU.suppliersRead],purchasing.certificates],
   ['Tedarikçi proses onayları',[PU.processApprovalsRead],purchasing.processApprovals],
   ['Kritik stok',[S.itemsRead],stock.criticalItems],
+  ['Eğitimler',[ST.trainingsRead],trainings.trainings],
+  ['Eğitim tekrarları',[ST.trainingsManage],trainings.repeats],
   ['Tezgâh arızaları',[M.ordersRead],machines.breakdowns],
  ]);
 }

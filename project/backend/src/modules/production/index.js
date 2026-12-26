@@ -26,7 +26,7 @@ import { createPlanService } from './plan.service.js';
 // Parça revizyonu, standart rota, reçete (K-116).
 import { createEngineering } from './engineering.js';
 import { buildDefinitionReaders,buildProcessTypeReader,buildCompanyProfileReader } from '../settings/index.js';
-import { buildStaffReader,buildStaffPins,buildSkillReader } from '../users/index.js';
+import { buildStaffReader,buildStaffPins,buildTrainingReader,buildSkillReader } from '../users/index.js';
 // Atölye (Adım 11): PIN (users), uygunsuzluk ve ölçüm (quality).
 import { createShopFloorRepository } from './shop-floor.repository.js';
 import { createShopFloorService } from './shop-floor.service.js';
@@ -44,7 +44,7 @@ export { sequenceInput,compatible } from './planning.js';
 // secret: PIN doğrulamasının terminal oturumu/IP deneme sınırı anahtarları için (auth gizli anahtarı).
 export const buildShopFloorService=(db,{secret=null}={})=>createShopFloorService(createShopFloorRepository(db),{pins:buildStaffPins(db,{secret}),staff:buildStaffReader(db),
  nonconformances:buildNonconformanceOperations(db),measurements:buildMeasurementOperations(db),maintenance:buildMaintenanceGuard(db),
- schedule:createPlanning(db,{inputs:buildScheduleInputs(db)}),skills:buildSkillReader(db),scrapReasons:buildDefinitionReaders(db).scrapReasons,
+ schedule:createPlanning(db,{inputs:buildScheduleInputs(db)}),skills:buildSkillReader(db),trainings:buildTrainingReader(db),scrapReasons:buildDefinitionReaders(db).scrapReasons,
  cmmPrograms:buildCmmProgramGuard(db),columnMappings:buildColumnMappingReader(db)});
 // sales modülü için: sevk edilebilir adet, iş emri kilidi ve sevkiyat adımının ilerletilmesi (Adım 12; çağıranın transaction'ında). PIN kullanılmaz.
 export const buildShippingOperations=db=>{const shop=buildShopFloorService(db);return Object.freeze({lockForShipment:shop.lockForShipment,shippableTotals:shop.shippableTotals,shipmentChanged:shop.shipmentChanged,returnStep:shop.returnStep});};

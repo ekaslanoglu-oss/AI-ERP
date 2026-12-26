@@ -1,5 +1,5 @@
 {
-  "migration": "20261226000200-app-settings.js",
+  "migration": "20261226000400-training-documents.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -108,6 +108,9 @@
     "production.boms",
     "production.bom_lines",
     "system.operator_skills",
+    "system.training_topics",
+    "system.trainings",
+    "system.training_participants",
     "system.downtime_reasons",
     "system.scrap_reasons",
     "quality.management_reviews",

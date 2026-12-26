@@ -82,7 +82,7 @@ export function CardDirectory({title,label,base,canUpdate,create,columns,Form,se
   }catch(e){fail(e);}finally{setBusy(false);}
  }
  const changed=page&&JSON.stringify(filters)!==JSON.stringify(page.applied);
- return <section className="space-y-5 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-5 text-[var(--text)]">
+ return <section className="space-y-5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 text-[var(--text)]">
   <div className="flex flex-wrap items-center justify-between gap-3">
    <div><h2 className="sr-only">{title}</h2><p className="mt-1 text-sm text-[var(--muted)]">{description}</p></div>
    {create&&<button className={primary} disabled={busy} onClick={()=>open(null)}>+ Yeni cari</button>}

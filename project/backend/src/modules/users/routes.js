@@ -55,6 +55,20 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
   router.post('/skills/:id/actions/update',requirePermission(S.skillsManage),asyncHandler(async(req,res)=>sendCommand(res,await skills.update(commandContext(req),req.params.id,req.body))));
   router.post('/skills/:id/actions/revoke',requirePermission(S.skillsManage),asyncHandler(async(req,res)=>sendCommand(res,await skills.revoke(commandContext(req),req.params.id,req.body))));
  } else router.use('/skills',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Eğitim kayıtları (K-140). Değerlendirmeyi eğitimin sorumlusu da yapabilir (okuma izniyle; servis denetler).
+ if(staff?.trainings) {
+  const x=staff.trainings, read=requirePermission(S.trainingsRead), manage=requirePermission(S.trainingsManage);
+  const send=work=>asyncHandler(async(req,res)=>sendCommand(res,await work(commandContext(req),req)));
+  router.get('/trainings',read,asyncHandler(async(req,res)=>res.json(await x.list(req.query))));
+  router.get('/trainings/options',read,asyncHandler(async(_req,res)=>res.json(await x.options())));
+  router.get('/trainings/people',read,asyncHandler(async(req,res)=>res.json(await x.people(req.query))));
+  router.get('/trainings/:id',read,asyncHandler(async(req,res)=>res.json(await x.detail(commandContext(req).actor,req.params.id))));
+  router.post('/trainings/topics',manage,send((context,req)=>x.createTopic(context,req.body)));
+  router.post('/trainings/topics/:id/actions/update',manage,send((context,req)=>x.updateTopic(context,req.params.id,req.body)));
+  router.post('/trainings',manage,send((context,req)=>x.create(context,req.body)));
+  for(const action of ['update','complete','documents','reopen','cancel']) router.post('/trainings/:id/actions/'+action,manage,send((context,req)=>x[action](context,req.params.id,req.body)));
+  router.post('/trainings/:id/actions/evaluate',read,send((context,req)=>x.evaluate(context,req.params.id,req.body)));
+ }
  // Diğer her yöntem ve adres 404 (ör. DELETE yok: kullanıcı/rol silinmez, pasife alınır).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.
@@ -69,6 +83,6 @@ export function createUsersRouter(controller,{guard,authenticate,requirePermissi
  * Sıra: no-store → CSRF (X-ERP-Request + Origin) → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
  * Komutlar contract.json'daki "POST .../actions/<eylem>" biçimindedir ve Idempotency-Key başlığı ister.
  * DELETE ucu yoktur: kullanıcı ve roller denetim izine FK ile bağlıdır; silinmez, pasife alınır.
- * /skills: personel yetkinlikleri (K-117).
+ * /skills: personel yetkinlikleri (K-117). /trainings: eğitim kayıtları (K-140).
  * Ara katmanlar auth modülünden enjekte edilir; böylece testlerde sahteleriyle kurulabilir.
  */

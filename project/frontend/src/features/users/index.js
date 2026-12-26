@@ -4,6 +4,8 @@ export { default as UsersPage } from './pages/users.page.jsx';
 export { default as RolesPage } from './pages/roles.page.jsx';
 // Personel yetkinlikleri (K-117).
 export { default as SkillsPage } from './pages/skills.page.jsx';
+// Eğitim kayıtları (K-140).
+export { default as TrainingsPage } from './pages/trainings.page.jsx';
 // Sekme görünürlüğü yardımcıları.
 export { canReadUsers, canReadRoles } from './permissions.js';
 // Özellik durumu: kullanıcı, rol ve izin ekranları ve personel yetkinlikleri (skills, K-117) uygulandı.

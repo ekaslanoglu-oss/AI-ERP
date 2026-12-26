@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Eğitim kayıtları (K-140, Adım 53)
+Migration `20261226000300-trainings`, `20261226000400-training-documents` (belge, K-141) (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/053-egitim-kayitlari.md`.
+
 # 26 Aralık 2026 — Sistem ayarları (K-139, Adım 52)
 Migration `20261226000200-app-settings` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/052-sistem-ayarlari.md`.
 

@@ -9,7 +9,11 @@ const GROUPS=[
   ['calibration_due_days','Kalibrasyon','Ölçüm aleti "Süresi yaklaşıyor" görünür, zilde uyarı çıkar.'],
   ['supplier_document_days','Tedarikçi belgesi ve proses onayı','Belge veya onay "Süresi yaklaşıyor" görünür, zilde uyarı çıkar.'],
   ['skill_due_days','Personel yetkinliği','Yetkinlik "Süresi yaklaşıyor" görünür.'],
+  ['training_due_days','Eğitim tekrarı','Kişinin eğitimi "Süresi yaklaşıyor" görünür, zilde uyarı çıkar.'],
   ['audit_due_days','Denetim','Planlanan denetim Kalite ana ekranında bekleyen iş olarak görünür.'],
+ ]],
+ ['Eğitim','gün',[
+  ['training_evaluation_days','Eğitim ne zaman değerlendirilsin?','Eğitimden bu kadar gün sonra "işe yaradı mı?" değerlendirmesi istenir.'],
  ]],
  ['Güvenlik','deneme',[
   ['staff_pin_attempts','Atölye PIN\'i','Art arda bu kadar yanlış girişten sonra kişinin PIN\'i kilitlenir.'],

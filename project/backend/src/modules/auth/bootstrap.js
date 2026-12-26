@@ -206,6 +206,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Sistem ayarları (migration 20261226000200, K-139).
  ['settings.settings.read','Sistem ayarlarını görüntüleme'],
  ['settings.settings.update','Sistem ayarlarını değiştirme (uyarı günleri, PIN deneme sayısı)'],
+ // Eğitim kayıtları (migration 20261226000300, K-140).
+ ['users.trainings.read','Eğitim kayıtlarını görüntüleme; sorumlusu olduğu eğitimi değerlendirme'],
+ ['users.trainings.manage','Eğitim ve eğitim konusu ekleme, düzenleme; bütün eğitimleri değerlendirme'],
  // Raporlar (migration 20261226000100, K-137).
  ['reports.standard.read','Raporları görüntüleme (termin, üretim, kalite, tedarikçi, stok)'],
  ['reports.production-people.read','Üretim raporunda kişi dökümünü görme'],

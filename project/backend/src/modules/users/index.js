@@ -26,11 +26,16 @@ export const buildStaffPins=(db,options)=>createStaffPins(db,options);
 import { createSkills } from './skills.js';
 export { SKILL_LEVELS,SKILL_STATES,skillCreateInput,skillUpdateInput,skillRevokeInput } from './skills.js';
 export const buildSkillReader=db=>{const skills=createSkills(db);return Object.freeze({forStaff:skills.forStaff});};
+// Eğitim kayıtları (K-140): atölye uyarısı (production) ve zil (notifications).
+import { createTrainings } from './trainings.js';
+export { topicInput,trainingInput,completeInput,evaluateInput } from './trainings.js';
+export { createTrainingAlerts as buildTrainingAlerts } from './alerts.js';
+export const buildTrainingReader=db=>{const trainings=createTrainings(db);return Object.freeze({forStaff:trainings.forStaff});};
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → controller → router.
 export function buildUsersRouter({db,secret,guard,authenticate,requirePermission}) {
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir.
  return createUsersRouter(createUsersController(createUsersService(createUsersRepository(db),{secret})),{guard,authenticate,requirePermission},
-  {staff:buildStaff(db),jobTitles:buildJobTitles(db),pins:createStaffPins(db,{secret}),skills:createSkills(db)});
+  {staff:buildStaff(db),jobTitles:buildJobTitles(db),pins:createStaffPins(db,{secret}),skills:createSkills(db),trainings:createTrainings(db)});
 // buildUsersRouter sonu.
 }
 

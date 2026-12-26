@@ -8,6 +8,8 @@ export const APP_SETTINGS=Object.freeze({
  calibration_due_days:{default:7,min:1,max:90},
  supplier_document_days:{default:30,min:1,max:180},
  skill_due_days:{default:30,min:1,max:180},
+ training_due_days:{default:30,min:1,max:180},
+ training_evaluation_days:{default:30,min:1,max:180},
  audit_due_days:{default:30,min:1,max:180},
  staff_pin_attempts:{default:5,min:3,max:8},
 });

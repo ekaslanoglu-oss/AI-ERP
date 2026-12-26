@@ -128,7 +128,7 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
  }
 }
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
-export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
+export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,trainings=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
  const audit=(t,context,entry)=>repository.audit({...entry,actorId:context.actor.id,requestId:context.requestId},t);
  const requireQuality=person=>{if(person.department!=='quality') throw new HttpError(422,'QUALITY_STAFF_REQUIRED');};
@@ -415,10 +415,12 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   // Personel seçim listesi (PIN durumu ile; özet yok).
   async staffList() {
    // Yetkinlikler (K-117): tablet talaşlı adımda eksik / süresi geçmiş yetkinliği uyarı olarak gösterir; işlem durmaz.
-   const [rows,owned,reasons,mappings]=await repository.transaction(async t=>{const list=await staff.listActive(t);
+   const [rows,owned,reasons,mappings,lacking]=await repository.transaction(async t=>{const list=await staff.listActive(t);
     return [list,skills?await skills.forStaff(t,list.map(row=>row.id)):[],scrapReasons?await scrapReasons.list(t,{activeOnly:true}):[],
-     columnMappings?await columnMappings.active(t):[]];});
-   return {items:rows.map(row=>({id:row.id,skills:owned.filter(k=>k.staff_id===row.id).map(({staff_id:_s,...k})=>k),full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
+     columnMappings?await columnMappings.active(t):[],trainings?await trainings.forStaff(t,list.map(row=>row.id)):[]];});
+   return {items:rows.map(row=>({id:row.id,skills:owned.filter(k=>k.staff_id===row.id).map(({staff_id:_s,...k})=>k),
+    // Eksik eğitimler (K-140): yalnız uyarı.
+    trainings:lacking.filter(k=>k.staff_id===row.id).map(({topic,state})=>({topic,state})),full_name:row.full_name,employee_no:row.employee_no??null,job_title_name:row.job_title_name,department:row.department,
     starts_machining:row.starts_machining===true,works_machining:row.works_machining===true,works_manual:row.works_manual===true,works_lifecycle:row.works_lifecycle===true,
     has_pin:row.has_pin===true,pin_temporary:row.pin_temporary===true,pin_locked:row.pin_locked===true})),
     // Hurda / uygunsuzluk nedenleri (K-117): kalite kararında seçilir.

@@ -15,7 +15,7 @@ import companyLogo from './assets/admasol-logo.png';
 import BackupPage from './features/backups/BackupPage.jsx';
 import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from './features/audit/index.js';
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
-import { UsersPage,RolesPage,SkillsPage,canReadUsers,canReadRoles } from './features/users/index.js';
+import { UsersPage,RolesPage,SkillsPage,TrainingsPage,canReadUsers,canReadRoles } from './features/users/index.js';
 // Olay teslimleri (teslim hataları) ekranı ve sekme görünürlüğü.
 import { FailedDeliveriesPage,CompanyProfilePage,SettingsPage,canReadSettings,canUpdateSettings,DefinitionsPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
  definitionSections } from './features/settings/index.js';
@@ -177,7 +177,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['home','Ana Sayfa',[['home','Ana Sayfa',true]]],
   ['sales','Satış',[['quotes','Teklifler',canReadQuotes(user)],['orders','Siparişler',canReadOrders(user)],['shipments','Sevkiyat',canReadShipments(user)]]],
   ['production','Üretim',[['work-orders','İş emirleri',canReadWorkOrders(user)],['tracking','Takip tablosu',canReadWorkOrders(user)],['planning','Planlama',canUsePlanning(user)],['external','Dış proses',canReadDispatches(user)],['shop-floor','Atölye',canUseShopFloor(user)],['maintenance','Bakım',canReadMaintenance(user)]]],
-  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['documents','Dokümanlar',canReadDocuments(user)],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['holds','Kalite blokajları',canReadHolds(user)],['management-reviews','Yönetim gözden geçirmesi',canReadManagementReviews(user)],['objectives','Kalite hedefleri',canReadObjectives(user)],['risks','Risk ve fırsatlar',canReadRisks(user)],['scrap','Hurda',canReadScrap(user)],['suspect-material','Şüpheli malzeme',canReadSuspectMaterial(user)]]],
+  ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['documents','Dokümanlar',canReadDocuments(user)],['trainings','Eğitimler',user.permissions.includes('users.trainings.read')],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['holds','Kalite blokajları',canReadHolds(user)],['management-reviews','Yönetim gözden geçirmesi',canReadManagementReviews(user)],['objectives','Kalite hedefleri',canReadObjectives(user)],['risks','Risk ve fırsatlar',canReadRisks(user)],['scrap','Hurda',canReadScrap(user)],['suspect-material','Şüpheli malzeme',canReadSuspectMaterial(user)]]],
   ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   ['reports','Raporlar',canReadReports(user)?REPORTS.map(r=>['report:'+r.key,r.title,true]):[]],
@@ -331,6 +331,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='parties'&&<PartiesPage user={user} onSessionExpired={expired}/>}
    {view==='parts'&&<PartsPage initialId={foundId('parts')} user={user} onSessionExpired={expired}/>}
    {view==='part-revisions'&&<PartEngineeringPage user={user} onSessionExpired={expired}/>}
+   {view==='trainings'&&<TrainingsPage initialId={foundId('trainings')} user={user} onSessionExpired={expired}/>}
    {view==='skills'&&<SkillsPage user={user} onSessionExpired={expired}/>}
    {view==='customers'&&<CustomersPage initialId={foundId('customers')} initialQuery={found?.view==='customers'?found.title:''} user={user} onSessionExpired={expired}/>}
    {/* Teklifler ve firma bilgileri sekmeleri (Adım 08). */}

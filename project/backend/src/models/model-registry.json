@@ -92,6 +92,24 @@
     "migration": "20261218000600-skills-reasons.js"
   },
   {
+    "name": "system.training_topics",
+    "file": "./system-training-topics.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261226000300-trainings.js"
+  },
+  {
+    "name": "system.trainings",
+    "file": "./system-trainings.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261226000300-trainings.js"
+  },
+  {
+    "name": "system.training_participants",
+    "file": "./system-training-participants.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261226000300-trainings.js"
+  },
+  {
     "name": "system.downtime_reasons",
     "file": "./system-downtime-reasons.model.js",
     "status": "MODEL_VE_MIGRATION_UYGULANDI",

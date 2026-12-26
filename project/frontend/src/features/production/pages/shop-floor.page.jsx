@@ -45,9 +45,12 @@ function skillWarning(person,op) {
  if(skill.state==='expiring') return person.full_name+' için '+group+' yetkinliği '+day(skill.valid_until)+' tarihinde doluyor.';
  return null;
 }
+// Eksik eğitim uyarısı (K-140): işlem durmaz.
+const TRAINING={missing:'alınmadı',expired:'süresi geçti',not_effective:'etkili olmadı'};
+const trainingWarning=person=>person?.trainings?.length?person.trainings.map(x=>`${x.topic} (${TRAINING[x.state]})`).join(', '):null;
 function Person({staff,value,onChange,qualityOnly=false,allow=null,label='Kim yapıyor?',op=null}) {
  const list=staff.filter(s=>s.has_pin&&(!qualityOnly||s.department==='quality')&&(!allow||allow(s)));
- const warning=skillWarning(list.find(s=>s.id===value.staff_id),op);
+ const person=list.find(s=>s.id===value.staff_id), warning=skillWarning(person,op), lacking=trainingWarning(person);
  if(!list.length) return <p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">Bu işlem için yetkili ve PIN'i olan personel yok. Yetkiler Tanımlar &gt; Görevler ekranında, PIN Tanımlar &gt; Personel ekranında verilir.</p>;
  return <div className="grid gap-3 sm:grid-cols-2">
   <Field label={label}><select className={input} value={value.staff_id} required onChange={e=>onChange({...value,staff_id:e.target.value})}>
@@ -55,6 +58,7 @@ function Person({staff,value,onChange,qualityOnly=false,allow=null,label='Kim ya
   <Field label="PIN"><input className={input} type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={value.pin} required
    onChange={e=>onChange({...value,pin:e.target.value.replace(/\D/g,'')})}/></Field>
   {warning&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-base text-amber-900 sm:col-span-2">Yetkinlik uyarısı: {warning}</p>}
+  {lacking&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-base text-amber-900 sm:col-span-2">Eksik eğitim: {lacking}</p>}
  </div>;
 }
 const blankPerson={staff_id:'',pin:''};

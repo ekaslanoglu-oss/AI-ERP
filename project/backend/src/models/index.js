@@ -82,6 +82,9 @@ import { defineModel as defineRouting } from './production-routings.model.js';
 import { defineModel as defineBom } from './production-boms.model.js';
 import { defineModel as defineBomLine } from './production-bom-lines.model.js';
 import { defineModel as defineOperatorSkill } from './system-operator-skills.model.js';
+import { defineModel as defineTrainingTopic } from './system-training-topics.model.js';
+import { defineModel as defineTraining } from './system-trainings.model.js';
+import { defineModel as defineTrainingParticipant } from './system-training-participants.model.js';
 import { defineModel as defineDowntimeReason } from './system-downtime-reasons.model.js';
 import { defineModel as defineScrapReason } from './system-scrap-reasons.model.js';
 // Tezgâh bakımı (migration 20261213000100).
@@ -258,6 +261,9 @@ export function initModels(sequelize) {
     Bom: defineBom(sequelize),
     BomLine: defineBomLine(sequelize),
     OperatorSkill: defineOperatorSkill(sequelize),
+    TrainingTopic: defineTrainingTopic(sequelize),
+    Training: defineTraining(sequelize),
+    TrainingParticipant: defineTrainingParticipant(sequelize),
     DowntimeReason: defineDowntimeReason(sequelize),
     ScrapReason: defineScrapReason(sequelize),
     // Tezgâh bakımı (migration 20261213000100).

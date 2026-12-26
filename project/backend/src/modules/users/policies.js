@@ -17,7 +17,9 @@ export const STAFF_PERMISSIONS=Object.freeze({staffRead:'users.staff.read',staff
  // Atölye PIN'i verme ve kilit açma (Adım 11; migration 20261114000100).
  staffPin:'users.staff.pin',
  // Personel yetkinlikleri (K-117; migration 20261218000600).
- skillsRead:'users.skills.read',skillsManage:'users.skills.manage'});
+ skillsRead:'users.skills.read',skillsManage:'users.skills.manage',
+ // Eğitim kayıtları (K-140; migration 20261226000300).
+ trainingsRead:'users.trainings.read',trainingsManage:'users.trainings.manage'});
 // Sistem yöneticisi rolünün kodu (ilk yönetici kurulumu bu kodla oluşturur).
 export const ADMIN_ROLE='system_admin';
 // system_admin rolünden kaldırılamayan izinler: kaldırılırsa kimse kullanıcı/rol yönetemez (kilitlenme).
