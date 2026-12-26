@@ -1,5 +1,5 @@
 {
-  "migration": "20261225000600-operation-skips.js",
+  "migration": "20261226000100-report-permissions.js",
   "tables": [
     "system.users",
     "system.roles",

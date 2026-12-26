@@ -3,6 +3,14 @@
   "resources": [
     {
       "module": "reports",
+      "resource": "standard",
+      "table": null,
+      "phase": "V1",
+      "actions": [],
+      "status": "UYGULANDI"
+    },
+    {
+      "module": "reports",
       "resource": "report-jobs",
       "table": "core.report_jobs",
       "phase": "V1",
@@ -14,6 +22,15 @@
     }
   ],
   "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/reports/standard/:report",
+      "permission": "reports.standard.read",
+      "module": "reports",
+      "resource": "standard",
+      "auth": "user",
+      "status": "UYGULANDI"
+    },
     {
       "method": "GET",
       "path": "/api/v1/reports/report-jobs",
@@ -56,6 +73,8 @@
     }
   ],
   "permissions": [
+    "reports.standard.read",
+    "reports.production-people.read",
     "reports.report-jobs.read",
     "reports.report-jobs.request",
     "reports.report-jobs.download"

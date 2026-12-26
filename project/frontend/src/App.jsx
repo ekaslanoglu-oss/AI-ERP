@@ -21,6 +21,8 @@ import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDe
  definitionSections } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
 import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,ReturnsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments,canReadReturns } from './features/sales/index.js';
+// Raporlar (K-137).
+import { ReportPage,REPORTS,canReadReports } from './features/reports/index.js';
 // İş emirleri ekranı (Adım 09).
 import { PartiesPage } from './features/accounting/index.js';
 import { PartsPage,PartEngineeringPage,WorkOrdersPage,ShopFloorPage,TrackingPage,canReadWorkOrders,canUseShopFloor,PlanningPage,canUsePlanning } from './features/production/index.js';
@@ -178,6 +180,7 @@ function Workspace({user,onLogout,onRefresh}) {
   ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
   // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
+  ['reports','Raporlar',canReadReports(user)?REPORTS.map(r=>['report:'+r.key,r.title,true]):[]],
   // Müşteriler ve tedarikçiler de Tanımlar altında (ekran anahtarları değişmedi).
   ['definitions','Tanımlar',[
    ['parties','Cari kartlar',user.permissions.includes('accounting.parties.read')],
@@ -205,8 +208,8 @@ function Workspace({user,onLogout,onRefresh}) {
  const [visit,setVisit]=useState(0);
  const open=key=>{setView(key);setVisit(n=>n+1);setOrderFocus(null);setCapaFocus(null);setFound(null);setDrawer(false);setExpanded(new Set());};
  // Kenar menüsü bölümleri ve başlık ikonları (tasarım: GENEL / YÖNETİM).
- const SECTIONS=[['GENEL',['home','sales','production','quality','stock','purchasing']],['YÖNETİM',['definitions','admin','account']]];
- const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',stock:'stock',definitions:'settings',admin:'users',account:'user'};
+ const SECTIONS=[['GENEL',['home','sales','production','quality','stock','purchasing','reports']],['YÖNETİM',['definitions','admin','account']]];
+ const GROUP_ICONS={home:'home',sales:'sales',production:'orders',quality:'quality',purchasing:'purchase',stock:'stock',reports:'report',definitions:'settings',admin:'users',account:'user'};
  // Kullanıcı baş harfleri (üst çubuk rozeti).
  const initials=(user.full_name||user.email||'?').trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toLocaleUpperCase('tr-TR')).join('');
  const dark=view==='home'||view==='tracking'||view==='external'||view==='stock';
@@ -365,6 +368,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='supplier-evaluations'&&<SupplierEvaluationsPage user={user} onSessionExpired={expired}/>}
    {view==='stock'&&<StockPage initial={found?.view==='stock'?found:null} user={user} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
+   {view.startsWith('report:')&&<ReportPage key={view} report={view.slice(7)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
    {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}

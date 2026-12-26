@@ -28,6 +28,8 @@ export { ITEM_KINDS,ITEM_KIND_USAGES,ITEM_CODE_PREFIXES,formatItemCode,LEDGER_KI
 export { createStockAlerts as buildStockAlerts } from './alerts.js';
 // search modülü için: genel arama (K-135; salt okuma).
 export { createStockSearch as buildStockSearch } from './search.js';
+// reports modülü için: standart rapor (K-137; salt okuma).
+export { stockReport } from './report.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.

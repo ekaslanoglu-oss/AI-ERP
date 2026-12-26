@@ -1,3 +1,2 @@
-/** PLANLANDI: endpoint, kayıt, eylem, alan ve farklı onaycı kontrolü. */
-import { PlannedFeatureError } from '../../core/planned-feature.js';
-export function authorizeRecord() { throw new PlannedFeatureError('reports kayıt yetkisi uygulanmadı'); }
+// Rapor izinleri (K-137): beş rapor tek izinle açılır; üretim raporundaki kişi dökümü ayrı izin ister.
+export const REPORT_PERMISSIONS=Object.freeze({read:'reports.standard.read',people:'reports.production-people.read'});

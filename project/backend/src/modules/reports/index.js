@@ -1,17 +1,14 @@
-/** Modülün dışarı açılan tek servis kapısı. HTTP mount ayrı routes.js dosyasındadır. */
-// Servis komut çalıştırıcısı (taslak; çağrılınca PlannedFeatureError fırlatır).
-export { executeCommand } from './service.js';
-// Modülün olay sözleşmesi bilgisi.
-export { modulePlan } from './events.js';
+// Raporlar (K-137): termin, üretim, kalite, tedarikçi, stok.
+import { REPORTS } from './sources.js';
+import { createReports } from './service.js';
+import { createReportsRouter } from './routes.js';
+export { REPORT_PERMISSIONS } from './policies.js';
+export { createReports } from './service.js';
+// Katmanları bağlayıp hazır Express router döndürür.
+export const buildReportsRouter=({db,guard,authenticate,requirePermission})=>createReportsRouter(createReports(db,REPORTS),{guard,authenticate,requirePermission});
 
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
- * Katman: reports modülü / public arayüz (modülün tek giriş kapısı) — Yetkili asenkron PDF Excel raporları.
- * Mimari kural: modüller arası erişim yalnız public index.js üzerinden; başka modüller reports modülünün iç dosyalarını
- * doğrudan import etmez. Modül PostgreSQL'de "core" şemasındaki tablolara sahiptir; hedef faz V1.
- * Hedef kaynaklar: report-jobs.
- * Durum: PLANLANDI. executeCommand (service.js) çağrıldığında PlannedFeatureError fırlatır (fail-closed: sahte başarı yok);
- * HTTP tarafında bu modülün adresleri app.js'te 501 döner. Hedef endpoint ve izin listesi contract.json dosyasındadır.
- * Uygulanırken akış routes → controller → service → repository olacak; örnek alınacak gerçek modül src/modules/auth/.
+ * Katman: reports modülü / public arayüz. Beş standart rapor UYGULANDI; saklanan rapor işleri (report-jobs) PLANLANDI (contract.json).
  */

@@ -45,6 +45,7 @@ const messages={
  // Liste süzgeci geçersiz (bilinmeyen alan, hatalı tarih vb.).
  INVALID_FILTER:'Süzgeç değerlerini kontrol edin.',
  // Kayıt bulunamadı.
+ INVALID_REPORT_PERIOD:'Tarihleri kontrol edin. Bitiş günü başlangıçtan önce olamaz.',REPORT_PERIOD_TOO_LONG:'En çok 3 yıllık rapor alınabilir. Daha kısa bir dönem seçin.',
  NOT_FOUND:'Kayıt bulunamadı.',
  // Henüz uygulanmamış özellik.
  NOT_IMPLEMENTED:'Bu özellik henüz kullanıma açılmadı.',

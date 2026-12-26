@@ -5,7 +5,7 @@ Talaşlı imalat (havacılık/AS9100) firması için ERP + MES. Yanıtları Tür
 @project/AGENTS.md
 
 ## Durum
-Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (73 migration, sonuncusu `20261225000600-operation-skips`; Neon'da eksik olanlar canlıya alırken `db:migrate:status` ile görülür):
+Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerçekten çalışan (74 migration, sonuncusu `20261226000100-report-permissions`; Neon'da eksik olanlar canlıya alırken `db:migrate:status` ile görülür):
 - `auth`: giriş/çıkış/oturum/izin, kendi parolasını değiştirme, geçici parolada zorunlu değişiklik (`must_change_password`).
 - `audit`: salt-ekleme `core.audit_logs` / `core.access_logs`, `appendAudit` iş transaction'ında; okuma API'si.
 - `users`: kullanıcı/rol/izin yönetimi (skills hariç); son yönetici ve `system_admin` koruması; rol değişince oturum düşer (B17). Yetki yükseltme yok (K-072): sahip olunmayan izin/rol verilemez, kendinden yetkili hesap/rol yönetilemez (etkin system_admin bu ikisinden muaf), kişi kendi rollerini değiştiremez.
@@ -31,6 +31,7 @@ Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerç
 - Bildirimler (Adım 47, K-134): `notifications/` (üst çubuktaki zil; uyarılar modüllerin `alerts.js` dosyalarından canlı okunur, `sources.js` izinle toplar; yalnız okundu bilgisi `core.notification_reads`; ayrı izin yok, `requireSession`). Yeni uyarı: `alerts.js` + `sources.js` + frontend `VIEWS`.
 - Genel arama (Adım 48, K-135): `search/` (`GET /search/search?q=`; her modülün `search.js` okuyucusu, `sources.js` izinle toplar; harf katlama `core/search.js`). Ekranlar `initialId` ile kaydı açar. Yeni kayıt türü: `search.js` + `sources.js` + frontend `RECORDS`.
 - Adım atlama (Adım 49, K-136): atölye ister, iş emrinin proje yöneticisi (veya `production.operations.approve-skip`) onaylar; `production.operation_skip_requests`, `work_order_operations.skipped`. `status='completed'` her zaman yapıldı demek değildir, `skipped`'e bak.
+- Raporlar (Adım 50, K-137): `reports` modülü (`GET /reports/standard/:rapor`), hesaplar modüllerin `report.js` dosyalarında; sütun tanımı yalnız `frontend/src/features/reports/definitions.js`. Kişi dökümü ayrı izin ister.
 - Entegrasyon testi DB'si: `.env`'deki `TEST_DATABASE_URL` `neondb`'yi gösterir; testler aynı sunucudaki `neondb_test` ile çalıştırılır (adres yalnız komut ortamında değiştirilir).
 - Testler `createApp`'e `proxySigning: {secret: null}` verir (yerel `.env`'de `PROXY_SIGNING_SECRET` olsa da). Birim testleri DB adresi olmadan da geçer; atölye PIN'i kullanan entegrasyon testi `buildProductionRouter`'a `secret` verir.
 - KVKK: şahıs carinin/müşterinin kimlik numarası ayrıntıda okununca `core.access_logs`'a yazılır ("Hassas okumalar").

@@ -203,6 +203,9 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['production.shop-floor.use','Atölye ekranı: personel PIN\'iyle adım başlatma, adet kaydı ve adım bitirme'],
  ['production.operations.correct','Atölye adet kaydını gerekçeyle iptal etme'],
  ['production.operations.approve-skip','Adım atlama isteğini onaylama veya reddetme (proje yöneticisi)'],
+ // Raporlar (migration 20261226000100, K-137).
+ ['reports.standard.read','Raporları görüntüleme (termin, üretim, kalite, tedarikçi, stok)'],
+ ['reports.production-people.read','Üretim raporunda kişi dökümünü görme'],
  ['users.staff.pin','Personele geçici atölye PIN\'i verme ve PIN kilidini açma'],
  ['quality.nonconformances.read','Uygunsuzluk raporlarını görüntüleme ve basma'],
  // Kalite kararı (migration 20261115000100, K-055).

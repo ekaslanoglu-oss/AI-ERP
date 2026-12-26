@@ -67,7 +67,7 @@ function listQuery(query={}) {
 // - Dış proses: external.receipts (dönüş tarihi yıl içinde). Beklenen tarih: gönderimdeki beklenen dönüş. Kalite: GKK kabul / ret adedi; bekleyen sayılmaz.
 // Zamanında teslim = beklenen tarihi bilinen kabullerden tarihinde veya önce gelenlerin oranı (kabul sayısı üzerinden).
 // Kalite = kabul edilen adet / karar verilen adet.
-const METRICS_SQL=`WITH material AS (
+export const METRICS_SQL=`WITH material AS (
  SELECT l.received_on,l.status,l.received_quantity AS quantity,COALESCE(ol.expected_on,o.expected_on,r.expected_on) AS expected_on
  FROM stock.lots l LEFT JOIN purchasing.order_lines ol ON ol.id=l.purchase_order_line_id LEFT JOIN purchasing.orders o ON o.id=ol.order_id
   LEFT JOIN purchasing.requests r ON r.id=l.purchase_request_id

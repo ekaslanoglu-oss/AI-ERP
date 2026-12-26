@@ -14,6 +14,8 @@ export { formatOrderWorkOrderNumber,formatWorkOrderNumber } from './schemas.js';
 export { createProductionAlerts as buildProductionAlerts } from './alerts.js';
 // search modülü için: genel arama (K-135; salt okuma).
 export { createProductionSearch as buildProductionSearch } from './search.js';
+// reports modülü için: standart rapor (K-137; salt okuma).
+export { productionReport } from './report.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // sales modülü için: parça kartı ve iş emri işlemleri (çağıranın transaction'ında).

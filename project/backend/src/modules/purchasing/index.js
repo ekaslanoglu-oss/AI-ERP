@@ -31,6 +31,8 @@ export { APPROVAL_STATUSES,effectiveApproval,canReceiveWork,supplierCreateInput,
 export { createPurchasingAlerts as buildPurchasingAlerts } from './alerts.js';
 // search modülü için: genel arama (K-135; salt okuma).
 export { createPurchasingSearch as buildPurchasingSearch } from './search.js';
+// reports modülü için: standart rapor (K-137; salt okuma).
+export { supplierReport } from './report.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // external modülü için: gönderimde tedarikçi okuyucusu (çağıranın transaction'ında; etkinlik, onay, yapabildiği türler).

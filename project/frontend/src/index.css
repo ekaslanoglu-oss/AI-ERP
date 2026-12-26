@@ -14,13 +14,18 @@ button { cursor: pointer; }
  @page { size: A4; margin: 8mm; }
  body * { visibility: visible; }
  .print-area, .print-area * { visibility: visible; }
- .print-area { position: absolute; inset: 0; overflow: visible; padding: 0; background: white; }
+ .print-area { position: absolute; inset: 0; overflow: visible; padding: 0; background: white; outline: 3px solid white; }
  .print-area article { max-width: none; padding: 0; }
  .no-print { display: none !important; }
  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
  /* Sevkiyat etiketi: kenar boşluksuz A4 (etiket kağıdı); her sayfa ayrı. */
  @page label { size: A4; margin: 0; }
  .label-sheet { page: label; break-after: page; }
+ /* Raporlar: yatay A4. */
+ @page report { size: A4 landscape; margin: 8mm; }
+ body:has(.report-sheet) { page: report; }
+ /* Koyu temada kâğıdın boş kalan yeri beyaz kalsın. */
+ html, body, .print-area.bg-stone-200 { background: white !important; }
  .label-sheet:last-child { break-after: auto; }
 }
 button:disabled { cursor: wait; }

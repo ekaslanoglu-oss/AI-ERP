@@ -10,6 +10,8 @@ export { formatNonconformanceNumber,DISPOSITIONS,presentNonconformance } from '.
 export { createQualityAlerts as buildQualityAlerts } from './alerts.js';
 // search modülü için: genel arama (K-135; salt okuma).
 export { createQualitySearch as buildQualitySearch } from './search.js';
+// reports modülü için: standart rapor (K-137; salt okuma).
+export { qualityReport } from './report.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // production modülü için: atölye işlemlerinde rapor açma, karar ve kapanış (çağıranın transaction'ında).

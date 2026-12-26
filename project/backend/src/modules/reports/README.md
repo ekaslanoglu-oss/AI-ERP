@@ -1,11 +1,10 @@
-# Yetkili asenkron PDF Excel raporları
+# Raporlar
 
-Durum: PLANLANDI. Dosyalar kodlama yerlerini ve sözleşmelerini tanımlar. Canlı endpoint yoktur.
+Uygulanan (K-137): `GET /reports/standard/:rapor?from=&to=` (`delivery`, `production`, `quality`, `suppliers`, `stock`). Salt okunur; Excel ve yazdırma tarayıcıda hazırlanır.
 
-Schema: `core`. Faz: `V1` (kaynakların kendi fazları farklı olabilir).
+- İzin: beşi için `reports.standard.read`. Üretim raporunda kişi dökümü ayrıca `reports.production-people.read` ister.
+- Hesap kaydın sahibi olan modülün `report.js` dosyasındadır. Kalite sayıları YGG'nin, oranlar kalite hedeflerinin, tedarikçi oranları yıllık değerlendirmenin hesabıdır.
+- Sütun adları ve sırası tek yerdedir: `frontend/src/features/reports/definitions.js`.
+- Tablo başına en çok 5000 satır; fazlası varsa ekranda yazar.
 
-Kaynaklar: `report-jobs`.
-
-İş kuralları için docs/v3/module-guide.md; eylem/izinler için contract.json; tablo alan ve FK için docs/v3/catalogs/tables.json; ekranlar için docs/v3/catalogs/screens.json.
-
-Diğer modüle yalnız index.js servis kapısından eriş. Çapraz transaction workflow tarafından yönetilir. Model erişimi yalnız sahibi repository'de. İzin kontrolü bitmeden route mount edilmez. Tamamlanma: gerçek model+migration+service+API+ekran+yetki+audit/outbox+bağımlı etkiler+kabul testi.
+Planlanan: saklanan rapor işleri (`contract.json`).

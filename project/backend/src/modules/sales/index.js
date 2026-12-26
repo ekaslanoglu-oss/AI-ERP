@@ -16,6 +16,8 @@ export { customerCodePrefix,customerCodeCandidates,formatCustomerCode } from './
 export { createSalesAlerts as buildSalesAlerts } from './alerts.js';
 // search modülü için: genel arama (K-135; salt okuma).
 export { createSalesSearch as buildSalesSearch } from './search.js';
+// reports modülü için: standart rapor (K-137; salt okuma).
+export { deliveryReport } from './report.js';
 // Modülün olay sözleşmesi bilgisi.
 export { modulePlan } from './events.js';
 // Katmanları bağlayıp hazır Express router döndürür.

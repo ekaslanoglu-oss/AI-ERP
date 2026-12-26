@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Raporlar (K-137, Adım 50; sütunlar bekliyor)
+Migration `20261226000100-report-permissions` (yalnız iki izin; canlı Neon'a uygulanmadı). Beş rapor çalışıyor; elle hazırlanan raporlar 29 Aralık'ta gelince sütunlar onlara göre gözden geçirilecek. Ayrıntı: `../implementation/050-raporlar.md`.
+
 # 25 Aralık 2026 — Adım atlama (K-136, Adım 49)
 Migration `20261225000600-operation-skips` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/049-adim-atlama.md`.
 

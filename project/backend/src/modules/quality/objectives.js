@@ -7,6 +7,7 @@ import { HttpError } from '../../core/http-error.js';
 import { runCommand,found } from '../../core/command.js';
 import { bad,plainBody,versionValue,requiredText,optionalText,bodyId,recordId,onlyQuery,paging,searchText,likePattern } from '../../core/validation.js';
 import { requireTransaction } from '../../core/transaction.js';
+import { inPeriod,localInPeriod } from '../../core/report.js';
 import { nextNumber } from '../../core/numbering/index.js';
 import { appendAudit } from '../../core/audit/append.js';
 import { dayValue } from './audits.js';
@@ -64,34 +65,36 @@ export function listQuery(query={}) {
 }
 
 const TODAY=`(now() AT TIME ZONE 'Europe/Istanbul')::date`;
-const YEAR=column=>`extract(year FROM ${column})=:year`, LOCAL_YEAR=column=>`extract(year FROM (${column} AT TIME ZONE 'Europe/Istanbul'))=:year`;
-// Yılın pay / paydası (numerator, denominator). Tanımlar YGG rakamlarıyla (computeFigures) aynıdır.
+// Dönemin pay / paydası (numerator, denominator). Tanımlar YGG rakamlarıyla (computeFigures) aynıdır.
 const FIGURES=Object.freeze({
  // Termininde giden sevkiyat / termini olan sevkiyat.
  on_time_delivery:`SELECT count(*) FILTER (WHERE s.shipped_on<=COALESCE(l.due_date,o.due_date)) AS numerator,count(*) AS denominator
   FROM sales.shipments s JOIN sales.order_lines l ON l.id=s.order_line_id JOIN sales.orders o ON o.id=l.order_id
-  WHERE s.status='shipped' AND COALESCE(l.due_date,o.due_date) IS NOT NULL AND ${YEAR('s.shipped_on')}`,
+  WHERE s.status='shipped' AND COALESCE(l.due_date,o.due_date) IS NOT NULL AND ${inPeriod('s.shipped_on')}`,
  // Uygunsuzluk raporundaki adet (müşteri iadesi hariç, o ayrı ölçüdür) / işlenen parça. Parça her adımda yeniden sayılmasın diye iş emri başına en yüksek adımın adedi alınır;
  // atölye kaydı olmayan (tamamı dışarıda yapılan) iş emrinde sevk edilen adet geçerlidir. Reddedilen ilk parça adet kaydında olmadığından ayrıca eklenir.
  defect_rate:`WITH steps AS (SELECT op.work_order_id,sum(e.good_quantity+e.nonconforming_quantity) AS quantity FROM production.operation_entries e
-   JOIN production.work_order_operations op ON op.id=e.operation_id WHERE e.check_status<>'cancelled' AND ${LOCAL_YEAR('e.recorded_at')} GROUP BY op.work_order_id,op.id
-   UNION ALL SELECT s.work_order_id,sum(s.quantity) FROM sales.shipments s WHERE s.status='shipped' AND ${YEAR('s.shipped_on')} GROUP BY s.work_order_id),
+   JOIN production.work_order_operations op ON op.id=e.operation_id WHERE e.check_status<>'cancelled' AND ${localInPeriod('e.recorded_at')} GROUP BY op.work_order_id,op.id
+   UNION ALL SELECT s.work_order_id,sum(s.quantity) FROM sales.shipments s WHERE s.status='shipped' AND ${inPeriod('s.shipped_on')} GROUP BY s.work_order_id),
   made AS (SELECT max(quantity) AS quantity FROM steps GROUP BY work_order_id),
   defects AS (SELECT COALESCE(sum(quantity),0) AS quantity,COALESCE(sum(quantity) FILTER (WHERE source='first_piece'),0) AS first_piece
-   FROM quality.nonconformances WHERE source<>'customer_return' AND ${LOCAL_YEAR('detected_at')})
+   FROM quality.nonconformances WHERE source<>'customer_return' AND ${localInPeriod('detected_at')})
   SELECT d.quantity AS numerator,(SELECT COALESCE(sum(quantity),0) FROM made)+d.first_piece AS denominator FROM defects d`,
  // İade edilen adet / sevk edilen adet.
- return_rate:`SELECT (SELECT COALESCE(sum(quantity),0) FROM sales.returns WHERE status<>'cancelled' AND ${LOCAL_YEAR('created_at')}) AS numerator,
-  (SELECT COALESCE(sum(quantity),0) FROM sales.shipments WHERE status='shipped' AND ${YEAR('shipped_on')}) AS denominator`,
+ return_rate:`SELECT (SELECT COALESCE(sum(quantity),0) FROM sales.returns WHERE status<>'cancelled' AND ${localInPeriod('created_at')}) AS numerator,
+  (SELECT COALESCE(sum(quantity),0) FROM sales.shipments WHERE status='shipped' AND ${inPeriod('shipped_on')}) AS denominator`,
  // Yılın tamamlanan tedarikçi değerlendirmelerinin puan ortalaması.
- supplier_score:`SELECT COALESCE(sum(score),0) AS numerator,count(*) AS denominator FROM purchasing.supplier_evaluations WHERE status='completed' AND period_year=:year`,
+ supplier_score:`SELECT COALESCE(sum(score),0) AS numerator,count(*) AS denominator FROM purchasing.supplier_evaluations WHERE status='completed'
+  AND period_year BETWEEN extract(year FROM CAST(:from AS date)) AND extract(year FROM CAST(:to AS date))`,
 });
 const run=(t,sql,replacements={})=>{requireTransaction(t);return t.sequelize.query(sql,{replacements,transaction:t,type:QueryTypes.SELECT});};
 // Ölçünün o yılki sonucu; payda sıfırsa sonuç yok (null).
-async function measure(t,objective) {
- const factor=OBJECTIVE_METRICS[objective.metric].unit==='%'?100:1;
+const measure=(t,objective)=>periodFigure(t,objective.metric,{from:`${objective.period_year}-01-01`,to:`${objective.period_year}-12-31`});
+// Ölçünün verilen dönemdeki sonucu (iki gün de dahil); kalite raporu da bunu kullanır (K-137).
+export async function periodFigure(t,metric,{from,to}) {
+ const factor=OBJECTIVE_METRICS[metric].unit==='%'?100:1;
  const [row]=await run(t,`SELECT f.numerator::text AS numerator,f.denominator::text AS denominator,round(f.numerator*${factor}/NULLIF(f.denominator,0),2)::text AS value
-  FROM (${FIGURES[objective.metric]}) f`,{year:objective.period_year});
+  FROM (${FIGURES[metric]}) f`,{from,to});
  return row;
 }
 // Sonucu yazar ve "tutmadı" kaydını yürütür: ilk tutmayan sonuçta açılır, yeniden tutunca biter, veri yoksa değişmez. Hedef satırı çağıranda kilitlidir.

@@ -25,6 +25,8 @@ import { buildStockRouter } from './modules/stock/index.js';
 import { buildNotificationsRouter } from './modules/notifications/index.js';
 // Genel arama (K-135).
 import { buildSearchRouter } from './modules/search/index.js';
+// Raporlar (K-137).
+import { buildReportsRouter } from './modules/reports/index.js';
 // İstemciye gösterilebilir ortak hata sınıfı (AuthError da bundan türer).
 import { HttpError } from './core/http-error.js';
 // Netlify imzalı proxy doğrulaması ve istemci IP'si.
@@ -67,7 +69,7 @@ export function cachedCheck(check, ttlMs = 5000) {
 // cachedCheck sonu.
 }
 // Uygulamayı kurar; testler DB kontrolünü ve auth/audit router'larını sahteleriyle veya test DB'siyle değiştirebilir.
-export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter, qualityRouter, purchasingRouter, externalRouter, stockRouter, machinesRouter, notificationsRouter, searchRouter,
+export function createApp({ databaseCheck = checkDatabase, readinessCheck = checkReadiness, authRouter, auditRouter, usersRouter, settingsRouter, accountingRouter, salesRouter, productionRouter, qualityRouter, purchasingRouter, externalRouter, stockRouter, machinesRouter, notificationsRouter, reportsRouter, searchRouter,
   // Proxy imza ayarı; testler kendi anahtarını verebilir. Anahtar yoksa imza istenmez (yerel/test).
   proxySigning = { secret: env.proxySigningSecret, siteOrigins: env.clientOrigins } } = {}) {
   // Yeni Express uygulaması.
@@ -152,14 +154,14 @@ app.use(cors({
     ['/api/v1/production',productionRouter,buildProductionRouter],['/api/v1/quality',qualityRouter,buildQualityRouter],
     ['/api/v1/purchasing',purchasingRouter,buildPurchasingRouter],['/api/v1/external',externalRouter,buildExternalRouter],
     ['/api/v1/backups',null,buildBackupRouter],['/api/v1/stock',stockRouter,buildStockRouter],['/api/v1/machines',machinesRouter,buildMachinesRouter],
-    ['/api/v1/notifications',notificationsRouter,buildNotificationsRouter],['/api/v1/search',searchRouter,buildSearchRouter]]) {
+    ['/api/v1/notifications',notificationsRouter,buildNotificationsRouter],['/api/v1/search',searchRouter,buildSearchRouter],['/api/v1/reports',reportsRouter,buildReportsRouter]]) {
     // Router (auth ara katmanlarıyla).
     const router = given || (deps ? build(deps) : null);
     // Bağlanır veya 503.
     app.use(path, router || ((_req,res)=>res.status(503).json({error:'AUTH_NOT_CONFIGURED'})));
   // Döngü sonu.
   }
-  // Yukarıda bağlanmamış modüller (mes, ingest, files, reports) ve bilinmeyen adresler.
+  // Yukarıda bağlanmamış modüller (mes, ingest, files) ve bilinmeyen adresler.
   app.use('/api', (_req, res) => res.status(501).json({ error: 'NOT_IMPLEMENTED', message: 'ERP modül endpointleri henüz uygulanmadı.' }));
   // Hiçbir route eşleşmezse 404.
   app.use((_req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
