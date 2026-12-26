@@ -10,6 +10,8 @@ import { runCommand,found } from '../../core/command.js';
 import { bad,plainBody,versionValue,requiredText,optionalText,recordId,bodyId,onlyQuery,paging,searchText,likePattern } from '../../core/validation.js';
 // Etkin transaction denetimi.
 import { requireTransaction } from '../../core/transaction.js';
+// Sipariş kaleminde sertifika bekleniyor mu (K-144).
+import { certificateExpectedSql } from '../purchasing/index.js';
 // Belge numarası sayacı.
 import { nextNumber } from '../../core/numbering/index.js';
 // Audit yazıcı.
@@ -98,6 +100,7 @@ const COLUMNS=`d.id::text AS id,d.number,d.status,d.quantity::text AS quantity,$
  to_char(d.expected_return_on,'YYYY-MM-DD') AS expected_return_on,d.waybill_no,d.notes,d.version,d.created_at,cu.full_name AS created_by_name,d.closed_at,d.lost_quantity::text AS lost_quantity,d.loss_reason,lu.full_name AS loss_by_name,d.cancelled_at,d.cancel_reason,
  d.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,d.material_from,
  d.purchase_order_line_id::text AS purchase_order_line_id,pl.line_no AS purchase_order_line_no,po.id::text AS purchase_order_id,po.number AS purchase_order_number,
+ COALESCE(${certificateExpectedSql('pl')},false) AS certificate_expected,
  d.work_order_id::text AS work_order_id,w.number AS work_order_number,w.quantity::text AS work_order_quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,
  (SELECT p.notes FROM sales.order_line_processes p WHERE p.order_line_id=w.order_line_id AND p.process_type_id=op.process_type_id ORDER BY p.sort_order LIMIT 1) AS process_notes,
  c.code AS customer_code,d.operation_id::text AS operation_id,op.step_no,op.execution,op.process_standard,COALESCE(ot.name,pt.name) AS operation_name,op.description AS operation_description,
@@ -118,7 +121,7 @@ export const presentDispatch=(row,today=todayIso())=>{
   waybill_no:row.waybill_no??null,notes:row.notes??null,version:row.version,created_at:iso(row.created_at),created_by:row.created_by_name??null,
   closed_at:iso(row.closed_at),lost_quantity:unitsText(lost),loss_reason:row.loss_reason??null,loss_by_name:row.loss_by_name??null,cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
   supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name},material_from:row.material_from??'ours',
-  purchase_order:row.purchase_order_line_id?{id:row.purchase_order_id,number:row.purchase_order_number,line_id:row.purchase_order_line_id,line_no:row.purchase_order_line_no}:null,
+  purchase_order:row.purchase_order_line_id?{id:row.purchase_order_id,number:row.purchase_order_number,line_id:row.purchase_order_line_id,line_no:row.purchase_order_line_no}:null,certificate_expected:row.certificate_expected===true,
   work_order:{id:row.work_order_id,number:row.work_order_number,quantity:row.work_order_quantity,part_no:row.part_no,part_name:row.part_name??null,
    drawing_revision:row.drawing_revision??null,lot_no:row.lot_no??null,material_grade:row.material_grade??null,customer_code:row.customer_code},
   // FM-036 formu: malzeme ve siparişte bu dış proses için yazılan not (K-076).

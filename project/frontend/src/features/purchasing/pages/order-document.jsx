@@ -1,5 +1,6 @@
 // Firma logosu (formun sol üst köşesi).
 import logo from '../../../assets/admasol-logo.png';
+import { appliesTo } from '../requirements.js';
 // Düğme sınıfları (teklif ve satış sipariş çıktısıyla aynı).
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-2 text-sm hover:bg-stone-50 disabled:opacity-50';
@@ -43,8 +44,10 @@ export default function PurchaseOrderDocument({doc,onClose}) {
  const workOrders=unique(o.lines.map(l=>l.work_order?.number)).join(', ');
  const grades=unique(o.lines.map(l=>l.item?.material_grade)).join(', ');
  const lines=[...o.lines,...Array.from({length:Math.max(0,MIN_LINES-o.lines.length)},()=>null)];
- // Sistemden gelen kalite / izlenebilirlik şartı: malzeme sertifikası ve lot / heat izlenebilirliği her siparişte istenir.
- const checkValues={0:['Evet','Teslimatla birlikte','Sevkiyatta'],8:['Evet',`İrsaliyede ${o.number} ve lot / heat no`,'Sevkiyatta']};
+ // F tablosu siparişin kalite şartlarından işaretlenir (K-144). Tedarikçi teklifinde ve önceki siparişlerde şart kaydı yoktur: malzeme sertifikası ve izlenebilirlik eskisi gibi basılır.
+ const terms=o.quality_requirements??null, kinds=unique(o.lines.map(l=>l.kind));
+ const checkValues=terms?Object.fromEntries(terms.map((r,i)=>[r.form_row,i+1]).filter(([row])=>row).map(([row,no])=>[row-1,['Evet',row===9?`İrsaliyede ${o.number} ve lot / heat no`:`Kalite şartı ${no}`,row===11?'':'Sevkiyatta']]))
+  :{0:['Evet','Teslimatla birlikte','Sevkiyatta'],8:['Evet',`İrsaliyede ${o.number} ve lot / heat no`,'Sevkiyatta']};
  const special=[quote&&o.reply_by&&`Teklifinizi ${day(o.reply_by)} tarihine kadar birim fiyat ve teslim süresiyle bildiriniz.`,o.supplier_reference&&`Tedarikçi teklif no: ${o.supplier_reference}`,o.expected_on&&`Beklenen teslim: ${day(o.expected_on)}`,
   o.payment_terms&&`Ödeme: ${o.payment_terms}`].filter(Boolean).join('\n');
  const signer=upper(o.approved_by??o.created_by);
@@ -109,6 +112,8 @@ export default function PurchaseOrderDocument({doc,onClose}) {
      <td className={`${cell} text-center`} style={{color:GREY}}>{i+1}</td><td className={cell}>{title}</td>
      <td className={`${cell} text-center`}>{need}</td><td className={cell}>{criterion}</td><td className={`${cell} text-center`}>{stage}</td><td className={cell}/></tr>;})}</tbody>
    </table>
+   {terms?.length>0&&<div className="mt-1 break-inside-avoid border border-[#c9dcee] px-2 py-1.5 text-[7.5px]"><p className="font-bold uppercase" style={{color:NAVY}}>Kalite şartları (tedarikçi siparişi kabul ederek bu şartlara uyar)</p>
+    <ol className="mt-1 list-decimal space-y-[1px] pl-4">{terms.map(r=>{const own=appliesTo(r,kinds);return <li key={r.id}>{r.name}{own.length>0&&<span style={{color:GREY}}> ({own.map(k=>KIND[k]).join(', ')})</span>}</li>;})}</ol></div>}
    <Section>G. Teslimat ve ambalaj koşulları</Section>
    <div className="mt-1 grid grid-cols-4 gap-px break-inside-avoid">
     {[['Teslimat yeri',upper(c.address)],['Nakliye / sevk şekli',upper(o.delivery_terms)],['Kısmi teslimat',`${box} Kabul  ${box} Ret  ${box} Onaylı`],['Ekler / doküman listesi','']].map(([label,value])=>

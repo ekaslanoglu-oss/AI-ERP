@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 // Komut anahtarı üretici.
 import { commandKeys } from '../../../lib/api.js';
 // Satın alma siparişi, tedarikçi, talep ve malzeme istekleri.
-import { listPurchaseOrders,getPurchaseOrder,getPurchaseOrderDocument,createPurchaseOrder,purchaseOrderAction,listSuppliers,listPurchaseRequests,listStockItems,listOrderStepOptions,createSupplierQuote } from '../api.js';
+import { listPurchaseOrders,getPurchaseOrder,getPurchaseOrderDocument,createPurchaseOrder,purchaseOrderAction,listSuppliers,listPurchaseRequests,listStockItems,listOrderStepOptions,createSupplierQuote,listQualityRequirements } from '../api.js';
+import { chosenRequirements,requirementEdits,appliesTo } from '../requirements.js';
 // Yazdırılabilir sipariş formu.
 import PurchaseOrderDocument from './order-document.jsx';
 // Satın alma talepleri bölümü (aynı ekranda; K-110).
@@ -40,7 +41,19 @@ export const lineLabel=l=>l.kind==='service'||l.kind==='part'?l.description:l.op
 const stepLabel=o=>`${o.work_order.number} · ${o.work_order.part_no} · ${o.step_no}. ${o.name??''} (${qty(o.work_order.quantity)} ad.${Number(o.ordered_quantity)>0?', siparişte '+qty(o.ordered_quantity):''})`;
 // Taslak formu: üst bilgi + kalemler. Kalem bir açık satın alma talebine bağlanabilir (talep malzemesi ve adedi gelir).
 // Teklif isteği (K-112; initial.mode 'quote'): aynı kalemler, üst bilgide birden çok tedarikçi (en çok 10) ve cevap için son tarih.
-function OrderForm({initial,suppliers,items,requests,steps,busy,onSubmit,onCancel}) {
+function RequirementPicker({all,form,set}) {
+ const kinds=[...new Set(form.lines.map(l=>l.kind))], chosen=chosenRequirements(all,{kinds,removed:form.removed,added:form.added}), rest=all.filter(r=>r.active&&!chosen.includes(r));
+ const remove=r=>set({removed:[...form.removed,r.id],added:form.added.filter(id=>id!==r.id)}), add=id=>set({added:[...form.added,id],removed:form.removed.filter(x=>x!==id)});
+ return <div className="rounded-xl border border-stone-200 p-3"><h4 className="text-sm font-semibold">Kalite şartları ({chosen.length})</h4>
+  <p className="mt-1 text-xs text-slate-500">Kalem türüne göre kendiliğinden gelir ve sipariş formuna basılır. Gerekmeyeni çıkarın, eksik olanı ekleyin. Liste Tanımlar ekranından değiştirilir.</p>
+  {chosen.length?<ul className="mt-2 divide-y divide-stone-100 text-sm">{chosen.map(r=><li key={r.id} className="flex items-start justify-between gap-3 py-1.5"><span>{r.name}{!r.active&&<span className="text-xs text-slate-500"> (listede pasif)</span>}</span>
+    <button type="button" className="shrink-0 text-xs text-red-700 underline" onClick={()=>remove(r)}>Çıkar</button></li>)}</ul>
+   :<p className="mt-2 text-sm text-amber-800">Bu siparişte kalite şartı yok.</p>}
+  {rest.length>0&&<select className="field mt-2 !py-2" aria-label="Kalite şartı ekle" value="" onChange={e=>{if(e.target.value)add(e.target.value);}}><option value="">+ Şart ekle…</option>
+   {rest.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>}
+ </div>;
+}
+function OrderForm({initial,suppliers,items,requests,steps,requirements,busy,onSubmit,onCancel}) {
  const [form,setForm]=useState(initial);
  const set=(key,value)=>setForm({...form,[key]:value});
  const setLine=(index,changes)=>setForm({...form,lines:form.lines.map((l,i)=>i===index?{...l,...changes}:l)});
@@ -104,6 +117,7 @@ function OrderForm({initial,suppliers,items,requests,steps,busy,onSubmit,onCance
      ...freeRequests.map(r=>({...emptyLine(),request_id:r.id,item_id:r.item.id,quantity:r.quantity,expected_on:r.needed_by&&r.needed_by>=today()?r.needed_by:''}))].slice(0,100))}>Açık taleplerin tümünü ekle ({freeRequests.length})</button>}
    </div>
   </div>
+  {!quote&&requirements&&<RequirementPicker all={requirements} form={form} set={changes=>setForm({...form,...changes})}/>}
   {!items.length&&form.lines.some(l=>l.kind==='material')&&<p className="text-xs text-amber-800">Malzeme listesi okunamadı; kalem eklemek için stok kartlarını görme izni gerekir (Depo).</p>}
   <div className="flex gap-2"><button className={button} disabled={busy||(quote&&!form.supplier_ids.length)}>{quote?`Teklif iste${form.supplier_ids.length?` (${form.supplier_ids.length} tedarikçi)`:''}`:'Taslağı kaydet'}</button>
    <button type="button" className={ghost} onClick={onCancel}>Vazgeç</button></div>
@@ -115,7 +129,7 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
  const [status,setStatus]=useState('active'),[items,setItems]=useState(null),[selected,setSelected]=useState(null),[editing,setEditing]=useState(null),[action,setAction]=useState(null);
  const [refreshRequests,setRefreshRequests]=useState(0),[prices,setPrices]=useState(null),[refreshQuotes,setRefreshQuotes]=useState(0),[quoteGroup,setQuoteGroup]=useState(null);
  const canQuote=can('purchasing.supplier-quotes.create');
- const [steps,setSteps]=useState([]),[suppliers,setSuppliers]=useState([]),[stockItems,setStockItems]=useState([]),[requests,setRequests]=useState([]),[printing,setPrinting]=useState(null);
+ const [steps,setSteps]=useState([]),[requirements,setRequirements]=useState(null),[suppliers,setSuppliers]=useState([]),[stockItems,setStockItems]=useState([]),[requests,setRequests]=useState([]),[printing,setPrinting]=useState(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const keys=useRef(commandKeys());
  const fail=e=>{if(e.status===401)onSessionExpired();else setError(e.message);};
@@ -141,9 +155,10 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
  // Form listeleri: tedarikçiler, malzeme kartları, siparişe bağlanmamış açık talepler (izin yoksa boş).
  async function loadFormLists() {
   const optional=promise=>promise.catch(e=>{if(e.status===403)return {items:[]};throw e;});
-  const [s,i,r,o]=await Promise.all([optional(allChoices(listSuppliers)),optional(allChoices(listStockItems)),
-   optional(allChoices(listPurchaseRequests,{status:'open'})),optional(listOrderStepOptions())]);
-  setSuppliers(s.items);setStockItems(i.items);setRequests(r.items.filter(x=>!x.purchase_order));setSteps(o.items);
+  const [s,i,r,o,q]=await Promise.all([optional(allChoices(listSuppliers)),optional(allChoices(listStockItems)),
+   optional(allChoices(listPurchaseRequests,{status:'open'})),optional(listOrderStepOptions()),
+   listQualityRequirements().then(d=>d.items).catch(e=>{if(e.status===403)return null;throw e;})]);
+  setSuppliers(s.items);setStockItems(i.items);setRequests(r.items.filter(x=>!x.purchase_order));setSteps(o.items);setRequirements(q);return q;
  }
  useEffect(()=>{load();if(initialId)openOrder(initialId);},[]);// ilk yükleme; aramadan gelinirse kayıt açılır
  async function run(work,message,{reopen=null}={}) {
@@ -157,13 +172,14 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
  }
  async function startEdit(order,fromRequests=null,mode='order') {
   setBusy(true);setNotice('');setError('');
-  try{await loadFormLists();}catch(e){fail(e);return;}finally{setBusy(false);}
+  let all=null;
+  try{all=await loadFormLists();}catch(e){fail(e);return;}finally{setBusy(false);}
   window.scrollTo?.({top:0,behavior:'smooth'});
-  setEditing(order?{id:order.id,version:order.version,supplier_id:order.supplier.id,currency:order.currency,supplier_reference:order.supplier_reference??'',expected_on:order.expected_on??'',
+  setEditing(order?{...requirementEdits(all??[],order.quality_requirements,[...new Set(order.lines.map(l=>l.kind))]),id:order.id,version:order.version,supplier_id:order.supplier.id,currency:order.currency,supplier_reference:order.supplier_reference??'',expected_on:order.expected_on??'',
    payment_terms:order.payment_terms??'',delivery_terms:order.delivery_terms??'',notes:order.notes??'',
    lines:order.lines.map(l=>({...emptyLine(l.kind),item_id:l.item?.id??'',item_label:l.item?l.item.code+' · '+l.item.name:'',request_id:l.request?.id??'',request:l.request,
     operation_id:l.operation?.id??'',step_label:l.operation?lineLabel(l):'',material_from:l.material_from??'',description:l.description??'',quantity:l.quantity,expected_on:l.expected_on??'',notes:l.notes??''}))}
-   :{mode,supplier_id:'',supplier_ids:[],reply_by:'',currency:'TRY',supplier_reference:'',expected_on:'',payment_terms:'',delivery_terms:'',notes:'',
+   :{mode,removed:[],added:[],supplier_id:'',supplier_ids:[],reply_by:'',currency:'TRY',supplier_reference:'',expected_on:'',payment_terms:'',delivery_terms:'',notes:'',
     lines:fromRequests?.length?fromRequests.map(r=>({...emptyLine(),request_id:r.id,request:{id:r.id,number:r.number},item_id:r.item.id,item_label:r.item.code+' · '+r.item.name,quantity:r.quantity,
      expected_on:r.needed_by&&r.needed_by>=today()?r.needed_by:''})):[emptyLine()]});
  }
@@ -174,7 +190,8 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
   if(form.mode==='quote') {const body={supplier_ids:form.supplier_ids,reply_by:form.reply_by||null,notes:text(form.notes),lines};
    run(()=>createSupplierQuote(body,keys.current.keyFor({quote:body})),r=>`Teklif isteği ${r.group_no} açıldı (${r.items.length} tedarikçi). Teklif talebi formlarını basıp tedarikçilere iletin.`);return;}
   const body={supplier_id:form.supplier_id,currency:form.currency,supplier_reference:text(form.supplier_reference),expected_on:form.expected_on||null,
-   payment_terms:text(form.payment_terms),delivery_terms:text(form.delivery_terms),notes:text(form.notes),lines};
+   payment_terms:text(form.payment_terms),delivery_terms:text(form.delivery_terms),notes:text(form.notes),lines,
+   ...(requirements?{requirement_ids:chosenRequirements(requirements,{kinds:[...new Set(form.lines.map(l=>l.kind))],removed:form.removed,added:form.added}).map(r=>r.id)}:{})};
   if(editing.id) {const payload={version:editing.version,...body};run(()=>purchaseOrderAction(editing.id,'update',payload,keys.current.keyFor({id:editing.id,payload})),'Taslak güncellendi.',{reopen:editing.id});}
   else run(()=>createPurchaseOrder(body,keys.current.keyFor({create:body})),'Taslak sipariş açıldı.');
  }
@@ -211,7 +228,7 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
    onCreateOrder={canCreate?list=>{setSelected(null);startEdit(null,list);}:null} onRequestQuote={canQuote?list=>{setSelected(null);startEdit(null,list,'quote');}:null}/>}
   {can('purchasing.supplier-quotes.read')&&!editing&&<SupplierQuotesPanel user={user} onSessionExpired={onSessionExpired} refresh={refreshQuotes} openGroup={quoteGroup}
    onOrderCreated={id=>{setRefreshRequests(x=>x+1);load();openOrder(id);}}/>}
-  {editing&&<OrderForm key={editing.id??'new'} initial={editing} suppliers={suppliers} items={stockItems} requests={requests} steps={steps} busy={busy} onSubmit={save} onCancel={()=>setEditing(null)}/>}
+  {editing&&<OrderForm key={editing.id??'new'} initial={editing} suppliers={suppliers} items={stockItems} requests={requests} steps={steps} requirements={requirements} busy={busy} onSubmit={save} onCancel={()=>setEditing(null)}/>}
   {readOrders&&<><h3 className="mt-8 font-semibold">Satın alma siparişleri</h3>
   <div className="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))]">
    {[['Taslak',counts.draft??0],['Onay bekleyen gönderim',counts.approved??0,(counts.approved??0)?'text-amber-400':''],['Tedarikçide',counts.sent??0],['Teslimi geciken',late,late?'text-orange-400':'']].map(([label,value,tone])=>
@@ -226,7 +243,8 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
     <div className="flex flex-wrap gap-2">
      <button type="button" className={ghost} disabled={busy} onClick={()=>print(o.id)}>Sipariş formu</button>
      {canCreate&&o.status==='draft'&&<button type="button" className={ghost} onClick={()=>startEdit(o)}>Düzenle</button>}
-     {canApprove&&o.status==='draft'&&<button type="button" className={button} disabled={busy} onClick={()=>act(o,'approve',{},'Sipariş onaylandı.')}>Onayla</button>}
+     {canApprove&&o.status==='draft'&&<button type="button" className={button} disabled={busy} onClick={()=>{if(!o.quality_requirements?.length&&!window.confirm('Bu siparişte hiç kalite şartı yok. Tedarikçiden sertifika ya da uygunluk belgesi istenmemiş olur. Yine de onaylansın mı?')) return;
+      act(o,'approve',{},'Sipariş onaylandı.');}}>Onayla</button>}
      {canApprove&&o.status==='approved'&&<><button type="button" className={button} onClick={()=>setAction({name:'send',ordered_on:today()})}>Tedarikçiye gönder</button>
       <button type="button" className={ghost} disabled={busy} onClick={()=>act(o,'return-to-draft',{},'Sipariş taslağa döndü; düzenleyip yeniden onaylayın.')}>Taslağa döndür</button></>}
      {canCreate&&o.status==='received'&&!prices&&<button type="button" className={ghost} onClick={()=>{setAction(null);
@@ -279,9 +297,13 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
      <td className="py-2">{day(l.expected_on??o.expected_on)}</td></tr>)}</tbody></table></div>
    {o.status==='received'&&<p className="mt-2 text-right text-sm">Gerçekleşen toplam: <span className="font-semibold">{o.unpriced_line_count===o.lines.length?'—':money(o.total,o.currency)}</span>
     {o.unpriced_line_count>0&&o.unpriced_line_count<o.lines.length&&<span className="block text-xs text-slate-500">{o.unpriced_line_count} kalemin fiyatı girilmedi</span>}</p>}
+   <div className="mt-4"><h4 className="text-sm font-semibold">Kalite şartları{o.quality_requirements?` (${o.quality_requirements.length})`:''}</h4>
+    {o.quality_requirements===null?<p className="mt-1 text-sm text-slate-500">Bu sipariş kalite şartları eklenmeden önce açıldı.{o.status==='draft'?' Düzenleyip kaydederseniz şartlar gelir.':''}</p>
+    :!o.quality_requirements.length?<p className="mt-1 text-sm text-amber-800">Bu siparişte kalite şartı yok.</p>
+    :<ol className="mt-1 list-decimal space-y-0.5 pl-5 text-sm">{o.quality_requirements.map(r=>{const own=appliesTo(r,[...new Set(o.lines.map(l=>l.kind))]);return <li key={r.id}>{r.name}{own.length>0&&<span className="text-xs text-slate-500"> ({own.map(k=>LINE_KINDS[k]).join(', ')})</span>}</li>;})}</ol>}</div>
    {o.receipts?.length>0&&<div className="mt-4"><h4 className="text-sm font-semibold">Mal kabuller</h4><ul className="mt-2 space-y-1 text-sm">{o.receipts.map(r=><li key={r.id}>
     Kalem {r.line_no} · <span className="font-mono">{r.gkk_number}</span> · Lot {r.lot_no}{r.heat_no?' / Heat '+r.heat_no:''} · {qty(r.quantity)} adet · {day(r.received_on)}{r.waybill_no?' · İrs. '+r.waybill_no:''}
-    {' · '}{({quarantine:'karantinada (GKK bekliyor)',released:'serbest',rejected:'ret'})[r.status]}</li>)}</ul></div>}
+    {' · '}{({quarantine:'karantinada (GKK bekliyor)',released:'serbest',rejected:'ret'})[r.status]}{r.certificate_missing&&<span className="font-semibold text-amber-800"> · Sertifika istenmişti, girilmedi</span>}</li>)}</ul></div>}
   </article>}
   {!items?(busy?<p className="mt-6 text-sm text-slate-500">Yükleniyor…</p>:null):!items.length?<p role="status" className="mt-6 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">Sipariş yok.</p>:
   <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">

@@ -104,6 +104,11 @@ export const modelPlan = Object.freeze({
       "name": "cancel_reason",
       "type": "text",
       "nullable": true
+    },
+    {
+      "name": "requirements_set",
+      "type": "boolean",
+      "nullable": false
     }
   ],
   "relations": [
@@ -136,5 +141,6 @@ export function defineModel(sequelize) {
   number:t(false),supplier_id:i(false),status:{type:DataTypes.TEXT,allowNull:false,defaultValue:'draft',validate:{isIn:[['draft','approved','sent','received','cancelled']]}},
   currency:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['TRY','USD','EUR']]}},supplier_reference:t(true),expected_on:day(true),payment_terms:t(true),delivery_terms:t(true),notes:t(true),
   approved_at:at(true),approved_by:i(true),ordered_on:day(true),sent_at:at(true),sent_by:i(true),received_at:at(true),cancelled_at:at(true),cancel_reason:t(true),
+  requirements_set:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
  },{sequelize,schema:'purchasing',tableName:'orders',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

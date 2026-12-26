@@ -4,8 +4,10 @@ import { Router } from 'express';
 import { HttpError } from '../../core/http-error.js';
 // Uç izinleri.
 import { PURCHASING_PERMISSIONS as P } from './policies.js';
+// Tanım listesi bağlayıcı.
+import { mountDefinition } from '../../core/definitions.js';
 // /api/v1/purchasing altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createPurchasingRouter(controller,{guard,authenticate,requirePermission}) {
+export function createPurchasingRouter(controller,{guard,authenticate,requirePermission},qualityRequirements) {
  const router=Router();
  // Tedarikçi verisi önbelleğe alınmaz.
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
@@ -67,6 +69,8 @@ export function createPurchasingRouter(controller,{guard,authenticate,requirePer
  router.post('/supplier-approvals/:id/actions/approve',requirePermission(P.approvalsApprove),controller.approveSupplierApproval);
  router.post('/supplier-approvals/:id/actions/reject',requirePermission(P.approvalsApprove),controller.rejectSupplierApproval);
  router.post('/supplier-approvals/:id/actions/revoke',requirePermission(P.processApprovalsRevoke),controller.revokeSupplierApproval);
+ // Kalite şartları listesi (K-144; Tanımlar ekranı ve sipariş formu).
+ mountDefinition(router,'/quality-requirements',qualityRequirements,{read:P.ordersRead,update:P.qualityRequirementsManage},{requirePermission});
  // Planlanan kaynaklar 501 (sahte başarı yok). Mal kabul stock modülündedir (/stock/lots/receive, sipariş kalemiyle).
  for(const path of ['/goods-receipts'])
   router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));

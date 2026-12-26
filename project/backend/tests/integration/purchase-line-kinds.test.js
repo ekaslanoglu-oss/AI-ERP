@@ -144,6 +144,8 @@ test('Purchase order line kinds: subcontract, external process, service and read
   fails(await command('/external/dispatches',dispatch({purchase_order_line_id:oa.lines[1].id})),'PURCHASE_ORDER_LINE_MISMATCH',422);
   let d=ok(await command('/external/dispatches',dispatch()),201).item;
   assert.deepEqual([d.material_from,d.purchase_order.number,d.purchase_order.line_no],['supplier',oa.number,1]);
+  // Kalite şartları (K-144): fason kaleminde COC istendiği için dönüşte sertifika beklenir; hizmet kaleminde beklenmez.
+  assert.equal(d.certificate_expected,true);assert.deepEqual(oa.lines.map(l=>l.certificate_expected),[true,false]);
   // Gönderim varken sipariş iptal edilmez.
   fails(await command(`/purchasing/orders/${a.id}/actions/cancel`,{version:(await orderOf(a.id)).version,reason:'Vazgeçildi'}),'PURCHASE_ORDER_HAS_RECEIPTS',409);
   // Dönüş: kalem karşılanır; hizmet kalemi tamamlanmadan sipariş teslim alınmış olmaz.

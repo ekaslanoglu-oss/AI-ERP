@@ -13,6 +13,8 @@ const small='field !px-2 !py-2';
 const DEPARTMENTS={production:'Üretim',quality:'Kalite',planning:'Planlama',sales:'Satış',warehouse:'Depo',purchasing:'Satın alma',management:'Yönetim',other:'Diğer'};
 const KINDS={machine:'Tezgâh / makine',measuring:'Ölçüm aleti',other:'Diğer ekipman'};
 const CATEGORIES={lifecycle:'Sipariş / sevk adımı',machining:'Talaşlı (föylü)',manual:'Elle / diğer',inspection:'Kontrol'};
+// FRM-05 sipariş formunun F tablosundaki satırlar (order-document.jsx CHECKS ile aynı sıra).
+const FORM_ROWS=['Malzeme sertifikası','Uygunluk belgesi (CoC)','Ölçüm raporu','İlk ürün muayenesi (FAI)','Tahribatsız muayene','Isıl işlem raporu','Kaplama / boya raporu','Test raporu','İzlenebilirlik','Üretim ve kontrol kayıtları','Uygunsuzluk bildirimi','Son kontrol ve sevk onayı'].map((label,i)=>[String(i+1),label]);
 // Genel tanım listesi: satır içi düzenleme, ekleme, pasife alma / etkinleştirme, silme (yalnız kullanılmamış kayıt). columns: {key,label,type:'text'|'select'|'checkbox',options,width,upper,locked(row)}.
 // extra: isteğe bağlı ek sütun {label, render(row, reload)} (ör. personel PIN'i).
 function DefinitionList({title,description,path,columns,blank,canUpdate,onSessionExpired,options={},extra=null}) {
@@ -45,8 +47,10 @@ function DefinitionList({title,description,path,columns,blank,canUpdate,onSessio
   const locked=column.locked?.(row);
   if(column.type==='checkbox') return <input type="checkbox" checked={value===true} disabled={disabled||locked} onChange={e=>onChange(e.target.checked)} aria-label={column.label}/>;
   if(column.type==='select') {const list=typeof column.options==='function'?column.options(row):column.options??options[column.key]??[];
-   return <select className={small} value={value??''} disabled={disabled||locked} onChange={e=>onChange(e.target.value)} aria-label={column.label}>
+   return <select className={small+(column.width?' '+column.width:'')} value={value??''} disabled={disabled||locked} onChange={e=>onChange(e.target.value)} aria-label={column.label}>
     {column.optional!==false&&<option value="">—</option>}{list.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>;}
+  // Uzun metin: iki satırlık kutu (satır sonu kabul edilmez).
+  if(column.wide) return <textarea className={small+' !w-60'} rows={2} value={value??''} maxLength={column.max??100} disabled={disabled||locked} onChange={e=>onChange(e.target.value.replace(/\s*\n\s*/g,' '))} aria-label={column.label}/>;
   return <input className={small+(column.upper?' uppercase':'')} value={value??''} maxLength={column.max??100} disabled={disabled||locked} onChange={e=>onChange(e.target.value)} aria-label={column.label}/>;
  };
  return <div>
@@ -60,7 +64,7 @@ function DefinitionList({title,description,path,columns,blank,canUpdate,onSessio
     <td className="py-2 pr-2">{row.active?'Etkin':'Pasif'}</td>
     {extra&&<td className="py-2 pr-2">{extra.render(row,load)}</td>}
     {/* Düğmeler pasif satırın gri yazısını miras almaz; pasif kayıtta "Etkinleştir" belirgin gösterilir. */}
-    <td className="py-2 text-slate-900">{canUpdate&&<div className="flex flex-nowrap gap-2"><button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>
+    <td className="py-2 text-slate-900">{canUpdate&&<div className={columns.some(c=>c.wide)?"flex w-24 flex-col gap-1":"flex flex-nowrap gap-2"}><button type="button" className={ghost} disabled={busy||!changed(row)} onClick={()=>{const b={version:row.version,...body(e)};run(()=>service.update(row.id,b,keys.current.keyFor({id:row.id,b})),'Kaydedildi.');}}>Kaydet</button>
      <button type="button" className={row.active?ghost+' whitespace-nowrap':'whitespace-nowrap rounded-lg border border-teal-700 bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50'}
       disabled={busy} onClick={()=>toggle(row)}>{row.active?'Pasife al':'Etkinleştir'}</button>
      <button type="button" className={ghost+' !border-red-300 text-red-700'} disabled={busy} onClick={()=>remove(row)}>Sil</button></div>}</td>
@@ -100,7 +104,9 @@ export function definitionSections(user) {
   ['machine-groups','Tezgâh grupları',can('settings.machines.read')],['operation-types','İşlem türleri',can('settings.operation-types.read')],
   ['process-types','Dış proses türleri',can('settings.process-types.read')],['material-prices','Malzeme fiyatları',can('settings.material-prices.read')],
   // Neden listeleri (K-117).
-  ['downtime-reasons','Duruş nedenleri',can('settings.definitions.read')],['scrap-reasons','Hurda nedenleri',can('settings.definitions.read')]].filter(([,,visible])=>visible);
+  ['downtime-reasons','Duruş nedenleri',can('settings.definitions.read')],['scrap-reasons','Hurda nedenleri',can('settings.definitions.read')],
+  // Satın alma kalite şartları (K-144).
+  ['quality-requirements','Kalite şartları (satın alma)',can('purchasing.orders.read')]].filter(([,,visible])=>visible);
 // definitionSections sonu.
 }
 // Tek bir tanım listesi ekranı (section: definitionSections anahtarı); liste seçimi ana menüden yapılır.
@@ -162,6 +168,12 @@ export default function DefinitionsPage({user,section,onSessionExpired}) {
    {section==='scrap-reasons'&&<DefinitionList key="sr" title="Hurda nedenleri" path="/settings/definitions/scrap-reasons" canUpdate={can('settings.definitions.update')} {...props}
     description="Hurda / uygunsuzluk nedenleri (ör. ölçü dışı, yüzey hatası, malzeme hatası). Kalite uygunsuzluk kararında seçilir; açıklama yine serbest metindir."
     blank={{code:'',name:''}} columns={[{key:'code',label:'Kod',upper:true,max:20},{key:'name',label:'Ad'}]}/>}
+   {section==='quality-requirements'&&<DefinitionList key="qr" title="Kalite şartları (satın alma)" path="/purchasing/quality-requirements" canUpdate={can('purchasing.quality-requirements.manage')} {...props}
+    description="Tedarikçiden istenen şartlar. İşaretli kalem türü siparişe eklenince şart kendiliğinden gelir ve sipariş formuna basılır. 'Sertifika beklenir' işaretliyse mal kabulde sertifika no girilmeyince uyarı çıkar. Değişiklik yalnız yeni siparişleri etkiler, eski siparişler aynı kalır. Metinde ___ varsa önce doldurun, sonra etkinleştirin."
+    blank={{name:'',for_material:true,for_part:false,for_subcontract:false,for_external_process:false,for_service:false,certificate_required:false,form_row:''}}
+    columns={[{key:'name',label:'Şart',max:300,wide:true},{key:'for_material',label:'Malzeme',type:'checkbox'},{key:'for_part',label:'Hazır parça',type:'checkbox'},{key:'for_subcontract',label:'Fason',type:'checkbox'},
+     {key:'for_external_process',label:'Dış proses',type:'checkbox'},{key:'for_service',label:'Hizmet',type:'checkbox'},{key:'certificate_required',label:'Sertifika beklenir',type:'checkbox'},
+     {key:'form_row',label:'Formdaki satır',type:'select',options:FORM_ROWS,width:'!w-36'}]}/>}
    {section==='process-types'&&<ProcessTypesPage canUpdate={can('settings.process-types.update')} onSessionExpired={onSessionExpired}/>}
   </div>
  </section>;

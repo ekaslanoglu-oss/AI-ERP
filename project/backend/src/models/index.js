@@ -68,6 +68,8 @@ import { defineModel as defineSupplier } from './purchasing-suppliers.model.js';
 import { defineModel as defineSupplierProcessType } from './purchasing-supplier-process-types.model.js';
 import { defineModel as definePurchaseRequest } from './purchasing-requests.model.js';
 import { defineModel as definePurchaseOrder } from './purchasing-orders.model.js';
+import { defineModel as defineQualityRequirement } from './purchasing-quality-requirements.model.js';
+import { defineModel as defineOrderRequirement } from './purchasing-order-requirements.model.js';
 import { defineModel as definePurchaseOrderLine } from './purchasing-order-lines.model.js';
 import { defineModel as defineSupplierEvaluation } from './purchasing-supplier-evaluations.model.js';
 import { defineModel as defineSupplierCertificate } from './purchasing-supplier-certificates.model.js';
@@ -248,6 +250,8 @@ export function initModels(sequelize) {
     // Satın alma siparişi (migration 20261207000100).
     PurchaseOrder: definePurchaseOrder(sequelize),
     PurchaseOrderLine: definePurchaseOrderLine(sequelize),
+    QualityRequirement: defineQualityRequirement(sequelize),
+    OrderRequirement: defineOrderRequirement(sequelize),
     // Tedarikçi değerlendirme ve sertifikaları (migration 20261208000100).
     SupplierEvaluation: defineSupplierEvaluation(sequelize),
     SupplierCertificate: defineSupplierCertificate(sequelize),

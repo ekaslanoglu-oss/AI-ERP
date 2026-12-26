@@ -1006,6 +1006,18 @@
     "status": "MODEL_VE_MIGRATION_UYGULANDI"
   },
   {
+    "name": "purchasing.quality_requirements",
+    "file": "./purchasing-quality-requirements.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261226000600-purchase-quality-requirements.js"
+  },
+  {
+    "name": "purchasing.order_requirements",
+    "file": "./purchasing-order-requirements.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261226000600-purchase-quality-requirements.js"
+  },
+  {
     "name": "purchasing.orders",
     "file": "./purchasing-orders.model.js",
     "status": "MODEL_VE_MIGRATION_UYGULANDI",

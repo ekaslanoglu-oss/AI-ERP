@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Satın almada kalite şartları (K-144, Adım 56)
+Migration `20261226000600-purchase-quality-requirements` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/056-satin-almada-kalite-sartlari.md`.
+
 # 26 Aralık 2026 — Taranmış resimden ölçü okuma (K-143, Adım 55)
 Balon listesinde taranmış PDF tarayıcıda okunur; her ölçü tek tek onaylanır. Migration yok. Ayrıntı: `../implementation/055-taranmis-resimden-olcu.md`.
 

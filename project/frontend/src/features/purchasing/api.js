@@ -19,6 +19,8 @@ export const getPurchaseOrder=id=>api('/purchasing/orders/'+encodeURIComponent(i
 // Fason / dış proses kalemine bağlanabilecek iş emri adımları (K-111).
 export const listOrderStepOptions=q=>api('/purchasing/orders/step-options'+queryString({q}));
 export const getPurchaseOrderDocument=id=>api('/purchasing/orders/'+encodeURIComponent(id)+'/document');
+// Kalite şartları listesi (K-144).
+export const listQualityRequirements=()=>api('/purchasing/quality-requirements');
 export const createPurchaseOrder=(body,key)=>api('/purchasing/orders',{method:'POST',body,idempotencyKey:key});
 export const purchaseOrderAction=(id,action,body,key)=>api('/purchasing/orders/'+encodeURIComponent(id)+'/actions/'+action,{method:'POST',body,idempotencyKey:key});
 // Tedarikçi teklifleri (K-112): istek → cevap (fiyat) → karşılaştırma → seçilen teklif taslak siparişe.

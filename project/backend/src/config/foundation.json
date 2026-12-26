@@ -1,5 +1,5 @@
 {
-  "migration": "20261226000500-customer-complaints.js",
+  "migration": "20261226000600-purchase-quality-requirements.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -131,6 +131,8 @@
     "stock.finished_lots",
     "stock.finished_requests",
     "quality.customer_complaints",
+    "purchasing.quality_requirements",
+    "purchasing.order_requirements",
     "quality.objectives",
     "quality.objective_checks",
     "quality.objective_misses",

@@ -16,6 +16,8 @@ import { nextNumber } from '../../core/numbering/index.js';
 import { appendAudit } from '../../core/audit/append.js';
 // Tedarikçi onay kuralı (K-075).
 import { canReceiveWork } from './suppliers.js';
+// Kalite şartları (K-144).
+import { createOrderRequirements,requirementIds,certificateExpectedSql } from './quality-requirements.js';
 // SAS-YYYY-NNNN (satın alma siparişi; K-099).
 export const formatPurchaseOrderNumber=(year,value)=>`SAS-${year}-${String(value).padStart(4,'0')}`;
 export const PURCHASE_ORDER_STATUSES=Object.freeze(['draft','approved','sent','received','cancelled']);
@@ -47,7 +49,7 @@ export function decimalValue(value,code,{positive=true}={}) {
 }
 // Siparişte fiyat yok (K-110): sipariş tedarikçiye fiyatsız gider; boş = bilinmiyor (NULL), 0 = bedelsiz. Gerçekleşen fiyat teslim alınmış siparişe "set-prices" ile yazılır.
 const priceValue=value=>value===undefined||value===null||value===''?null:decimalValue(value,'INVALID_PRICE',{positive:false});
-const HEADER_KEYS=['supplier_id','currency','supplier_reference','expected_on','payment_terms','delivery_terms','notes','lines'];
+const HEADER_KEYS=['supplier_id','currency','supplier_reference','expected_on','payment_terms','delivery_terms','notes','lines','requirement_ids'];
 const LINE_KEYS=['kind','item_id','request_id','operation_id','material_from','description','quantity','unit_price','expected_on','notes'];
 const absent=value=>value===undefined||value===null||value==='';
 export function lineInput(body) {
@@ -81,7 +83,7 @@ export function orderInput(body,{update=false}={}) {
  return {...(update?{version:versionValue(body.version)}:{}),supplierId:bodyId(body.supplier_id,'INVALID_SUPPLIER'),currency:body.currency,
   supplierReference:optionalText(body.supplier_reference,80,'INVALID_SUPPLIER_REFERENCE'),expectedOn:optionalDate(body.expected_on),
   paymentTerms:optionalText(body.payment_terms,200,'INVALID_PAYMENT_TERMS'),deliveryTerms:optionalText(body.delivery_terms,200,'INVALID_DELIVERY_TERMS'),
-  notes:optionalText(body.notes,1000,'INVALID_NOTES'),lines};
+  notes:optionalText(body.notes,1000,'INVALID_NOTES'),lines,requirementIds:requirementIds(body.requirement_ids)};
 }
 // Gerçekleşen fiyat (K-110): teslim alınmış siparişte kalem birim fiyatları ve para birimi; her kalem en çok bir kez, boş = fiyatı kaldır.
 export function pricesInput(body) {
@@ -107,7 +109,7 @@ const RECEIVED=`(CASE l.kind WHEN 'material' THEN COALESCE((SELECT sum(x.receive
  ELSE COALESCE((SELECT sum(er.quantity) FROM external.receipts er JOIN external.dispatches ed ON ed.id=er.dispatch_id WHERE ed.purchase_order_line_id=l.id),0) END)`;
 // Fason / dış proses kalemine bağlı (iptal edilmemiş) gönderim adedi.
 const DISPATCHED=`COALESCE((SELECT sum(ed.quantity) FROM external.dispatches ed WHERE ed.purchase_order_line_id=l.id AND ed.status<>'cancelled'),0)`;
-const ORDER_COLUMNS=`o.id::text AS id,o.number,o.status,o.currency,o.supplier_reference,to_char(o.expected_on,'YYYY-MM-DD') AS expected_on,o.payment_terms,o.delivery_terms,o.notes,o.version,
+const ORDER_COLUMNS=`o.id::text AS id,o.number,o.status,o.requirements_set,o.currency,o.supplier_reference,to_char(o.expected_on,'YYYY-MM-DD') AS expected_on,o.payment_terms,o.delivery_terms,o.notes,o.version,
  o.created_at,cu.full_name AS created_by_name,o.approved_at,au.full_name AS approved_by_name,to_char(o.ordered_on,'YYYY-MM-DD') AS ordered_on,o.sent_at,su.full_name AS sent_by_name,
  o.received_at,o.cancelled_at,o.cancel_reason,o.supplier_id::text AS supplier_id,s.code AS supplier_code,sp.legal_name AS supplier_name,
  (SELECT count(*) FROM purchasing.order_lines l WHERE l.order_id=o.id)::int AS line_count,
@@ -120,7 +122,7 @@ const ORDER_FROM=`purchasing.orders o JOIN purchasing.suppliers s ON s.id=o.supp
  LEFT JOIN system.users cu ON cu.id=o.created_by LEFT JOIN system.users au ON au.id=o.approved_by LEFT JOIN system.users su ON su.id=o.sent_by`;
 const LINE_COLUMNS=`l.id::text AS id,l.order_id::text AS order_id,l.line_no,l.quantity::text AS quantity,l.unit_price::text AS unit_price,round(l.quantity*l.unit_price,2)::text AS line_total,
  to_char(l.expected_on,'YYYY-MM-DD') AS expected_on,l.notes,${RECEIVED}::text AS received_quantity,${DISPATCHED}::text AS dispatched_quantity,
- l.kind,l.description,l.material_from,l.completed_at,
+ l.kind,l.description,l.material_from,l.completed_at,${certificateExpectedSql('l')} AS certificate_expected,
  l.operation_id::text AS operation_id,op.step_no,op.execution,COALESCE(ot.name,pt.name) AS operation_name,op.status AS operation_status,sl.part_no,sl.description AS part_name,
  i.id::text AS item_id,i.code AS item_code,i.name AS item_name,i.kind AS item_kind,i.material_grade,i.dimensions,
  r.id::text AS request_id,r.number AS request_number,r.status AS request_status,
@@ -137,7 +139,7 @@ const receiptState=row=>{const received=units(row.received_quantity), ordered=un
 export const presentOrderLine=(row,{prices=true}={})=>{const remaining=units(row.quantity)-units(row.received_quantity);
  return {id:row.id,line_no:row.line_no,quantity:trimDecimal(row.quantity),received_quantity:trimDecimal(row.received_quantity),remaining:unitsText(remaining<0n?0n:remaining),
   ...(prices?{unit_price:trimDecimal(row.unit_price),line_total:row.line_total===null||row.line_total===undefined?null:money(row.line_total)}:{}),expected_on:row.expected_on??null,notes:row.notes??null,
-  kind:row.kind??'material',description:row.description??null,material_from:row.material_from??null,completed_at:iso(row.completed_at),
+  kind:row.kind??'material',description:row.description??null,material_from:row.material_from??null,completed_at:iso(row.completed_at),certificate_expected:row.certificate_expected===true,
   dispatched_quantity:STEP_KINDS.includes(row.kind)?trimDecimal(row.dispatched_quantity):null,
   item:row.item_id?{id:row.item_id,code:row.item_code,name:row.item_name,kind:row.item_kind,material_grade:row.material_grade??null,dimensions:row.dimensions??null}:null,
   operation:row.operation_id?{id:row.operation_id,step_no:row.step_no,name:row.operation_name??null,execution:row.execution,status:row.operation_status}:null,
@@ -176,7 +178,11 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
   return (await query(`SELECT ${ORDER_COLUMNS} FROM ${ORDER_FROM} WHERE o.id=CAST(:id AS bigint)`,{id},t))[0]??null;
  }
  const lines=(id,t)=>query(`SELECT ${LINE_COLUMNS} FROM ${LINE_FROM} WHERE l.order_id=CAST(:id AS bigint) ORDER BY l.line_no`,{id},t);
- const detail=async(id,t)=>{const row=found(await get(id,t));return presentOrder(row,(await lines(id,t)).map(l=>presentOrderLine(l)));};
+ const requirements=createOrderRequirements(query,write);
+ // quality_requirements null: şart düzeninden önce açılmış sipariş (K-144).
+ const detail=async(id,t)=>{const row=found(await get(id,t));
+  return {...presentOrder(row,(await lines(id,t)).map(l=>presentOrderLine(l))),quality_requirements:row.requirements_set?await requirements.list(t,id):null};};
+ const saveRequirements=(t,context,orderId,input,ids)=>requirements.save(t,{orderId,ids,kinds:[...new Set(input.lines.map(l=>l.kind))],actorId:context.actor.id});
  const locked=async(t,id,version,statuses)=>{const row=found(await get(id,t,{lock:true}));
   if(row.version!==version) throw new HttpError(409,'VERSION_CONFLICT');
   if(!statuses.includes(row.status)) throw new HttpError(409,'PURCHASE_ORDER_STATUS_INVALID');
@@ -235,11 +241,12 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
   await supplierFor(t,input.supplierId,{approved:false});
   await checkLines(t,input);
   const value=await year(t), number=formatPurchaseOrderNumber(value,await nextNumber(t,{kind:'purchasing.order',year:value,actorId:context.actor.id}));
-  const [row]=await write(`INSERT INTO purchasing.orders(created_by,updated_by,number,supplier_id,currency,supplier_reference,expected_on,payment_terms,delivery_terms,notes)
-   VALUES(:actorId,:actorId,:number,CAST(:supplierId AS bigint),:currency,:supplierReference,CAST(:expectedOn AS date),:paymentTerms,:deliveryTerms,:notes) RETURNING id::text AS id`,
+  const [row]=await write(`INSERT INTO purchasing.orders(created_by,updated_by,number,supplier_id,currency,supplier_reference,expected_on,payment_terms,delivery_terms,notes,requirements_set)
+   VALUES(:actorId,:actorId,:number,CAST(:supplierId AS bigint),:currency,:supplierReference,CAST(:expectedOn AS date),:paymentTerms,:deliveryTerms,:notes,true) RETURNING id::text AS id`,
    {actorId:context.actor.id,number,...input},t);
   await insertLines(t,context,row.id,input);
-  await audit(t,context,{action:'purchasing.order.created',entityId:row.id,after:{number,status:'draft',...auditHeader(input),lines:auditLines(input),...(source?{supplier_quote:source.number}:{})}});
+  const quality=await saveRequirements(t,context,row.id,input,input.requirementIds??null);
+  await audit(t,context,{action:'purchasing.order.created',entityId:row.id,after:{number,status:'draft',...auditHeader(input),lines:auditLines(input),quality_requirements:quality.after,...(source?{supplier_quote:source.number}:{})}});
   return {id:row.id,number};
  }
  return Object.freeze({
@@ -265,7 +272,7 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
     const item=await detail(value,t);
     // Kaleme bağlı mal kabulleri (lot, GKK no, durum).
     const receipts=await query(`SELECT x.id::text AS id,x.gkk_number,x.lot_no,x.heat_no,x.certificate_no,to_char(x.received_on,'YYYY-MM-DD') AS received_on,x.received_quantity::text AS quantity,
-     x.status,x.waybill_no,l.line_no FROM stock.lots x JOIN purchasing.order_lines l ON l.id=x.purchase_order_line_id WHERE l.order_id=CAST(:id AS bigint) ORDER BY x.received_on,x.id`,{id:value},t);
+     x.status,x.waybill_no,l.line_no,(x.certificate_no IS NULL AND ${certificateExpectedSql('l')}) AS certificate_missing FROM stock.lots x JOIN purchasing.order_lines l ON l.id=x.purchase_order_line_id WHERE l.order_id=CAST(:id AS bigint) ORDER BY x.received_on,x.id`,{id:value},t);
     return {item:{...item,receipts:receipts.map(r=>({...r,quantity:trimDecimal(r.quantity),heat_no:r.heat_no??null,certificate_no:r.certificate_no??null,waybill_no:r.waybill_no??null}))}};
    });
   },
@@ -338,13 +345,15 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
     await write('DELETE FROM purchasing.order_lines WHERE order_id=CAST(:id AS bigint) RETURNING id',{id:targetId},t);
     await checkLines(t,input,targetId);
     await write(`UPDATE purchasing.orders SET supplier_id=CAST(:supplierId AS bigint),currency=:currency,supplier_reference=:supplierReference,expected_on=CAST(:expectedOn AS date),
-     payment_terms=:paymentTerms,delivery_terms=:deliveryTerms,notes=:notes,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
+     payment_terms=:paymentTerms,delivery_terms=:deliveryTerms,notes=:notes,requirements_set=true,version=version+1,updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) RETURNING id`,
      {...input,id:targetId,actorId:context.actor.id},t);
     await insertLines(t,context,targetId,input);
+    // Şart listesi gönderilmediyse siparişteki şartlar kalır (önceki düzendeki taslakta türe göre gelir).
+    const quality=await saveRequirements(t,context,targetId,input,input.requirementIds??(row.requirements_set?(await requirements.list(t,targetId)).map(r=>r.id):null));
     await audit(t,context,{action:'purchasing.order.updated',entityId:targetId,
      before:{supplier_id:row.supplier_id,currency:row.currency,supplier_reference:row.supplier_reference??null,expected_on:row.expected_on??null,
-      payment_terms:row.payment_terms??null,delivery_terms:row.delivery_terms??null,lines:before},
-     after:{...auditHeader(input),lines:auditLines(input)}});
+      payment_terms:row.payment_terms??null,delivery_terms:row.delivery_terms??null,lines:before,quality_requirements:quality.before},
+     after:{...auditHeader(input),lines:auditLines(input),quality_requirements:quality.after}});
     return {status:200,body:{id:targetId,number:row.number,status:'draft',version:row.version+1}};
    });
   },
@@ -358,7 +367,8 @@ export function createPurchaseOrders(db,{suppliers,companyProfile}) {
     if(current.some(l=>l.request_id && l.request_status!=='open')) throw new HttpError(409,'PURCHASE_REQUEST_STATUS_INVALID');
     await write(`UPDATE purchasing.orders SET status='approved',approved_at=now(),approved_by=:actorId,version=version+1,updated_at=now(),updated_by=:actorId
      WHERE id=CAST(:id AS bigint) RETURNING id`,{id:targetId,actorId:context.actor.id},t);
-    await audit(t,context,{action:'purchasing.order.approved',entityId:targetId,before:{status:'draft'},after:{status:'approved',number:row.number,total:money(row.total),currency:row.currency}});
+    await audit(t,context,{action:'purchasing.order.approved',entityId:targetId,before:{status:'draft'},after:{status:'approved',number:row.number,total:money(row.total),currency:row.currency,
+     quality_requirement_count:(await requirements.list(t,targetId)).length}});
     return {status:200,body:{id:targetId,number:row.number,status:'approved',version:row.version+1}};
    });
   },

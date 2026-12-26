@@ -110,6 +110,7 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  // Satın alma siparişi (migration 20261207000100 ile aynı kod ve açıklamalar; K-099).
  ['purchasing.orders.read','Satın alma siparişlerini görüntüleme (fiyatlar dahil)'],
  ['purchasing.orders.create','Satın alma siparişi taslağı açma ve düzenleme'],
+ ['purchasing.quality-requirements.manage','Satın alma kalite şartları listesini düzenleme'],
  ['purchasing.orders.approve','Satın alma siparişini onaylama, gönderme ve iptal'],
  // Tedarikçi teklifi (migration 20261218000100 ile aynı kod ve açıklamalar; K-112).
  ['purchasing.supplier-quotes.read','Tedarikçi tekliflerini ve fiyatlarını görüntüleme'],

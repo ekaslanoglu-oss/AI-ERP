@@ -244,6 +244,7 @@ function Detail({item,user,onSessionExpired,closeLoss,busy,keys,run,send,receive
      <Field label="Dönüş irsaliye no"><input className="field" maxLength={50} value={form.waybill_no} onChange={e=>setForm({...form,waybill_no:e.target.value})}/></Field>
      <Field label="Tedarikçi sertifika no"><input className="field" maxLength={100} value={form.certificate_no} onChange={e=>setForm({...form,certificate_no:e.target.value})}/></Field>
      <Field label="Not" className="sm:col-span-2 lg:col-span-4"><input className="field" maxLength={1000} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></Field></div>
+    {d.certificate_expected&&!form.certificate_no.trim()&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-900">Bu siparişte tedarikçiden sertifika istendi, sertifika no girilmedi. Yine de kaydedebilirsiniz.</p>}
     <p className="text-sm text-slate-600">Gelen parçalar GKK numarasıyla karantinaya girer; kalite kararı verilene kadar sonraki adıma geçmez.</p></>}
    {form.name==='loss'&&<div className="space-y-3">
     <h4 className="font-bold">{d.number} · Kalan {qty(d.outstanding_quantity)} adet kayıp olarak kapatılacak</h4>

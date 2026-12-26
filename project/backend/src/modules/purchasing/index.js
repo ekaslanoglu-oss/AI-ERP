@@ -17,6 +17,9 @@ export { formatSupplierQuoteNumber,SUPPLIER_QUOTE_STATUSES,quoteCreateInput,quot
 // Tedarikçi proses onay kayıtları (K-113).
 import { createSupplierApprovals } from './supplier-approvals.js';
 export { SUPPLIER_APPROVAL_STATUSES,approvalState,processApprovalState,supplierApprovalInput } from './supplier-approvals.js';
+// Kalite şartları listesi (K-144). certificateExpectedSql: external modülü dönüşte sertifika beklenip beklenmediğini okur.
+import { buildQualityRequirements } from './quality-requirements.js';
+export { certificateExpectedSql } from './quality-requirements.js';
 // HTTP işleyicileri ve route'lar.
 import { createPurchasingController } from './controller.js';
 import { createPurchasingRouter } from './routes.js';
@@ -56,7 +59,7 @@ export function buildPurchasingRouter({db,guard,authenticate,requirePermission})
  const orders=createPurchaseOrders(db,{suppliers:createSupplierReader(db),companyProfile});
  const quotes=createSupplierQuotes(db,{suppliers:createSupplierReader(db),orders,companyProfile});
  return createPurchasingRouter(createPurchasingController(suppliers,createPurchaseRequests(db,{suppliers:createSupplierReader(db)}),orders,
-  createSupplierEvaluations(db),createSupplierCertificates(db),quotes,createSupplierApprovals(db)),{guard,authenticate,requirePermission});
+  createSupplierEvaluations(db),createSupplierCertificates(db),quotes,createSupplierApprovals(db)),{guard,authenticate,requirePermission},buildQualityRequirements(db));
 }
 
 /*

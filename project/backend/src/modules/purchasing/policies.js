@@ -9,6 +9,8 @@ export const PURCHASING_PERMISSIONS=Object.freeze({
  // Tedarikçi proses onay kayıtları (K-113). Onay / ret approvalsApprove ile.
  processApprovalsRead:'purchasing.supplier-approvals.read',processApprovalsCreate:'purchasing.supplier-approvals.create',processApprovalsRevoke:'purchasing.supplier-approvals.revoke',
  quotesRead:'purchasing.supplier-quotes.read',quotesCreate:'purchasing.supplier-quotes.create',quotesSelect:'purchasing.supplier-quotes.select',
+ // Kalite şartları listesi (K-144); okuma ordersRead ile.
+ qualityRequirementsManage:'purchasing.quality-requirements.manage',
  // Mal kabul ekranı bekleyen sipariş kalemlerini (fiyatsız) depo izniyle de okur.
  lotsReceive:'stock.lots.receive',
 });
