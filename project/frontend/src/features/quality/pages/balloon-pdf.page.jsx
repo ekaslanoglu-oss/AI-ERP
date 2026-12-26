@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { openPdf,sha256Hex,pdfErrorMessage,buildBalloonedPdf,downloadBytes,BALLOON_RADIUS } from '../balloon-pdf.js';
 // Ölçü adayları, okuma sırası, balon yeri.
 import { detectDimensions,readingOrder,balloonSpot,anchorOf } from '../balloon-detect.js';
+// Taranmış sayfadan okuma (tarayıcıda; motor yalnız gerekince yüklenir).
+import { needsOcr,hasHiddenText,readPage,closeOcr } from '../balloon-ocr.js';
 const button='rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const small='field !px-1.5 !py-1 text-xs';
@@ -21,7 +23,7 @@ const compare=(a,b)=>{const x=orderKey(a),y=orderKey(b);return (x[0]-y[0])||(x[1
 export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,makeRow,onApply,onClose}) {
  const [file,setFile]=useState(null),[views,setViews]=useState([]),[pageNo,setPageNo]=useState(1),[zoom,setZoom]=useState(1),[width,setWidth]=useState(900);
  const [rows,setRows]=useState(initialRows),[selected,setSelected]=useState(null),[placing,setPlacing]=useState(null),[adding,setAdding]=useState(false);
- const [warnings,setWarnings]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false);
+ const [warnings,setWarnings]=useState({}),[unchecked,setUnchecked]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false);
  const docRef=useRef(null),canvasRef=useRef(null),boxRef=useRef(null),dragRef=useRef(null),renderRef=useRef(null);
  const view=views[pageNo-1], scale=view?width*zoom/view.width:1, vw=view?view.width*scale:0, vh=view?view.height*scale:0;
  const mismatch=file&&drawing&&drawing.sha256!==file.sha256;
@@ -52,7 +54,7 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
   window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
  },[selected,rows,canEdit]);
  // Kapanırken pdf.js belgesi bırakılır (bellek).
- useEffect(()=>()=>{docRef.current?.destroy?.();},[]);
+ useEffect(()=>()=>{docRef.current?.destroy?.();closeOcr();},[]);
 
  async function choose(event) {
   const picked=event.target.files?.[0];event.target.value='';
@@ -81,21 +83,31 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
   const pageCount=opened?.pages??views.length;
   setBusy(true);setError('');
   try {
-   const found=[];
+   const found=[],failed=[];
    for(const n of all?Array.from({length:pageCount},(_,i)=>i+1):[pageNo]) {
     const page=await doc.getPage(n), vp=page.getViewport({scale:1}), text=await page.getTextContent();
-    for(const c of detectDimensions(text.items,{toView:p=>vp.convertToViewportPoint(p[0],p[1]),width:vp.width,height:vp.height})) found.push({...c,page:n});
+    const written=detectDimensions(text.items,{toView:p=>vp.convertToViewportPoint(p[0],p[1]),width:vp.width,height:vp.height});
+    // Yazı yok, yazıdan ölçü çıkmıyor ya da yazı tarayıcının gizli okuması: resimden okunur.
+    if(needsOcr(text.items)||!written.length||hasHiddenText(await page.getOperatorList())) {
+     setNotice(`Sayfa ${n} / ${pageCount} taranmış; ölçüler resimden okunuyor…`);
+     try {for(const c of await readPage(page)) found.push({...c,page:n});}
+     catch(e){failed.push(`Sayfa ${n}: ${e?.message??''}`);}
+     continue;
+    }
+    for(const c of written) found.push({...c,page:n});
    }
    const taken=rows.filter(r=>r.position).map(r=>r.position);
    const fresh=readingOrder(found).filter(c=>{const a=anchorOf(c.box);return !taken.some(p=>p.page===c.page&&Math.hypot(p.anchor_x-a.x,p.anchor_y-a.y)<0.02);});
-   let number=Number(nextNumber(rows));const added=[],notes={};
+   let number=Number(nextNumber(rows));const added=[],notes={},crops={};
    for(const c of fresh) {
     const a=anchorOf(c.box),s=balloonSpot(c.box,BALLOON_RADIUS),row={...makeRow({...c.value,balloon_no:String(number++)}),position:{page:c.page,x:s.x,y:s.y,anchor_x:a.x,anchor_y:a.y}};
-    added.push(row);if(c.warnings.length) notes[row.key]=c.warnings;
+    added.push(row);if(c.warnings.length) notes[row.key]=c.warnings;if(c.crop) crops[row.key]=c.crop;
    }
-   change([...rows,...added]);setWarnings(w=>({...w,...notes}));
-   setNotice(added.length?added.length+' ölçü bulundu ve balonlandı'+(Object.keys(notes).length?'; '+Object.keys(notes).length+' tanesinde tolerans eksik (sarı)':'')+'. Her balonu kontrol edin: yanlış olanı seçip silin, kaçanı "Balon ekle" ile ekleyin.'
-    :'Yeni ölçü bulunamadı. Taranmış (resim) PDF olabilir: balonları "Balon ekle" ile tıklayarak koyun.');
+   change([...rows,...added]);setWarnings(w=>({...w,...notes}));setUnchecked(u=>({...u,...crops}));
+   const read=Object.keys(crops).length;
+   if(failed.length) setError('Resimden okunamadı. '+failed.join(' '));
+   setNotice(added.length?added.length+' ölçü bulundu ve balonlandı'+(Object.keys(notes).length?'; '+Object.keys(notes).length+' tanesinde tolerans eksik (sarı)':'')+(read?`. ${read} tanesi taranmış resimden okundu ve yanlış olabilir: sağdaki listede resimle karşılaştırıp tek tek onaylayın`:'')+'. Her balonu kontrol edin: yanlış olanı seçip silin, kaçanı "Balon ekle" ile ekleyin.'
+    :'Yeni ölçü bulunamadı. Balonları "Balon ekle" ile tıklayarak koyun.');
   } catch(e){setError('Ölçüler okunamadı: '+(e?.message??''));}
   finally{setBusy(false);}
  }
@@ -135,6 +147,9 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
  }
  const apply=()=>{const fileInfo=file?{name:file.name,sha256:file.sha256,pages:file.pages}:drawing;onApply(rows,rows.some(r=>r.position)?fileInfo:null);};
  const close=()=>{if(dirty&&!window.confirm('Listeye aktarılmamış değişiklikler var. Kapatılsın mı?'))return;onClose();};
+ // Resimden okunan ve henüz onaylanmamış satırlar: onay bitmeden liste aktarılmaz, PDF indirilmez.
+ const pending=rows.filter(r=>unchecked[r.key]);
+ const confirm=key=>{setUnchecked(({[key]:_done,...rest})=>rest);const next=pending.find(r=>r.key!==key);if(next){setSelected(next.key);if(next.position&&next.position.page!==pageNo) setPageNo(next.position.page);}};
  const onPage=rows.filter(r=>r.position?.page===pageNo), unplaced=rows.filter(r=>!r.position);
  const duplicates=useMemo(()=>{const c=new Map();for(const r of rows){const k=balloonKey(r.balloon_no);if(k)c.set(k,(c.get(k)??0)+1);}return new Set([...c].filter(([,n])=>n>1).map(([k])=>k));},[rows]);
  const R=BALLOON_RADIUS*vw;
@@ -145,8 +160,8 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
     <p className="text-xs text-slate-500">PDF yalnız bu ekranda açılır; sunucuya gönderilmez. Sisteme balon listesi, balonların yeri ve dosyanın adı/parmak izi kaydedilir.</p></div>
    <div className="flex flex-wrap gap-2">
     <label className={ghost+' cursor-pointer'}>{file?'Başka PDF aç':'PDF aç'}<input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy} onChange={choose}/></label>
-    {file&&<button type="button" className={ghost} disabled={busy} onClick={download}>Balonlu PDF indir</button>}
-    {canEdit&&<button type="button" className={button} disabled={busy||!dirty||duplicates.size>0} onClick={apply}>Listeye aktar</button>}
+    {file&&<button type="button" className={ghost} disabled={busy||pending.length>0} onClick={download}>Balonlu PDF indir</button>}
+    {canEdit&&<button type="button" className={button} disabled={busy||!dirty||duplicates.size>0||pending.length>0} onClick={apply}>Listeye aktar</button>}
    </div>
   </div>
   {drawing&&!file&&<p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-900">Bu liste <b>{drawing.name}</b> ({drawing.pages} sayfa) üzerinde balonlandı. Balonları görmek için aynı PDF'i açın.</p>}
@@ -154,6 +169,7 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
    {canEdit&&<button type="button" className="ml-2 underline" onClick={()=>change(rows.map(r=>({...r,position:null})))}>Konumları temizle</button>}</p>}
   {error&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-3 rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
+  {pending.length>0&&<p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-900">{pending.length} ölçü onay bekliyor. Hepsi onaylanmadan listeye aktarılamaz.</p>}
   {duplicates.size>0&&<p role="alert" className="mt-3 text-sm text-red-800">Aynı balon no birden fazla: {[...duplicates].join(', ')}</p>}
   <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
    <div>
@@ -174,12 +190,12 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
     </div>}
     {(adding||placing)&&<p className="mb-2 text-xs text-teal-800">{placing?'Balon '+(rows.find(r=>r.key===placing)?.balloon_no??'')+' için resimde ölçü yazısına tıklayın.':'Resimde ölçü yazısına tıklayın: balon yanına konur. Balonu sürükleyerek taşıyın; seçili balonun çizgi ucunu (kare) da sürükleyebilirsiniz.'}</p>}
     <div ref={boxRef} className="max-h-[78vh] overflow-auto rounded-lg border border-stone-200 bg-stone-100">
-     {!file&&<p className="p-10 text-center text-sm text-slate-500">Teknik resmin PDF'ini açın: ölçüler otomatik bulunup balonlanır (yazıları seçilebilen, CAD'den çıkmış PDF'lerde).
-      Sonra yanlış balonu seçip silin, kaçanı "Balon ekle" ile resme tıklayarak ekleyin, balonu sürükleyerek taşıyın. Taranmış PDF'te balonları tıklayarak koyarsınız.</p>}
+     {!file&&<p className="p-10 text-center text-sm text-slate-500">Teknik resmin PDF'ini açın: ölçüler otomatik bulunup balonlanır.
+      Sonra yanlış balonu seçip silin, kaçanı "Balon ekle" ile resme tıklayarak ekleyin, balonu sürükleyerek taşıyın. Taranmış PDF'te ölçüler resimden okunur; her birini resimle karşılaştırıp onaylarsınız.</p>}
      {file&&<div className="relative" style={{width:vw,height:vh}}>
       <canvas ref={canvasRef} className="block bg-white"/>
       <svg width={vw} height={vh} className={'absolute inset-0 '+(adding||placing?'cursor-crosshair':'')} onClick={clickPage} onPointerMove={moveDrag} onPointerUp={()=>{dragRef.current=null;}}>
-       {onPage.map(r=>{const p=r.position,cx=p.x*vw,cy=p.y*vh,ax=p.anchor_x*vw,ay=p.anchor_y*vh,sel=r.key===selected,warn=warnings[r.key]||duplicates.has(balloonKey(r.balloon_no));
+       {onPage.map(r=>{const p=r.position,cx=p.x*vw,cy=p.y*vh,ax=p.anchor_x*vw,ay=p.anchor_y*vh,sel=r.key===selected,warn=warnings[r.key]||unchecked[r.key]||duplicates.has(balloonKey(r.balloon_no));
         const color=sel?'#0f766e':warn?'#b45309':'#b91c1c', d=Math.hypot(ax-cx,ay-cy);
         return <g key={r.key}>
          {d>R*1.2&&<line x1={cx+(ax-cx)/d*R} y1={cy+(ay-cy)/d*R} x2={ax} y2={ay} stroke={color} strokeWidth={Math.max(1,R*0.09)}/>}
@@ -197,7 +213,7 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
    <div className="max-h-[84vh] overflow-auto">
     <h3 className="text-sm font-semibold">Balonlar ({rows.length}){unplaced.length>0&&<span className="ml-2 text-xs font-normal text-amber-800">{unplaced.length} tanesinin resimde yeri yok</span>}</h3>
     <ul className="mt-2 space-y-2">{rows.map(r=>{const sel=r.key===selected,variable=r.kind==='variable';return <li key={r.key}
-     className={'rounded-lg border p-2 '+(sel?'border-teal-700 bg-teal-50/40':warnings[r.key]?'border-amber-300 bg-amber-50/40':'border-stone-200')}
+     className={'rounded-lg border p-2 '+(sel?'border-teal-700 bg-teal-50/40':warnings[r.key]||unchecked[r.key]?'border-amber-300 bg-amber-50':'border-stone-200')}
      onClick={()=>{setSelected(r.key);if(r.position&&r.position.page!==pageNo)setPageNo(r.position.page);}}>
      <div className="flex items-center gap-1">
       <input className={small+' !w-12 font-mono font-semibold'} value={r.balloon_no} maxLength={20} disabled={!canEdit} aria-label="Balon no" onChange={e=>patch(r.key,{balloon_no:e.target.value})}/>
@@ -217,6 +233,8 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
        {r.position&&<button type="button" className="underline" onClick={e=>{e.stopPropagation();patch(r.key,{position:null});}}>Resimden kaldır</button>}
        <button type="button" className="text-red-700 underline" onClick={e=>{e.stopPropagation();change(rows.filter(x=>x.key!==r.key));if(sel)setSelected(null);}}>Sil</button></span>}
      </div>
+     {unchecked[r.key]&&<div className="mt-2 rounded-md border border-amber-300 bg-white p-2"><img src={unchecked[r.key]} alt="Ölçünün resimdeki yeri" className="max-w-full"/>
+      <button type="button" className={button+' mt-2 !px-3 !py-1 !text-xs'} disabled={!canEdit} onClick={e=>{e.stopPropagation();confirm(r.key);}}>Doğru, onayla</button></div>}
      {warnings[r.key]&&<p className="mt-1 text-[11px] text-amber-800">{warnings[r.key].join(' ')}</p>}
     </li>;})}</ul>
    </div>
@@ -228,7 +246,7 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------
  * Katman: Frontend / quality özelliği — PDF balonlama çalışma alanı (K-091). Kaliteci teknik resmin PDF'ini kendi bilgisayarından açar (pdf.js, tarayıcıda),
- * "Ölçüleri bul" vektör PDF'teki ölçü yazılarından balon önerir (balloon-detect.js), "Balon ekle" ile tıklayarak balon konur (taranmış PDF), balon ve çizgi
+ * "Ölçüleri bul" vektör PDF'teki ölçü yazılarından balon önerir (balloon-detect.js), taranmış sayfada resimden okunur (balloon-ocr.js, satır satır onay ister), "Balon ekle" ile tıklayarak balon konur, balon ve çizgi
  * ucu sürüklenir, liste yan panelde düzeltilir. "Balonlu PDF indir" dosyayı yalnız bilgisayara indirir (balloon-export.js); "Listeye aktar" satırları ve
  * konumları (0–1) düzenleyiciye verir, kayıt düzenleyicide yapılır. Sunucuya resim gitmez; yalnız dosya adı, SHA-256 özeti ve sayfa sayısı (Q08).
  */

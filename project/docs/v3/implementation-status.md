@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Taranmış resimden ölçü okuma (K-143, Adım 55)
+Balon listesinde taranmış PDF tarayıcıda okunur; her ölçü tek tek onaylanır. Migration yok. Ayrıntı: `../implementation/055-taranmis-resimden-olcu.md`.
+
 # 26 Aralık 2026 — Müşteri şikâyetleri (K-142, Adım 54)
 Migration `20261226000500-customer-complaints` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/054-musteri-sikayetleri.md`.
 
