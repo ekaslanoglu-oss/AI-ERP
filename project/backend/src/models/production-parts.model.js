@@ -46,6 +46,11 @@ export const modelPlan = Object.freeze({
       "name": "active",
       "type": "bool",
       "nullable": false
+    },
+    {
+      "name": "is_critical",
+      "type": "bool",
+      "nullable": false
     }
   ],
   "relations": [
@@ -78,5 +83,7 @@ export function defineModel(sequelize) {
   material_grade:{type:DataTypes.TEXT,allowNull:true},
   material_size:{type:DataTypes.TEXT,allowNull:true},
   active:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:true},
+  // Kritik parça işareti (K-145; migration 20261226000700).
+  is_critical:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
  },{sequelize,schema:'production',tableName:'parts',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

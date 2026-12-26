@@ -97,7 +97,7 @@ test('Plan characteristics: variable needs nominal and ordered limits; attribute
  assert.equal(code(()=>planInput(op([{balloon_no:'1',kind:'attribute',nominal:'1'}]))),'INVALID_CHARACTERISTIC');
  assert.equal(code(()=>planInput(op([{balloon_no:'',kind:'attribute'}]))),'INVALID_CHARACTERISTIC');
  assert.deepEqual(planInput(op([{balloon_no:'4',kind:'variable',nominal:'-0.5',lower_limit:'-0.55',upper_limit:'-0.45',unit:'mm'}])).operations[0].characteristics[0],
-  {balloon_no:'4',description:null,kind:'variable',nominal:'-0.5',lower_limit:'-0.55',upper_limit:'-0.45',unit:'mm',instrument:null});
+  {balloon_no:'4',description:null,kind:'variable',nominal:'-0.5',lower_limit:'-0.55',upper_limit:'-0.45',unit:'mm',instrument:null,is_key:false,key_interval:null});
  assert.equal(formatNonconformanceNumber(2026,7),'UYG-2026-0007');
  // İlk parça onayını kapatma işareti: boolean, verilmezse kapalı değil.
  assert.equal(planInput(op([])).operations[0].first_piece_waived,false);

@@ -10,7 +10,7 @@ export function partyBody(row){
   contacts:row.contacts.map(c=>({...identity(c),name:c.name.trim(),phone:text(c.phone),email:text(c.email)}))
  };
 }
-export const partBody=row=>({version:row.version,name:text(row.name),material_grade:text(row.material_grade),material_size:text(row.material_size),active:row.active});
+export const partBody=row=>({version:row.version,name:text(row.name),material_grade:text(row.material_grade),material_size:text(row.material_size),active:row.active,...(row.is_critical===undefined?{}:{is_critical:row.is_critical})});
 export function cardQuery(filters,offset){
  const params=new URLSearchParams({limit:'25',offset:String(offset)});
  for(const [key,value] of Object.entries(filters)) if(value.trim())params.set(key,value.trim());

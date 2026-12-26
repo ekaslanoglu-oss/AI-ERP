@@ -24,8 +24,8 @@ const internal=execution=>execution==='in_house'||execution==='purchase';
 const SHEET_KEYS=['sequence_label','fixture_no','vise_no','cam_program_no','cam_program_revision','cycle_minutes','setup_minutes','raw_material_size','measurement_ratio','notes','sub_operations','tools'];
 const normalizeSheet=sheet=>sheet?Object.fromEntries(SHEET_KEYS.map(key=>[key,['sub_operations','tools'].includes(key)?(sheet[key]??[]):['cycle_minutes','setup_minutes','measurement_ratio'].includes(key)?trimDecimal(sheet[key]):(sheet[key]??null)])):null;
 const OPERATION_KEYS=['execution','operation_type_id','process_type_id','machine_group_id','machine_id','description','document_no','planned_quantity','notes','process_standard'];
-const CHARACTERISTIC_KEYS=['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument'];
-const normalizeCharacteristic=ch=>Object.fromEntries(CHARACTERISTIC_KEYS.map(key=>[key,['nominal','lower_limit','upper_limit'].includes(key)?trimDecimal(ch[key]):(ch[key]??null)]));
+const CHARACTERISTIC_KEYS=['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument','is_key','key_interval'];
+const normalizeCharacteristic=ch=>Object.fromEntries(CHARACTERISTIC_KEYS.map(key=>[key,['nominal','lower_limit','upper_limit'].includes(key)?trimDecimal(ch[key]):key==='is_key'?ch.is_key===true:(ch[key]??null)]));
 const normalizeOperation=item=>({...Object.fromEntries(OPERATION_KEYS.map(key=>[key,key==='planned_quantity'?trimDecimal(item[key]):(item[key]??null)])),sheet:normalizeSheet(item.sheet),
  characteristics:(item.characteristics??[]).map(normalizeCharacteristic),first_piece_waived:item.first_piece_waived===true,first_articles_join:item.first_articles_join===true});
 // Plan yanıtı.
@@ -35,7 +35,7 @@ function presentPlan(row,operations) {
   material_ready_confirmed_at:iso(row.material_ready_confirmed_at),material_ready_confirmed_by_name:row.material_ready_confirmed_by_name??null,
   released_at:iso(row.released_at),released_by_name:row.released_by_name??null,completed_at:iso(row.completed_at),
   order:{id:row.order_id,work_order_number:row.work_order_number,customer_po:row.customer_po,status:row.order_status,due_date:row.order_due_date},
-  line:{id:row.order_line_id,line_no:row.line_no,part_no:row.part_no,description:row.description,drawing_revision:row.drawing_revision,quantity:row.line_quantity,
+  line:{id:row.order_line_id,line_no:row.line_no,part_no:row.part_no,part_critical:row.part_critical===true,description:row.description,drawing_revision:row.drawing_revision,quantity:row.line_quantity,
    lot_no:row.lot_no,material_grade:row.material_grade,material_standard:row.material_standard??null,material_size:row.material_size,due_date:row.due_date,
    // Siparişteki dış prosesler (K-070): işlem sırasında bulunmaları zorunlu.
    processes:(row.line_processes??[]).map(item=>({process_type_id:String(item.process_type_id),stage:item.stage,name:item.name??null,standard:item.standard??null}))},
@@ -158,7 +158,7 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     const row=found(await repository.getPlan(value,t));
     // Parça revizyonu durumu ve standart rotası (K-116).
     const [revision,routing]=await Promise.all([repository.revisionState(row.part_revision_id,t),repository.routing(row.part_revision_id,t)]);
-    return {item:{...presentPlan(row,await repository.operations(value,t)),balloon_list:balloonList?await balloonList.forPartRevision(t,row.part_revision_id):null,
+    return {item:{...presentPlan(row,await repository.operations(value,t)),default_key_interval:await repository.defaultKeyInterval(t),balloon_list:balloonList?await balloonList.forPartRevision(t,row.part_revision_id):null,
      part_revision:{id:String(row.part_revision_id),status:revision?.status??'released',bom_id:revision?.bom_id??null},
      routing:routing?{id:routing.id,version:routing.version,source_work_order_number:routing.source_work_order_number,updated_at:iso(routing.updated_at),steps:routing.operations.length}:null}};
    });
@@ -239,6 +239,9 @@ export function createPlanService(repository,{definitions,processTypes,staff,com
     if(plan.version!==input.version) throw new HttpError(409,'VERSION_CONFLICT');
     if(!['planned','released'].includes(plan.status)) throw new HttpError(409,'WORK_ORDER_NOT_OPEN');
     if(plan.status==='released' && !input.reason) throw new HttpError(400,'REASON_REQUIRED');
+    // Sıklığı yazılmamış kritik ölçü varsayılanla kaydedilir (K-145): ayar sonradan değişse de iş emri aynı kalır.
+    const unset=input.operations.flatMap(op=>op.characteristics).filter(ch=>ch.is_key&&ch.key_interval===null);
+    if(unset.length) {const interval=await repository.defaultKeyInterval(t);for(const ch of unset) ch.key_interval=interval;}
     const current=(await repository.operations(targetId,t)).map(presentOperation);
     // Başlamış adımlar (her zaman baştaki adımlar, yapılışları dahil) aynen kalmalı (Adım 11).
     const started=current.filter(op=>op.status!=='planned');

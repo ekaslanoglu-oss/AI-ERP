@@ -46,7 +46,8 @@ const OPERATION_FROM=`production.work_order_operations op LEFT JOIN production.o
 // İş emri başlığı (atölye: fiyat ve müşteri adı yok; müşteri kodu var).
 const WORK_ORDER_HEAD=`w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,w.measurement_ratio::text AS measurement_ratio,w.is_urgent,w.urgent_note,
  w.first_article_required,w.completed_at,w.completed_quantity::text AS completed_quantity,w.version,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.material_standard,l.material_size,
- to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code`;
+ to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code,
+ COALESCE((SELECT pc.is_critical FROM production.parts pc WHERE pc.id=l.part_id),false) AS part_critical`;
 const WORK_ORDER_FROM=`production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id`;
 // Atölye veri erişimi: adım durumu, ayar, adet kaydı, kayıt iptali; iş emri kilidi tüm atölye komutlarını sıraya koyar.
 export function createShopFloorRepository(db) {
@@ -97,7 +98,7 @@ export function createShopFloorRepository(db) {
    setup_minutes::text AS setup_minutes,raw_material_size,measurement_ratio::text AS measurement_ratio,notes,sub_operations,tools
    FROM production.work_order_operation_sheets WHERE operation_id=CAST(:operationId AS bigint)`,{operationId},transaction).then(one),
   characteristics:(operationIds,transaction)=>operationIds.length?query(`SELECT id::text AS id,operation_id::text AS operation_id,sort_order,balloon_no,description,kind,
-   nominal::text AS nominal,lower_limit::text AS lower_limit,upper_limit::text AS upper_limit,unit,instrument FROM production.work_order_characteristics
+   nominal::text AS nominal,lower_limit::text AS lower_limit,upper_limit::text AS upper_limit,unit,instrument,is_key,key_interval FROM production.work_order_characteristics
    WHERE operation_id IN (:operationIds) ORDER BY operation_id,sort_order`,{operationIds},transaction):Promise.resolve([]),
   // Ayarlar ve adet kayıtları (kişi adlarıyla).
   setups:(operationIds,transaction)=>operationIds.length?query(`SELECT s.id::text AS id,s.operation_id::text AS operation_id,s.setup_no,s.machine_id::text AS machine_id,m.code AS machine_code,

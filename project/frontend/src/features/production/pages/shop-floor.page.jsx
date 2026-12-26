@@ -1,4 +1,6 @@
 // React kancaları.
+import { keyProgress } from '../key-measurements.js';
+import { CriticalPart } from '../../../shared/critical.jsx';
 import LinkedDocuments from '../../quality/linked-documents.jsx';
 import { useEffect, useRef, useState } from 'react';
 // Atölye istekleri.
@@ -71,6 +73,8 @@ function MeasureInput({ch,value,onChange}) {
 }
 const limits=ch=>ch.kind==='attribute'?'uygun / uygun değil':`${num(ch.nominal)} (${num(ch.lower_limit)} – ${num(ch.upper_limit)})${ch.unit?' '+ch.unit:''}`;
 const toMeasurement=(ch,value,extra={})=>value===''||value===undefined?null:{characteristic_id:ch.id,...(ch.kind==='attribute'?{ok:value==='true'}:{value:decimal(value)}),...extra};
+// Kritik ölçüsü eksik adet kaydı (K-145) gönderilemez; sunucu da reddeder.
+const keysMissing=(op,form)=>form.name==='record'&&keyProgress(op,Number(form.values.good||0),form.values.pieces??[]).some(row=>row.done<row.need);
 // Atölye sekmesi: iş listesi, adım ekranı, kalite kutusu, PIN değiştirme.
 // Seçilecek tezgâh yok: adımın tezgâh grubunda etkin tezgâh tanımlı değil (liste yalnız o gruptaki etkin tezgâhları gösterir).
 function NoMachines({op}) {
@@ -134,7 +138,7 @@ function Board({openOperation,fail,setError}) {
     <p className="text-lg font-semibold"><span className="font-mono">{wo.number}</span>{wo.first_article_required&&<span className="ml-2 text-sm text-slate-500">(FAI)</span>}
      {wo.is_urgent&&<span className="ml-2 rounded bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-800">ACİL</span>}</p>
     <p className="text-sm text-slate-600">termin {day(wo.due_date)}</p></div>
-   <p className="text-base"><span className="font-mono">{wo.part_no}</span>{wo.drawing_revision&&<> rev. {wo.drawing_revision}</>} · {wo.part_name} · {qty(wo.quantity)} adet · kafile {wo.lot_no??'—'}</p>
+   <p className="text-base"><span className="font-mono">{wo.part_no}</span><CriticalPart show={wo.part_critical}/>{wo.drawing_revision&&<> rev. {wo.drawing_revision}</>} · {wo.part_name} · {qty(wo.quantity)} adet · kafile {wo.lot_no??'—'}</p>
    <div className="mt-3 flex flex-wrap gap-2">{wo.operations.map(op=><button key={op.id} type="button" onClick={()=>openOperation(op.id)}
     className={'min-w-36 rounded-xl border-2 px-3 py-2 text-left text-sm '+STATUS_STYLE[op.status]+(op.id===wo.current_step_id?' step-current':'')}>
     <span className="block font-semibold">{op.step_no}. {op.name}</span>
@@ -170,7 +174,7 @@ function Operation({id,user,staff,run,fail,setError,onBack,quality,terminal}) {
  const sheet=op.sheet, skip=op.skip_request, skipPending=op.status==='planned'&&skip?.status==='pending';
  return <div className="space-y-5">
   <div><button type="button" onClick={onBack} className="text-base font-medium text-teal-800 underline underline-offset-4">← İş listesi</button>
-   <p className="mt-2 text-sm text-slate-600"><span className="font-mono">{op.work_order.number}</span> · <span className="font-mono">{op.work_order.part_no}</span>
+   <p className="mt-2 text-sm text-slate-600"><span className="font-mono">{op.work_order.number}</span> · <span className="font-mono">{op.work_order.part_no}</span><CriticalPart show={op.work_order.part_critical}/>
     {op.work_order.drawing_revision&&<> rev. {op.work_order.drawing_revision}</>} · {op.work_order.part_name} · kafile {op.work_order.lot_no??'—'} · {op.work_order.material??''}</p>
    <h3 className="mt-1 text-2xl font-semibold">{op.step_no}. {op.name}</h3>
    <p className="text-base">{op.skipped?'Atlandı':STATUS[op.status]}{op.machine_group_name&&<> · {op.machine_group_name}</>}{op.last_setup?.machine_code&&<> · <strong>{op.last_setup.machine_code}</strong> (ayar {op.last_setup.setup_no})<Deviation planned={op.planned_machine_code} actual={op.last_setup.machine_code}/></>}
@@ -241,7 +245,7 @@ function Operation({id,user,staff,run,fail,setError,onBack,quality,terminal}) {
    {form.name==='measure'&&<><h4 className="text-lg font-semibold">İlk parça ölçümü (ayar {op.last_setup.setup_no})</h4>
     <CmmImportPanel mappings={staff.cmmMappings??[]} characteristics={op.characteristics} onApply={values=>setForm(f=>({...f,values:{...f.values,...values}}))}/>
     <div className="space-y-2">{op.characteristics.map(ch=><div key={ch.id} className="grid items-end gap-2 sm:grid-cols-[1fr_12rem]">
-     <p className="text-base"><strong>{ch.balloon_no}</strong> {ch.description} <span className="text-sm text-slate-500">{limits(ch)}{ch.instrument?' · '+ch.instrument:''}</span></p>
+     <p className="text-base"><strong>{ch.is_key&&'★ '}{ch.balloon_no}</strong> {ch.description} <span className="text-sm text-slate-500">{limits(ch)}{ch.instrument?' · '+ch.instrument:''}</span></p>
      <MeasureInput ch={ch} value={form.values[ch.id]} onChange={v=>setForm({...form,values:{...form.values,[ch.id]:v}})}/></div>)}</div></>}
    {form.name==='decide'&&<><h4 className="text-lg font-semibold">İlk parça kararı</h4>
     <FirstPieceSummary op={op}/>
@@ -257,7 +261,8 @@ function Operation({id,user,staff,run,fail,setError,onBack,quality,terminal}) {
      <Field label="Eksik kapatma gerekçesi (zorunlu)"><input className={input} required maxLength={1000} value={form.values.short??''} onChange={e=>setForm({...form,values:{...form.values,short:e.target.value}})}/></Field></>}
     {op.sampling.required>op.sampling.measured&&<p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Uyarı: ölçüm oranına göre {op.sampling.required} parça ölçülmeliydi, {op.sampling.measured} ölçüldü.</p>}</>}
    <Person staff={staff} qualityOnly={['decide','measure'].includes(form.name)} allow={['decide','measure','skip','withdraw'].includes(form.name)?null:stepStaff(op,['start','setup'].includes(form.name)?'start':'work')} op={['decide','measure','skip','withdraw'].includes(form.name)?null:op} value={form.person} onChange={person=>setForm({...form,person})} label={['decide','measure'].includes(form.name)?'Kalite personeli':'Kim yapıyor?'}/>
-   <div className="flex flex-wrap gap-3"><button className={form.values.decision==='rejected'?danger:big}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button></div>
+   <div className="flex flex-wrap gap-3"><button className={form.values.decision==='rejected'?danger:big} disabled={keysMissing(op,form)}>Kaydet</button><button type="button" className={ghost} onClick={()=>setForm(null)}>Vazgeç</button>
+    {keysMissing(op,form)&&<p className="self-center text-base text-amber-900">★ ölçümler tamamlanınca kaydedebilirsiniz.</p>}</div>
   </form>}
   <Entries op={op} staff={staff} act={act} quality={quality}/>
   <Reports op={op} staff={staff} act={act} quality={quality}/>
@@ -290,7 +295,7 @@ function FirstPieceSummary({op}) {
  if(!op.characteristics.length) return <p className="text-sm text-slate-600">Bu adımda ölçü tanımlı değil.</p>;
  return <table className="w-full text-left text-sm"><thead className="text-xs text-slate-500"><tr><th>Balon</th><th>Ölçü</th><th>Limit</th><th>Ölçülen</th></tr></thead>
   <tbody>{op.characteristics.map(ch=>{const list=values.filter(m=>m.characteristic_id===ch.id);return <tr key={ch.id} className="border-t border-stone-100">
-   <td className="py-1 font-semibold">{ch.balloon_no}</td><td>{ch.description}</td><td>{limits(ch)}</td>
+   <td className="py-1 font-semibold">{ch.is_key&&'★ '}{ch.balloon_no}</td><td>{ch.description}</td><td>{limits(ch)}</td>
    <td>{list.length?list.map(m=><span key={m.id} className={'mr-2 '+(m.result==='fail'?'font-semibold text-red-700':'text-teal-800')}>{m.value!==null?num(m.value):(m.attribute_ok?'Uygun':'Uygun değil')}</span>):<span className="text-amber-700">ölçülmedi</span>}</td></tr>;})}</tbody></table>;
 }
 // Fazla üretim (K-132): girilen toplam, kalan adedi kaç aşıyor (yalnız izinli adımda).
@@ -299,6 +304,10 @@ const extraOf=(op,v)=>op.extra_allowed?Math.max(0,Number(v.good||0)+Number(v.non
 function RecordForm({op,form,setForm,mappings=[]}) {
  const v=form.values, set=(key,value)=>setForm({...form,values:{...v,[key]:value}});
  const pieces=v.pieces??[], need=Math.max(0,op.sampling.required-op.sampling.measured);
+ // Kritik ölçü (K-145): bu kayıtta kaç parçada ölçüm gerekiyor.
+ const keys=keyProgress(op,Number(v.good||0),pieces), addPieces=()=>{const target=Math.max(...keys.map(k=>k.need)), used=new Set(pieces.map(p=>String(p.piece_no))), next=[...pieces];
+  for(let no=1;next.length<target;no++) if(!used.has(String(no))) next.push({piece_no:String(no),values:{}});
+  set('pieces',next);};
  const setPiece=(index,piece)=>set('pieces',pieces.map((p,i)=>i===index?piece:p));
  return <>
   <h4 className="text-lg font-semibold">Adet kaydı</h4>
@@ -313,9 +322,12 @@ function RecordForm({op,form,setForm,mappings=[]}) {
   <Field label="Not (isteğe bağlı)"><input className={input} maxLength={1000} value={v.notes??''} onChange={e=>set('notes',e.target.value)}/></Field>
   {op.characteristics.length>0&&<div className="space-y-2 rounded-xl bg-stone-50 p-3">
    <p className="text-sm font-medium">Ara ölçümler {op.sampling.ratio&&<>(ölçüm oranı %{num(op.sampling.ratio)}; bu adımda {op.sampling.measured}/{op.sampling.required} ölçüldü{need?`, en az ${need} parça daha`:''})</>}</p>
+   {keys.length>0&&<div role="status" className={'rounded-xl p-3 text-base '+(keys.every(k=>k.done>=k.need)?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-900')}>
+    {keys.map(k=><p key={k.id}><strong>★ Balon {k.balloon_no}</strong> ({k.interval===1?'her parça':k.interval+' parçada bir'}): bu kayıtta {k.need} parça ölçülmeli, {k.done} ölçüldü{k.done>=k.need?' ✓':''}</p>)}
+    {pieces.length<Math.max(...keys.map(k=>k.need))&&<button type="button" className={ghost+' mt-2'} onClick={addPieces}>Ölçülecek parçaları aç</button>}</div>}
    {pieces.map((piece,index)=><div key={index} className="flex flex-wrap items-end gap-2 border-t border-stone-200 pt-2">
     <Field label="Parça no" className="w-24"><input className={input} inputMode="numeric" value={piece.piece_no} onChange={e=>setPiece(index,{...piece,piece_no:e.target.value.replace(/\D/g,'')})}/></Field>
-    {op.characteristics.map(ch=><Field key={ch.id} label={`${ch.balloon_no} ${limits(ch)}`} className="w-44"><MeasureInput ch={ch} value={piece.values[ch.id]} onChange={x=>setPiece(index,{...piece,values:{...piece.values,[ch.id]:x}})}/></Field>)}
+    {op.characteristics.map(ch=><Field key={ch.id} label={`${ch.is_key?'★ ':''}${ch.balloon_no} ${limits(ch)}`} className="w-44"><MeasureInput ch={ch} value={piece.values[ch.id]} onChange={x=>setPiece(index,{...piece,values:{...piece.values,[ch.id]:x}})}/></Field>)}
     <button type="button" className={ghost} onClick={()=>set('pieces',pieces.filter((_,i)=>i!==index))} aria-label="Parçayı kaldır">×</button></div>)}
    <div className="flex flex-wrap items-start gap-2"><button type="button" className={ghost} onClick={()=>set('pieces',[...pieces,{piece_no:String(pieces.length+1),values:{}}])}>+ Ölçülen parça</button>
     {/* CMM raporu (K-120): bir rapor bir parça; yeni parça satırı olarak eklenir, parça no düzeltilebilir. */}

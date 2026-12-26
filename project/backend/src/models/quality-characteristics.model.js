@@ -24,6 +24,7 @@ export const modelPlan = Object.freeze({
     {"name": "unit","type": "text","nullable": true},
     {"name": "instrument","type": "text","nullable": true},
     {"name": "is_key","type": "bool","nullable": false},
+    {"name": "key_interval","type": "integer","nullable": true},
     {"name": "page_no","type": "integer","nullable": true},
     {"name": "pos_x","type": "decimal","nullable": true},
     {"name": "pos_y","type": "decimal","nullable": true},
@@ -45,7 +46,8 @@ export function defineModel(sequelize) {
  return sequelize.define('Characteristic',{id:{type:DataTypes.BIGINT,primaryKey:true,autoIncrement:true},created_by:{type:DataTypes.BIGINT,allowNull:true},
   plan_id:{type:DataTypes.BIGINT,allowNull:false},sort_order:{type:DataTypes.INTEGER,allowNull:false},balloon_no:t(false),description:t(true),
   kind:{type:DataTypes.TEXT,allowNull:false,validate:{isIn:[['variable','attribute']]}},nominal:d(),lower_limit:d(),upper_limit:d(),unit:t(true),instrument:t(true),
-  is_key:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  // key_interval: K-145; migration 20261226000700.
+  is_key:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},key_interval:{type:DataTypes.INTEGER,allowNull:true},
   // PDF balonlama (K-091; migration 20261128000200): balonun yeri.
   page_no:{type:DataTypes.INTEGER,allowNull:true},pos_x:{type:DataTypes.DECIMAL(6,5),allowNull:true},pos_y:{type:DataTypes.DECIMAL(6,5),allowNull:true},
   anchor_x:{type:DataTypes.DECIMAL(6,5),allowNull:true},anchor_y:{type:DataTypes.DECIMAL(6,5),allowNull:true},

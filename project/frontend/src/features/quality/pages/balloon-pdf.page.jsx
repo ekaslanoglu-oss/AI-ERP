@@ -1,4 +1,5 @@
 // React kancaları.
+import { KeyInput } from '../../../shared/critical.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 // PDF açma, özet, balonlu PDF ve indirme (tarayıcıda; sunucuya gitmez).
 import { openPdf,sha256Hex,pdfErrorMessage,buildBalloonedPdf,downloadBytes,BALLOON_RADIUS } from '../balloon-pdf.js';
@@ -218,7 +219,7 @@ export default function BalloonPdfPage({rows:initialRows,drawing,title,canEdit,m
      <div className="flex items-center gap-1">
       <input className={small+' !w-12 font-mono font-semibold'} value={r.balloon_no} maxLength={20} disabled={!canEdit} aria-label="Balon no" onChange={e=>patch(r.key,{balloon_no:e.target.value})}/>
       <input className={small+' min-w-0 flex-1'} value={r.description} maxLength={200} disabled={!canEdit} aria-label="Tanım" onChange={e=>patch(r.key,{description:e.target.value})}/>
-      <label className="flex items-center gap-0.5 text-[11px]" title="Kritik karakteristik"><input type="checkbox" checked={r.is_key} disabled={!canEdit} onChange={e=>patch(r.key,{is_key:e.target.checked})}/>K</label>
+      <KeyInput row={r} label="K" disabled={!canEdit} onChange={x=>patch(r.key,x)}/>
      </div>
      <div className="mt-1 flex items-center gap-1">
       <select className={small+' !w-28'} value={r.kind} disabled={!canEdit} aria-label="Tür" onChange={e=>patch(r.key,{kind:e.target.value})}><option value="variable">Ölçü</option><option value="attribute">Uygun/değil</option></select>

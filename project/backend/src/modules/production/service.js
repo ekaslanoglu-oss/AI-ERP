@@ -60,7 +60,8 @@ export function createProductionService(repository) {
     const part=found(await repository.getPart(targetId,transaction,{lock:true}));
     if(part.version!==input.version) throw new HttpError(409,'VERSION_CONFLICT');
     const before={},after={};
-    for(const key of ['name','material_grade','material_size','active']) if((part[key]??null)!==(input[key]??null)){before[key]=part[key]??null;after[key]=input[key];}
+    input.is_critical??=part.is_critical;
+    for(const key of ['name','material_grade','material_size','active','is_critical']) if((part[key]??null)!==(input[key]??null)){before[key]=part[key]??null;after[key]=input[key];}
     if(Object.keys(after).length) {
      if(!await repository.updatePart(targetId,input.version,input,context.actor.id,transaction)) throw new HttpError(409,'VERSION_CONFLICT');
      await audit(transaction,context,{action:'production.part.updated',entityType:'production.parts',entityId:targetId,before,after});

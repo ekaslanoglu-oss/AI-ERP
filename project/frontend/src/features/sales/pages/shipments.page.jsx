@@ -1,3 +1,4 @@
+import { CriticalPart } from '../../../shared/critical.jsx';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { useEffect, useRef, useState } from 'react';
@@ -75,7 +76,7 @@ export default function ShipmentsPage({user,initialId=null,onSessionExpired}) {
       <th className="py-2 pr-3">Termin</th><th className="py-2 pr-3">Sevk edilebilir</th><th/></tr></thead>
      <tbody>{ready.map(w=><tr key={w.id} className="border-b border-stone-100 align-top">
       <td className="py-2 pr-3 font-mono">{w.number}</td>
-      <td className="py-2 pr-3"><span className="font-mono">{w.part_no}</span><span className="block text-xs text-slate-500">{w.part_name} · kafile {w.lot_no??'—'}</span></td>
+      <td className="py-2 pr-3"><span className="font-mono">{w.part_no}</span><CriticalPart show={w.part_critical}/><span className="block text-xs text-slate-500">{w.part_name} · kafile {w.lot_no??'—'}</span></td>
       <td className="py-2 pr-3">{w.customer_code}<span className="block text-xs text-slate-500">PO {w.customer_po??'bekleniyor'}</span></td>
       <td className="py-2 pr-3">{day(w.due_date)}</td>
       <td className="py-2 pr-3">{qty(w.available_quantity)} / {qty(w.quantity)}</td>
@@ -103,7 +104,7 @@ export default function ShipmentsPage({user,initialId=null,onSessionExpired}) {
      <th className="py-2 pr-3">Adet</th><th className="py-2 pr-3">COC no</th><th className="py-2 pr-3">Durum</th><th className="py-2">Sevk tarihi</th></tr></thead>
     <tbody>{page.items.map(s=><tr key={s.id} className="border-b border-stone-100 align-top">
      <td className="py-2 pr-3"><button type="button" className="font-mono text-teal-800 underline underline-offset-4" onClick={()=>open(s.id)}>{s.number}</button></td>
-     <td className="py-2 pr-3"><span className="font-mono">{s.work_order.number}</span><span className="block text-xs text-slate-500"><span className="font-mono">{s.line.part_no}</span> · kafile {s.line.lot_no??'—'}</span></td>
+     <td className="py-2 pr-3"><span className="font-mono">{s.work_order.number}</span><span className="block text-xs text-slate-500"><span className="font-mono">{s.line.part_no}</span><CriticalPart show={s.line.part_critical}/> · kafile {s.line.lot_no??'—'}</span></td>
      <td className="py-2 pr-3">{s.customer.code}<span className="block text-xs text-slate-500">PO {s.order.customer_po??'bekleniyor'}</span></td>
      <td className="py-2 pr-3">{qty(s.quantity)}</td><td className="py-2 pr-3 font-mono">{s.coc_number??'—'}</td><td className="py-2 pr-3">{statusOf(s)}</td><td className="py-2">{day(s.shipped_on)}</td></tr>)}</tbody></table></div>}
    {page&&(page.offset>0||page.has_more)&&<div className="mt-5 flex items-center gap-3 text-sm">
@@ -128,7 +129,7 @@ function Detail({item,busy,manage,quality,keys,run,onBack,onPrint,onLabels}) {
     {s.certificate&&<button type="button" className={ghost} onClick={onPrint}>COC yazdır</button>}</div>
   </div>
   <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-   {row('İş emri',<span className="font-mono">{s.work_order.number}</span>)}{row('Parça',<><span className="font-mono">{s.line.part_no}</span>{s.line.drawing_revision?' rev. '+s.line.drawing_revision:''}</>)}
+   {row('İş emri',<span className="font-mono">{s.work_order.number}</span>)}{row('Parça',<><span className="font-mono">{s.line.part_no}</span>{s.line.drawing_revision?' rev. '+s.line.drawing_revision:''}<CriticalPart show={s.line.part_critical}/></>)}
    {row('Parça adı',s.line.part_name)}{row('Kafile no',s.line.lot_no)}{row('Müşteri',s.customer.code+' · '+s.customer.name)}{row('Müşteri PO',s.order.customer_po??'Bekleniyor (sevk edilemez)')}
    {row('Sevk adedi',qty(s.quantity)+' / sipariş '+qty(s.line.quantity))}{row('Hazırlayan',[s.created_by,time(s.created_at)].filter(Boolean).join(' · '))}
    {row('COC no',s.coc_number&&<span className="font-mono">{s.coc_number}</span>)}{row('Kalite onayı',s.quality_approved_by&&s.quality_approved_by+' · '+time(s.quality_approved_at))}

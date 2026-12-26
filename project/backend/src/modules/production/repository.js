@@ -10,7 +10,7 @@ import { appendAudit } from '../../core/audit/append.js';
 import { readSetting } from '../../core/app-settings.js';
 // Parça sütunları (müşteri adı yalnız gösterim için JOIN ile).
 const PART_COLUMNS=`p.id::text AS id,p.customer_id::text AS customer_id,c.code AS customer_code,pa.legal_name AS customer_name,p.part_no,p.name,p.material_grade,
- p.material_size,p.active,p.version,p.created_at,p.updated_at,
+ p.material_size,p.active,p.is_critical,p.version,p.created_at,p.updated_at,
  COALESCE((SELECT json_agg(json_build_object('id',r.id::text,'revision',r.revision,'status',r.status,'created_at',r.created_at) ORDER BY r.id) FROM production.part_revisions r WHERE r.part_id=p.id),'[]'::json) AS revisions`;
 const PART_FROM=`production.parts p JOIN sales.customers c ON c.id=p.customer_id JOIN accounting.parties pa ON pa.id=c.party_id`;
 // İş emri satırı: termin, kafile no ve malzeme sipariş kaleminden okunur (tek kaynak).
@@ -23,7 +23,7 @@ const WORK_ORDER_COLUMNS=`w.id::text AS id,w.order_id::text AS order_id,w.order_
   LEFT JOIN production.operation_types ot ON ot.id=op.operation_type_id LEFT JOIN external.process_types pt ON pt.id=op.process_type_id
   WHERE op.work_order_id=w.id AND (ot.category IS NULL OR ot.category IN ('machining','manual'))) AS routing_summary,
  w.quantity::text AS quantity,w.version,w.created_at,w.cancelled_at,w.cancel_reason,l.line_no,
- (SELECT COALESCE(sum(s.quantity),0)::text FROM sales.shipments s WHERE s.work_order_id=w.id AND s.status='shipped') AS shipped_quantity,l.part_no,l.description,l.drawing_revision,
+ (SELECT COALESCE(sum(s.quantity),0)::text FROM sales.shipments s WHERE s.work_order_id=w.id AND s.status='shipped') AS shipped_quantity,l.part_no,COALESCE((SELECT pc.is_critical FROM production.parts pc WHERE pc.id=l.part_id),false) AS part_critical,l.description,l.drawing_revision,
  to_char(COALESCE(l.due_date,(SELECT o2.due_date FROM sales.orders o2 WHERE o2.id=l.order_id)),'YYYY-MM-DD') AS due_date,l.lot_no,l.material_grade,l.material_standard,l.material_size,
  COALESCE((SELECT json_agg(json_build_object('stage',x.stage,'name',t.name,'notes',x.notes) ORDER BY x.sort_order) FROM sales.order_line_processes x
   JOIN external.process_types t ON t.id=x.process_type_id WHERE x.order_line_id=l.id),'[]'::json) AS processes`;
@@ -94,7 +94,7 @@ export function createProductionRepository(db) {
    ORDER BY o.confirmed_at DESC NULLS LAST,l.id DESC LIMIT :limit OFFSET :offset`,{partId,revision,limit,offset},transaction),
   // Parça kartını sürüm koşuluyla günceller.
   async updatePart(id,version,values,actorId,transaction) {
-   const [row]=await write(`UPDATE production.parts SET name=:name,material_grade=:material_grade,material_size=:material_size,active=:active,version=version+1,
+   const [row]=await write(`UPDATE production.parts SET name=:name,material_grade=:material_grade,material_size=:material_size,active=:active,is_critical=:is_critical,version=version+1,
     updated_at=now(),updated_by=:actorId WHERE id=CAST(:id AS bigint) AND version=:version RETURNING version`,{...values,id,version,actorId},transaction);
    return row??null;
   },

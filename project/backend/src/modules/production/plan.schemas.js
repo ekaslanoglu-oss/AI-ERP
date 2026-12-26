@@ -1,5 +1,5 @@
 // Ortak girdi doğrulayıcıları.
-import { bad,plainBody,versionValue,requiredText,optionalText,booleanValue,onlyQuery,bodyId } from '../../core/validation.js';
+import { bad,plainBody,versionValue,requiredText,optionalText,booleanValue,onlyQuery,bodyId,keyFlags } from '../../core/validation.js';
 // Sabit listeler.
 // Şablon türleri (yalnız "Şablonu uygula" seçimi; iş emrine kaydedilmez, K-069).
 export const METHODS=Object.freeze(['purchase','in_house','subcontract']);
@@ -59,10 +59,10 @@ export function signedDecimal(value,code) {
 }
 // Ölçülecek karakteristik (K-048): balon no, tanım, tür; değişkende nominal ve alt ≤ üst limit, nitelikte (uygun/uygun değil) değer yok.
 function characteristicValue(item) {
- plainBody(item,['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument']);
+ plainBody(item,['balloon_no','description','kind','nominal','lower_limit','upper_limit','unit','instrument','is_key','key_interval']);
  if(!CHARACTERISTIC_KINDS.includes(item.kind)) throw bad('INVALID_CHARACTERISTIC');
  const value={balloon_no:requiredText(item.balloon_no,20,'INVALID_CHARACTERISTIC'),description:optionalText(item.description,200,'INVALID_CHARACTERISTIC'),kind:item.kind,
-  nominal:null,lower_limit:null,upper_limit:null,unit:optionalText(item.unit,10,'INVALID_CHARACTERISTIC'),instrument:optionalText(item.instrument,50,'INVALID_CHARACTERISTIC')};
+  nominal:null,lower_limit:null,upper_limit:null,unit:optionalText(item.unit,10,'INVALID_CHARACTERISTIC'),instrument:optionalText(item.instrument,50,'INVALID_CHARACTERISTIC'),...keyFlags(item)};
  const empty=v=>v===undefined||v===null||v==='';
  if(item.kind==='attribute') {
   if(!empty(item.nominal)||!empty(item.lower_limit)||!empty(item.upper_limit)) throw bad('INVALID_CHARACTERISTIC');

@@ -1,3 +1,5 @@
+import { intervalBody,unassignedKeys } from '../key-measurements.js';
+import { CriticalPart,KeyInput } from '../../../shared/critical.jsx';
 import LinkedDocuments from '../../quality/linked-documents.jsx';
 // Bitmiş ürün deposu bölümü (K-132).
 import { WorkOrderFinished } from '../../stock/pages/finished-goods.jsx';
@@ -44,8 +46,8 @@ const sheetForm=sheet=>sheet?{...Object.fromEntries(SHEET_TEXT.map(k=>[k,sheet[k
  measurement_ratio:toInput(sheet.measurement_ratio),sub_operations:(sheet.sub_operations??[]).join('\n'),tools:(sheet.tools??[]).map(t=>({item_id:t.item_id,quantity:String(t.quantity??1),notes:t.notes??'',label:t.code+' · '+t.name}))}:null;
 // Ölçü (karakteristik) satırı: sunucu ↔ form.
 const characteristicForm=ch=>({balloon_no:ch.balloon_no??'',description:ch.description??'',kind:ch.kind??'variable',nominal:toInput(ch.nominal),lower_limit:toInput(ch.lower_limit),
- upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??''});
-const characteristicBody=ch=>({balloon_no:ch.balloon_no.trim(),description:text(ch.description),kind:ch.kind,unit:text(ch.unit),instrument:text(ch.instrument),
+ upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??'',is_key:ch.is_key===true,key_interval:ch.key_interval?String(ch.key_interval):''});
+const characteristicBody=ch=>({balloon_no:ch.balloon_no.trim(),description:text(ch.description),kind:ch.kind,unit:text(ch.unit),instrument:text(ch.instrument),is_key:ch.is_key===true,key_interval:intervalBody(ch),
  ...(ch.kind==='variable'?{nominal:toDecimal(ch.nominal),lower_limit:toDecimal(ch.lower_limit),upper_limit:toDecimal(ch.upper_limit)}:{})});
 const operationForm=op=>({key:op.id??crypto.randomUUID(),status:op.status??'planned',skipped:op.skipped===true,execution:op.execution,operation_type_id:op.operation_type_id??'',process_type_id:op.process_type_id??'',
  machine_group_id:op.machine_group_id??'',machine_id:op.machine_id??'',description:op.description??'',document_no:op.document_no??'',planned_quantity:toInput(op.planned_quantity),
@@ -212,7 +214,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
    <div><button type="button" onClick={onBack} className="text-sm font-medium text-teal-800 underline underline-offset-4">← İş emirleri</button>
     <h2 className="mt-2 text-xl font-semibold"><span className="font-mono">{plan.number}</span>{plan.first_article_required&&<span className="ml-2 text-sm text-slate-500">(FAI)</span>}
      <span className="ml-3 rounded-full bg-stone-100 px-2.5 py-1 align-middle text-xs font-medium">{STATUS[plan.status]}</span></h2>
-    <p className="mt-1 text-sm text-slate-500">{plan.customer.code} · {plan.customer.name} · PO {plan.order.customer_po??'bekleniyor'} · <span className="font-mono">{plan.line.part_no}</span>
+    <p className="mt-1 text-sm text-slate-500">{plan.customer.code} · {plan.customer.name} · PO {plan.order.customer_po??'bekleniyor'} · <span className="font-mono">{plan.line.part_no}</span><CriticalPart show={plan.line.part_critical}/>
      {plan.line.drawing_revision&&<> rev. {plan.line.drawing_revision}</>} · {quantity(plan.quantity)} adet · kafile {plan.line.lot_no||<span className="text-amber-700">girilmedi</span>} · termin {day(plan.line.due_date)}</p>
     {released&&<p className="mt-1 text-xs text-slate-500">Üretime açan: {plan.released_by_name}, {new Date(plan.released_at).toLocaleString('tr-TR')} · malzeme hazır beyanı alındı</p>}</div>
    <button type="button" className={ghost} disabled={busy||dirty} title={dirty?'Önce kaydedin':''} onClick={async()=>{try{setPrinting((await getWorkOrderDocument(id)).item);}catch(e){setError(e.message);}}}>Yazdır (FRM-10)</button>
@@ -304,7 +306,7 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
         <Tools list={op.sheet.tools??[]} options={options.tools??[]} disabled={disabled} onChange={tools=>setOp(index,{...op,sheet:{...op.sheet,tools}})}/>
        </div></td></tr>,
       measured&&op.measures&&<tr key={op.key+'-m'} className="border-b border-stone-100"><td/><td colSpan={7} className="pb-3">
-       <Characteristics list={op.characteristics} disabled={disabled} balloonList={plan.balloon_list}
+       <Characteristics list={op.characteristics} disabled={disabled} balloonList={plan.balloon_list} keyDefault={plan.default_key_interval}
         elsewhere={new Map(form.operations.flatMap((other,i)=>i===index?[]:other.characteristics.map(ch=>[balloonKey(ch.balloon_no),i+1])))}
         onChange={characteristics=>setOp(index,{...op,characteristics})}/></td></tr>];})}</tbody></table></div>
    {/* Balon listesi kapsamı (K-090): listede olup hiçbir adıma atanmamış balonlar. */}
@@ -344,7 +346,9 @@ export default function WorkOrderPlan({id,user,onBack,onSessionExpired}) {
   {plan.status==='planned'&&can(user,P.workOrdersRelease)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
    <div className="min-w-64 flex-1"><StockCheck grade={plan.line.material_grade} onSessionExpired={onSessionExpired}/></div>
    <button type="button" className={button} disabled={busy||dirty} title={dirty?'Önce kaydedin':''}
-    onClick={()=>{const body={version:plan.version,material_ready:true};run(()=>releaseWorkOrder(id,body,keys.current.keyFor(body)),'İş emri üretime açıldı.');}}>Üretime aç</button>
+    onClick={()=>{const missing=unassignedKeys(plan.balloon_list,plan.operations);
+     if(missing.length&&!window.confirm('Balon listesindeki kritik ölçüler hiçbir adımda kritik olarak yok: '+missing.join(', ')+'.\n\nBu ölçülerin takibi yapılmaz. Yine de üretime açılsın mı?')) return;
+     const body={version:plan.version,material_ready:true};run(()=>releaseWorkOrder(id,body,keys.current.keyFor(body)),'İş emri üretime açıldı.');}}>Üretime aç</button>
    <span className="text-xs text-slate-500">İşlem sırası, tezgâh grupları ve kafile no tamam olmalı.</span>
   </div>}
  </section>;
@@ -402,12 +406,12 @@ function StockCheck({grade,onSessionExpired}) {
 // Balon no karşılaştırma anahtarı (balon listesiyle aynı: büyük/küçük harf ve baş/son boşluk farkı sayılmaz).
 const balloonKey=value=>String(value??'').trim().toLocaleLowerCase('tr-TR');
 // balloonList: parça revizyonunun balon listesi (K-090; yoksa null). elsewhere: başka adımlara atanmış balon → adım no.
-function Characteristics({list,disabled,onChange,balloonList=null,elsewhere=new Map()}) {
+function Characteristics({list,disabled,onChange,balloonList=null,keyDefault=null,elsewhere=new Map()}) {
  const set=(index,row)=>onChange(list.map((x,i)=>i===index?row:x));
  const [picking,setPicking]=useState(false),[chosen,setChosen]=useState(()=>new Set());
  const here=new Set(list.map(ch=>balloonKey(ch.balloon_no)));
  const offered=(balloonList?.characteristics??[]).filter(ch=>!here.has(balloonKey(ch.balloon_no)));
- // Seçilen balonlar listeden kopyalanır (kritik işareti iş emri ölçüsünde tutulmaz); listedeki sonraki düzeltme bu adımı değiştirmez.
+ // Seçilen balonlar listeden kopyalanır (kritik işareti ve sıklığı ile, K-145); listedeki sonraki düzeltme bu adımı değiştirmez.
  const addChosen=()=>{const add=offered.filter(ch=>chosen.has(balloonKey(ch.balloon_no))).map(ch=>characteristicForm(ch));
   onChange([...list,...add].slice(0,100));setChosen(new Set());setPicking(false);};
  const toggle=key=>setChosen(prev=>{const next=new Set(prev);if(next.has(key))next.delete(key);else next.add(key);return next;});
@@ -422,7 +426,7 @@ function Characteristics({list,disabled,onChange,balloonList=null,elsewhere=new 
       <button type="button" className="underline" onClick={()=>setChosen(new Set())}>Seçimi temizle</button></div>
      <div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><tbody>{offered.map(ch=>{const key=balloonKey(ch.balloon_no);return <tr key={key} className="border-t border-stone-100">
       <td className="py-1 pr-2"><input type="checkbox" checked={chosen.has(key)} aria-label={'Balon '+ch.balloon_no} onChange={()=>toggle(key)}/></td>
-      <td className="py-1 pr-2 font-mono font-semibold">{ch.balloon_no}{ch.is_key&&<span className="ml-1 text-amber-800" title="Kritik karakteristik">★</span>}</td>
+      <td className="py-1 pr-2 font-mono font-semibold">{ch.balloon_no}{ch.is_key&&<span className="ml-1 text-amber-800" title="Kritik ölçü">★</span>}</td>
       <td className="py-1 pr-2">{ch.description??''}</td>
       <td className="py-1 pr-2">{ch.kind==='variable'?[ch.nominal,ch.lower_limit,ch.upper_limit].map(toInput).join(' · ')+(ch.unit?' '+ch.unit:''):'Uygun / uygun değil'}</td>
       <td className="py-1 pr-2 text-slate-500">{ch.instrument??''}</td>
@@ -431,18 +435,19 @@ function Characteristics({list,disabled,onChange,balloonList=null,elsewhere=new 
      {list.length+chosen.size>100&&<span className="ml-2 text-xs text-red-800">Bir adımda en çok 100 ölçü olabilir.</span>}</>}
    </div>}
   </div>}
-  <p className="mb-2 text-xs text-slate-600">İlk parça ve ara ölçümlerde bu ölçüler girilir; kumpas ölçüm formu bunlarla basılır. Değişkende nominal ve limitler (ör. 20 · 19,95 · 20,05); "uygun/uygun değil" türünde değer girilmez.</p>
-  <table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="pr-1">Balon no</th><th className="pr-1">Tanım</th><th className="pr-1">Tür</th><th className="pr-1">Nominal</th>
+  <p className="mb-2 text-xs text-slate-600">İlk parça ve ara ölçümlerde bu ölçüler girilir; kumpas ölçüm formu bunlarla basılır. Değişkende nominal ve limitler (ör. 20 · 19,95 · 20,05); "uygun/uygun değil" türünde değer girilmez. Kritik ölçüde "kaç parçada bir" boşsa {keyDefault??5} alınır; o ölçüm girilmeden sağlam adet kaydedilmez.</p>
+  <table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="pr-1">Balon no</th><th className="pr-1" title="Kritik ölçü ve kaç parçada bir ölçüleceği">Kritik · kaçta bir</th><th className="pr-1">Tanım</th><th className="pr-1">Tür</th><th className="pr-1">Nominal</th>
    <th className="pr-1">Alt limit</th><th className="pr-1">Üst limit</th><th className="pr-1">Birim</th><th className="pr-1">Ölçüm aleti</th><th/></tr></thead>
    <tbody>{list.map((ch,index)=>{const variable=ch.kind==='variable';return <tr key={index}>
     <td className="pr-1"><input className={small+' !w-16'} value={ch.balloon_no} maxLength={20} disabled={disabled} required onChange={e=>set(index,{...ch,balloon_no:e.target.value})}/></td>
+    <td className="whitespace-nowrap pr-1"><KeyInput row={ch} disabled={disabled} fallback={keyDefault} onChange={x=>set(index,{...ch,...x})}/></td>
     <td className="pr-1"><input className={small} value={ch.description} maxLength={200} disabled={disabled} onChange={e=>set(index,{...ch,description:e.target.value})}/></td>
     <td className="pr-1"><select className={small} value={ch.kind} disabled={disabled} onChange={e=>set(index,{...ch,kind:e.target.value})}><option value="variable">Ölçü (sayı)</option><option value="attribute">Uygun / uygun değil</option></select></td>
     {['nominal','lower_limit','upper_limit'].map(k=><td key={k} className="pr-1"><input className={small+' !w-20'} inputMode="decimal" value={variable?ch[k]:''} disabled={disabled||!variable} onChange={e=>set(index,{...ch,[k]:e.target.value})}/></td>)}
     <td className="pr-1"><input className={small+' !w-14'} value={ch.unit} maxLength={10} disabled={disabled} onChange={e=>set(index,{...ch,unit:e.target.value})}/></td>
     <td className="pr-1"><input className={small+' !w-24'} value={ch.instrument} maxLength={50} disabled={disabled} placeholder="KMP-05" onChange={e=>set(index,{...ch,instrument:e.target.value})}/></td>
     <td>{!disabled&&<button type="button" className={ghost+' !px-2 !py-1'} aria-label="Ölçüyü sil" onClick={()=>onChange(list.filter((_,i)=>i!==index))}>×</button>}</td></tr>;})}</tbody></table>
-  {!disabled&&list.length<100&&<button type="button" className={ghost+' mt-2 !py-1'} onClick={()=>onChange([...list,{balloon_no:String(list.length+1),description:'',kind:'variable',nominal:'',lower_limit:'',upper_limit:'',unit:'mm',instrument:''}])}>+ Ölçü</button>}
+  {!disabled&&list.length<100&&<button type="button" className={ghost+' mt-2 !py-1'} onClick={()=>onChange([...list,{balloon_no:String(list.length+1),description:'',kind:'variable',nominal:'',lower_limit:'',upper_limit:'',unit:'mm',instrument:'',is_key:false,key_interval:''}])}>+ Ölçü</button>}
  </div>;
 }
 // Üretim takibi (ofis): adımların durumu, adetleri, kayıtları, uygunsuzlukları; yetkili kullanıcı yanlış kaydı gerekçeyle iptal eder.
@@ -574,12 +579,12 @@ function MeasurementForm({doc,form,item,page}) {
     <td className={cell+' text-center'}>{form.first_piece_approvals.map(a=>`ayar ${a.setup_no} ${a.machine??''}: ${a.by} ${day(a.at)}`).join(' · ')}</td></tr></tbody></table>
   <table className="mt-3 w-full border-collapse text-[9px]"><thead><tr>{['Balon no','Tanım','Nominal değer','Alt limit','Üst limit'].map(h=><th key={h} className={head}>{h}</th>)}
    {columns.map(c=><th key={c} className={head}>{c}</th>)}<th className={head}>Ölçüm cihazı</th></tr></thead>
-   <tbody>{form.characteristics.map(ch=><tr key={ch.id} className="h-[6mm]"><td className={cell+' text-center font-semibold'}>{ch.balloon_no}</td><td className={cell}>{ch.description??''}</td>
+   <tbody>{form.characteristics.map(ch=><tr key={ch.id} className="h-[6mm]"><td className={cell+' text-center font-semibold'}>{ch.is_key&&'★ '}{ch.balloon_no}</td><td className={cell}>{ch.description??''}</td>
     <td className={cell+' text-center'}>{ch.kind==='variable'?String(Number(ch.nominal)).replace('.',','):'U/UD'}</td>
     <td className={cell+' text-center'}>{ch.kind==='variable'?String(Number(ch.lower_limit)).replace('.',','):''}</td><td className={cell+' text-center'}>{ch.kind==='variable'?String(Number(ch.upper_limit)).replace('.',','):''}</td>
     {columns.map(c=>{const v=ch.values.find(x=>x.label===c);return <td key={c} className={cell+' text-center '+(v?.result==='fail'?'font-bold underline':'')}>{v?valueText(v)+(v.result==='fail'?' ✗':''):''}</td>;})}
     <td className={cell+' text-center'}>{[...new Set([ch.instrument,...ch.values.map(v=>v.instrument)].filter(Boolean))].join(', ')}</td></tr>)}</tbody></table>
-  <p className="mt-1 text-[8px]">Sütunlar: İP = ilk parça (ayar no), kayıt/parça = adet kaydı no / parça no. ✗ = tolerans dışı (uygunsuzluk raporuna bağlıdır). U = uygun, UD = uygun değil.</p>
+  <p className="mt-1 text-[8px]">Sütunlar: İP = ilk parça (ayar no), kayıt/parça = adet kaydı no / parça no. ✗ = tolerans dışı (uygunsuzluk raporuna bağlıdır). U = uygun, UD = uygun değil.{form.characteristics.some(ch=>ch.is_key)&&' ★ = kritik ölçü ('+form.characteristics.filter(ch=>ch.is_key).map(ch=>`balon ${ch.balloon_no}: ${ch.key_interval} parçada bir`).join(', ')+').'}</p>
   <table className="mt-3 w-full border-collapse text-[9px]"><tbody>
    <tr className="h-[8mm]"><th className={head+' w-1/4 text-left'}>Ölçümü yapan</th><td className={cell}>{form.measured_by.join(', ')}</td></tr>
    {['Bölüm sorumlusu','Kalite kontrol sorumlusu'].map(l=><tr key={l} className="h-[8mm]"><th className={head+' w-1/4 text-left'}>{l} (ad soyad / imza)</th><td className={cell}/></tr>)}</tbody></table>

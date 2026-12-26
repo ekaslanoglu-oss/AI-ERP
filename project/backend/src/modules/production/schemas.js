@@ -9,9 +9,11 @@ export function partListQuery(query={}) {
 }
 // Parça kartı güncellemesi: ad, malzeme önerisi, etkinlik (tam belge). Parça no ve müşteri değişmez.
 export function partUpdateInput(body) {
- plainBody(body,['version','name','material_grade','material_size','active']);
+ plainBody(body,['version','name','material_grade','material_size','active','is_critical']);
  return {version:versionValue(body.version),name:optionalText(body.name,500,'INVALID_NAME'),material_grade:optionalText(body.material_grade,100,'INVALID_MATERIAL'),
-  material_size:optionalText(body.material_size,100,'INVALID_MATERIAL'),active:booleanValue(body.active,'INVALID_ACTIVE')};
+  material_size:optionalText(body.material_size,100,'INVALID_MATERIAL'),active:booleanValue(body.active,'INVALID_ACTIVE'),
+  // Kritik parça işareti (K-145); gönderilmezse değişmez.
+  ...(body.is_critical===undefined?{}:{is_critical:booleanValue(body.is_critical,'INVALID_CRITICAL')})};
 }
 // İş emri listesi (sipariş iş emri numarasına göre gruplu).
 export function workOrderListQuery(query={}) {

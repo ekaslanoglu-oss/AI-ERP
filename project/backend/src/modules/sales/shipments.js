@@ -32,7 +32,7 @@ const COLUMNS=`s.id::text AS id,s.number,s.status,s.quantity::text AS quantity,s
  nc.status AS nonconformance_status,l.customer_inspection_required,
  to_char(s.shipped_on,'YYYY-MM-DD') AS shipped_on,s.waybill_no,s.carrier,s.shipped_at,su.full_name AS shipped_by_name,s.cancelled_at,s.cancel_reason,
  s.work_order_id::text AS work_order_id,w.number AS work_order_number,w.quantity::text AS work_order_quantity,w.status AS work_order_status,
- s.order_line_id::text AS order_line_id,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.quantity::text AS line_quantity,
+ s.order_line_id::text AS order_line_id,l.part_no,COALESCE((SELECT pc.is_critical FROM production.parts pc WHERE pc.id=l.part_id),false) AS part_critical,l.description AS part_name,l.drawing_revision,l.lot_no,l.material_grade,l.quantity::text AS line_quantity,
  o.id::text AS order_id,o.customer_po,c.code AS customer_code,p.legal_name AS customer_name`;
 const FROM=`sales.shipments s JOIN production.work_orders w ON w.id=s.work_order_id JOIN sales.order_lines l ON l.id=s.order_line_id JOIN sales.orders o ON o.id=l.order_id
  JOIN sales.customers c ON c.id=o.customer_id JOIN accounting.parties p ON p.id=c.party_id
@@ -50,7 +50,7 @@ const present=row=>({id:row.id,number:row.number,status:row.status,quantity:row.
  shipped_on:row.shipped_on??null,waybill_no:row.waybill_no??null,carrier:row.carrier??null,shipped_at:iso(row.shipped_at),shipped_by:row.shipped_by_name??null,
  cancelled_at:iso(row.cancelled_at),cancel_reason:row.cancel_reason??null,
  work_order:{id:row.work_order_id,number:row.work_order_number,quantity:row.work_order_quantity,status:row.work_order_status},
- line:{id:row.order_line_id,part_no:row.part_no,part_name:row.part_name??null,drawing_revision:row.drawing_revision??null,lot_no:row.lot_no??null,material_grade:row.material_grade??null,
+ line:{id:row.order_line_id,part_no:row.part_no,part_critical:row.part_critical===true,part_name:row.part_name??null,drawing_revision:row.drawing_revision??null,lot_no:row.lot_no??null,material_grade:row.material_grade??null,
   quantity:row.line_quantity},
  order:{id:row.order_id,customer_po:row.customer_po},customer:{code:row.customer_code,name:row.customer_name}});
 // Girdi şemaları.
@@ -167,7 +167,7 @@ export function createShipments(db,{production,companyProfile,fai,suspectMateria
    onlyQuery(filter,['offset']);
    const {offset}=paging(filter);
    return transaction(async t=>{
-    const rows=await query(`SELECT w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,l.part_no,l.description AS part_name,l.drawing_revision,l.lot_no,
+    const rows=await query(`SELECT w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,l.part_no,COALESCE((SELECT pc.is_critical FROM production.parts pc WHERE pc.id=l.part_id),false) AS part_critical,l.description AS part_name,l.drawing_revision,l.lot_no,
      to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,o.customer_po,c.code AS customer_code,${DEFAULT_DELIVERY} AS default_delivery_address
      FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
      WHERE w.status IN ('released','completed') AND l.status='open' ORDER BY COALESCE(l.due_date,o.due_date),w.id LIMIT 301 OFFSET :offset`,{offset},t);

@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Kritik ölçü takibi ve kritik parça (K-145, Adım 57)
+Migration `20261226000700-critical-measurements` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/057-kritik-olcu-takibi.md`.
+
 # 26 Aralık 2026 — Satın almada kalite şartları (K-144, Adım 56)
 Migration `20261226000600-purchase-quality-requirements` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/056-satin-almada-kalite-sartlari.md`.
 

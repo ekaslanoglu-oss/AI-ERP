@@ -4,6 +4,8 @@ import { QueryTypes } from 'sequelize';
 import { requireTransaction } from '../../core/transaction.js';
 // Audit yazıcı.
 import { appendAudit } from '../../core/audit/append.js';
+// Sistem ayarları (K-139).
+import { readSetting } from '../../core/app-settings.js';
 // İş emri + sipariş/kalem/müşteri bilgisi (kapak ve plan ekranı için). Termin: etkin (kalem, yoksa sipariş).
 const PLAN_COLUMNS=`w.id::text AS id,w.number,w.status,w.quantity::text AS quantity,w.version,w.is_urgent,w.method,w.first_article_required,
  w.measurement_ratio::text AS measurement_ratio,w.cam_revision,w.cam_archive,w.design_archive,to_char(w.planned_start_date,'YYYY-MM-DD') AS planned_start_date,
@@ -14,6 +16,7 @@ const PLAN_COLUMNS=`w.id::text AS id,w.number,w.status,w.quantity::text AS quant
  o.work_order_number,o.customer_po,o.status AS order_status,to_char(o.due_date,'YYYY-MM-DD') AS order_due_date,
  l.line_no,l.part_no,l.description,l.drawing_revision,l.quantity::text AS line_quantity,l.lot_no,l.material_grade,l.material_standard,l.material_size,
  to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due_date,c.code AS customer_code,pa.legal_name AS customer_name,
+ COALESCE((SELECT pc.is_critical FROM production.parts pc WHERE pc.id=l.part_id),false) AS part_critical,
  COALESCE((SELECT json_agg(json_build_object('process_type_id',x.process_type_id::text,'stage',x.stage,'name',xp.name,'standard',x.standard) ORDER BY x.sort_order) FROM sales.order_line_processes x
   JOIN external.process_types xp ON xp.id=x.process_type_id WHERE x.order_line_id=l.id),'[]'::json) AS line_processes`;
 const PLAN_FROM=`production.work_orders w JOIN sales.orders o ON o.id=w.order_id JOIN sales.order_lines l ON l.id=w.order_line_id
@@ -26,7 +29,7 @@ const OPERATION_COLUMNS=`op.id::text AS id,op.step_no,op.execution,op.operation_
  op.description,op.document_no,op.planned_quantity::text AS planned_quantity,op.notes,op.process_standard,op.status,op.skipped,op.first_piece_required,op.first_piece_waived,op.first_articles_join,op.started_at,op.completed_at,
  sts.full_name AS started_by_name,cps.full_name AS completed_by_name,
  COALESCE((SELECT json_agg(json_build_object('id',ch.id::text,'balloon_no',ch.balloon_no,'description',ch.description,'kind',ch.kind,'nominal',ch.nominal::text,
-  'lower_limit',ch.lower_limit::text,'upper_limit',ch.upper_limit::text,'unit',ch.unit,'instrument',ch.instrument) ORDER BY ch.sort_order)
+  'lower_limit',ch.lower_limit::text,'upper_limit',ch.upper_limit::text,'unit',ch.unit,'instrument',ch.instrument,'is_key',ch.is_key,'key_interval',ch.key_interval) ORDER BY ch.sort_order)
   FROM production.work_order_characteristics ch WHERE ch.operation_id=op.id),'[]'::json) AS characteristics,
  (SELECT json_build_object('sequence_label',s.sequence_label,'fixture_no',s.fixture_no,'vise_no',s.vise_no,'cam_program_no',s.cam_program_no,
   'cam_program_revision',s.cam_program_revision,'cycle_minutes',s.cycle_minutes::text,'setup_minutes',s.setup_minutes::text,'raw_material_size',s.raw_material_size,
@@ -62,6 +65,8 @@ export function createPlanRepository(db) {
      AND EXISTS (SELECT 1 FROM production.work_order_operations op WHERE op.work_order_id=w.id) ORDER BY w.id DESC LIMIT 1`,{workOrderId,partRevisionId,sourceId},transaction);
    return row??null;
   },
+  // Kritik ölçü sıklığının varsayılanı (K-145; sistem ayarı).
+  defaultKeyInterval:transaction=>readSetting(db,'critical_measure_interval',transaction),
   revisionState:async(partRevisionId,transaction)=>(await query(`SELECT x.status,(SELECT b.id::text FROM production.boms b WHERE b.part_revision_id=x.id) AS bom_id
    FROM production.part_revisions x WHERE x.id=CAST(:partRevisionId AS bigint)`,{partRevisionId},transaction))[0]??null,
   // Parça revizyonunun standart rotası (K-116; yoksa null).
@@ -110,8 +115,8 @@ export function createPlanRepository(db) {
      CAST(:process_type_id AS bigint),CAST(:machine_group_id AS bigint),CAST(:machine_id AS bigint),:description,:document_no,CAST(:planned_quantity AS numeric),:notes,:process_standard,:waived,:joins)
      RETURNING id::text AS id`,{...item,process_standard:item.process_standard??null,waived:item.first_piece_waived===true,joins:item.first_articles_join===true,step:index+1,workOrderId,actorId},transaction);
     for(const [order,ch] of (item.characteristics??[]).entries()) await write(`INSERT INTO production.work_order_characteristics(created_by,updated_by,operation_id,sort_order,balloon_no,
-     description,kind,nominal,lower_limit,upper_limit,unit,instrument) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),:order,:balloon_no,:description,:kind,
-     CAST(:nominal AS numeric),CAST(:lower_limit AS numeric),CAST(:upper_limit AS numeric),:unit,:instrument) RETURNING id`,{...ch,order:order+1,operationId:row.id,actorId},transaction);
+     description,kind,nominal,lower_limit,upper_limit,unit,instrument,is_key,key_interval) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),:order,:balloon_no,:description,:kind,
+     CAST(:nominal AS numeric),CAST(:lower_limit AS numeric),CAST(:upper_limit AS numeric),:unit,:instrument,:is_key,CAST(:key_interval AS integer)) RETURNING id`,{...ch,order:order+1,operationId:row.id,actorId},transaction);
     if(item.sheet) await write(`INSERT INTO production.work_order_operation_sheets(created_by,updated_by,operation_id,sequence_label,fixture_no,vise_no,cam_program_no,
      cam_program_revision,cycle_minutes,setup_minutes,raw_material_size,measurement_ratio,notes,sub_operations,tools) VALUES(:actorId,:actorId,CAST(:operationId AS bigint),
      :sequence_label,:fixture_no,:vise_no,:cam_program_no,:cam_program_revision,CAST(:cycle_minutes AS numeric),CAST(:setup_minutes AS numeric),:raw_material_size,

@@ -1,3 +1,5 @@
+import { intervalBody } from '../../production/key-measurements.js';
+import { KeyInput } from '../../../shared/critical.jsx';
 import {filtersPending} from '../../../lib/page-data.js';
 // React kancaları.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,8 +20,8 @@ const toInput=value=>value===null||value===undefined?'':String(value).replace('.
 const toDecimal=value=>{const text=String(value??'').trim().replace(',','.');return text===''?null:text;};
 const text=value=>typeof value==='string'&&value.trim()?value.trim():null;
 const formRow=ch=>({key:crypto.randomUUID(),balloon_no:ch.balloon_no??'',description:ch.description??'',kind:ch.kind??'variable',nominal:toInput(ch.nominal),
- lower_limit:toInput(ch.lower_limit),upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??'',is_key:ch.is_key===true,position:ch.position??null});
-const bodyRow=ch=>({balloon_no:ch.balloon_no.trim(),description:text(ch.description),kind:ch.kind,unit:text(ch.unit),instrument:text(ch.instrument),is_key:ch.is_key===true,position:ch.position??null,
+ lower_limit:toInput(ch.lower_limit),upper_limit:toInput(ch.upper_limit),unit:ch.unit??'',instrument:ch.instrument??'',is_key:ch.is_key===true,key_interval:ch.key_interval?String(ch.key_interval):'',position:ch.position??null});
+const bodyRow=ch=>({balloon_no:ch.balloon_no.trim(),description:text(ch.description),kind:ch.kind,unit:text(ch.unit),instrument:text(ch.instrument),is_key:ch.is_key===true,key_interval:intervalBody(ch),position:ch.position??null,
  ...(ch.kind==='variable'?{nominal:toDecimal(ch.nominal),lower_limit:toDecimal(ch.lower_limit),upper_limit:toDecimal(ch.upper_limit)}:{nominal:null,lower_limit:null,upper_limit:null})});
 const balloonKey=value=>String(value??'').trim().toLocaleLowerCase('tr-TR');
 const revisionLabel=r=>r.part.part_no+(r.revision?' · Rev '+r.revision:' · revizyonsuz');
@@ -124,18 +126,18 @@ function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
   {importing&&canEdit&&<Import current={rows} onApply={(next,replace)=>{change(replace?next:[...rows,...next]);setImporting(false);
    setNotice((replace?'Liste yapıştırılan satırlarla değiştirildi':'Yapıştırılan satırlar listenin sonuna eklendi')+' ('+next.length+' satır). Kontrol edip Kaydet\'e basın.');}}/>}
   <div className="mt-6 overflow-x-auto"><table className="w-full min-w-[1020px] text-left text-xs">
-   <thead className="text-slate-500"><tr><th className="pr-1">Sıra</th><th className="pr-1">Balon no</th><th className="pr-1">Tanım</th><th className="pr-1">Tür</th><th className="pr-1">Nominal</th>
-    <th className="pr-1">Alt sınır</th><th className="pr-1">Üst sınır</th><th className="pr-1">Birim</th><th className="pr-1">Ölçü aleti</th><th className="pr-1" title="Kritik / anahtar karakteristik">Kritik</th><th className="pr-1" title="Balonun resimdeki sayfası">Resim</th><th/></tr></thead>
+   <thead className="text-slate-500"><tr><th className="pr-1">Sıra</th><th className="pr-1">Balon no</th><th className="pr-1" title="Kritik ölçü ve kaç parçada bir ölçüleceği">Kritik · kaçta bir</th><th className="pr-1">Tanım</th><th className="pr-1">Tür</th><th className="pr-1">Nominal</th>
+    <th className="pr-1">Alt sınır</th><th className="pr-1">Üst sınır</th><th className="pr-1">Birim</th><th className="pr-1">Ölçü aleti</th><th className="pr-1" title="Balonun resimdeki sayfası">Resim</th><th/></tr></thead>
    <tbody>{rows.map((ch,index)=>{const variable=ch.kind==='variable',dup=duplicates.has(balloonKey(ch.balloon_no));return <tr key={ch.key} className={ch.is_key?'bg-amber-50/60':''}>
     <td className="whitespace-nowrap pr-1 text-slate-500">{index+1}{canEdit&&<><button type="button" className="ml-1 px-1 disabled:opacity-30" aria-label="Yukarı taşı" disabled={disabled||index===0} onClick={()=>move(index,-1)}>↑</button>
      <button type="button" className="px-1 disabled:opacity-30" aria-label="Aşağı taşı" disabled={disabled||index===rows.length-1} onClick={()=>move(index,1)}>↓</button></>}</td>
     <td className="pr-1"><input className={small+' !w-16'+(dup?' !border-red-500':'')} value={ch.balloon_no} maxLength={20} disabled={disabled} required aria-invalid={dup} onChange={e=>set(index,{...ch,balloon_no:e.target.value})}/></td>
+    <td className="whitespace-nowrap pr-1"><KeyInput row={ch} disabled={disabled} fallback={data?.default_key_interval} onChange={x=>set(index,{...ch,...x})}/></td>
     <td className="pr-1"><input className={small} value={ch.description} maxLength={200} disabled={disabled} onChange={e=>set(index,{...ch,description:e.target.value})}/></td>
     <td className="pr-1"><select className={small} value={ch.kind} disabled={disabled} onChange={e=>set(index,{...ch,kind:e.target.value})}><option value="variable">Ölçü (sayı)</option><option value="attribute">Uygun / uygun değil</option></select></td>
     {['nominal','lower_limit','upper_limit'].map(k=><td key={k} className="pr-1"><input className={small+' !w-20'} inputMode="decimal" value={variable?ch[k]:''} disabled={disabled||!variable} onChange={e=>set(index,{...ch,[k]:e.target.value})}/></td>)}
     <td className="pr-1"><input className={small+' !w-14'} value={ch.unit} maxLength={10} disabled={disabled} onChange={e=>set(index,{...ch,unit:e.target.value})}/></td>
     <td className="pr-1"><input className={small+' !w-28'} value={ch.instrument} maxLength={50} disabled={disabled} onChange={e=>set(index,{...ch,instrument:e.target.value})}/></td>
-    <td className="pr-1 text-center"><input type="checkbox" checked={ch.is_key} disabled={disabled} aria-label="Kritik karakteristik" onChange={e=>set(index,{...ch,is_key:e.target.checked})}/></td>
     <td className="pr-1 text-center text-slate-500">{ch.position?'s.'+ch.position.page:'—'}</td>
     <td>{canEdit&&<button type="button" className={ghost+' !px-2 !py-1'} aria-label="Satırı sil" disabled={disabled} onClick={()=>change(rows.filter((_,i)=>i!==index))}>×</button>}</td></tr>;})}</tbody></table></div>
   {!rows.length&&<p className="mt-3 text-sm text-slate-500">Listede balon yok.{canEdit?' Satır ekleyin veya Excel\'den yapıştırın.':''}</p>}
@@ -143,7 +145,7 @@ function Editor({revisionId,canEdit,onBack,onSessionExpired}) {
   <label className="mt-6 block text-sm"><span className="mb-1 block font-medium">Not (ör. genel tolerans, resim notları)</span>
    <textarea className="field" rows={2} maxLength={1000} value={notes} disabled={disabled} onChange={e=>{setNotes(e.target.value.replace(/[\r\n]+/g,' '));setDirty(true);}}/></label>
   <p className="mt-4 text-xs text-slate-500">Balon no listede tekrar etmez. Ölçü (sayı) türünde nominal, alt ve üst sınır zorunlu; uygun / uygun değil türünde değer girilmez.
-   Genel tolerans (ör. ISO 2768) otomatik uygulanmaz: sınırları açıkça yazın. Listedeki değişiklik mevcut iş emirlerinin ölçülerini değiştirmez.</p>
+   Genel tolerans (ör. ISO 2768) otomatik uygulanmaz: sınırları açıkça yazın. Kritik ölçüde "kaçta bir" kutusuna kaç parçada bir ölçüleceği yazılır; boşsa {data?.default_key_interval??5} alınır. Listedeki değişiklik mevcut iş emirlerinin ölçülerini değiştirmez.</p>
  </section>;
 }
 

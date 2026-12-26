@@ -66,6 +66,16 @@ export const modelPlan = Object.freeze({
       "name": "instrument",
       "type": "text",
       "nullable": true
+    },
+    {
+      "name": "is_key",
+      "type": "bool",
+      "nullable": false
+    },
+    {
+      "name": "key_interval",
+      "type": "int",
+      "nullable": true
     }
   ],
   "relations": [
@@ -101,5 +111,8 @@ export function defineModel(sequelize) {
   upper_limit:{type:DataTypes.DECIMAL(14,4),allowNull:true},
   unit:{type:DataTypes.TEXT,allowNull:true},
   instrument:{type:DataTypes.TEXT,allowNull:true},
+  // Kritik ölçü ve sıklığı (K-145; migration 20261226000700).
+  is_key:{type:DataTypes.BOOLEAN,allowNull:false,defaultValue:false},
+  key_interval:{type:DataTypes.INTEGER,allowNull:true},
  },{sequelize,schema:'production',tableName:'work_order_characteristics',freezeTableName:true,timestamps:true,createdAt:'created_at',updatedAt:'updated_at'});
 }

@@ -1,4 +1,5 @@
 // İstemciye gösterilebilir hata.
+import { missingKeyMeasurements,passedPieces } from './key-measurements.js';
 import { HttpError } from '../../core/http-error.js';
 // Kalite kararı izni (K-055): kontrol adımının kaydı da kalite kararıdır.
 import { QUALITY_PERMISSIONS,isCmmStepName } from '../quality/index.js';
@@ -127,6 +128,8 @@ function checkMeasurements(list,characteristics,{maxPiece=1}={}) {
   seen.add(key);
  }
 }
+// Adet kayıtlarının sağlam toplamı.
+const goodOf=entries=>Number(unitsText(sum(entries.map(e=>units(e.good_quantity)))));
 // Atölye servisi. pins: PIN doğrulaması (users); staff: personel okuyucusu (users); nonconformances, measurements: quality işlemleri.
 export function createShopFloorService(repository,{pins,staff,nonconformances,measurements,maintenance,schedule=null,skills=null,trainings=null,scrapReasons=null,cmmPrograms=null,columnMappings=null}) {
  const meta=(context,reason=null)=>({actorId:context.actor.id,requestId:context.requestId,reason});
@@ -207,7 +210,9 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     open_nonconformances:op.open_nonconformances,pending_setups:op.pending_setups,
     last_setup:op.last_setup_id?{id:op.last_setup_id,setup_no:op.last_setup_no,first_piece_status:op.last_first_piece,machine_code:op.last_machine_code??null}:null,
     sampling:{ratio,required:ratio&&opCharacteristics.length?Math.ceil(pieces*Number(ratio)/100):0,measured},
-    characteristics:opCharacteristics.map(({operation_id:_o,...ch})=>ch),
+    // Kritik ölçü (K-145): bu adımda geçer ölçülen parça; tablet kalan ölçümü sağlam adede göre hesaplar.
+    good_recorded:goodOf(opEntries.filter(e=>active.has(e.id))),
+    characteristics:opCharacteristics.map(({operation_id:_o,...ch})=>({...ch,...(ch.is_key?{key_measured:passedPieces(opValues.filter(v=>v.context==='sample'&&active.has(v.entry_id)),ch.id)}:{})})),
     setups:pick(setups,op.id).map(({operation_id:_o,...s})=>({...s,measurements:opValues.filter(v=>v.context==='first_piece'&&v.setup_id===s.id)})),
     entries:opEntries.map(({operation_id:_o,...e})=>({...e,measurements:opValues.filter(v=>v.entry_id===e.id),
      nonconformance_numbers:opReports.filter(n=>n.entry_id===e.id).map(n=>n.number)})),
@@ -221,7 +226,7 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
   return result;
  }
  const head=wo=>({id:wo.id,number:wo.number,status:wo.status,quantity:wo.quantity,measurement_ratio:wo.measurement_ratio??null,is_urgent:wo.is_urgent===true,
-  urgent_note:wo.urgent_note??null,first_article_required:wo.first_article_required===true,part_no:wo.part_no,part_name:wo.part_name,
+  urgent_note:wo.urgent_note??null,first_article_required:wo.first_article_required===true,part_no:wo.part_no,part_critical:wo.part_critical===true,part_name:wo.part_name,
   completed_quantity:wo.completed_quantity??null,drawing_revision:wo.drawing_revision??null,lot_no:wo.lot_no??null,material:[wo.material_grade,wo.material_standard,wo.material_size].filter(Boolean).join(' · ')||null,
   due_date:wo.due_date,customer_code:wo.customer_code});
  // Tek adım ayrıntısı (atölye ekranı).
@@ -601,14 +606,19 @@ export function createShopFloorService(repository,{pins,staff,nonconformances,me
     const extra=op.consumed+total>op.available?op.consumed+total-op.available:0n;
     if(extra>0n && !op.extra_allowed) throw new HttpError(409,'QUANTITY_EXCEEDS_AVAILABLE');
     if(extra>0n && !input.extraConfirmed) throw new HttpError(409,'EXTRA_NOT_CONFIRMED');
-    const characteristics=input.measurements.length?await repository.characteristics([op.id],t):[];
+    const characteristics=await repository.characteristics([op.id],t);
     checkMeasurements(input.measurements,characteristics,{maxPiece:Number(input.good)+Number(input.nonconforming)});
+    // Kritik ölçü (K-145): önceki geçerli kayıtların ölçümleri.
+    const keyed=Number(input.good)>0&&characteristics.some(ch=>ch.is_key);
+    const earlier=keyed?(await repository.entries([op.id],t)).filter(e=>e.check_status!=='cancelled'):[], active=new Set(earlier.map(e=>e.id));
+    const previous=keyed?(await measurements.forOperations([op.id],t)).filter(v=>v.context==='sample'&&active.has(v.entry_id)):[];
     const entry=await repository.insertEntry(targetId,{setupId:op.last_setup_id??null,staffId:person.id,good:input.good,nonconforming:input.nonconforming,extra:unitsText(extra),notes:input.notes,
      approved:inspection,actorId:context.actor.id},t);
     const saved=await measurements.insert(t,input.measurements.map(m=>({context:'sample',entryId:entry.id,setupId:op.last_setup_id??null,pieceNo:m.pieceNo,value:m.value,ok:m.ok,
      instrument:m.instrument,staffId:person.id,characteristicId:m.characteristicId})),meta(context));
     const failedPieces=new Set(saved.filter(m=>m.result==='fail').map(m=>m.piece_no)).size;
     if(failedPieces>Number(input.nonconforming)) throw new HttpError(422,'FAILED_PIECES_NOT_COUNTED');
+    if(keyed && missingKeyMeasurements({characteristics,previous,saved,good:goodOf(earlier),adding:Number(input.good)}).length) throw new HttpError(422,'KEY_MEASUREMENTS_MISSING');
     let report=null;
     if(Number(input.nonconforming)>0) report=await nonconformances.open(t,{workOrderId:workOrder.id,operationId:op.id,entryId:entry.id,source:inspection?'inspection':'production',
      quantity:input.nonconforming,description:input.description,staffId:person.id},meta(context));

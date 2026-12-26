@@ -1,4 +1,5 @@
 // React kancaları.
+import { CriticalPart } from '../../../shared/critical.jsx';
 import SkipRequests from '../skip-requests.jsx';
 import { useEffect, useRef, useState } from 'react';
 // İş emri istekleri.
@@ -78,7 +79,7 @@ export default function WorkOrdersPage({user,initialId=null,onSessionExpired}) {
      <td className="py-2 pl-4 pr-3 font-mono"><button type="button" className="font-mono text-teal-800 underline underline-offset-4" onClick={()=>setOpen(wo.id)}>{wo.number}</button>
       {wo.first_article_required&&<span className="ml-1 text-xs text-slate-500">(FAI)</span>}{wo.is_urgent&&!cancelled&&<span className="ml-1 rounded bg-red-50 px-1 text-xs text-red-700">acil</span>}
       {wo.urgent_note&&!cancelled&&<span className="block max-w-40 text-xs text-red-700">{wo.urgent_note}</span>}</td>
-     <td className="py-2 pr-3"><span className="font-mono">{wo.part_no}</span>{wo.drawing_revision&&<span className="text-slate-500"> rev. {wo.drawing_revision}</span>}
+     <td className="py-2 pr-3"><span className="font-mono">{wo.part_no}</span><CriticalPart show={wo.part_critical}/>{wo.drawing_revision&&<span className="text-slate-500"> rev. {wo.drawing_revision}</span>}
       {wo.description&&<span className="block text-xs text-slate-500">{wo.description}</span>}
       {(wo.method||wo.routing_summary)&&<span className="block text-xs text-teal-800">{[METHODS[wo.method],wo.routing_summary].filter(Boolean).join(' · ')}</span>}</td>
      <td className="py-2 pr-3">{quantity(wo.quantity)}</td>

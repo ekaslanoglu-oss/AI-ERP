@@ -112,6 +112,14 @@ export const likePattern=text=>'%'+text.replace(/[\\%_]/g,match=>'\\'+match)+'%'
 export const foreignKeyViolation=error=>['23503','23001'].includes(error?.original?.code??error?.parent?.code);
 export const uniqueViolation=error=>(error?.original?.code==='23505'||error?.parent?.code==='23505')?(error.original?.constraint??error.parent?.constraint??''):null;
 
+// Kritik ölçü işareti ve sıklığı (K-145): "kaç parçada bir" 1–1000; boş bırakılırsa null (varsayılan sistem ayarından gelir). İşaretsizde sıklık tutulmaz.
+export function keyFlags(item) {
+ const isKey=item.is_key===undefined?false:booleanValue(item.is_key,'INVALID_CHARACTERISTIC'), interval=item.key_interval??null;
+ if(!isKey || interval===null) return {is_key:isKey,key_interval:null};
+ if(!Number.isInteger(interval) || interval<1 || interval>1000) throw bad('INVALID_KEY_INTERVAL');
+ return {is_key:true,key_interval:interval};
+}
+
 /*
  * DOSYANIN MİMARİDEKİ GÖREVİ
  * --------------------------

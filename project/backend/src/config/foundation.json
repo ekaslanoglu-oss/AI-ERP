@@ -1,5 +1,5 @@
 {
-  "migration": "20261226000600-purchase-quality-requirements.js",
+  "migration": "20261226000700-critical-measurements.js",
   "tables": [
     "system.users",
     "system.roles",

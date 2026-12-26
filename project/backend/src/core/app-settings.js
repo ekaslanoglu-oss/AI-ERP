@@ -13,6 +13,7 @@ export const APP_SETTINGS=Object.freeze({
  audit_due_days:{default:30,min:1,max:180},
  complaint_response_days:{default:7,min:1,max:90},
  complaint_due_days:{default:3,min:1,max:30},
+ critical_measure_interval:{default:5,min:1,max:1000},
  staff_pin_attempts:{default:5,min:3,max:8},
 });
 function definition(key) {

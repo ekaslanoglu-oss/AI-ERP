@@ -61,7 +61,7 @@ test('App settings: every limit takes effect, permission, bounds, conflicts, rep
  const S='/settings/settings', U=S+'/actions/update';
  const current=async key=>ok(await get(S)).items.find(x=>x.key===key);
  const set=async(key,value)=>ok(await command(U,{items:[{key,value,version:(await current(key)).version}]}));
- const DEFAULTS={work_order_due_days:7,maintenance_due_days:7,calibration_due_days:7,supplier_document_days:30,skill_due_days:30,training_due_days:30,training_evaluation_days:30,audit_due_days:30,complaint_response_days:7,complaint_due_days:3,staff_pin_attempts:5};
+ const DEFAULTS={work_order_due_days:7,maintenance_due_days:7,calibration_due_days:7,supplier_document_days:30,skill_due_days:30,training_due_days:30,training_evaluation_days:30,audit_due_days:30,complaint_response_days:7,complaint_due_days:3,critical_measure_interval:5,staff_pin_attempts:5};
  const alerts=async type=>ok(await get('/notifications/notifications')).items.filter(x=>x.type===type).length;
 
  await t.test('Migration, defaults and permissions',async()=>{
