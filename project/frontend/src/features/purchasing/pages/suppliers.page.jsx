@@ -19,7 +19,7 @@ const text=value=>value.trim()||null;
 // Onay kanıtı belgeleri (K-100).
 const CERTIFICATE_KINDS=[['as9100','AS9100'],['iso9001','ISO 9001'],['nadcap','NADCAP'],['iso14001','ISO 14001'],['other','Diğer']];
 const kindLabel=c=>c.kind==='other'?c.name:CERTIFICATE_KINDS.find(([k])=>k===c.kind)?.[1]??c.kind;
-const CERT_STATE={valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],expiring:['30 gün içinde bitiyor','bg-amber-400/15 text-amber-300'],
+const CERT_STATE={valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],expiring:['Süresi yaklaşıyor','bg-amber-400/15 text-amber-300'],
  expired:['Süresi geçti','bg-red-400/15 text-red-300'],no_expiry:['Süresiz','bg-slate-400/15 text-slate-300']};
 function Field({label,children,className=''}) {
  return <label className={'block text-sm '+className}><span className="mb-1 block font-medium">{label}</span>{children}</label>;
@@ -180,7 +180,7 @@ function SupplierDetail({item,types,busy,keys,run,can,user,onReload,onBack}) {
    :<button type="button" className={ghost} onClick={()=>setApproval({status:s.approval.status,valid_until:s.approval.valid_until??'',note:''})}>Onay durumunu değiştir</button>)}
  </div>;
 }
-// Onay kanıtı belgeleri (K-100): tür, belge no, veren kuruluş, geçerlilik. Süresi geçen / 30 gün içinde biten uyarıyla görünür; onay durumunu değiştirmez.
+// Onay kanıtı belgeleri (K-100): tür, belge no, veren kuruluş, geçerlilik. Süresi geçen / süresi yaklaşan uyarıyla görünür; onay durumunu değiştirmez.
 function Certificates({supplier,busy,keys,run,canManage,onReload}) {
  const empty={kind:'as9100',name:'',document_no:'',issuer:'',valid_until:'',notes:''};
  const [form,setForm]=useState(null);
@@ -228,5 +228,5 @@ function Certificates({supplier,busy,keys,run,canManage,onReload}) {
  * Katman: Frontend / purchasing özelliği — "Tedarikçiler" ekranı (K-038, K-075). Liste, yeni kart (cari + kod + yapabildiği işler), ayrıntı ve
  * düzenleme; onay durumu (onaylı / şartlı / onaysız + geçerlilik) purchasing.supplier-approvals.approve izniyle. Onaysız veya süresi geçmiş
  * tedarikçiye dış proses gönderilemez (backend denetler). Sertifikalar (K-100) purchasing.suppliers.update izniyle eklenir / güncellenir / kaldırılır;
- * süresi geçen veya 30 gün içinde biten belge listede ve ayrıntıda uyarı olarak görünür. Düğmeler izne göre görünür; asıl yetki backend'dedir.
+ * süresi geçen veya süresi yaklaşan belge listede ve ayrıntıda uyarı olarak görünür. Düğmeler izne göre görünür; asıl yetki backend'dedir.
  */

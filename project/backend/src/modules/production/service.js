@@ -71,8 +71,8 @@ export function createProductionService(repository) {
   // Gruplu iş emri listesi.
   async listWorkOrders(query) {
    const filter=workOrderListQuery(query);
-   const page=await repository.transaction(t=>repository.listWorkOrderGroups(filter,t));
-   return {items:presentWorkOrderGroups(page),active_count:page.active_count,overdue_count:page.overdue_count,total:page.total,limit:filter.limit,offset:filter.offset};
+   const page=await repository.transaction(async t=>({...await repository.listWorkOrderGroups(filter,t),due_soon_days:await repository.dueSoonDays(t)}));
+   return {items:presentWorkOrderGroups(page),due_soon_days:page.due_soon_days,active_count:page.active_count,overdue_count:page.overdue_count,total:page.total,limit:filter.limit,offset:filter.offset};
   },
   // İş emri ayrıntısı.
   async getWorkOrder(id) {

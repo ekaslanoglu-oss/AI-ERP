@@ -6,6 +6,9 @@ export const canReadFailedDeliveries=user=>user.permissions.includes(SETTINGS_PE
 // Firma profili (teklif çıktısındaki yüklenici bilgileri).
 export const canReadCompanyProfile=user=>user.permissions.includes('settings.company-profile.read');
 export const canUpdateCompanyProfile=user=>user.permissions.includes('settings.company-profile.update');
+// Sistem ayarları (K-139).
+export const canReadSettings=user=>user.permissions.includes('settings.settings.read');
+export const canUpdateSettings=user=>user.permissions.includes('settings.settings.update');
 // Dış proses türleri (Adım 09).
 export const canReadProcessTypes=user=>user.permissions.includes('settings.process-types.read');
 export const canUpdateProcessTypes=user=>user.permissions.includes('settings.process-types.update');

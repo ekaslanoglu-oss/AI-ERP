@@ -16,6 +16,9 @@ export const getFailedDelivery=id=>api('/settings/failed-deliveries/'+encodeURIC
 // Firma profili (Adım 08).
 export const getCompanyProfile=()=>api('/settings/company-profile');
 export const updateCompanyProfile=(body,idempotencyKey)=>api('/settings/company-profile/actions/update',{method:'POST',body,idempotencyKey});
+// Sistem ayarları (K-139).
+export const getSettings=()=>api('/settings/settings');
+export const updateSettings=(body,idempotencyKey)=>api('/settings/settings/actions/update',{method:'POST',body,idempotencyKey});
 // Dış proses türleri (Adım 09).
 export const listProcessTypes=()=>api('/settings/process-types');
 export const createProcessType=(body,idempotencyKey)=>api('/settings/process-types',{method:'POST',body,idempotencyKey});

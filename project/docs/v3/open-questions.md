@@ -12,7 +12,7 @@
 | Q08 | Teknik resimler ve yedekler nerede barınabilir? | Onaylı private depolama; testte sentetik veri **Karar (25 Aralık 2026): dosyalar yerel sunucuda.** Sunucu proje bitince kurulacak, programın tamamı oraya taşınacak; yedekleme o zaman planlanır. | Müşteri/yönetim/BT; gerçek veri yüklemeden önce |
 | Q09 | 15 dk RPO dosyaları da kapsıyor mu? | Evetse dosya yedeği de sıklaştırılmalı | BT + yönetim |
 | Q10 | Muhasebe geçiş tarihi, veri ve sağlayıcı? | Ayrı faz, paralel mutabakat | Mali müşavir + yönetim |
-| Q11 | E-posta sağlayıcısı ve gönderim yetkileri? | Ayrı kurumsal posta kutusu; kontrollü eşleme Gelen e-postalar şimdilik programda gösterilmez; kullanıcı emin değil, karar açık (25 Aralık 2026). | BT + satın alma |
+| Q11 | E-posta sağlayıcısı ve gönderim yetkileri? | Ayrı kurumsal posta kutusu; kontrollü eşleme Gelen e-postalar şimdilik programda gösterilmez. E-posta işlerini Emre yapacak (26 Aralık 2026). | BT + satın alma |
 | Q12 | Saklama, imha, standart ve müşteri form sürümleri? | Yazılı politika ve belge şablonu onayı | Kalite + hukuk |
 | Q13 | Rol matrisi ve ortak tablet oturumu? | İzin bazlı, fiyat ayrı, tablet kısa oturum | Bölüm sorumluları |
 | Q14 | Tedarikçinin proses onay kaydı (K-113; ör. NADCAP kaplama) yoksa veya süresi geçmişse dış proses gönderimi ve o adıma bağlı satın alma siparişinin onayı engellensin mi? | Şimdilik yalnız uyarı (tedarikçi kartında); gönderim genel onaya (K-075) bakar. Engellenecekse `external` gönderimde ve sipariş onayında tek denetim eklenir | Kalite + satın alma |

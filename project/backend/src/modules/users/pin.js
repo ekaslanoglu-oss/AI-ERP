@@ -16,10 +16,11 @@ import { hashSecret,verifySecret } from '../../core/security/kdf.js';
 import { ipBucket } from '../../core/proxy-signature.js';
 // Deneme sınırı (auth modülünün public arayüzü; system.login_attempts).
 import { createAttemptGuard } from '../auth/index.js';
+import { readSetting } from '../../core/app-settings.js';
 // Yeni PIN uzunluğu (K-071; K-044'teki 4–6 hane yerine). Eski 4–5 haneli PIN'ler doğrulanır ama değiştirilmesi istenir.
 export const PIN_LENGTH=6;
-// Personel başına 5 yanlış denemede kilit (K-044); kilit süresi her ardışık kilitte katlanır: 15, 30, en çok 60 dakika (K-071).
-export const PIN_MAX_ATTEMPTS=5, PIN_LOCK_MINUTES=15, PIN_LOCK_MAX_MINUTES=60;
+// Personel başına yanlış deneme sınırı sistem ayarıdır (staff_pin_attempts, varsayılan 5; K-044, K-139); kilit süresi her ardışık kilitte katlanır: 15, 30, en çok 60 dakika (K-071).
+export const PIN_LOCK_MINUTES=15, PIN_LOCK_MAX_MINUTES=60;
 // Terminal sınırı (K-071): aynı oturumdan 10, aynı IP'den 30 yanlış/süren PIN denemesi (15 dk). Tek tabletten bütün personeli
 // kilitleme ve personeller arasında PIN tarama yavaşlar; doğru PIN kendi denemesini düşürür.
 export const PIN_TERMINAL_LIMITS=Object.freeze({subjectLimit:10,ipLimit:30});
@@ -62,11 +63,11 @@ export function createStaffPins(db,{secret=null}={}) {
   (s.pin_locked_until IS NOT NULL AND s.pin_locked_until>now()) AS locked,j.name AS job_title_name,j.department,j.starts_machining,j.works_machining,j.works_manual,j.works_lifecycle
   FROM system.staff s JOIN system.job_titles j ON j.id=s.job_title_id WHERE s.id=CAST(:id AS bigint) FOR UPDATE OF s`,{id},transaction).then(rows=>rows[0]??null);
  // Personeli kilitler: süre ardışık kilit sayısına göre katlanır; sayaç sıfırlanır, kilit audit'e yazılır.
- async function lockStaff(t,context,row) {
+ async function lockStaff(t,context,row,limit) {
   const minutes=lockMinutes(row.pin_lockouts);
   await query(`UPDATE system.staff SET pin_failed_attempts=0,pin_lockouts=LEAST(pin_lockouts+1,100),pin_locked_until=now()+make_interval(mins=>:minutes)
    WHERE id=CAST(:id AS bigint) RETURNING id`,{id:row.id,minutes},t);
-  await audit(t,context,{action:'users.staff.access-locked',entityId:row.id,after:{minutes,attempts:PIN_MAX_ATTEMPTS,lockout:row.pin_lockouts+1}});
+  await audit(t,context,{action:'users.staff.access-locked',entityId:row.id,after:{minutes,attempts:limit,lockout:row.pin_lockouts+1}});
  }
  // PIN doğrulaması. Yavaş scrypt hesabı DB transaction'ı ve satır kilidi DIŞINDA yapılır; deneme hakkı ondan önce ayrılır:
  // 1) terminal oturumu/IP sınırı, 2) kısa transaction'da personel satırı kilitlenir, durum denetlenir ve personel sayacı ÖNCEDEN artırılır
@@ -77,13 +78,14 @@ export function createStaffPins(db,{secret=null}={}) {
   const id=bodyId(staffId,'INVALID_STAFF');
   const subject=key('pin-session:'+context.actor.session_id), address=key('pin-ip:'+ipBucket(context.clientIp));
   if(!await attempts.reserve(subject,address,PIN_TERMINAL_LIMITS)) throw new HttpError(429,'TOO_MANY_ATTEMPTS');
+  const limit=await readSetting(db,'staff_pin_attempts');
   const reserved=await db.transaction(async t=>{
    const row=await lockRow(id,t);
    if(!row || !row.active) return {error:[422,'STAFF_NOT_AVAILABLE']};
    if(!row.pin_hash) return {error:[422,'PIN_NOT_SET']};
    if(row.locked) return {error:[423,'PIN_LOCKED']};
    // Hak süren denemelerle dolmuşsa (veya önceki bir süreç sonuç yazamadıysa) kilitlenir.
-   if(row.pin_failed_attempts>=PIN_MAX_ATTEMPTS) {await lockStaff(t,context,row);return {error:[423,'PIN_LOCKED']};}
+   if(row.pin_failed_attempts>=limit) {await lockStaff(t,context,row,limit);return {error:[423,'PIN_LOCKED']};}
    await query(`UPDATE system.staff SET pin_failed_attempts=pin_failed_attempts+1 WHERE id=CAST(:id AS bigint) RETURNING id`,{id},t);
    return {hash:row.pin_hash};
   });
@@ -98,7 +100,7 @@ export function createStaffPins(db,{secret=null}={}) {
    if(!row || !row.active) return {error:[422,'STAFF_NOT_AVAILABLE']};
    if(row.locked) return {error:[423,'PIN_LOCKED']};
    if(!correct) {
-    if(row.pin_failed_attempts>=PIN_MAX_ATTEMPTS) {await lockStaff(t,context,row);return {error:[423,'PIN_LOCKED']};}
+    if(row.pin_failed_attempts>=limit) {await lockStaff(t,context,row,limit);return {error:[423,'PIN_LOCKED']};}
     return {error:[422,'PIN_INVALID']};
    }
    await query(`UPDATE system.staff SET pin_failed_attempts=0,pin_lockouts=0 WHERE id=CAST(:id AS bigint) RETURNING id`,{id},t);

@@ -31,6 +31,7 @@ import { defineModel as defineCustomer } from './sales-customers.model.js';
 import { defineModel as defineCustomerRequirement } from './sales-customer-requirements.model.js';
 // Teklif (Adım 08): firma profili, banka hesapları, teklif, kalem, maliyet satırı, dondurulmuş sürüm.
 import { defineModel as defineCompanyProfile } from './core-company-profile.model.js';
+import { defineModel as defineSettings } from './core-settings.model.js';
 import { defineModel as defineCompanyBankAccount } from './core-company-bank-accounts.model.js';
 import { defineModel as defineQuote } from './sales-quotes.model.js';
 import { defineModel as defineQuoteLine } from './sales-quote-lines.model.js';
@@ -204,6 +205,7 @@ export function initModels(sequelize) {
     CustomerRequirement: defineCustomerRequirement(sequelize),
     // core.company_profile/company_bank_accounts, sales.quotes/quote_lines/quote_cost_components/quote_revisions (migration 20261105000100).
     CompanyProfile: defineCompanyProfile(sequelize),
+    Settings: defineSettings(sequelize),
     CompanyBankAccount: defineCompanyBankAccount(sequelize),
     Quote: defineQuote(sequelize),
     QuoteLine: defineQuoteLine(sequelize),

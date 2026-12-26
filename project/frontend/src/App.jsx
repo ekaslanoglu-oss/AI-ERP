@@ -17,7 +17,7 @@ import { AuditLogsPage,AccessLogsPage,canReadAuditLogs,canReadAccessLogs } from 
 // Kullanıcı ve rol yönetimi ekranları ve sekme görünürlüğü.
 import { UsersPage,RolesPage,SkillsPage,canReadUsers,canReadRoles } from './features/users/index.js';
 // Olay teslimleri (teslim hataları) ekranı ve sekme görünürlüğü.
-import { FailedDeliveriesPage,CompanyProfilePage,DefinitionsPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
+import { FailedDeliveriesPage,CompanyProfilePage,SettingsPage,canReadSettings,canUpdateSettings,DefinitionsPage,canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,
  definitionSections } from './features/settings/index.js';
 // Müşteriler ekranı ve sekme görünürlüğü.
 import { CustomersPage,QuotesPage,OrdersPage,ShipmentsPage,ReturnsPage,canReadCustomers,canReadQuotes,canReadOrders,canReadShipments,canReadReturns } from './features/sales/index.js';
@@ -189,7 +189,7 @@ function Workspace({user,onLogout,onRefresh}) {
    ['part-revisions','Revizyon, rota, reçete',user.permissions.includes('production.parts.read')],
    ['skills','Personel yetkinlikleri',user.permissions.includes('users.skills.read')],
    ['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['column-mappings','CMM rapor ayarı',canReadColumnMappings(user)],['company','Firma bilgileri',canReadCompanyProfile(user)]]],
-  ['admin','Yönetim',[['backups','Yedekleme ve geri yükleme',user.roles.includes('system_admin')&&canReadAuditLogs(user)],['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
+  ['admin','Yönetim',[['settings','Sistem ayarları',canReadSettings(user)],['backups','Yedekleme ve geri yükleme',user.roles.includes('system_admin')&&canReadAuditLogs(user)],['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
    ['access','Hassas okumalar',canReadAccessLogs(user)],['deliveries','Teslim hataları',canReadFailedDeliveries(user)]]],
   ['account','Hesabım',[['account','Hesap bilgileri',true],['account-permissions','Erişim izinlerim',true],['account-password','Şifre ve güvenlik',true]]],
  ].map(([key,label,items])=>[key,label,items.filter(([,,visible])=>visible)]).filter(([,,items])=>items.length);
@@ -371,6 +371,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {view.startsWith('report:')&&<ReportPage key={view} report={view.slice(7)} onSessionExpired={expired}/>}
    {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}
+   {view==='settings'&&<SettingsPage canUpdate={canUpdateSettings(user)} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
    {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}
    {view==='users'&&<UsersPage user={user} onSessionExpired={expired} onSelfChanged={onRefresh}/>}

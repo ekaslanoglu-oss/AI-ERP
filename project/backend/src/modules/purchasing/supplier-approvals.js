@@ -12,7 +12,8 @@ import { bad,plainBody,versionValue,requiredText,optionalText,recordId,bodyId,on
 import { requireTransaction } from '../../core/transaction.js';
 // Audit yazıcı.
 import { appendAudit } from '../../core/audit/append.js';
-// Belge süresi uyarısı (sertifikalarla aynı: 30 gün).
+// Belge süresi uyarısı (sertifikalarla aynı sistem ayarı: supplier_document_days).
+import { readSetting } from '../../core/app-settings.js';
 import { CERTIFICATE_WARNING_DAYS } from './supplier-certificates.js';
 export const SUPPLIER_APPROVAL_STATUSES=Object.freeze(['pending','approved','rejected','revoked']);
 const todayIso=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
@@ -24,12 +25,12 @@ function dateValue(value) {
  if(y<2000 || y>2999 || date.getUTCMonth()!==m-1 || date.getUTCDate()!==d) throw bad('INVALID_DATE');
  return value;
 }
-// Onaylı kaydın bugünkü durumu: henüz başlamadı / geçerli / bitiyor (30 gün) / süresi geçti. Onaylı değilse durumun kendisi.
-export function approvalState(row,today=todayIso()) {
+// Onaylı kaydın bugünkü durumu: henüz başlamadı / geçerli / bitiyor / süresi geçti. Onaylı değilse durumun kendisi.
+export function approvalState(row,today=todayIso(),days=CERTIFICATE_WARNING_DAYS) {
  if(row.status!=='approved') return row.status;
  if(row.valid_from>today) return 'not_started';
  if(row.valid_until<today) return 'expired';
- return row.valid_until<=addDays(today,CERTIFICATE_WARNING_DAYS)?'expiring':'valid';
+ return row.valid_until<=addDays(today,days)?'expiring':'valid';
 }
 // Talep: tedarikçi, proses türü, belge no, veren kurum, geçerlilik (başlangıç ≤ bitiş), not.
 export function supplierApprovalInput(body) {
@@ -51,7 +52,7 @@ const COLUMNS=`a.id::text AS id,a.supplier_id::text AS supplier_id,s.code AS sup
 const FROM=`purchasing.supplier_approvals a JOIN purchasing.suppliers s ON s.id=a.supplier_id JOIN accounting.parties p ON p.id=s.party_id
  JOIN external.process_types pt ON pt.id=a.process_type_id LEFT JOIN system.users cu ON cu.id=a.created_by LEFT JOIN system.users du ON du.id=a.decided_by
  LEFT JOIN system.users ru ON ru.id=a.revoked_by`;
-export const presentSupplierApproval=(row,today=todayIso())=>({id:row.id,status:row.status,state:approvalState(row,today),
+export const presentSupplierApproval=(row,today,days)=>({id:row.id,status:row.status,state:approvalState(row,today,days),
  supplier:{id:row.supplier_id,code:row.supplier_code,name:row.supplier_name},process_type:{id:row.process_type_id,name:row.process_type_name},
  document_no:row.document_no,issuer:row.issuer??null,valid_from:row.valid_from,valid_until:row.valid_until,notes:row.notes??null,
  created_at:iso(row.created_at),created_by:row.created_by_name??null,decided_at:iso(row.decided_at),decided_by:row.decided_by_name??null,decision_note:row.decision_note??null,
@@ -60,17 +61,17 @@ export const presentSupplierApproval=(row,today=todayIso())=>({id:row.id,status:
 export async function listSupplierApprovals(db,t,supplierId) {
  const rows=await db.query(`SELECT ${COLUMNS} FROM ${FROM} WHERE a.supplier_id=CAST(:supplierId AS bigint) ORDER BY lower(pt.name),a.valid_until DESC,a.id DESC`,
   {replacements:{supplierId},transaction:t,type:QueryTypes.SELECT});
- const today=todayIso();
- return rows.map(row=>presentSupplierApproval(row,today));
+ const today=todayIso(), days=await readSetting(db,'supplier_document_days',t);
+ return rows.map(row=>presentSupplierApproval(row,today,days));
 }
 // Tedarikçinin proses türleri listesine eklenen özet (suppliers.js COLUMNS): bugünü kapsayan onaylı kaydın en geç bitişi ve bekleyen talep sayısı.
 export const PROCESS_APPROVAL_SQL=`'approved_until',(SELECT to_char(max(a.valid_until),'YYYY-MM-DD') FROM purchasing.supplier_approvals a WHERE a.supplier_id=s.id AND a.process_type_id=pt.id
   AND a.status='approved' AND a.valid_from<=(now() AT TIME ZONE 'Europe/Istanbul')::date AND a.valid_until>=(now() AT TIME ZONE 'Europe/Istanbul')::date),
  'pending_approvals',(SELECT count(*) FROM purchasing.supplier_approvals a WHERE a.supplier_id=s.id AND a.process_type_id=pt.id AND a.status='pending')`;
 // Proses türü onay durumu (uyarı): onaylı / bitiyor / onay yok.
-export function processApprovalState(type,today=todayIso()) {
+export function processApprovalState(type,today=todayIso(),days=CERTIFICATE_WARNING_DAYS) {
  if(!type.approved_until) return 'missing';
- return type.approved_until<=addDays(today,CERTIFICATE_WARNING_DAYS)?'expiring':'approved';
+ return type.approved_until<=addDays(today,days)?'expiring':'approved';
 }
 export function createSupplierApprovals(db) {
  const query=(sql,replacements,transaction)=>db.query(sql,{replacements,transaction,type:QueryTypes.SELECT});
@@ -107,12 +108,12 @@ export function createSupplierApprovals(db) {
    if(rawQuery.process_type_id!==undefined){where.push('a.process_type_id=CAST(:processTypeId AS bigint)');values.processTypeId=bodyId(rawQuery.process_type_id,'INVALID_FILTER');}
    const rows=await transaction(t=>query(`SELECT ${COLUMNS} FROM ${FROM} ${where.length?'WHERE '+where.join(' AND '):''}
     ORDER BY (a.status='pending') DESC,a.valid_until,a.id DESC LIMIT :limit OFFSET :offset`,values,t));
-   const today=todayIso();
-   return {items:rows.slice(0,page.limit).map(row=>presentSupplierApproval(row,today)),has_more:rows.length>page.limit,limit:page.limit,offset:page.offset};
+   const today=todayIso(), days=await readSetting(db,'supplier_document_days');
+   return {items:rows.slice(0,page.limit).map(row=>presentSupplierApproval(row,today,days)),has_more:rows.length>page.limit,limit:page.limit,offset:page.offset};
   },
   async detail(id) {
    const value=recordId(id);
-   return {item:presentSupplierApproval(found(await transaction(t=>get(value,t))))};
+   return transaction(async t=>({item:presentSupplierApproval(found(await get(value,t)),todayIso(),await readSetting(db,'supplier_document_days',t))}));
   },
   // Talep: proses türü tedarikçi kartında seçili olmalı (tedarikçinin yapabildiği dış proses).
   async create(context,body) {

@@ -1,20 +1,19 @@
 // Ortak uyarı yardımcıları.
 import { alertQuery,joinText,todayIso,trDate } from '../../core/alerts.js';
 import { trimDecimal } from '../../core/format.js';
+import { settingSql } from '../../core/app-settings.js';
 import { PRODUCTION_PERMISSIONS } from './policies.js';
-// Termin bu kadar gün kala haber verilir.
-export const DUE_SOON_DAYS=7;
 // Üretim uyarıları (K-134): termin ve atölyede kalite bekleyen kayıtlar.
 export function createProductionAlerts(db) {
  const query=alertQuery(db);
  const step=row=>joinText(row.work_order_number,row.part_no,`${row.step_no}. adım ${row.operation_name??''}`.trim());
  return Object.freeze({
-  // Termini geçen veya 7 gün içinde dolan açık iş emirleri.
+  // Termini geçen veya yaklaşan (sistem ayarı: work_order_due_days) açık iş emirleri.
   async dueWorkOrders() {
    const today=todayIso();
    const rows=await query(`SELECT * FROM (SELECT w.id::text AS id,w.number,l.part_no,c.code AS customer_code,to_char(COALESCE(l.due_date,o.due_date),'YYYY-MM-DD') AS due
     FROM production.work_orders w JOIN sales.order_lines l ON l.id=w.order_line_id JOIN sales.orders o ON o.id=w.order_id JOIN sales.customers c ON c.id=o.customer_id
-    WHERE w.status IN ('planned','released') AND COALESCE(l.due_date,o.due_date)<=CAST(:today AS date)+${DUE_SOON_DAYS}) x ORDER BY due,number`,{today});
+    WHERE w.status IN ('planned','released') AND COALESCE(l.due_date,o.due_date)<=CAST(:today AS date)+${settingSql('work_order_due_days')}) x ORDER BY due,number`,{today});
    return rows.map(row=>{
     const late=row.due<today;
     return {key:`work-order-${late?'overdue':'due-soon'}:${row.id}:${row.due}`,type:late?'work_order_overdue':'work_order_due_soon',severity:late?'danger':'warning',

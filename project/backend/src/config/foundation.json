@@ -1,5 +1,5 @@
 {
-  "migration": "20261226000100-report-permissions.js",
+  "migration": "20261226000200-app-settings.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -21,6 +21,7 @@
     "sales.customers",
     "sales.customer_requirements",
     "core.company_profile",
+    "core.settings",
     "core.company_bank_accounts",
     "sales.quotes",
     "sales.quote_lines",

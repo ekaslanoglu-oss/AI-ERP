@@ -127,6 +127,10 @@ test('Notifications: live alerts from every module, permission filter, read mark
   wo=await workOrder('PRT-1','10');
   const due=d=>rows(`UPDATE sales.orders SET due_date=:d WHERE id=:id RETURNING id`,{d,id:wo.order_id});
   await due(istanbul(8));assert.deepEqual((await list()).items,[]);
+  // Gün sayısı sistem ayarıdır (K-139): 8 yapılınca aynı iş emri haber verilir; iş emri listesi de aynı sayıyı döner.
+  ok(await command('/settings/settings/actions/update',{items:[{key:'work_order_due_days',value:8,version:0}]}));
+  assert.equal((await of('work_order_due_soon')).length,1);assert.equal(ok(await get('/production/work-orders')).due_soon_days,8);
+  ok(await command('/settings/settings/actions/update',{items:[{key:'work_order_due_days',value:7,version:1}]}));assert.deepEqual((await list()).items,[]);
   await due(istanbul(7));let [soon]=await of('work_order_due_soon',reader.cookie);
   assert.deepEqual([soon.severity,soon.read,soon.date],['warning',false,istanbul(7)]);assert.match(soon.text,/PRT-1 · TST/);
   assert.deepEqual((await list(outsider.cookie)).items,[]);assert.deepEqual((await list(depot.cookie)).items,[]);

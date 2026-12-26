@@ -9,7 +9,7 @@
       "actions": [
         "update"
       ],
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "module": "settings",
@@ -106,27 +106,18 @@
       "module": "settings",
       "resource": "settings",
       "auth": "user",
-      "status": "PLANLANDI"
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/settings/settings/:id",
-      "permission": "settings.settings.read",
-      "module": "settings",
-      "resource": "settings",
-      "auth": "user",
-      "status": "PLANLANDI"
+      "status": "UYGULANDI"
     },
     {
       "method": "POST",
-      "path": "/api/v1/settings/settings/:id/actions/update",
+      "path": "/api/v1/settings/settings/actions/update",
       "permission": "settings.settings.update",
       "module": "settings",
       "resource": "settings",
       "auth": "user",
       "idempotency": true,
-      "status": "PLANLANDI",
-      "bodySchemaStatus": "KOMUTA_OZGU_KODLANACAK"
+      "status": "UYGULANDI",
+      "bodySchemaStatus": "UYGULANDI"
     },
     {
       "method": "GET",

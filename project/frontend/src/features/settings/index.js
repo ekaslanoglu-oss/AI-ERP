@@ -2,10 +2,11 @@
 export { default as FailedDeliveriesPage } from './pages/failed-deliveries.page.jsx';
 // Sekme görünürlüğü yardımcıları.
 export { default as CompanyProfilePage } from './pages/company-profile.page.jsx';
+export { default as SettingsPage } from './pages/settings.page.jsx';
 export { default as ProcessTypesPage } from './pages/process-types.page.jsx';
 export { default as DefinitionsPage,definitionSections } from './pages/definitions.page.jsx';
-export { canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,canReadProcessTypes,canUpdateProcessTypes,canReadDefinitions } from './permissions.js';
-// Özellik durumu: failed-deliveries uygulandı; settings, definitions, retention-policies ekranları taslak.
+export { canReadFailedDeliveries,canRetryFailedDeliveries,canReadCompanyProfile,canUpdateCompanyProfile,canReadSettings,canUpdateSettings,canReadProcessTypes,canUpdateProcessTypes,canReadDefinitions } from './permissions.js';
+// Özellik durumu: retention-policies ekranı taslak.
 export const featureStatus = "KISMEN_UYGULANDI";
 
 /*

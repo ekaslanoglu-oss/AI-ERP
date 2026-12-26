@@ -16,11 +16,13 @@ import { requireTransaction } from '../../core/transaction.js';
 import { appendAudit } from '../../core/audit/append.js';
 // Belge numarası sayacı.
 import { nextNumber } from '../../core/numbering/index.js';
+// Uyarı süresi sistem ayarından okunur (K-139).
+import { APP_SETTINGS,readSetting } from '../../core/app-settings.js';
 // --- Kurallar (K-106) ---
 export const MAINTENANCE_KINDS=Object.freeze(['planned','breakdown']);
 export const MAINTENANCE_STATUSES=Object.freeze(['open','in_progress','completed','approved','cancelled']);
-// Plan "yaklaşıyor" eşiği (gün).
-export const DUE_SOON_DAYS=7;
+// Plan "yaklaşıyor" eşiği (gün): varsayılan.
+export const DUE_SOON_DAYS=APP_SETTINGS.maintenance_due_days.default;
 export const formatMaintenanceNumber=(year,value)=>`BKM-${year}-${String(value).padStart(4,'0')}`;
 // Bugün (Türkiye saati), YYYY-MM-DD.
 export const todayIso=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
@@ -29,10 +31,10 @@ export function addDays(date,days) {
  const [y,m,d]=date.split('-').map(Number);
  return new Date(Date.UTC(y,m-1,d)+days*86400000).toISOString().slice(0,10);
 }
-// Plan tarihi durumu: geçti / yaklaşıyor (7 gün içinde) / ileride.
-export function dueState(nextDueOn,today=todayIso()) {
+// Plan tarihi durumu: geçti / yaklaşıyor (sistem ayarı: maintenance_due_days) / ileride.
+export function dueState(nextDueOn,today=todayIso(),days=DUE_SOON_DAYS) {
  if(nextDueOn<today) return 'overdue';
- return nextDueOn<=addDays(today,DUE_SOON_DAYS)?'due_soon':'ok';
+ return nextDueOn<=addDays(today,days)?'due_soon':'ok';
 }
 // Tezgâh kilidi: açık / süren arıza emri ve süren planlı bakım tezgâhı durdurur. Açık (başlamamış) planlı bakım durdurmaz.
 export const blocksMachine=({kind,status})=>status==='in_progress' || (kind==='breakdown' && status==='open');
@@ -118,8 +120,8 @@ const PLAN_COLUMNS=`p.id::text AS id,p.machine_id::text AS machine_id,m.code AS 
  ao.id::text AS open_order_id,ao.number AS open_order_number,ao.status AS open_order_status`;
 const PLAN_FROM=`system.maintenance_plans p JOIN system.machines m ON m.id=p.machine_id LEFT JOIN system.users uu ON uu.id=p.updated_by
  LEFT JOIN system.maintenance_orders ao ON ao.plan_id=p.id AND ao.status IN ('open','in_progress')`;
-const presentPlan=(row,today)=>({id:row.id,machine:{id:row.machine_id,code:row.machine_code,name:row.machine_name??null},name:row.name,interval_days:row.interval_days,
- next_due_on:row.next_due_on,due_state:row.active?dueState(row.next_due_on,today):null,instructions:row.instructions??null,active:row.active===true,
+const presentPlan=(row,today,days)=>({id:row.id,machine:{id:row.machine_id,code:row.machine_code,name:row.machine_name??null},name:row.name,interval_days:row.interval_days,
+ next_due_on:row.next_due_on,due_state:row.active?dueState(row.next_due_on,today,days):null,instructions:row.instructions??null,active:row.active===true,
  open_order:row.open_order_id?{id:row.open_order_id,number:row.open_order_number,status:row.open_order_status}:null,
  created_at:iso(row.created_at),updated_at:iso(row.updated_at),updated_by:row.updated_by_name??null,version:row.version});
 const ORDER_COLUMNS=`o.id::text AS id,o.number,o.kind,o.status,o.machine_id::text AS machine_id,m.code AS machine_code,m.name AS machine_name,
@@ -184,22 +186,22 @@ export function createMaintenance(db) {
    if(filter.machineId){where.push('p.machine_id=CAST(:machineId AS bigint)');values.machineId=filter.machineId;}
    if(filter.active!==null){where.push('p.active=:active');values.active=filter.active;}
    return transaction(async t=>{
-    const now=await today(t);
+    const now=await today(t), days=await readSetting(db,'maintenance_due_days',t);
     if(filter.due==='overdue'){where.push('p.active AND p.next_due_on<CAST(:today AS date)');values.today=now;}
-    if(filter.due==='due_soon'){where.push('p.active AND p.next_due_on<=CAST(:soon AS date)');values.soon=addDays(now,DUE_SOON_DAYS);}
+    if(filter.due==='due_soon'){where.push('p.active AND p.next_due_on<=CAST(:soon AS date)');values.soon=addDays(now,days);}
     const sql=where.length?'WHERE '+where.join(' AND '):'';
     const rows=await query(`SELECT ${PLAN_COLUMNS} FROM ${PLAN_FROM} ${sql} ORDER BY p.active DESC,p.next_due_on,m.code,p.name LIMIT :limit OFFSET :offset`,values,t);
     const [{total}]=await query(`SELECT count(*)::int AS total FROM ${PLAN_FROM} ${sql}`,values,t);
-    return {items:rows.map(row=>presentPlan(row,now)),total,limit:filter.limit,offset:filter.offset,today:now};
+    return {items:rows.map(row=>presentPlan(row,now,days)),total,limit:filter.limit,offset:filter.offset,today:now};
    });
   },
   // Ayrıntı: plan ve son 20 emri.
   async planDetail(id) {
    const value=recordId(id);
    return transaction(async t=>{
-    const row=found(await plan(t,value)), now=await today(t);
+    const row=found(await plan(t,value)), now=await today(t), days=await readSetting(db,'maintenance_due_days',t);
     const orders=await query(`SELECT ${ORDER_COLUMNS} FROM ${ORDER_FROM} WHERE o.plan_id=CAST(:id AS bigint) ORDER BY o.opened_at DESC,o.id DESC LIMIT 20`,{id:value},t);
-    return {item:{...presentPlan(row,now),orders:orders.map(presentOrder)}};
+    return {item:{...presentPlan(row,now,days),orders:orders.map(presentOrder)}};
    });
   },
   async createPlan(context,body) {
@@ -335,7 +337,7 @@ export function createMaintenance(db) {
   async machineStatus(rawQuery={}) {
    onlyQuery(rawQuery,[]);
    return transaction(async t=>{
-    const now=await today(t);
+    const now=await today(t), days=await readSetting(db,'maintenance_due_days',t);
     const rows=await query(`SELECT m.id::text AS id,m.code,m.name,m.kind,g.name AS group_name,
       (SELECT json_build_object('id',o.id::text,'number',o.number,'kind',o.kind,'status',o.status) FROM system.maintenance_orders o
        WHERE o.machine_id=m.id AND ${BLOCKING} ORDER BY o.opened_at LIMIT 1) AS blocking_order,
@@ -345,7 +347,7 @@ export function createMaintenance(db) {
      FROM system.machines m LEFT JOIN system.machine_groups g ON g.id=m.machine_group_id WHERE m.active ORDER BY m.kind,m.code`,{},t);
     return {today:now,items:rows.map(row=>({id:row.id,code:row.code,name:row.name??null,kind:row.kind,group:row.group_name??null,
      available:!row.blocking_order,blocking_order:row.blocking_order??null,active_orders:row.active_orders,awaiting_approval:row.awaiting_approval,
-     next_due_on:row.next_due_on??null,due_state:row.next_due_on?dueState(row.next_due_on,now):null}))};
+     next_due_on:row.next_due_on??null,due_state:row.next_due_on?dueState(row.next_due_on,now,days):null}))};
    });
   },
  });

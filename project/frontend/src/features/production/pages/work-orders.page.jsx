@@ -19,11 +19,11 @@ const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-whit
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const day=value=>value?value.split('-').reverse().join('.'):'—';
 const quantity=value=>Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
-// Termin yaklaşıyor mu? (7 gün içinde veya geçmiş; yalnız ekranda vurgu)
-function dueStyle(value,status) {
+// Termin yaklaşıyor mu? (gün sayısı sistem ayarından gelir; yalnız ekranda vurgu)
+function dueStyle(value,status,soon) {
  if(!value||status!=='planned') return '';
  const days=(new Date(value+'T00:00:00')-new Date(new Date().toDateString()))/86400000;
- return days<0?'font-semibold text-red-700':days<=7?'font-semibold text-amber-700':'';
+ return days<0?'font-semibold text-red-700':days<=soon?'font-semibold text-amber-700':'';
 }
 // İş emirleri sekmesi: sipariş iş emri numarası grup başlığı, kalem iş emirleri altında sırayla.
 export default function WorkOrdersPage({user,initialId=null,onSessionExpired}) {
@@ -83,7 +83,7 @@ export default function WorkOrdersPage({user,initialId=null,onSessionExpired}) {
       {(wo.method||wo.routing_summary)&&<span className="block text-xs text-teal-800">{[METHODS[wo.method],wo.routing_summary].filter(Boolean).join(' · ')}</span>}</td>
      <td className="py-2 pr-3">{quantity(wo.quantity)}</td>
      <td className="py-2 pr-3">{wo.lot_no||<span className="text-amber-700">girilmedi</span>}</td>
-     <td className={'py-2 pr-3 '+dueStyle(wo.due_date,wo.status)}>{day(wo.due_date)}</td>
+     <td className={'py-2 pr-3 '+dueStyle(wo.due_date,wo.status,page.due_soon_days)}>{day(wo.due_date)}</td>
      <td className="py-2 pr-3">{[wo.material_grade,wo.material_standard,wo.material_size].filter(Boolean).join(' · ')||'—'}</td>
      <td className="py-2 pr-3 text-xs">{wo.processes.length?wo.processes.map(p=>`${p.name} (${p.stage==='pre'?'talaşlı imalat öncesi':'talaşlı imalat sonrası'})`).join(', '):'—'}</td>
      <td className={'py-2 pr-3 '+(wo.status==='released'?'font-medium text-teal-800':'')}>{STATUS[wo.status]}

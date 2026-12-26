@@ -21,6 +21,9 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  // Firma profili ve banka hesapları (tek kayıt).
  router.get('/company-profile',requirePermission(P.companyProfileRead),controller.getCompanyProfile);
  router.post('/company-profile/actions/update',requirePermission(P.companyProfileUpdate),controller.updateCompanyProfile);
+ // Sistem ayarları (K-139): uyarı günleri ve PIN deneme sayısı.
+ router.get('/settings',requirePermission(P.settingsRead),controller.listSettings);
+ router.post('/settings/actions/update',requirePermission(P.settingsUpdate),controller.updateSettings);
  // Dış proses türleri (Adım 09). Pasife alma güncellemeyle; yalnız kullanılmamış tür silinir (K-056).
  router.get('/process-types',requirePermission(P.processTypesRead),controller.listProcessTypes);
  router.post('/process-types',requirePermission(P.processTypesUpdate),controller.createProcessType);
@@ -38,8 +41,8 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
   if(definitions.scrapReasons) mountDefinition(router,'/definitions/scrap-reasons',definitions.scrapReasons,{read:P.definitionsRead,update:P.definitionsUpdate},options);
  }
  // Henüz uygulanmamış kaynaklar: sahte başarı yok.
- // Genel ayarlar ve saklama politikaları bilinçli olarak yok (K-117).
- for(const path of ['/settings','/retention-policies']) router.use(path,(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
+ // Saklama politikaları bilinçli olarak yok (K-117).
+ router.use('/retention-policies',(_req,_res,next)=>next(new HttpError(501,'NOT_IMPLEMENTED')));
  // Diğer her yöntem ve adres 404 (teslim silinmez/düzenlenmez).
  router.use((_req,_res,next)=>next(new HttpError(404,'NOT_FOUND')));
  // Hazır route grubu.
@@ -53,5 +56,5 @@ export function createSettingsRouter(controller,{guard,authenticate,requirePermi
  * Katman: settings modülü / route tanımları. app.js bunu /api/v1/settings altına bağlar.
  * Sıra: no-store → CSRF (X-ERP-Request + Origin) → oturum (401) → izin + zorunlu parola değişikliği (403) → işleyici.
  * failed-deliveries: GET liste/ayrıntı (settings.failed-deliveries.read), POST .../actions/retry
- * (settings.failed-deliveries.retry, Idempotency-Key). definitions/downtime-reasons ve definitions/scrap-reasons (K-117); settings, retention-policies 501 döner.
+ * (settings.failed-deliveries.retry, Idempotency-Key). definitions/downtime-reasons ve definitions/scrap-reasons (K-117); settings: sistem ayarları (K-139); retention-policies 501 döner.
  */

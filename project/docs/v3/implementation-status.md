@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Sistem ayarları (K-139, Adım 52)
+Migration `20261226000200-app-settings` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/052-sistem-ayarlari.md`.
+
 # 26 Aralık 2026 — Görünüm (K-138, Adım 51)
 Yumuşatılmış arka plan, işine göre buton renkleri, bütün "Yenile" butonlarında geri bildirim, Hesabım'da üç alt başlık (Hesap bilgileri, Erişim izinlerim, Şifre ve güvenlik), parola değiştirmede Caps Lock göstergesi, sabit yazıda imleç yok. Migration yok.
 

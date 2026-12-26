@@ -223,7 +223,8 @@
   {
     "name": "core.settings",
     "file": "./core-settings.model.js",
-    "status": "TASARIM_ADAYI"
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261226000200-app-settings.js"
   },
   {
     "name": "core.definition_lists",

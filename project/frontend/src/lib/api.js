@@ -237,6 +237,8 @@ const messages={
  INVALID_OPERATIONS:'İşlem sırasını kontrol edin (en çok 60 adım).',
  INVALID_OPERATION:'İşlem satırlarını kontrol edin: her satırda işlem türü (dış proseste dış proses türü) seçilmeli.',
  INVALID_SHEET:'Operasyon föyünü kontrol edin (alt operasyon en çok 20, her biri en çok 100 karakter).',
+ INVALID_SETTINGS:'Ayarlar kaydedilemedi. Ekranı yenileyip yeniden deneyin.',
+ INVALID_SETTING_VALUE:'Ayar değeri izin verilen aralıkta bir tam sayı olmalı.',
  INVALID_MINUTES:'Süreler dakika olarak sıfır veya pozitif sayı olmalı (en çok 2 ondalık).',
  INVALID_MEASUREMENT_RATIO:'Ölçüm aralığı 0–100 arasında olmalı.',
  INVALID_CAM:'CAM/tasarım alanlarını kontrol edin.',

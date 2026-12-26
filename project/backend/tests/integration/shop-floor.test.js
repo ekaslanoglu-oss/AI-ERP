@@ -138,6 +138,14 @@ test('Shop floor, first piece, measurements and nonconformances: SQL and HTTP in
   fails(await shop('/pin',{staff_id:operator.id,pin:'0000',new_pin:PIN.op}),'PIN_INVALID',422);
   for(const who of [operator,inspector,engineer]) ok(await shop('/pin',{staff_id:who.id,pin:'739142',new_pin:PIN[who.key]}));
   assert.equal((await get('/production/shop-floor/staff',terminal)).data.items.find(x=>x.id===operator.id).pin_temporary,false);
+  // Deneme sayısı sistem ayarıdır (K-139): 3 yapılınca 3. hata kilitler, audit gerçek sınırı yazar.
+  ok(await command('/settings/settings/actions/update',{items:[{key:'staff_pin_attempts',value:3,version:0}]}));
+  for(let i=0;i<2;i++) fails(await shop('/pin',{staff_id:inspector.id,pin:'0000',new_pin:'582093'}),'PIN_INVALID');
+  fails(await shop('/pin',{staff_id:inspector.id,pin:'0000',new_pin:'582093'}),'PIN_LOCKED',423);
+  assert.equal((await rows(`SELECT after->>'attempts' AS n FROM core.audit_logs WHERE action='users.staff.access-locked'`))[0].n,'3');
+  await rows(`UPDATE system.staff SET pin_locked_until=NULL,pin_lockouts=0 WHERE id=CAST(:id AS bigint) RETURNING id`,{id:inspector.id});
+  await rows(`DELETE FROM system.login_attempts RETURNING id`);
+  ok(await command('/settings/settings/actions/update',{items:[{key:'staff_pin_attempts',value:5,version:1}]}));
   // Yanlış PIN: 4 hata PIN_INVALID, 5. hata kilit; doğru PIN de kilitliyken reddedilir (doğru PIN sayacı sıfırlamıştı).
   for(let i=0;i<4;i++) fails(await shop('/pin',{staff_id:operator.id,pin:'0000',new_pin:'582093'}),'PIN_INVALID');
   fails(await shop('/pin',{staff_id:operator.id,pin:'0000',new_pin:'582093'}),'PIN_LOCKED',423);

@@ -14,18 +14,19 @@ import { requireTransaction } from '../../core/transaction.js';
 import { appendAudit } from '../../core/audit/append.js';
 // Bugün (Türkiye saati, YYYY-MM-DD). suppliers.js bu dosyayı içe aktardığı için döngü kurulmaz, burada ayrıca tanımlanır.
 const todayIso=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
+import { APP_SETTINGS,readSetting,settingSql } from '../../core/app-settings.js';
 // Belge türleri (K-100). 'other' türünde belge adı zorunludur.
 export const CERTIFICATE_KINDS=Object.freeze(['as9100','iso9001','nadcap','iso14001','other']);
-// Geçerliliğin bitmesine bu kadar gün veya daha az kalan belge "yaklaşıyor" sayılır.
-export const CERTIFICATE_WARNING_DAYS=30;
+// Geçerliliğin bitmesine bu kadar gün veya daha az kalan belge "yaklaşıyor" sayılır (varsayılan; sistem ayarı: supplier_document_days).
+export const CERTIFICATE_WARNING_DAYS=APP_SETTINGS.supplier_document_days.default;
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
 // Gün ekleme (YYYY-MM-DD, UTC hesap; saat dilimi kayması yok).
 const addDays=(date,days)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
 // Belgenin durumu: süresiz / geçerli / yaklaşıyor / süresi geçti.
-export function certificateState(validUntil,today=todayIso()) {
+export function certificateState(validUntil,today=todayIso(),days=CERTIFICATE_WARNING_DAYS) {
  if(!validUntil) return 'no_expiry';
  if(validUntil<today) return 'expired';
- return validUntil<=addDays(today,CERTIFICATE_WARNING_DAYS)?'expiring':'valid';
+ return validUntil<=addDays(today,days)?'expiring':'valid';
 }
 function dateValue(value) {
  if(value===undefined || value===null || value==='') return null;
@@ -42,19 +43,19 @@ export function certificateInput(body,{update=false}={}) {
 }
 const COLUMNS=`c.id::text AS id,c.supplier_id::text AS supplier_id,c.kind,c.name,c.document_no,c.issuer,to_char(c.valid_until,'YYYY-MM-DD') AS valid_until,c.notes,c.active,
  c.version,c.created_at,c.updated_at,u.full_name AS updated_by_name`;
-export const presentCertificate=(row,today=todayIso())=>({id:row.id,kind:row.kind,name:row.name??null,document_no:row.document_no,issuer:row.issuer??null,
- valid_until:row.valid_until??null,state:certificateState(row.valid_until,today),notes:row.notes??null,updated_at:iso(row.updated_at),updated_by:row.updated_by_name??null,version:row.version});
+export const presentCertificate=(row,today,days)=>({id:row.id,kind:row.kind,name:row.name??null,document_no:row.document_no,issuer:row.issuer??null,
+ valid_until:row.valid_until??null,state:certificateState(row.valid_until,today,days),notes:row.notes??null,updated_at:iso(row.updated_at),updated_by:row.updated_by_name??null,version:row.version});
 // Tedarikçinin etkin belgeleri (çağıranın transaction'ında; tedarikçi ayrıntısı).
 export async function listCertificates(db,t,supplierId) {
  const rows=await db.query(`SELECT ${COLUMNS} FROM purchasing.supplier_certificates c LEFT JOIN system.users u ON u.id=c.updated_by
   WHERE c.supplier_id=CAST(:supplierId AS bigint) AND c.active ORDER BY c.valid_until NULLS LAST,c.kind,c.id`,{replacements:{supplierId},transaction:t,type:QueryTypes.SELECT});
- const today=todayIso();
- return rows.map(row=>presentCertificate(row,today));
+ const today=todayIso(), days=await readSetting(db,'supplier_document_days',t);
+ return rows.map(row=>presentCertificate(row,today,days));
 }
 // Tedarikçi listesi için özet sütunu: etkin belge sayısı, süresi geçen ve yaklaşan.
 export const CERTIFICATE_SUMMARY_SQL=`(SELECT jsonb_build_object('count',count(*),
   'expired',count(*) FILTER (WHERE c.valid_until<(now() AT TIME ZONE 'Europe/Istanbul')::date),
-  'expiring',count(*) FILTER (WHERE c.valid_until>=(now() AT TIME ZONE 'Europe/Istanbul')::date AND c.valid_until<=(now() AT TIME ZONE 'Europe/Istanbul')::date+${CERTIFICATE_WARNING_DAYS}))
+  'expiring',count(*) FILTER (WHERE c.valid_until>=(now() AT TIME ZONE 'Europe/Istanbul')::date AND c.valid_until<=(now() AT TIME ZONE 'Europe/Istanbul')::date+${settingSql('supplier_document_days')}))
  FROM purchasing.supplier_certificates c WHERE c.supplier_id=s.id AND c.active) AS certificate_summary`;
 const auditView=input=>({kind:input.kind,name:input.name??null,document_no:input.documentNo??input.document_no,issuer:input.issuer??null,
  valid_until:input.validUntil!==undefined?input.validUntil:input.valid_until??null,notes:input.notes??null});

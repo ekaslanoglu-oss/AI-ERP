@@ -16,6 +16,9 @@ import { createCompanyProfileRepository } from './company-profile.repository.js'
 import { createCompanyProfileService,createCompanyProfileReader } from './company-profile.service.js';
 // Diğer modüller (sales) için çağıranın transaction'ında firma profili okuyucusu.
 export const buildCompanyProfileReader=db=>createCompanyProfileReader(createCompanyProfileRepository(db));
+// Sistem ayarları (K-139).
+import { createAppSettingsService } from './app-settings.service.js';
+export { appSettingsInput } from './app-settings.service.js';
 // Dış proses türleri (Adım 09); sales sipariş kalemleri için okuyucu.
 import { createProcessTypesRepository } from './process-types.repository.js';
 import { createProcessTypesService,createProcessTypeReader } from './process-types.service.js';
@@ -32,7 +35,7 @@ export function buildSettingsRouter({db,guard,authenticate,requirePermission,reg
  // CSRF, oturum ve izin ara katmanları auth modülünden enjekte edilir; abone kaydı testlerde değiştirilebilir.
  const companyProfile=createCompanyProfileService(createCompanyProfileRepository(db),db,buildStaffReader(db));
  const processTypes=createProcessTypesService(createProcessTypesRepository(db));
- return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{}),companyProfile,processTypes),{guard,authenticate,requirePermission},buildDefinitionReaders(db));
+ return createSettingsRouter(createSettingsController(createSettingsService(createSettingsRepository(db),registry?{registry}:{}),companyProfile,processTypes,createAppSettingsService(db)),{guard,authenticate,requirePermission},buildDefinitionReaders(db));
 // buildSettingsRouter sonu.
 }
 
@@ -41,6 +44,6 @@ export function buildSettingsRouter({db,guard,authenticate,requirePermission,reg
  * --------------------------
  * Katman: settings modülü / public arayüz (modülün tek giriş kapısı) — Platform ayar ve işletim görünümü.
  * Mimari kural: modüller arası erişim yalnız public index.js üzerinden. app.js buildSettingsRouter ile /api/v1/settings'i kurar.
- * Durum: failed-deliveries UYGULANDI (3 Kasım 2026, Adım 06); definitions (duruş / hurda nedenleri, K-117); settings ve retention-policies 501 (K-117).
+ * Durum: failed-deliveries UYGULANDI (3 Kasım 2026, Adım 06); definitions (duruş / hurda nedenleri, K-117); settings: sistem ayarları (K-139); retention-policies 501 (K-117).
  * Teslim tabloları core şemasındadır (core.event_deliveries, core.outbox_events); yazıcı ve işleyici src/core/outbox'tadır.
  */

@@ -503,8 +503,8 @@ function LocationsTab({locations,busy,keys,run,can}) {
     <span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-orange-400 align-middle"/>%80 ve üstü</span><span><i className="mr-1 inline-block h-2.5 w-4 rounded-sm bg-red-500 align-middle"/>Dolu / taşmış</span></p></>}
  </div>;
 }
-// Ölçüm aletleri (K-084): cihaz listesi, kalibrasyon durumu (7 gün kala uyarı), kalibrasyon kaydı ve geçmiş.
-const CAL={valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],due_soon:['7 gün içinde doluyor','bg-amber-400/15 text-amber-300'],expired:['Süresi geçti','bg-orange-400/15 text-orange-300'],
+// Ölçüm aletleri (K-084): cihaz listesi, kalibrasyon durumu (yaklaşınca uyarı), kalibrasyon kaydı ve geçmiş.
+const CAL={valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],due_soon:['Süresi yaklaşıyor','bg-amber-400/15 text-amber-300'],expired:['Süresi geçti','bg-orange-400/15 text-orange-300'],
  failed:['Uygun değil','bg-orange-400/15 text-orange-300'],none:['Kalibrasyon yok','bg-slate-400/15 text-slate-300'],out_of_service:['Hizmet dışı','bg-slate-400/15 text-slate-300'],scrapped:['Hurda','bg-slate-400/15 text-slate-300']};
 const EMPTY_INSTRUMENT={code:'',name:'',kind:'',serial_no:'',brand_model:'',measuring_range:'',resolution:'',location:'',interval_months:'',notes:'',status:'in_use'};
 function InstrumentsTab({instruments,initialId=null,busy,keys,run,can,fail}) {
@@ -568,7 +568,7 @@ function InstrumentsTab({instruments,initialId=null,busy,keys,run,can,fail}) {
     <td className="py-3 pr-3">{i.last_calibration?day(i.last_calibration.valid_until):'—'}{i.days_left!==null&&i.status==='in_use'&&<span className={'block text-xs '+(i.days_left<0?'text-orange-400':i.days_left<=7?'text-amber-400':'text-slate-500')}>
      {i.days_left<0?-i.days_left+' gün geçti':i.days_left+' gün kaldı'}</span>}</td>
     <td className="py-3"><Chip tone={tone}>{label}</Chip></td></tr>;})}</tbody></table></div>}
-  <p className="mt-3 text-xs text-slate-500">Geçerlilik sonuna 7 gün kala cihaz "7 gün içinde doluyor" olarak işaretlenir. Kalibrasyon geçmişi silinmez; düzeltme yeni kayıtla yapılır.</p>
+  <p className="mt-3 text-xs text-slate-500">Geçerlilik sonuna az kalan cihaz "Süresi yaklaşıyor" olarak işaretlenir; kaç gün kala olacağı Yönetim → Sistem ayarları ekranındadır. Kalibrasyon geçmişi silinmez; düzeltme yeni kayıtla yapılır.</p>
  </div>;
 }
 function InstrumentForm({form,set,busy,create=false,onCancel,onSubmit}) {

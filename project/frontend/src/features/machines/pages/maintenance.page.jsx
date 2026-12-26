@@ -11,7 +11,7 @@ const danger='rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-700 
 const STATUS={open:'Açık',in_progress:'Devam ediyor',completed:'Tamamlandı (onay bekliyor)',approved:'Onaylandı',cancelled:'İptal'};
 const STATUS_TONE={open:'bg-amber-100 text-amber-900',in_progress:'bg-sky-100 text-sky-900',completed:'bg-violet-100 text-violet-900',approved:'bg-emerald-100 text-emerald-900',cancelled:'bg-stone-100 text-stone-600'};
 const KIND={planned:'Planlı bakım',breakdown:'Arıza'};
-const DUE={overdue:['Tarihi geçti','text-red-700'],due_soon:['7 gün içinde','text-amber-700'],ok:['İleride','text-slate-500']};
+const DUE={overdue:['Tarihi geçti','text-red-700'],due_soon:['Yaklaşıyor','text-amber-700'],ok:['İleride','text-slate-500']};
 const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'}):'—';
 const day=value=>value?new Date(value+'T00:00:00').toLocaleDateString('tr-TR'):'—';
 const minutes=value=>value?`${Math.floor(value/60)} sa ${value%60} dk`:'—';
@@ -185,7 +185,7 @@ function Plans({busy,keys,run,fail,can,machines,version}) {
   <div className="flex flex-wrap items-end justify-between gap-3">
    <form onSubmit={e=>{e.preventDefault();load(filters);}} className="grid flex-1 gap-4 sm:grid-cols-4">
     <Field label="Tarih"><select className="field" value={filters.due} onChange={e=>setFilters({...filters,due:e.target.value})}>
-     <option value="">Tümü</option><option value="overdue">Tarihi geçenler</option><option value="due_soon">7 gün içinde ve geçenler</option></select></Field>
+     <option value="">Tümü</option><option value="overdue">Tarihi geçenler</option><option value="due_soon">Yaklaşan ve geçenler</option></select></Field>
     <Field label="Etkinlik"><select className="field" value={filters.active} onChange={e=>setFilters({...filters,active:e.target.value})}>
      <option value="true">Etkin</option><option value="false">Pasif</option><option value="">Tümü</option></select></Field>
     <Field label="Tezgâh"><select className="field" value={filters.machine_id} onChange={e=>setFilters({...filters,machine_id:e.target.value})}>

@@ -10,7 +10,7 @@ const time=value=>value?new Date(value).toLocaleString('tr-TR',{dateStyle:'short
 const text=value=>String(value??'').trim()||null;
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
 // Kaydın durumu (onaylıysa bugüne göre).
-const STATE={pending:['Onay bekliyor','bg-amber-400/15 text-amber-300'],valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],expiring:['30 gün içinde bitiyor','bg-amber-400/15 text-amber-300'],
+const STATE={pending:['Onay bekliyor','bg-amber-400/15 text-amber-300'],valid:['Geçerli','bg-emerald-400/15 text-emerald-300'],expiring:['Süresi yaklaşıyor','bg-amber-400/15 text-amber-300'],
  expired:['Süresi geçti','bg-red-400/15 text-red-300'],not_started:['Henüz başlamadı','bg-sky-400/15 text-sky-300'],rejected:['Reddedildi','bg-slate-400/15 text-slate-300'],
  revoked:['Geri alındı','bg-red-400/15 text-red-300']};
 // Tedarikçi kartındaki proses türü uyarısı (K-113; gönderimi engellemez).

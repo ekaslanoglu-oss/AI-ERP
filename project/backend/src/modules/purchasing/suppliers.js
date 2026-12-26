@@ -17,6 +17,7 @@ import { partyCreateInput,partyUpdateInput,presentParty,PARTY_CONFLICTS,logSensi
 // Kod adayları müşteri koduyla aynı kural (K-074): unvanın ilk üç harfi, doluysa unvandan başka üç harf (sales public index).
 import { customerCodeCandidates } from '../sales/index.js';
 // Onay kanıtı belgeleri (K-100): ayrıntıda liste, listede uyarı özeti.
+import { readSetting } from '../../core/app-settings.js';
 import { listCertificates,CERTIFICATE_SUMMARY_SQL } from './supplier-certificates.js';
 // Proses türü başına onay kaydı özeti (K-113; uyarı, gönderimi engellemez).
 import { PROCESS_APPROVAL_SQL,processApprovalState } from './supplier-approvals.js';
@@ -42,9 +43,9 @@ const COLUMNS=`s.id::text AS id,s.party_id::text AS party_id,s.code,s.active,s.p
  ${CERTIFICATE_SUMMARY_SQL}`;
 const FROM=`purchasing.suppliers s JOIN accounting.parties p ON p.id=s.party_id LEFT JOIN system.users au ON au.id=s.approval_changed_by`;
 // Yanıt biçimi (liste ve ayrıntı ortak alanları).
-export const presentSupplier=(row,today=todayIso())=>({id:row.id,code:row.code,legal_name:row.legal_name,active:row.active===true,performs_subcontract:row.performs_subcontract===true,
+export const presentSupplier=(row,today,days)=>({id:row.id,code:row.code,legal_name:row.legal_name,active:row.active===true,performs_subcontract:row.performs_subcontract===true,
  notes:row.notes??null,process_types:(row.process_types??[]).map(({approved_until,pending_approvals,...type})=>({...type,
-  approval:{state:processApprovalState({approved_until},today),valid_until:approved_until??null,pending:Number(pending_approvals??0)}})),
+  approval:{state:processApprovalState({approved_until},today,days),valid_until:approved_until??null,pending:Number(pending_approvals??0)}})),
  approval:{status:row.approval_status,effective:effectiveApproval(row,today),valid_until:row.approval_valid_until??null,note:row.approval_note??null,
   changed_at:iso(row.approval_changed_at),changed_by:row.approval_changed_by_name??null},
  can_receive_work:canReceiveWork(row,today),
@@ -114,7 +115,7 @@ export function createSuppliers(db,{parties,processTypes}) {
  }
  async function detail(t,id) {
   const row=found(await get(id,t)), party=await parties.get(t,row.party_id);
-  return {...presentSupplier(row),party:presentParty(party,{detail:true}),certificates:await listCertificates(db,t,row.id)};
+  return {...presentSupplier(row,todayIso(),await readSetting(db,'supplier_document_days',t)),party:presentParty(party,{detail:true}),certificates:await listCertificates(db,t,row.id)};
  }
  // Seçilen türler var olmalı; yeni seçilen pasif tür eklenmez (mevcut bağ korunur).
  async function checkProcessTypes(t,ids,current=[]) {
@@ -144,9 +145,10 @@ export function createSuppliers(db,{parties,processTypes}) {
    if(filter.q){where.push(`(s.code ILIKE :q ESCAPE '\\' OR p.legal_name ILIKE :q ESCAPE '\\')`);values.q=likePattern(filter.q);}
    const sql=where.length?'WHERE '+where.join(' AND '):'';
    return transaction(async t=>{
+    const days=await readSetting(db,'supplier_document_days',t);
     const rows=await query(`SELECT ${COLUMNS} FROM ${FROM} ${sql} ORDER BY s.active DESC,s.code LIMIT :limit OFFSET :offset`,values,t);
     const [{total}]=await query(`SELECT count(*)::int AS total FROM ${FROM} ${sql}`,values,t);
-    return {items:rows.map(row=>presentSupplier(row,values.today)),total,limit:filter.limit,offset:filter.offset};
+    return {items:rows.map(row=>presentSupplier(row,values.today,days)),total,limit:filter.limit,offset:filter.offset};
    });
   },
   // Kod önerisi: unvandan ilk boş üç harf (müşteri koduyla aynı kural, ayrı ad alanı).

@@ -4,7 +4,7 @@
 ## Kararlar (kullanıcı)
 - Yetkinlik: kayıt + atölyede **yalnız uyarı** (işlem durmaz) + süre takibi.
 - Tanımlar: **duruş + hurda nedenleri**.
-- Genel ayarlar ve saklama politikaları: **gerek yok** (501).
+- Saklama politikaları: **gerek yok** (501). Genel ayarlar 26 Aralık'ta eklendi (K-139, Adım 52).
 
 ## Kurallar
 - `/users/skills` (`users.skills.read` / `users.skills.manage`): etkin personel + etkin tezgâh grubu; personel-grup başına tek etkin kayıt (`DUPLICATE_SKILL`); güncelleme seviye / geçerlilik / not; geri alma gerekçeli (`SKILL_REVOKED` sonrası değişmez).

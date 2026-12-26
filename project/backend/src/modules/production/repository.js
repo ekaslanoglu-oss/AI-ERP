@@ -6,6 +6,8 @@ import { requireTransaction } from '../../core/transaction.js';
 import { likePattern } from '../../core/validation.js';
 // Audit yazıcı.
 import { appendAudit } from '../../core/audit/append.js';
+// Sistem ayarları (K-139).
+import { readSetting } from '../../core/app-settings.js';
 // Parça sütunları (müşteri adı yalnız gösterim için JOIN ile).
 const PART_COLUMNS=`p.id::text AS id,p.customer_id::text AS customer_id,c.code AS customer_code,pa.legal_name AS customer_name,p.part_no,p.name,p.material_grade,
  p.material_size,p.active,p.version,p.created_at,p.updated_at,
@@ -153,6 +155,7 @@ export function createProductionRepository(db) {
   orderWorkOrders:(orderId,transaction)=>query(`SELECT id::text AS id,order_line_id::text AS order_line_id,number,status,is_urgent FROM production.work_orders
    WHERE order_id=CAST(:orderId AS bigint) ORDER BY number`,{orderId},transaction),
   // Gruplu iş emri listesi: süzgece uyan iş emri olan siparişler (sayfalı) ve bu siparişlerin bütün iş emirleri.
+  dueSoonDays:transaction=>readSetting(db,'work_order_due_days',transaction),
   async listWorkOrderGroups(filter,transaction) {
    const where=[],replacements={limit:filter.limit,offset:filter.offset};
    if(filter.status==='open') where.push(`w.status IN ('planned','released')`);

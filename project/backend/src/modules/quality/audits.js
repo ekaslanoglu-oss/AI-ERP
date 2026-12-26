@@ -8,6 +8,7 @@ import { bad,plainBody,versionValue,requiredText,optionalText,bodyId,recordId,on
 import { requireTransaction } from '../../core/transaction.js';
 import { nextNumber } from '../../core/numbering/index.js';
 import { appendAudit } from '../../core/audit/append.js';
+import { settingSql } from '../../core/app-settings.js';
 
 export const AUDIT_TYPES=Object.freeze(['internal','customer','certification']);
 export const AUDIT_STATUSES=Object.freeze(['planned','performed','closed','cancelled']);
@@ -19,7 +20,7 @@ export const CAPA_REQUIRED_KINDS=Object.freeze(['major','minor']);
 export const MAX_FINDINGS=200;
 export const MAX_FILES=50;
 // Kalite ana ekranı: plan tarihine bu kadar gün kalan denetim "yaklaşan" sayılır (K-131).
-export const UPCOMING_DAYS=30;
+// Gün sayısı sistem ayarıdır (audit_due_days, K-139).
 // DNT-YYYY-NNNN.
 export const formatAuditNumber=(year,value)=>`DNT-${year}-${String(value).padStart(4,'0')}`;
 
@@ -161,8 +162,8 @@ export function createAudits(db,{files}) {
   async list(rawQuery) {
    const filter=listQuery(rawQuery), where=[], values={limit:filter.limit,offset:filter.offset};
    if(filter.status==='active') where.push(`a.status IN ('planned','performed')`);
-   // Bekleyen iş: gecikmiş / 30 gün içindeki plan ve yapılmış ama kapanmamış denetim (en eski plan önce).
-   else if(filter.status==='attention') {where.push(`(a.status='performed' OR (a.status='planned' AND a.planned_on<=(now() AT TIME ZONE 'Europe/Istanbul')::date+CAST(:days AS integer)))`);values.days=UPCOMING_DAYS;}
+   // Bekleyen iş: gecikmiş / yaklaşan plan ve yapılmış ama kapanmamış denetim (en eski plan önce).
+   else if(filter.status==='attention') {where.push(`(a.status='performed' OR (a.status='planned' AND a.planned_on<=(now() AT TIME ZONE 'Europe/Istanbul')::date+${settingSql('audit_due_days')}))`);}
    else if(filter.status!=='all'){where.push('a.status=:status');values.status=filter.status;}
    if(filter.type){where.push('a.audit_type=:type');values.type=filter.type;}
    if(filter.q){where.push(`(a.number ILIKE :q ESCAPE '\\' OR a.scope ILIKE :q ESCAPE '\\' OR a.organization ILIKE :q ESCAPE '\\' OR a.clauses ILIKE :q ESCAPE '\\'

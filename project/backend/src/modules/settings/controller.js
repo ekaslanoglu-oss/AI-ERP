@@ -1,13 +1,20 @@
 // Ortak HTTP yardımcıları (core/http.js): async hata iletimi, komut bağlamı, komut yanıtı.
 import { asyncHandler,commandContext as context } from '../../core/http.js';
 // HTTP isteklerini servis çağrılarına çeviren controller fonksiyonlarını üretir.
-export function createSettingsController(service,companyProfile,processTypes) {
+export function createSettingsController(service,companyProfile,processTypes,appSettings) {
  // Route'lara bağlanacak fonksiyonlar.
  return {
   // Firma profili okuma ve güncelleme (Adım 08).
   getCompanyProfile:asyncHandler(async(_req,res)=>res.json(await companyProfile.get())),
   updateCompanyProfile:asyncHandler(async(req,res)=>{
    const result=await companyProfile.update(context(req),req.body);
+   if(result.replayed) res.set('Idempotency-Replayed','true');
+   res.status(result.status).json(result.body);
+  }),
+  // Sistem ayarları (K-139).
+  listSettings:asyncHandler(async(_req,res)=>res.json(await appSettings.list())),
+  updateSettings:asyncHandler(async(req,res)=>{
+   const result=await appSettings.update(context(req),req.body);
    if(result.replayed) res.set('Idempotency-Replayed','true');
    res.status(result.status).json(result.body);
   }),

@@ -45,7 +45,7 @@ export default function SkillsPage({user,onSessionExpired}) {
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="skills-title" className="font-semibold">Personel yetkinlikleri</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Personelin hangi tezgâh grubunda çalışabileceği ve geçerlilik tarihi. Atölyede talaşlı adımda yetkinliği olmayan, eğitimde olan
-     veya süresi geçmiş kişi seçilince uyarı görünür; işlem durmaz. Süresi 30 gün içinde dolacaklar "Süresi yaklaşıyor" olarak listelenir.</p></div>
+     veya süresi geçmiş kişi seçilince uyarı görünür; işlem durmaz. Süresi dolmak üzere olanlar "Süresi yaklaşıyor" olarak listelenir; kaç gün kala olacağı Sistem ayarları ekranındadır.</p></div>
    {manage&&!form&&<button type="button" className={button} onClick={()=>{setForm({mode:'create',...blank});setNotice('');}}>+ Yetkinlik</button>}
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}

@@ -1,6 +1,6 @@
 // Personel yetkinlikleri (K-117; PDF Bölüm 4, users "skills"): personel × tezgâh grubu, seviye (eğitimde / yetkin / eğitmen), geçerlilik tarihi.
 // Atölyeyi durdurmaz: tablet personel listesinde yetkinlikler döner, ekran eksik / süresi geçmiş yetkinliği uyarı olarak gösterir.
-// Liste süre takibi yapar (durum: geçerli / süresi yaklaşıyor (30 gün) / süresi geçti / geri alındı). Kayıt silinmez; geri alınır (gerekçeli).
+// Liste süre takibi yapar (durum: geçerli / süresi yaklaşıyor (sistem ayarı: skill_due_days) / süresi geçti / geri alındı). Kayıt silinmez; geri alınır (gerekçeli).
 import { QueryTypes } from 'sequelize';
 import { iso } from '../../core/format.js';
 import { HttpError } from '../../core/http-error.js';
@@ -8,9 +8,9 @@ import { runCommand,found } from '../../core/command.js';
 import { bad,plainBody,versionValue,requiredText,recordId,bodyId,onlyQuery,paging,searchText,likePattern,uniqueViolation } from '../../core/validation.js';
 import { requireTransaction } from '../../core/transaction.js';
 import { appendAudit } from '../../core/audit/append.js';
+import { settingSql } from '../../core/app-settings.js';
 export const SKILL_LEVELS=Object.freeze(['training','qualified','trainer']);
 export const SKILL_STATES=Object.freeze(['valid','expiring','expired','revoked']);
-export const EXPIRING_DAYS=30;
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
 function dateOrNull(value) {
  if(value===undefined||value===null||value==='') return null;
@@ -44,7 +44,7 @@ function listQuery(query={}) {
 // Durum İstanbul gününe göre SQL'de hesaplanır.
 const TODAY=`(now() AT TIME ZONE 'Europe/Istanbul')::date`;
 const STATE=`CASE WHEN k.revoked_at IS NOT NULL THEN 'revoked' WHEN k.valid_until IS NOT NULL AND k.valid_until<${TODAY} THEN 'expired'
- WHEN k.valid_until IS NOT NULL AND k.valid_until<=${TODAY}+${EXPIRING_DAYS} THEN 'expiring' ELSE 'valid' END`;
+ WHEN k.valid_until IS NOT NULL AND k.valid_until<=${TODAY}+${settingSql('skill_due_days')} THEN 'expiring' ELSE 'valid' END`;
 const COLUMNS=`k.id::text AS id,k.level,to_char(k.valid_until,'YYYY-MM-DD') AS valid_until,k.notes,k.version,k.created_at,k.updated_at,uu.full_name AS updated_by_name,
  k.revoked_at,ru.full_name AS revoked_by_name,k.revoke_reason,${STATE} AS state,
  s.id::text AS staff_id,s.full_name AS staff_name,s.employee_no,s.active AS staff_active,j.name AS job_title_name,

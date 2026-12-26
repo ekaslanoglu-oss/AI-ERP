@@ -24,7 +24,7 @@ import { createStaffPins } from './pin.js';
 export const buildStaffPins=(db,options)=>createStaffPins(db,options);
 // Personel yetkinlikleri (K-117): atölye personel listesine uyarı verisi (production).
 import { createSkills } from './skills.js';
-export { SKILL_LEVELS,SKILL_STATES,EXPIRING_DAYS,skillCreateInput,skillUpdateInput,skillRevokeInput } from './skills.js';
+export { SKILL_LEVELS,SKILL_STATES,skillCreateInput,skillUpdateInput,skillRevokeInput } from './skills.js';
 export const buildSkillReader=db=>{const skills=createSkills(db);return Object.freeze({forStaff:skills.forStaff});};
 // Katmanları birbirine bağlayıp hazır bir Express router döndürür: repository → service → controller → router.
 export function buildUsersRouter({db,secret,guard,authenticate,requirePermission}) {
