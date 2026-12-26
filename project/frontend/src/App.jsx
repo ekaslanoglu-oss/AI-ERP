@@ -43,6 +43,7 @@ import { HomePage } from './features/dashboard/index.js';
 import { GlobalSearch } from './features/search/global-search.jsx';
 import { NotificationBell } from './features/notifications/notification-bell.jsx';
 import { Icon } from './shell/icons.jsx';
+import { RefreshButton } from './shared/refresh-button.jsx';
 
 // Logo işareti: turkuaz kare içinde 'A' harfi; ekran okuyucudan gizli.
 function Mark() {
@@ -179,8 +180,8 @@ function Workspace({user,onLogout,onRefresh}) {
   ['quality','Kalite',[['quality-home','Kalite ana ekranı',canReadQualityDashboard(user)],['nonconformances','Uygunsuzluklar',canReadNonconformances(user)],['returns','Müşteri iadeleri',canReadReturns(user)],['control-plans','Balon listeleri',canReadControlPlans(user)],['corrective-actions','DÖF (CAPA)',canReadCorrectiveActions(user)],['fai-reports','FAI raporları',canReadFaiReports(user)],['audits','Denetimler',canReadAudits(user)],['documents','Dokümanlar',canReadDocuments(user)],['cmm-programs','CMM programları',canReadCmmPrograms(user)],['holds','Kalite blokajları',canReadHolds(user)],['management-reviews','Yönetim gözden geçirmesi',canReadManagementReviews(user)],['objectives','Kalite hedefleri',canReadObjectives(user)],['risks','Risk ve fırsatlar',canReadRisks(user)],['scrap','Hurda',canReadScrap(user)],['suspect-material','Şüpheli malzeme',canReadSuspectMaterial(user)]]],
   ['purchasing','Satın alma',[['purchase-orders','Talepler ve siparişler',canReadPurchaseOrders(user)||canReadPurchaseRequests(user)],['supplier-evaluations','Tedarikçi değerlendirme',canReadEvaluations(user)]]],
   ['stock','Depo',[['stock','Depo',canReadStock(user)]]],
-  // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   ['reports','Raporlar',canReadReports(user)?REPORTS.map(r=>['report:'+r.key,r.title,true]):[]],
+  // Tanım listeleri doğrudan alt ekranlardır (ara "Tanımlar" sekmesi yok); anahtar 'def:<liste>'.
   // Müşteriler ve tedarikçiler de Tanımlar altında (ekran anahtarları değişmedi).
   ['definitions','Tanımlar',[
    ['parties','Cari kartlar',user.permissions.includes('accounting.parties.read')],
@@ -190,7 +191,7 @@ function Workspace({user,onLogout,onRefresh}) {
    ['customers','Müşteriler',canReadCustomers(user)],['suppliers','Tedarikçiler',canReadSuppliers(user)],...definitionSections(user).map(([key,label])=>['def:'+key,label,true]),['column-mappings','CMM rapor ayarı',canReadColumnMappings(user)],['company','Firma bilgileri',canReadCompanyProfile(user)]]],
   ['admin','Yönetim',[['backups','Yedekleme ve geri yükleme',user.roles.includes('system_admin')&&canReadAuditLogs(user)],['users','Kullanıcılar',canReadUsers(user)],['roles','Roller',canReadRoles(user)],['audit','Denetim kayıtları',canReadAuditLogs(user)],
    ['access','Hassas okumalar',canReadAccessLogs(user)],['deliveries','Teslim hataları',canReadFailedDeliveries(user)]]],
-  ['account','Hesabım',[['account','Hesap & erişim',true]]],
+  ['account','Hesabım',[['account','Hesap bilgileri',true],['account-permissions','Erişim izinlerim',true],['account-password','Şifre ve güvenlik',true]]],
  ].map(([key,label,items])=>[key,label,items.filter(([,,visible])=>visible)]).filter(([,,items])=>items.length);
  const tabs=groups.flatMap(([,,items])=>items);
  // İzin kaybedildiyse (ör. rol değişikliği) görünmeyen ekran yerine Ana Sayfa açılır.
@@ -256,7 +257,7 @@ function Workspace({user,onLogout,onRefresh}) {
  // Sayfa kapsayıcısı: tasarımdaki arka plan görseli (koyu / açık), solda cam kenar menüsü (telefonda çekmece), üstte başlık + arama + kullanıcı, içerik.
  // Tema .theme-dark / .theme-light (index.css); ekranların açık renk sınıfları orada iki temaya çevrilir.
  return <div className={(theme==='light'?'theme-light':'theme-dark')+' min-h-dvh text-slate-900'}
-  style={{backgroundColor:'var(--app-bg)',backgroundImage:`url(${theme==='light'?workspaceLight:workspaceDark})`,backgroundSize:'cover',backgroundPosition:'center',backgroundAttachment:'fixed'}}>
+  style={{backgroundColor:'var(--app-bg)',backgroundImage:`linear-gradient(var(--app-veil),var(--app-veil)),url(${theme==='light'?workspaceLight:workspaceDark})`,backgroundSize:'cover',backgroundPosition:'center',backgroundAttachment:'fixed'}}>
   {/* Telefonda çekmece açıkken arka plan (dokununca kapanır). */}
   {drawer&&<div aria-hidden="true" onClick={()=>setDrawer(false)} className="fixed inset-0 z-30 bg-black/50 lg:hidden"/>}
   {/* Kenar menüsü. */}
@@ -275,7 +276,7 @@ function Workspace({user,onLogout,onRefresh}) {
      <p className="px-3 pb-2 text-[11px] font-semibold tracking-[1.2px] text-[var(--side-label)]">{title}</p>
      <ul className="space-y-1">{items.map(([key,label,screens])=>screens.length===1
       ?<li key={key}><button type="button" aria-current={view===screens[0][0]?'page':undefined} onClick={()=>open(screens[0][0])} className={navItem()}>
-        <Icon name={GROUP_ICONS[key]}/><span>{key==='account'?'Hesabım':screens[0][1]}</span></button></li>
+        <Icon name={GROUP_ICONS[key]}/><span>{screens[0][1]}</span></button></li>
       :<li key={key}>
         <button type="button" aria-expanded={isOpen(key)} onClick={()=>toggle(key)} className={navItem()+(group?.[0]===key?' !text-[var(--side-strong)]':'')}>
          <Icon name={GROUP_ICONS[key]}/><span className="flex-1">{label}</span>
@@ -367,8 +368,8 @@ function Workspace({user,onLogout,onRefresh}) {
    {view==='purchase-orders'&&<PurchaseOrdersPage initialId={foundId('purchase-orders')} user={user} onSessionExpired={expired}/>}
    {view==='supplier-evaluations'&&<SupplierEvaluationsPage user={user} onSessionExpired={expired}/>}
    {view==='stock'&&<StockPage initial={found?.view==='stock'?found:null} user={user} onSessionExpired={expired}/>}
-   {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view.startsWith('report:')&&<ReportPage key={view} report={view.slice(7)} onSessionExpired={expired}/>}
+   {view.startsWith('def:')&&<DefinitionsPage key={view} user={user} section={view.slice(4)} onSessionExpired={expired}/>}
    {view==='company'&&<CompanyProfilePage canUpdate={canUpdateCompanyProfile(user)} canReadStaff={user.permissions.includes('users.staff.read')} onSessionExpired={expired}/>}
    {view==='deliveries'&&<FailedDeliveriesPage canRetry={canRetryFailedDeliveries(user)} onSessionExpired={expired}/>}
    {/* Kullanıcılar sekmesi; kendi kaydı değişirse oturum bilgisi tazelenir. */}
@@ -376,6 +377,7 @@ function Workspace({user,onLogout,onRefresh}) {
    {/* Roller sekmesi. */}
    {view==='roles'&&<RolesPage user={user} onSessionExpired={expired} onSelfChanged={onRefresh}/>}
    {/* Hesap sekmesi. */}
+   {view.startsWith('account')&&error&&<p role="alert" className="mb-6 rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
    {view==='account'&&<>
    {/* Bölüm etiketi. */}
    <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">Hesap & erişim</p>
@@ -383,8 +385,6 @@ function Workspace({user,onLogout,onRefresh}) {
    <h1 className="mt-3 text-3xl font-semibold">Merhaba, {user.full_name}</h1>
    {/* Açıklama. */}
    <p className="mt-3 text-slate-500">Hesabınızın rollerini ve erişim izinlerini bu alandan kontrol edebilirsiniz.</p>
-   {/* Hata varsa uyarı kutusu. */}
-   {error&&<p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
    {/* Kart ızgarası (geniş ekranda 3 sütun). */}
    <div className="mt-9 grid gap-6 md:grid-cols-3">
     {/* Hesap bilgileri kartı (2 sütun genişliğinde). */}
@@ -409,28 +409,30 @@ function Workspace({user,onLogout,onRefresh}) {
     </section>
    {/* Kart ızgarası sonu. */}
    </div>
-   {/* İzin listesi bölümü. */}
-   <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-6">
-    {/* Başlık ve 'Bilgileri yenile' düğmesi (/me tekrar okunur). */}
-    <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="font-semibold">Erişim izinlerim</h2><button disabled={busy} onClick={onRefresh} className="text-sm font-medium text-teal-800 underline underline-offset-4">Bilgileri yenile</button></div>
+   </>}
+   {/* Hesabım › Erişim izinlerim. */}
+   {view==='account-permissions'&&<section className="rounded-2xl border border-stone-200 bg-white p-6">
+    {/* Uzun liste kapalı başlar; başlığa tıklayınca açılır / küçülür. 'Bilgileri yenile' /me'yi tekrar okur. */}
+    <details>
+    <summary className="cursor-pointer font-semibold">Erişim izinlerim ({user.permissions.length})</summary>
+    <div className="mt-4"><RefreshButton label="Bilgileri yenile" disabled={busy} onRefresh={()=>onRefresh({keep:true})} className="text-sm font-medium text-teal-800 underline underline-offset-4 disabled:opacity-50"/></div>
     {/* Kullanıcının izin kodları listesi. */}
     <ul className="mt-4 space-y-4 text-sm text-slate-600">{user.permissions.map(x=><li key={x} className="break-all">{x}</li>)}</ul>
     {/* Hiç izin yoksa bilgi metni. */}
     {!user.permissions.length&&<p className="mt-4 text-sm text-slate-500">Hesabınıza henüz işlem izni atanmadı.</p>}
+    </details>
     {/* İzni olana katalog getirme düğmesi. */}
     {allowed&&<button disabled={busy} onClick={permissions} className="mt-6 rounded-lg border border-stone-300 px-4 py-2 text-sm hover:bg-stone-50 disabled:opacity-50">Sistem izin kataloğunu getir</button>}
-    {/* Katalog getirildiyse her izin için açıklama ve kod. */}
-    {catalog&&<div className="mt-5 border-t border-stone-200 pt-5"><h3 className="text-sm font-semibold">Sistem izin kataloğu</h3>{catalog.map(x=><p key={x.code} className="mt-3 text-sm"><span className="font-medium">{x.description}</span><span className="mt-1 block break-all text-xs text-slate-500">{x.code}</span></p>)}</div>}
+    {/* Katalog getirildiyse her izin için açıklama ve kod; getirilince açık gelir, küçültülebilir. */}
+    {catalog&&<details open className="mt-5 border-t border-stone-200 pt-5"><summary className="cursor-pointer text-sm font-semibold">Sistem izin kataloğu ({catalog.length})</summary>{catalog.map(x=><p key={x.code} className="mt-3 text-sm"><span className="font-medium">{x.description}</span><span className="mt-1 block break-all text-xs text-slate-500">{x.code}</span></p>)}</details>}
    {/* İzin listesi bölümü sonu. */}
-   </section>
-   {/* Parola değiştirme bölümü (isteğe bağlı). */}
-   <section className="mt-6 max-w-xl rounded-2xl border border-stone-200 bg-white p-6">
+   </section>}
+   {/* Hesabım › Şifre ve güvenlik. */}
+   {view==='account-password'&&<section className="rounded-2xl border border-stone-200 bg-white p-6">
     <h2 className="font-semibold">Parolamı değiştir</h2>
     <p className="mt-2 mb-5 text-sm text-slate-500">Parolanız değişince diğer cihazlardaki oturumlarınız kapanır; bu oturum açık kalır.</p>
     <ChangePasswordForm onSessionExpired={expired}/>
-   </section>
-   {/* Hesap sekmesi sonu. */}
-   </>}
+   </section>}
   {/* Ana içerik sonu. */}
    </Fragment></main>
   </div>
@@ -466,13 +468,14 @@ export default function App() {
  // Giriş ekranına aktarılacak mesaj.
  const [error,setError]=useState('');
  // Kullanıcı bilgisini sunucudan yeniden okur.
- async function refresh() {
+ // keep: elle yenilemede geçici hata (ör. bağlantı) oturumu düşürmez, hata çağırana döner; 401 yine giriş ekranına götürür.
+ async function refresh({keep=false}={}) {
   // Eski hata temizlenir.
   setError('');
   // /me başarılıysa kullanıcı güncellenir.
   try{setUser((await api('/auth/me')).user);}
   // Hata: kullanıcı düşürülür; 401 sessizce giriş ekranına, diğerleri mesajla.
-  catch(e){setUser(null);setError(e.status===401?'':e.message);}
+  catch(e){if(keep&&e.status!==401) throw e;setUser(null);setError(e.status===401?'':e.message);}
   // Yükleniyor durumu kapanır.
   finally{setLoading(false);}
  // refresh sonu.

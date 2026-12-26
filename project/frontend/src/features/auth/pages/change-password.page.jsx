@@ -2,6 +2,7 @@
 import { useState } from 'react';
 // Parola değiştirme isteği.
 import { changeOwnPassword } from '../api.js';
+import CapsLock from '../../../shared/components/caps-lock.jsx';
 // Kendi parolasını değiştirme formu. forced: geçici parolayla girildi; başka işlem yapılamaz.
 export default function ChangePasswordForm({forced=false,onChanged,onSessionExpired}) {
  // Form alanları.
@@ -39,20 +40,21 @@ export default function ChangePasswordForm({forced=false,onChanged,onSessionExpi
  // submit sonu.
  }
  // Parola alanı yardımcısı.
- const field=(id,label,value,set,autoComplete)=><div><label htmlFor={id} className="mb-2 block text-sm font-medium">{label}</label>
-  <input id={id} type={visible?'text':'password'} autoComplete={autoComplete} required maxLength={128} disabled={busy} value={value} onChange={e=>set(e.target.value)} className="field"/></div>;
+ const field=(id,label,value,set,autoComplete,hint=null)=><div><label htmlFor={id} className="mb-2 block text-sm font-medium">{label}</label>
+  <input id={id} type={visible?'text':'password'} autoComplete={autoComplete} required maxLength={128} disabled={busy} value={value} onChange={e=>set(e.target.value)} className="field"/>{hint}</div>;
  // Form.
  return <form onSubmit={submit} className="space-y-5" aria-describedby={forced?'forced-note':undefined}>
   {/* Zorunlu değişiklik açıklaması. */}
   {forced&&<p id="forced-note" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Hesabınız sistem yöneticisi tarafından geçici parolayla oluşturuldu veya parolanız sıfırlandı. Devam etmeden önce yalnız sizin bildiğiniz yeni bir parola belirleyin.</p>}
-  {/* Mevcut ve yeni parola alanları. */}
+  {/* Mevcut ve yeni parola alanları: Hesabım'da geniş ekranda yan yana, zorunlu değişiklikte (dar kutu) alt alta. */}
+  <div className={'grid items-start gap-5 '+(forced?'':'md:grid-cols-3')}>
   {field('current-password',forced?'Geçici parola':'Mevcut parola',current,setCurrent,'current-password')}
-  {field('new-password','Yeni parola',next,setNext,'new-password')}
-  {/* Uzunluk göstergesi. */}
-  <p className={'-mt-3 text-xs '+(next&&(length<12||length>128)?'text-red-700':'text-slate-500')}>En az 12, en çok 128 karakter. Şu an: {length}</p>
+  {/* Altında uzunluk göstergesi. */}
+  {field('new-password','Yeni parola',next,setNext,'new-password',<p className={'mt-2 text-xs '+(next&&(length<12||length>128)?'text-red-700':'text-slate-500')}>En az 12, en çok 128 karakter. Şu an: {length}</p>)}
   {field('repeat-password','Yeni parola (tekrar)',repeat,setRepeat,'new-password')}
-  {/* Göster/gizle. */}
-  <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={visible} onChange={e=>setVisible(e.target.checked)}/> Parolaları göster</label>
+  </div>
+  {/* Göster/gizle ve Caps Lock durumu (giriş ekranındaki gibi). */}
+  <div className="flex flex-wrap items-center gap-x-6 gap-y-2"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={visible} onChange={e=>setVisible(e.target.checked)}/> Parolaları göster</label><CapsLock tone={forced?'text-orange-700':undefined}/></div>
   {/* Hata ve başarı mesajları. */}
   {error&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {done&&<p role="status" className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">{done}</p>}

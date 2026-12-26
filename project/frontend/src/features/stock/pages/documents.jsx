@@ -2,6 +2,7 @@ import {useEffect,useState,useRef} from 'react';
 import {api} from '../../../lib/api.js';
 import {collectPages} from '../../../lib/collect-pages.js';
 import {listLots} from '../api.js';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 
 const primary='rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
 const minor='rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:opacity-50';
@@ -55,7 +56,7 @@ export default function Documents({type,can,locations,keys,run,busy,onSessionExp
   <div className="flex flex-wrap items-center gap-2">
    <input aria-label="Belgelerde ara" className="field max-w-sm" placeholder={warehouse?'Depo kodu veya adı':'Fiş, GKK, lot, raf veya durum'} value={q} onChange={e=>setQ(e.target.value)}/>
    {allowed('create')&&<button type="button" className={primary} disabled={blocked||!!form} onClick={()=>begin('create')}>+ {labels.create}</button>}
-   <button type="button" onClick={()=>{setForm(null);refresh();}} disabled={blocked} className={minor}>Listeyi yenile</button>
+   <RefreshButton label="Listeyi yenile" className={minor} disabled={blocked} onRefresh={()=>{setForm(null);return refresh();}}/>
   </div>
   {error&&<p role="alert">{error}</p>}
   {loading&&<p role="status">Yükleniyor…</p>}

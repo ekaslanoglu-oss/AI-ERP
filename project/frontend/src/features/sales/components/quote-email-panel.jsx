@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {getQuoteEmailPreview,listQuoteEmailDeliveries,getQuoteEmailAttachment,sendQuoteEmail,resolveQuoteEmail} from '../api.js';
 import {commandKeys} from '../../../lib/api.js';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 
 const ghost='rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50';
@@ -45,7 +46,7 @@ export default function QuoteEmailPanel({quote,canResolve=false,disabled=false,o
  async function downloadStored(id){setError('');try{const data=await getQuoteEmailAttachment(quote.id,id);downloadPdf(data.item);}catch(e){fail(e);}}
  const controlsDisabled=disabled||busy||previewLoading||loading;
  return <section aria-label="Teklif e-posta gönderimi" className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 md:p-5 space-y-4">
-  <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold tracking-wide text-teal-800 uppercase">Müşteri iletişimi</p><h3 className="mt-1 text-lg font-semibold text-slate-900">E-posta gönderimi</h3><p className="mt-1 max-w-3xl text-sm text-slate-600">Dondurulmuş teklifin PDF ekini ve e-posta içeriğini inceleyip müşteriye gönderin. Teklifin ticari durumu ile gerçek e-posta gönderim sonucu ayrı tutulur.</p></div><button type="button" className={ghost} disabled={controlsDisabled} onClick={refresh}>Geçmişi yenile</button></header>
+  <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold tracking-wide text-teal-800 uppercase">Müşteri iletişimi</p><h3 className="mt-1 text-lg font-semibold text-slate-900">E-posta gönderimi</h3><p className="mt-1 max-w-3xl text-sm text-slate-600">Dondurulmuş teklifin PDF ekini ve e-posta içeriğini inceleyip müşteriye gönderin. Teklifin ticari durumu ile gerçek e-posta gönderim sonucu ayrı tutulur.</p></div><RefreshButton label="Geçmişi yenile" className={ghost} disabled={controlsDisabled} onRefresh={()=>{setError('');return refresh();}}/></header>
   {enabled===false&&<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">E-posta servisi kapalı. Sunucu yöneticisi MAIL_ENABLED ve Brevo gönderici ayarlarını tanımlamalıdır. Mevcut kayıtlar korunur.</p>}
   {!eligible&&<p className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">{quote.status==='draft'?'Önce teklifi kaydedin ve sürümü dondurun. E-posta yalnız güncel, geçerli ve dondurulmuş sürümden gönderilir.':'Bu teklif durumu yeni e-posta gönderimine uygun değil. Geçmiş gönderimleri aşağıdan inceleyebilirsiniz.'}</p>}
   {eligible&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">

@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Görünüm (K-138, Adım 51)
+Yumuşatılmış arka plan, işine göre buton renkleri, bütün "Yenile" butonlarında geri bildirim, Hesabım'da üç alt başlık (Hesap bilgileri, Erişim izinlerim, Şifre ve güvenlik), parola değiştirmede Caps Lock göstergesi, sabit yazıda imleç yok. Migration yok.
+
 # 26 Aralık 2026 — Raporlar (K-137, Adım 50; sütunlar bekliyor)
 Migration `20261226000100-report-permissions` (yalnız iki izin; canlı Neon'a uygulanmadı). Beş rapor çalışıyor; elle hazırlanan raporlar 29 Aralık'ta gelince sütunlar onlara göre gözden geçirilecek. Ayrıntı: `../implementation/050-raporlar.md`.
 

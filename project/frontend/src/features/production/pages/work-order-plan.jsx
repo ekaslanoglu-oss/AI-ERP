@@ -13,6 +13,7 @@ import { api,commandKeys } from '../../../lib/api.js';
 import logo from '../../../assets/admasol-logo.png';
 // İzinler.
 import { PRODUCTION_PERMISSIONS as P,can } from '../permissions.js';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 // Şablon türleri (yalnız "Şablonu uygula" seçimi; iş emrine kaydedilmez, K-069).
 const TEMPLATES={in_house:'İmalat',purchase:'Hazır alım',subcontract:'Fason'};
 // Adım yapılışı (K-069): imalat yöntemi her adımda seçilir.
@@ -448,7 +449,7 @@ function Characteristics({list,disabled,onChange,balloonList=null,elsewhere=new 
 function Progress({id,user,onSessionExpired}) {
  const [data,setData]=useState(null),[error,setError]=useState(''),[cancel,setCancel]=useState(null),[busy,setBusy]=useState(false);
  const keys=useRef(commandKeys());
- const load=()=>getWorkOrderProgress(id).then(d=>setData(d.item)).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});
+ const load=()=>getWorkOrderProgress(id).then(d=>{setData(d.item);setError('');}).catch(e=>{if(e.status===401)onSessionExpired();else setError(e.message);});
  useEffect(()=>{load();},[id]);// iş emri değişince
  const canCorrect=can(user,P.operationsCorrect);
  async function submit(entry) {
@@ -458,7 +459,7 @@ function Progress({id,user,onSessionExpired}) {
   finally{setBusy(false);}
  }
  if(!data) return <p className="text-sm text-slate-500">{error||'Üretim takibi getiriliyor…'}</p>;
- return <div><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Üretim takibi</h3><button type="button" className={ghost+' !py-1'} onClick={load}>Yenile</button></div>
+ return <div><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Üretim takibi</h3><RefreshButton before className={ghost+' !py-1'} onRefresh={load}/></div>
   {error&&<p role="alert" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
    <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Adım</th><th className="py-2 pr-2">Durum</th>

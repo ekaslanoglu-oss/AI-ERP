@@ -7,13 +7,14 @@ import { shopStaff,shopBoard,shopInbox,shopOperation,shopCommand } from '../api.
 import { commandKeys } from '../../../lib/api.js';
 // CMM raporundan ölçü doldurma (K-120).
 import CmmImportPanel from '../../quality/cmm-import-panel.jsx';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 // Ortak sınıflar (dokunmatik ekran için büyük).
 const big='rounded-xl bg-teal-800 px-5 py-3 text-base font-semibold text-white disabled:opacity-50';
 const danger='rounded-xl bg-red-700 px-5 py-3 text-base font-semibold text-white disabled:opacity-50';
 const ghost='rounded-xl border border-stone-300 bg-white px-4 py-3 text-base hover:bg-stone-50 disabled:opacity-50';
 const input='field !py-3 text-base';
 const STATUS={planned:'Bekliyor',started:'Devam ediyor',completed:'Bitti'};
-// Adım renkleri (index.css): yumuşak yeşil = bitti, yumuşak sarı = devam ediyor, sade = bekliyor; sıradaki adım sarı halkayla.
+// Adım renkleri (index.css): yumuşak yeşil = bitti, yumuşak sarı = devam ediyor, sade = bekliyor; sıradaki adım beyaz (açık temada lacivert) halkayla.
 const STATUS_STYLE={planned:'border-stone-300 step-waiting',started:'step-active',completed:'step-done'};
 const FIRST_PIECE={pending:'İlk parça bekleniyor',approved:'İlk parça onaylı',rejected:'İlk parça reddedildi',not_required:''};
 const DISPOSITIONS={scrap:'Hurda',rework:'Yeniden işlem',use_as_is:'Olduğu gibi kullan',return:'İade'};
@@ -105,7 +106,7 @@ export default function ShopFloorPage({user,onSessionExpired}) {
  </section>;
 }
 // İş listesi: üretimdeki iş emirleri, adımlar renkli düğme olarak.
-function Board({openOperation,fail}) {
+function Board({openOperation,fail,setError}) {
  const [data,setData]=useState(null),[group,setGroup]=useState(''),[q,setQ]=useState('');
  const latest=useRef(0);
  const load=async(next={machine_group_id:group,q})=>{
@@ -120,7 +121,7 @@ function Board({openOperation,fail}) {
    <Field label="Tezgâh grubu"><select className={input} value={group} onChange={e=>{setGroup(e.target.value);load({machine_group_id:e.target.value,q});}}>
     <option value="">Tümü</option>{groups.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></Field>
    <Field label="Ara (iş emri, parça, kafile)"><input className={input} value={q} maxLength={100} onChange={e=>setQ(e.target.value)}/></Field>
-   <button className={ghost}>Listele</button><button type="button" className={ghost} onClick={()=>load()}>Yenile</button>
+   <button className={ghost}>Listele</button><RefreshButton className={ghost} onRefresh={()=>{setError('');return load();}}/>
   </form>
   {!data&&<p className="text-base text-slate-500">Getiriliyor…</p>}
   {data&&!data.items.length&&<p className="text-base text-slate-500">Üretimde iş emri yok.</p>}
@@ -146,7 +147,7 @@ function Board({openOperation,fail}) {
 // Adım ekranı: föy, adetler, ilk parça, adet kaydı, kayıtlar, uygunsuzluklar.
 // Planlanandan farklı tezgâh uyarısı (K-061).
 const Deviation=({planned,actual})=>planned&&actual&&planned!==actual?<span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">planlanandan farklı (plan: {planned})</span>:null;
-function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
+function Operation({id,user,staff,run,fail,setError,onBack,quality,terminal}) {
  const [op,setOp]=useState(null),[form,setForm]=useState(null);
  const load=()=>shopOperation(id).then(d=>setOp(d.item)).catch(fail);
  useEffect(()=>{load();},[id]);// adım değişince
@@ -209,7 +210,7 @@ function Operation({id,user,staff,run,fail,onBack,quality,terminal}) {
    {op.status==='started'&&mayWork&&<button type="button" className={ghost} onClick={()=>open('complete')}>Adımı bitir</button>}
    {terminal&&op.skip_allowed&&!skipPending&&<button type="button" className={ghost} onClick={()=>open('skip')}>Bu adımı atlamak istiyorum</button>}
    {terminal&&skipPending&&<button type="button" className={ghost} onClick={()=>open('withdraw')}>Atlama isteğini geri al</button>}
-   <button type="button" className={ghost} onClick={load}>Yenile</button>
+   <RefreshButton className={ghost} onRefresh={()=>{setError('');return load();}}/>
   </div>}
   {!quality&&op.status==='started'&&!form&&(fp==='pending'||(op.quantity_step&&op.category==='inspection'))&&<p className="rounded-xl bg-stone-50 p-3 text-base text-slate-700">
    {fp==='pending'?'İlk parça kalitede: ölçümü ve kararı kalite kendi hesabından girer.':'Kontrol adımının kaydını kalite kendi hesabından girer.'}</p>}
@@ -370,7 +371,7 @@ function NonconformanceForm({report,staff,state,setState,act}) {
  </form>;
 }
 // Kalite kutusu: kontrol bekleyen kayıtlar, ilk parça kararları, açık uygunsuzluklar.
-function Inbox({staff,run,fail,openOperation,quality}) {
+function Inbox({staff,run,fail,setError,openOperation,quality}) {
  const [data,setData]=useState(null),[check,setCheck]=useState(null),[edit,setEdit]=useState(null);
  const load=()=>shopInbox().then(setData).catch(fail);
  useEffect(()=>{load();},[]);// ilk yükleme
@@ -379,7 +380,7 @@ function Inbox({staff,run,fail,openOperation,quality}) {
  const where=x=><><span className="font-mono">{x.work_order_number}</span> · {x.part_no} · {x.step_no}. {x.operation_name}</>;
  return <div className="space-y-6">
   <div className="flex flex-wrap items-center justify-between gap-2">{quality?<span/>:<p className="text-sm text-slate-600">Onay ve kararları kalite kendi hesabından verir; bu ekranda yalnız bekleyenler görünür.</p>}
-   <button type="button" className={ghost} onClick={load}>Yenile</button></div>
+   <RefreshButton before className={ghost} onRefresh={()=>{setError('');return load();}}/></div>
   <section><h3 className="text-lg font-semibold">İlk parça kararı bekleyenler ({data.setups.length})</h3>
    {!data.setups.length&&<p className="text-sm text-slate-500">Yok.</p>}
    <ul className="mt-2 space-y-2">{data.setups.map(s=><li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/50 p-3">

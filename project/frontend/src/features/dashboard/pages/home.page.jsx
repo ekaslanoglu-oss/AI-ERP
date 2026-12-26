@@ -7,6 +7,7 @@ import { api } from '../../../lib/api.js';
 import { Icon } from '../../../shell/icons.jsx';
 // Ortak tezgâh çizelgesi grafiği (K-108).
 import ScheduleChart,{ ScheduleLegend } from '../../production/schedule-chart.jsx';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 
 // Tarih yardımcıları (termin YYYY-MM-DD; Türkiye saatine göre bugün).
 const todayIso=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'});
@@ -191,8 +192,8 @@ export default function HomePage({user,onNavigate,onSessionExpired}) {
    <Card id="home-orders" title="Aktif iş emirleri" className="min-w-0 flex-[999_1_35rem]"
     right={<div className="flex flex-wrap gap-2">
      {/* Ana sayfa verilerini yeniden yükler (selamlama ve tarih üst çubukta). */}
-     <button type="button" disabled={anyLoading} onClick={()=>setReload(n=>n+1)} className="glass-control h-9 rounded-[10px] px-3.5 text-[13px] transition hover:text-[var(--text)] disabled:opacity-60">{anyLoading?'Yükleniyor…':'Yenile'}</button>
-     {access.workOrders&&<button type="button" onClick={()=>onNavigate('work-orders')} className="h-9 rounded-[10px] bg-[var(--accent-strong)] px-3.5 text-[13px] font-semibold text-white hover:brightness-110">Tüm iş emirleri</button>}</div>}>
+     <RefreshButton before disabled={anyLoading} onRefresh={()=>setReload(n=>n+1)} className="glass-control h-9 rounded-[10px] px-3.5 text-[13px] transition hover:text-[var(--text)] disabled:opacity-60"/>
+     {access.workOrders&&<button type="button" onClick={()=>onNavigate('work-orders')} className="h-9 rounded-[10px] bg-[var(--btn)] px-3.5 text-[13px] font-semibold text-white hover:brightness-110">Tüm iş emirleri</button>}</div>}>
     {!access.workOrders||state.workOrders?.error?<Unavailable state={state.workOrders}/>:state.workOrders?.loading?<Empty>Yükleniyor…</Empty>:!workOrders.length?<Empty>Açık iş emri yok.</Empty>:
      <div className="overflow-x-auto"><table className="w-full min-w-[52rem] border-collapse text-[13px]">
       <thead><tr className="text-left text-xs text-[var(--muted)]">{['Sıra','İş emri','Yüklenici','Parça','Rev.','Adet','Termin','Anlık durum','Sevkiyat'].map(h=><th key={h} scope="col" className="border-b border-[var(--line-2)] px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>

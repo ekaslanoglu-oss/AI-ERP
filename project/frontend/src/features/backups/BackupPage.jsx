@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {api} from '../../lib/api.js';
 import {Icon} from '../../shell/icons.jsx';
 import {backupLabel,backupSummary,dateLabel,sizeLabel,actorLabel,eventName,eventLabel,eventParts,groupEvents,filterBackups,health} from './backup-view.js';
+import { RefreshButton } from '../../shared/refresh-button.jsx';
 
 const panel='min-w-0 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6';
 const secondary='inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-medium hover:bg-stone-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
@@ -80,7 +81,7 @@ export default function BackupPage({onSessionExpired,user}){
  const mirrorStatus={reachable:'Erişilebilir',off:'Tanımlı değil',unavailable:'Erişilemiyor'}[data?.mirrorState]??'Bilinmiyor';
  return <section aria-label="Yedekleme ve veri güvenliği" className="space-y-5 text-slate-900">
   <div className={panel}>
-   <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-teal-800">Veri güvenliği</p><h2 className="font-display mt-1 text-2xl font-semibold sm:text-3xl">Yedekleme yönetimi</h2><p className="mt-2 max-w-2xl text-sm text-slate-500">Şirket verilerinizin yedeklerini takip edin, güvenli kopyalar alın ve kurtarma seçeneklerini öğrenin.</p></div><div className="flex flex-wrap gap-2"><button type="button" className={secondary} disabled={actionBusy} onClick={()=>run()}>Yenile</button><button type="button" className={primary} disabled={!data||blocked} onClick={()=>run('create')}><Icon name="stock"/>{pending.current?'Aynı yedekleme isteğini tekrar dene':'Şimdi yedek al'}</button></div></div>
+   <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 flex-[1_1_16rem]"><p className="text-xs font-semibold uppercase tracking-widest text-teal-800">Veri güvenliği</p><h2 className="font-display mt-1 text-2xl font-semibold sm:text-3xl">Yedekleme yönetimi</h2><p className="mt-2 max-w-2xl text-sm text-slate-500">Şirket verilerinizin yedeklerini takip edin, güvenli kopyalar alın ve kurtarma seçeneklerini öğrenin.</p></div><div className="flex flex-wrap gap-2"><RefreshButton before className={secondary} disabled={actionBusy} onRefresh={()=>run()}/><button type="button" className={primary} disabled={!data||blocked} onClick={()=>run('create')}><Icon name="stock"/>{pending.current?'Aynı yedekleme isteğini tekrar dene':'Şimdi yedek al'}</button></div></div>
    {busy&&<p role="status" className="mt-4 rounded-xl bg-stone-50 p-3 text-sm">{{refresh:'Güncel bilgiler alınıyor…',create:'Yedek hazırlanıyor ve doğrulanıyor…',verify:'Yedek bütünlüğü kontrol ediliyor…',download:'Şifreli dosya hazırlanıyor…'}[busy]}</p>}
    {error&&<p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
    {notice&&<p role="status" className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}

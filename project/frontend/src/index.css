@@ -6,6 +6,9 @@
 body { font-family: 'Inter Variable', Inter, system-ui, 'Segoe UI', sans-serif; }
 .font-display { font-family: 'Space Grotesk', 'Inter Variable', Inter, system-ui, sans-serif; }
 button { cursor: pointer; }
+/* Yanıp sönen yazı imleci yalnız yazı yazılan yerde: tarayıcının imleçle gezinme özelliği (F7) açıksa sabit yazıya tıklayınca da çıkıyordu. */
+html { caret-color: transparent; }
+:is(input, textarea, select, [contenteditable]) { caret-color: auto; }
 /* Televizyon ve çok geniş ekran: tüm ölçüler rem tabanlı olduğu için kök yazı boyutu büyütülür (giriş ve çalışma alanı birlikte ölçeklenir). Yazdırma etkilenmez. */
 @media screen and (min-width: 2200px) { html { font-size: 22px; } }
 @media screen and (min-width: 3000px) { html { font-size: 30px; } }
@@ -18,14 +21,14 @@ button { cursor: pointer; }
  .print-area article { max-width: none; padding: 0; }
  .no-print { display: none !important; }
  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
- /* Sevkiyat etiketi: kenar boşluksuz A4 (etiket kağıdı); her sayfa ayrı. */
- @page label { size: A4; margin: 0; }
- .label-sheet { page: label; break-after: page; }
  /* Raporlar: yatay A4. */
  @page report { size: A4 landscape; margin: 8mm; }
  body:has(.report-sheet) { page: report; }
  /* Koyu temada kâğıdın boş kalan yeri beyaz kalsın. */
  html, body, .print-area.bg-stone-200 { background: white !important; }
+ /* Sevkiyat etiketi: kenar boşluksuz A4 (etiket kağıdı); her sayfa ayrı. */
+ @page label { size: A4; margin: 0; }
+ .label-sheet { page: label; break-after: page; }
  .label-sheet:last-child { break-after: auto; }
 }
 button:disabled { cursor: wait; }
@@ -41,9 +44,10 @@ button:disabled { cursor: wait; }
  * da tasarım renklerine çevirir. Katmansız kurallar Tailwind katmanlarından önce gelir. Yazdırılan belgeler (.print-area: teklif, FRM-10, COC, UYG)
  * beyaz kağıt olarak kalır. Yeni ekranlar aynı açık sınıfları kullandıkça otomatik uyar.
  */
+/* --app-veil: arka plan görselinin üstündeki ince örtü; görseli yumuşatır. Daha yumuşak için son sayıyı (0–1) artırın. */
 /* Tema renkleri (kabuk ve Ana Sayfa bu değişkenleri kullanır). --glass: Ana Sayfa kartları (tasarımdaki gibi çok saydam);
  * --surface: diğer ekranların kartları, formları, pencereleri (yoğun tablo ve form okunsun diye biraz daha dolu; arka plan görseli yine görünür). */
-.theme-dark { --app-bg:#050b1c; --glass:rgba(10,22,54,.32); --surface:rgba(10,22,54,.42); --surface-2:rgba(4,10,28,.30); --line:rgba(120,160,255,.14); --line-2:rgba(120,160,255,.22);
+.theme-dark { --app-bg:#050b1c; --app-veil:rgba(24,36,68,.55); --glass:rgba(10,22,54,.32); --surface:rgba(10,22,54,.42); --surface-2:rgba(4,10,28,.30); --line:rgba(120,160,255,.14); --line-2:rgba(120,160,255,.22);
  --text:#e6ecff; --text-2:#c7d8ff; --muted:#a9b7da; --muted-2:#8fa0c8; --link:#8fb4ff; --accent:#3b7bff; --accent-strong:#2f6bff; --chip:rgba(255,255,255,.05);
  --shadow:0 10px 30px rgba(0,4,20,.35); --blur:blur(3px) saturate(130%); --track:#1a2a52;
  --surface-solid:#0d1a3d; --surface-2-solid:#0a1532;
@@ -53,7 +57,7 @@ button:disabled { cursor: wait; }
  --side-hover:rgba(255,255,255,.06); --side-hover-text:#ffffff; --side-line:rgba(120,160,255,.18); --side-label:#8fa0c8; --side-text:#a9b7da; --side-strong:#e6ecff; --side-logo:#5b8cff;
  --badge-bg:#1d3a7a; --badge-text:#c7d8ff;
  color-scheme: dark; color: #e6ecff; }
-.theme-light { --app-bg:#eef3fd; --glass:rgba(255,255,255,.55); --surface:rgba(255,255,255,.78); --surface-2:rgba(240,245,255,.7); --line:rgba(47,107,255,.13); --line-2:rgba(47,107,255,.22);
+.theme-light { --app-bg:#eef3fd; --app-veil:rgba(240,245,253,.5); --glass:rgba(255,255,255,.55); --surface:rgba(255,255,255,.78); --surface-2:rgba(240,245,255,.7); --line:rgba(47,107,255,.13); --line-2:rgba(47,107,255,.22);
  --text:#0b1b3f; --text-2:#22355f; --muted:#56678f; --muted-2:#6b7ba3; --link:#1d5bd8; --accent:#2f6bff; --accent-strong:#2f6bff; --chip:rgba(255,255,255,.6);
  --shadow:0 10px 30px rgba(30,60,140,.10); --blur:blur(6px) saturate(140%); --track:#dbe5fb;
  --surface-solid:#ffffff; --surface-2-solid:#f2f6ff;
@@ -88,12 +92,18 @@ button:disabled { cursor: wait; }
 /* Yüzeyler: kartlar cam (yarı saydam + bulanık arka plan). */
 :is(.theme-dark,.theme-light) .bg-white:not(.print-area *) { background-color: var(--surface); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 :is(.theme-dark,.theme-light) :is(.rounded-2xl,.rounded-xl).bg-white:not(.print-area *) { box-shadow: var(--shadow); }
-:is(.theme-dark,.theme-light) :is(.bg-stone-50,.bg-stone-100):not(.print-area *) { background-color: var(--surface-2); }
+:is(.theme-dark,.theme-light) :is(.bg-stone-50,.bg-stone-100,.bg-slate-50\/70):not(.print-area *) { background-color: var(--surface-2); }
 .theme-dark .bg-stone-200:not(.print-area *) { background-color: rgba(120,160,255,.16); }
 .theme-light .bg-stone-200:not(.print-area *) { background-color: rgba(47,107,255,.1); }
 .theme-dark :is(.bg-teal-50,.bg-teal-50\/40,.bg-teal-50\/50,.bg-teal-50\/60):not(.print-area *) { background-color: rgba(59,123,255,.12); }
 .theme-light :is(.bg-teal-50,.bg-teal-50\/40,.bg-teal-50\/50,.bg-teal-50\/60):not(.print-area *) { background-color: rgba(47,107,255,.08); }
 :is(.theme-dark,.theme-light) .bg-teal-800:not(.print-area *) { background-color: var(--accent-strong); }
+/* Ana işlem butonu mor (26 Aralık 2026): arka plan zaten mavi olduğundan mavi buton seçilmiyordu; yeşil, turuncu ve kırmızının ayrı anlamı var (aşağıda data-tone). */
+:is(.theme-dark,.theme-light) { --btn:#7c3aed; --btn-hover:#6d28d9; }
+:is(.theme-dark,.theme-light) button:is(.bg-teal-700,.bg-teal-800):not([data-tone]) { background-color: var(--btn); }
+:is(.theme-dark,.theme-light) button:is(.bg-teal-700,.bg-teal-800):not([data-tone]):hover:enabled { background-color: var(--btn-hover); }
+.theme-dark .bg-sky-100:not(.print-area *) { background-color: rgba(14,116,144,.35); }
+.theme-dark :is(.text-emerald-600,.text-emerald-700,.text-emerald-800):not([class*="bg-"]):not(.print-area *) { color: #6ee7b7; }
 .theme-dark :is(.bg-red-50,.bg-red-50\/40,.bg-red-50\/50,.bg-red-50\/60):not(.print-area *) { background-color: rgba(127,29,29,.38); }
 .theme-dark .bg-red-100:not(.print-area *) { background-color: rgba(127,29,29,.55); }
 .theme-dark :is(.bg-amber-50,.bg-amber-50\/50,.bg-amber-100,.bg-orange-50,.bg-orange-100):not(.print-area *) { background-color: rgba(120,53,15,.38); }
@@ -145,12 +155,25 @@ button:disabled { cursor: wait; }
 :is(.theme-dark,.theme-light) :has(> .print-area, .print-area) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .theme-dark .print-area.bg-stone-200 { background-color: #0a1532; }
 .theme-light .print-area.bg-stone-200 { background-color: #e3eafb; }
-/* Atölye adım durumları: yumuşak yeşil = bitti, yumuşak sarı = devam ediyor / sıradaki (halka), sade = bekliyor.
+/* Atölye adım durumları: yumuşak yeşil = bitti, yumuşak sarı = devam ediyor, sade = bekliyor; sıradaki adım beyaz (açık temada lacivert) halka.
  * Tema mavi vurgusuna çevrilmesin diye Tailwind renk sınıfları yerine ayrı sınıflar. */
 .step-done { background-color: rgba(34,197,94,.10); border-color: rgba(34,197,94,.40) !important; }
 .step-active { background-color: rgba(250,204,21,.16); border-color: rgba(234,179,8,.55) !important; }
 .step-waiting { background-color: transparent; }
-.step-current { box-shadow: 0 0 0 3px rgba(250,204,21,.45); }
+.step-current { box-shadow: 0 0 0 3px rgba(11,27,63,.75); }
 .theme-dark .step-done { background-color: rgba(74,222,128,.10); border-color: rgba(74,222,128,.35) !important; }
 .theme-dark .step-active { background-color: rgba(250,204,21,.12); border-color: rgba(250,204,21,.50) !important; }
-.theme-dark .step-current { box-shadow: 0 0 0 3px rgba(250,204,21,.35); }
+.theme-dark .step-current { box-shadow: 0 0 0 3px rgba(255,255,255,.80); }
+
+/* Butonlar: ortak yazı tipi ve işine göre renk (shared/button-tones.js data-tone verir). Dolu buton: ana işlem; çerçeveli: yardımcı işlem; altı çizili: bağlantı. */
+button:is(.rounded-lg,.rounded-xl):not(.nav-item,.text-left) { font-family: 'Space Grotesk', 'Inter Variable', Inter, system-ui, sans-serif; font-weight: 600; letter-spacing: .01em; }
+.theme-dark { --ok:#86efac; --warn:#fcd34d; --danger:#fca5a5; --ok-solid:#15803d; --warn-solid:#b45309; --danger-solid:#b91c1c; }
+.theme-light { --ok:#166534; --warn:#92400e; --danger:#b91c1c; --ok-solid:#15803d; --warn-solid:#b45309; --danger-solid:#b91c1c; }
+button[data-tone=ok] { --tone:var(--ok); --tone-solid:var(--ok-solid); }
+button[data-tone=warn] { --tone:var(--warn); --tone-solid:var(--warn-solid); }
+button[data-tone=danger] { --tone:var(--danger); --tone-solid:var(--danger-solid); }
+:is(.theme-dark,.theme-light) button[data-tone][data-tone]:not(.print-area *) { color: var(--tone); }
+:is(.theme-dark,.theme-light) button[data-tone]:is(.rounded-lg,.rounded-xl):not(.print-area *) { border-color: color-mix(in srgb, var(--tone) 50%, transparent); background-color: color-mix(in srgb, var(--tone) 10%, transparent); }
+:is(.theme-dark,.theme-light) button[data-tone]:is(.rounded-lg,.rounded-xl):not(.print-area *):hover:enabled { background-color: color-mix(in srgb, var(--tone) 20%, transparent); }
+:is(.theme-dark,.theme-light) button[data-tone]:is(.bg-teal-700,.bg-teal-800,.bg-red-700):is(.rounded-lg,.rounded-xl):not(.print-area *) { background-color: var(--tone-solid); color: #fff; }
+:is(.theme-dark,.theme-light) button[data-tone]:is(.bg-teal-700,.bg-teal-800,.bg-red-700):is(.rounded-lg,.rounded-xl):not(.print-area *):hover:enabled { background-color: color-mix(in srgb, var(--tone-solid) 85%, black); }

@@ -32,6 +32,7 @@ Mimari v3 belgede hazır; uygulama `implementation-plan.md` 2. adımında. Gerç
 - Genel arama (Adım 48, K-135): `search/` (`GET /search/search?q=`; her modülün `search.js` okuyucusu, `sources.js` izinle toplar; harf katlama `core/search.js`). Ekranlar `initialId` ile kaydı açar. Yeni kayıt türü: `search.js` + `sources.js` + frontend `RECORDS`.
 - Adım atlama (Adım 49, K-136): atölye ister, iş emrinin proje yöneticisi (veya `production.operations.approve-skip`) onaylar; `production.operation_skip_requests`, `work_order_operations.skipped`. `status='completed'` her zaman yapıldı demek değildir, `skipped`'e bak.
 - Raporlar (Adım 50, K-137): `reports` modülü (`GET /reports/standard/:rapor`), hesaplar modüllerin `report.js` dosyalarında; sütun tanımı yalnız `frontend/src/features/reports/definitions.js`. Kişi dökümü ayrı izin ister.
+- Görünüm (Adım 51, K-138): buton rengi adından bulunur (`frontend/src/shared/button-tones.js`), ekranda ayrıca renk verilmez; "Yenile" için `shared/refresh-button.jsx`.
 - Entegrasyon testi DB'si: `.env`'deki `TEST_DATABASE_URL` `neondb`'yi gösterir; testler aynı sunucudaki `neondb_test` ile çalıştırılır (adres yalnız komut ortamında değiştirilir).
 - Testler `createApp`'e `proxySigning: {secret: null}` verir (yerel `.env`'de `PROXY_SIGNING_SECRET` olsa da). Birim testleri DB adresi olmadan da geçer; atölye PIN'i kullanan entegrasyon testi `buildProductionRouter`'a `secret` verir.
 - KVKK: şahıs carinin/müşterinin kimlik numarası ayrıntıda okununca `core.access_logs`'a yazılır ("Hassas okumalar").

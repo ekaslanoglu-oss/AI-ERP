@@ -15,6 +15,7 @@ import { commandKeys } from '../../../lib/api.js';
 import MaterialSize from '../../../shared/components/material-size.jsx';
 // Depo istekleri.
 import { listItems,listItemKinds,createItemKind,updateItemKind,deleteItemKind,itemCodePreview,createItem,updateItem,listLocations,getLocation,createLocation,updateLocation,listLots,receiveLot,lotAction,listRequests,createRequest,cancelRequest,toPurchasing,activePurchaseRequests,listReservations,reserve,reservationAction,returnIssue,listMovements,listInstruments,getInstrument,createInstrument,instrumentAction,listSemiFinished,storeSemiFinished,issueSemiFinished,openWorkOrders,listLedger,listReceivers,suppliers as listSuppliers,receivableOrderLines,allReceivableOrderLines,orderedPurchaseRequests } from '../api.js';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
@@ -117,10 +118,10 @@ export default function StockPage({user,initial=null,onSessionExpired}) {
  const active=TABS.some(([key])=>key===tab)?tab:TABS[0]?.[0];
  return <section aria-labelledby="stock-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
-   <div><h2 id="stock-title" className="font-semibold">Depo</h2>
+   <div className="min-w-0 flex-[1_1_16rem]"><h2 id="stock-title" className="font-semibold">Depo</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Mal kabul edilen lot karantinaya girer; GKK serbest bırakmadan kullanılamaz (sertifika şart). Serbest lottan iş emrine tahsis yapılır,
      stok çıkış fişiyle düşer. Artan malzeme iade, sayım farkı düzeltme hareketiyle işlenir. Dış proses / fason dönüşünde GKK'nın kabul ettiği parça Yarı mamul sekmesinde rafa alınır ve üretime verilir.</p></div>
-   <button type="button" className={ghost} disabled={busy} onClick={()=>load()}>{busy?'Yükleniyor…':'Yenile'}</button>
+   <RefreshButton before className={ghost} disabled={busy} onRefresh={()=>load()}/>
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">{notice}</p>}

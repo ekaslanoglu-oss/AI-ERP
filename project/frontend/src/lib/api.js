@@ -1,3 +1,4 @@
+import { trackRead } from './read-watch.js';
 // Derleme zamanında verilen API adresi (VITE_API_BASE_URL), boşlukları kırpılmış.
 const configured=import.meta.env.VITE_API_BASE_URL?.trim();
 // Adres verilmemişse geliştirmede yerel backend, üretimde boş; sondaki '/' atılır.
@@ -44,8 +45,8 @@ const messages={
  AUTH_NOT_CONFIGURED:'Giriş hizmeti henüz yapılandırılmadı. Sistem yöneticinize bildirin.',
  // Liste süzgeci geçersiz (bilinmeyen alan, hatalı tarih vb.).
  INVALID_FILTER:'Süzgeç değerlerini kontrol edin.',
- // Kayıt bulunamadı.
  INVALID_REPORT_PERIOD:'Tarihleri kontrol edin. Bitiş günü başlangıçtan önce olamaz.',REPORT_PERIOD_TOO_LONG:'En çok 3 yıllık rapor alınabilir. Daha kısa bir dönem seçin.',
+ // Kayıt bulunamadı.
  NOT_FOUND:'Kayıt bulunamadı.',
  // Henüz uygulanmamış özellik.
  NOT_IMPLEMENTED:'Bu özellik henüz kullanıma açılmadı.',
@@ -649,7 +650,7 @@ const messages={
 };
 // Backend'e istek atar; başarılıysa JSON verisini, hatalıysa Türkçe mesajlı Error fırlatır.
 // idempotencyKey: veri değiştiren komutlarda tekrar koruması anahtarı (aynı işlem tekrar gönderilirse aynı anahtar).
-export async function api(path,{method='GET',body,file,idempotencyKey,binary=false}={}) {
+async function request(path,{method='GET',body,file,idempotencyKey,binary=false}={}) {
  // API adresi yoksa istek atılmaz.
  if(!base)throw new Error('Uygulamanın API adresi ayarlanmamış. Sistem yöneticinize bildirin.');
  // Sunucu yanıtı.
@@ -690,6 +691,8 @@ export async function api(path,{method='GET',body,file,idempotencyKey,binary=fal
  return data;
 // api sonu.
 }
+// Okumalar 'Yenile' butonunun sonucu için izlenir (read-watch.js).
+export const api=(path,options={})=>trackRead(path,options.method??'GET',()=>request(path,options));
 // Komut anahtarı üretici: aynı içerik tekrar gönderilirse (ör. ağ hatası sonrası) aynı anahtar, içerik değişirse yeni anahtar.
 export function commandKeys() {
  // Son gönderilen içerik ve anahtarı.

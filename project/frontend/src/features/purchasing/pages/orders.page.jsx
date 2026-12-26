@@ -13,6 +13,7 @@ import PurchaseRequestsPanel from './requests.page.jsx';
 import SupplierQuotesPanel from './supplier-quotes.page.jsx';
 // Tedarikçiye giden e-posta (K-114).
 import { SupplierEmail } from '../../external/index.js';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 const button='rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
@@ -200,7 +201,7 @@ export default function PurchaseOrdersPage({user,initialId=null,onSessionExpired
      Dış proses ekranında sipariş kalemi seçilerek yapılır (GKK → yarı mamul depo → Üretime ver); hizmet "Tamamlandı" ile kapanır. Tüm kalemler karşılanınca sipariş teslim alındı olur.</p></div>
    <div className="flex items-end gap-2">{readOrders&&<Field label="Siparişleri göster"><select className="field" value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);load(e.target.value);}}>
     <option value="active">Açık (taslak, onaylı, gönderilmiş)</option><option value="received">Teslim alınan</option><option value="cancelled">İptal</option><option value="all">Tümü</option></select></Field>}
-    <button type="button" className={ghost} disabled={busy} onClick={()=>{load();setRefreshRequests(x=>x+1);}}>Yenile</button>
+    <RefreshButton className={ghost} disabled={busy} onRefresh={()=>{setRefreshRequests(x=>x+1);return load();}}/>
     {canQuote&&!editing&&<button type="button" className={ghost} onClick={()=>{setSelected(null);startEdit(null,null,'quote');}}>+ Teklif iste</button>}
     {canCreate&&!editing&&<button type="button" className={button} onClick={()=>{setSelected(null);startEdit(null);}}>+ Yeni sipariş</button>}</div>
   </div>

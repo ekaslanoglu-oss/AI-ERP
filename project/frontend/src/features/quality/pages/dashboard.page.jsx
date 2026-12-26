@@ -5,6 +5,7 @@ import { useEffect, useState, useRef } from 'react';
 import { api } from '../../../lib/api.js';
 import { AUDIT_TYPES } from './audits.page.jsx';
 import { amountText,targetText } from './objectives.page.jsx';
+import { RefreshButton } from '../../../shared/refresh-button.jsx';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
 const qty=value=>value===null||value===undefined?'—':Number(value).toLocaleString('tr-TR',{maximumFractionDigits:4});
 const day=value=>value?new Date(value+'T00:00:00').toLocaleDateString('tr-TR'):'—';
@@ -40,10 +41,10 @@ export default function QualityDashboardPage({user,onSessionExpired,onOpen}) {
   ['Açık uygunsuzluk',nc],['Kalite onayı / denetim bekleyen sevkiyat',shipments],['Kalibrasyon uyarısı',instruments],['İşlem bekleyen doküman',documents],['Yaklaşan / açık denetim',audits],['Açıklama bekleyen hedef',objectives]].filter(([,list])=>list!==null);
  return <section aria-labelledby="quality-home-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
-   <div><h2 id="quality-home-title" className="font-semibold">Kalite ana ekranı</h2>
+   <div className="min-w-0 flex-[1_1_16rem]"><h2 id="quality-home-title" className="font-semibold">Kalite ana ekranı</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Kalite bölümünü bekleyen işler: ilk parça ve kontrol onayları, GKK kararları, açık uygunsuzluklar, sevkiyat kalite onayı ve kalibrasyonu
      yaklaşan ölçüm aletleri, onay bekleyen dokümanlar, yaklaşan ve kapanmamış denetimler, tutmayan kalite hedefleri. Kararlar ilgili ekranda (atölye tableti, Dış proses, Depo, Uygunsuzluklar, Sevkiyat) verilir.</p></div>
-   <button type="button" className={ghost} disabled={busy} onClick={load}>{busy?'Yükleniyor…':'Yenile'}</button>
+   <RefreshButton before className={ghost} disabled={busy} onRefresh={load}/>
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
   {!sources.length&&<p className="mt-6 text-sm text-slate-500">Bu ekrandaki bilgiler için yetkiniz yok.</p>}
