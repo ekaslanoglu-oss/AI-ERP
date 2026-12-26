@@ -289,7 +289,7 @@ function Workspace({user,onLogout,onRefresh}) {
   </aside>
   {/* Sağ taraf: üst çubuk + içerik. */}
   <div className="lg:pl-64">
-   <header className={'mx-auto flex flex-wrap items-center gap-3 px-4 pt-6 sm:gap-4 sm:px-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
+   <header className={'mx-auto flex flex-wrap items-center gap-3 px-4 pt-6 sm:gap-4 sm:px-8 '+'max-w-[120rem]'}>
     <button type="button" aria-label="Menüyü aç" onClick={()=>setDrawer(true)} className="glass-control grid h-11 w-11 place-items-center rounded-xl lg:hidden"><Icon name="menu" size={20}/></button>
     {/* Başlık: Ana Sayfada selamlama + tarih; diğer ekranlarda ana başlık + ekran adı. */}
     <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1 text-[var(--text)]">
@@ -315,7 +315,7 @@ function Workspace({user,onLogout,onRefresh}) {
      <Icon name="logout" size={20}/></button>
    </header>
   {/* Ana içerik. */}
-  <main className={'mx-auto px-4 pb-10 pt-6 sm:px-8 '+(dark?'max-w-[90rem]':'max-w-6xl')}>
+  <main className={'mx-auto px-4 pb-10 pt-6 sm:px-8 '+'max-w-[120rem]'}>
    {/* Menüden bir ekran her açıldığında (aynı ekrana tekrar basınca da) ekran baştan kurulur: ana sayfasına döner. */}
    <Fragment key={view+':'+visit}>
    {/* Ana Sayfa: giriş sonrası varsayılan ekran; kartlar ilgili ekranlara yönlendirir. */}
