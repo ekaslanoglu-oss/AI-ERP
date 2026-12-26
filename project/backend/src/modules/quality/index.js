@@ -53,6 +53,9 @@ export { DOCUMENT_CATEGORIES } from './documents.js';
 import { createObjectives,createObjectiveChecks } from './objectives.js';
 // sales modülü için: sevkiyat çıkınca etkin hedeflerin yeniden hesabı (çağıranın transaction'ında).
 export const buildObjectiveChecks=_db=>createObjectiveChecks();
+// Müşteri şikâyetleri (K-142).
+import { createComplaints } from './complaints.js';
+export { COMPLAINT_CHANNELS,COMPLAINT_TOPICS,formatComplaintNumber } from './complaints.js';
 // Risk ve fırsat kaydı (K-124).
 import { createRisks } from './risks.js';
 export { RISK_KINDS,RISK_CATEGORIES,RISK_LEVELS,REVIEW_MONTHS,riskLevel,formatRiskNumber } from './risks.js';
@@ -79,7 +82,7 @@ const buildSuspectMaterial=db=>createSuspectMaterial(db,{production:{...buildShi
 export function buildQualityRouter({db,guard,authenticate,requirePermission,fileStorageDir}) {
  const files=buildFileStore(db,{dir:fileStorageDir});
  const correctiveActions=createCorrectiveActions(db);
- return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db,{files}),createCmmPrograms(db),createColumnMappings(db),buildHolds(db),createManagementReviews(db),createRisks(db),createScrap(db),buildSuspectMaterial(db),createDocuments(db,{files}),createObjectives(db),{guard,authenticate,requirePermission});
+ return createQualityRouter(createNonconformances(db,correctiveActions),createControlPlans(db),correctiveActions,createFaiReports(db),createAudits(db,{files}),createCmmPrograms(db),createColumnMappings(db),buildHolds(db),createManagementReviews(db),createRisks(db),createScrap(db),buildSuspectMaterial(db),createDocuments(db,{files}),createObjectives(db),createComplaints(db),{guard,authenticate,requirePermission});
 }
 
 /*

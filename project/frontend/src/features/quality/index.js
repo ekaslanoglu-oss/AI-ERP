@@ -36,6 +36,9 @@ export const canReadDocuments=user=>user.permissions.includes('quality.documents
 // Şüpheli malzeme (K-128).
 export { default as SuspectMaterialPage } from './pages/suspect-material.page.jsx';
 export const canReadSuspectMaterial=user=>user.permissions.includes('quality.suspect-material.read');
+// Müşteri şikâyetleri (K-142).
+export { default as ComplaintsPage } from './pages/complaints.page.jsx';
+export const canReadComplaints=user=>user.permissions.includes('quality.complaints.read');
 // Risk ve fırsat kaydı (K-124).
 export { default as ObjectivesPage } from './pages/objectives.page.jsx';
 export const canReadObjectives=user=>user.permissions.includes('quality.objectives.read');

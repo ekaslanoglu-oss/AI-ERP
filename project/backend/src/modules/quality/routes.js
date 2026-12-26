@@ -11,7 +11,7 @@ import { QUALITY_PERMISSIONS as P } from './policies.js';
 // contract.json'da tanımlı ama henüz uygulanmamış kalite kaynakları (501); bunların dışındaki bilinmeyen adresler 404.
 const PLANNED=['/inspections'];
 // /api/v1/quality altındaki route'lar; CSRF, oturum ve izin ara katmanları auth modülünden gelir.
-export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,reviews,risks,scrap,suspectMaterial,documents,objectives,{guard,authenticate,requirePermission}) {
+export function createQualityRouter(nonconformances,controlPlans,correctiveActions,faiReports,audits,cmmPrograms,columnMappings,holds,reviews,risks,scrap,suspectMaterial,documents,objectives,complaints,{guard,authenticate,requirePermission}) {
  const router=Router();
  router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
  router.use(guard,authenticate);
@@ -123,6 +123,20 @@ export function createQualityRouter(nonconformances,controlPlans,correctiveActio
  objectiveAction('explain',P.objectivesExplain,objectives.explain);
  objectiveAction('close',P.objectivesManage,objectives.close);
  objectiveAction('cancel',P.objectivesManage,objectives.cancel);
+ // Müşteri şikâyetleri (K-142). options / links, :id'den önce. Karar, yapılan, cevap ve kapanışta "sorumlusu mu?" denetimi serviste.
+ router.get('/complaints',requirePermission(P.complaintsRead),asyncHandler(async(req,res)=>res.json(await complaints.list(req.query))));
+ router.get('/complaints/options',requirePermission(P.complaintsManage),asyncHandler(async(_req,res)=>res.json(await complaints.options())));
+ router.get('/complaints/links',requirePermission(P.complaintsManage),asyncHandler(async(req,res)=>res.json(await complaints.links(req.query))));
+ router.get('/complaints/:id',requirePermission(P.complaintsRead),asyncHandler(async(req,res)=>res.json(await complaints.detail(req.auth,req.params.id))));
+ router.post('/complaints',requirePermission(P.complaintsManage),asyncHandler(async(req,res)=>send(res,await complaints.create(context(req),req.body))));
+ const complaintAction=(name,permission,work)=>router.post('/complaints/:id/actions/'+name,requirePermission(permission),
+  asyncHandler(async(req,res)=>send(res,await work(context(req),req.params.id,req.body))));
+ complaintAction('update',P.complaintsManage,complaints.update);
+ complaintAction('decide',P.complaintsRead,complaints.decide);
+ complaintAction('record-action',P.complaintsRead,complaints.recordAction);
+ complaintAction('record-answer',P.complaintsRead,complaints.recordAnswer);
+ complaintAction('close',P.complaintsRead,complaints.close);
+ complaintAction('cancel',P.complaintsManage,complaints.cancel);
  router.get('/risks',requirePermission(P.risksRead),asyncHandler(async(req,res)=>res.json(await risks.list(req.query))));
  router.get('/risks/summary',requirePermission(P.risksRead),asyncHandler(async(_req,res)=>res.json(await risks.summary())));
  router.get('/risks/staff',requirePermission(P.risksRead),asyncHandler(async(_req,res)=>res.json(await risks.staff())));

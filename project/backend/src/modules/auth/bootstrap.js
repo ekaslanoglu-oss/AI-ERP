@@ -169,6 +169,8 @@ export const ADMIN_PERMISSIONS=Object.freeze([
  ['quality.objectives.read','Kalite hedeflerini görüntüleme'],
  ['quality.objectives.manage','Kalite hedefi ekleme, düzeltme, sonuç girme, kapatma ve iptal'],
  ['quality.objectives.explain','Tutmayan kalite hedefine neden ve yapılacakları yazma'],
+ ['quality.complaints.read','Müşteri şikâyetlerini görüntüleme; sorumlusu olduğu şikâyete karar ve cevap yazma'],
+ ['quality.complaints.manage','Müşteri şikâyeti ekleme, düzeltme, sorumlu seçme, karar, cevap, kapatma ve iptal'],
  ['quality.risks.read','Risk ve fırsat kaydını görüntüleme'],
  ['quality.risks.manage','Risk / fırsat ekleme, düzenleme, gözden geçirme ve önlem girme / tamamlama'],
  ['quality.risks.close','Önlemleri tamamlanmış risk / fırsat kaydını kapatma'],

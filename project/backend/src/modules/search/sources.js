@@ -14,6 +14,6 @@ export function buildSources(db) {
   ['dispatch',[E.dispatchesRead,E.receiptsDecide],external.dispatches],['stock_item',[S.itemsRead],stock.items],['stock_lot',[S.itemsRead,S.lotsDecide],stock.lots],['instrument',[S.instrumentsRead],stock.instruments],
   ['supplier',[PU.suppliersRead],purchasing.suppliers],['purchase_order',[PU.ordersRead],purchasing.orders],['nonconformance',[Q.nonconformancesRead],quality.nonconformances],
   ['corrective_action',[Q.correctiveActionsRead],quality.correctiveActions],['fai_report',[Q.faiRead],quality.faiReports],['document',[Q.documentsRead],quality.documents],['audit',[Q.auditsRead],quality.audits],
-  ['risk',[Q.risksRead],quality.risks],['scrap',[Q.scrapRead],quality.scrap],
+  ['complaint',[Q.complaintsRead],quality.complaints],['risk',[Q.risksRead],quality.risks],['scrap',[Q.scrapRead],quality.scrap],
  ]);
 }

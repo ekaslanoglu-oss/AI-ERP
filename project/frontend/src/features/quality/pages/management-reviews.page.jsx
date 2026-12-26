@@ -145,7 +145,8 @@ function Figures({k,f}) {
  if(k==='previous_actions') return <>{line('Önceki kararlar',`${f.previous_actions.open} açık (${f.previous_actions.overdue} gecikmiş) · ${f.previous_actions.done} tamamlandı`)}
   {f.previous_actions.items.length>0&&<ul className="mt-1 list-disc pl-5">{f.previous_actions.items.map(a=><li key={a.review_number+'-'+a.sequence} className={a.overdue?'text-red-700':''}>
    {a.review_number} karar {a.sequence}: {a.description} — {a.owner}, {day(a.due_date)}{a.overdue?' (gecikti)':''}</li>)}</ul>}</>;
- if(k==='customer_satisfaction') return <>{line('Müşteri iadesi',`${f.returns.count} kayıt, ${qty(f.returns.quantity)} adet`)}
+ if(k==='customer_satisfaction') return <>{f.complaints&&line('Müşteri şikâyeti',`${f.complaints.total} şikâyet · haklı ${f.complaints.justified} · haklı değil ${f.complaints.unjustified} · geç cevaplanan ${f.complaints.answered_late} (şu an açık ${f.complaints.open_now}, cevabı geciken ${f.complaints.late_now})`)}
+  {line('Müşteri iadesi',`${f.returns.count} kayıt, ${qty(f.returns.quantity)} adet`)}
   {line('Müşteri / denetçi muayenesi',`${f.customer_inspections.inspected} sevkiyat · kabul ${f.customer_inspections.accepted} · ret ${f.customer_inspections.rejected} · reddedilen ${qty(f.customer_inspections.rejected_quantity)} adet`)}</>;
  if(k==='nonconformities') return <>{line('Uygunsuzluk raporu',`${f.nonconformities.total} rapor, ${qty(f.nonconformities.quantity)} adet (şu an açık ${f.nonconformities.open_now})`)}
   {line('Kaynak',counts(f.nonconformities.by_source,NC_SOURCES))}{line('Karar',counts(f.nonconformities.by_disposition,DISPOSITIONS))}

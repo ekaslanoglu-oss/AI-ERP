@@ -12,6 +12,10 @@ const GROUPS=[
   ['training_due_days','Eğitim tekrarı','Kişinin eğitimi "Süresi yaklaşıyor" görünür, zilde uyarı çıkar.'],
   ['audit_due_days','Denetim','Planlanan denetim Kalite ana ekranında bekleyen iş olarak görünür.'],
  ]],
+ ['Müşteri şikâyeti','gün',[
+  ['complaint_response_days','Kaç günde cevap verilsin?','Yeni şikâyette son cevap günü bu süreyle önerilir; kayıtta değiştirilebilir.'],
+  ['complaint_due_days','Kaç gün önceden uyarılsın?','Son cevap gününe bu kadar gün kalınca zilde uyarı çıkar.'],
+ ]],
  ['Eğitim','gün',[
   ['training_evaluation_days','Eğitim ne zaman değerlendirilsin?','Eğitimden bu kadar gün sonra "işe yaradı mı?" değerlendirmesi istenir.'],
  ]],

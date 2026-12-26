@@ -22,6 +22,7 @@ export function buildSources(db) {
   ['Bitmiş ürün çekme',[S.itemsRead,S.lotsDecide],stock.finishedRequests],
   ['Sevkiyat onayları',[SA.shipmentsRead,QUALITY_DECIDE],sales.shipmentsAwaitingQuality],
   ['Uygunsuzluklar',[Q.nonconformancesRead],quality.openNonconformances],
+  ['Müşteri şikâyetleri',[Q.complaintsRead],quality.complaints],
   ['Kalibrasyon',[S.instrumentsRead],stock.calibrations],
   ['Tedarikçi sertifikaları',[PU.suppliersRead],purchasing.certificates],
   ['Tedarikçi proses onayları',[PU.processApprovalsRead],purchasing.processApprovals],

@@ -16,6 +16,7 @@ const queues=[
  ['shipments','Sevkiyat',['sales.shipments.read','quality.inspections.decide'],'/sales/shipments?status=open&limit=100'],
  ['nonconformances','Uygunsuzluklar',['quality.nonconformances.read'],'/quality/nonconformances?status=open&limit=100'],
  ['documents','Dokümanlar',['quality.documents.create','quality.documents.release'],'/quality/documents?view=attention&limit=100'],
+ ['complaints','Müşteri şikâyetleri',['quality.complaints.read'],'/quality/complaints?status=unanswered&limit=100'],
  ['objectives','Kalite hedefleri',['quality.objectives.read'],'/quality/objectives?attention=explanation&limit=100'],
  ['audits','Denetimler',['quality.audits.read'],'/quality/audits?status=attention&limit=100']
 ];

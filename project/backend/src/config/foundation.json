@@ -1,5 +1,5 @@
 {
-  "migration": "20261226000400-training-documents.js",
+  "migration": "20261226000500-customer-complaints.js",
   "tables": [
     "system.users",
     "system.roles",
@@ -130,6 +130,7 @@
     "quality.audit_files",
     "stock.finished_lots",
     "stock.finished_requests",
+    "quality.customer_complaints",
     "quality.objectives",
     "quality.objective_checks",
     "quality.objective_misses",

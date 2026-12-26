@@ -100,6 +100,7 @@ import { defineModel as defineManagementReview } from './quality-management-revi
 import { defineModel as defineManagementReviewParticipant } from './quality-management-review-participants.model.js';
 import { defineModel as defineManagementReviewAction } from './quality-management-review-actions.model.js';
 // Kalite hedefleri (migration 20261225000400, K-133).
+import { defineModel as defineCustomerComplaint } from './quality-customer-complaints.model.js';
 import { defineModel as defineQualityObjective } from './quality-objectives.model.js';
 import { defineModel as defineQualityObjectiveCheck } from './quality-objective-checks.model.js';
 import { defineModel as defineQualityObjectiveMiss } from './quality-objective-misses.model.js';
@@ -277,6 +278,7 @@ export function initModels(sequelize) {
     ManagementReview: defineManagementReview(sequelize),
     ManagementReviewParticipant: defineManagementReviewParticipant(sequelize),
     ManagementReviewAction: defineManagementReviewAction(sequelize),
+    CustomerComplaint: defineCustomerComplaint(sequelize),
     QualityObjective: defineQualityObjective(sequelize),
     QualityObjectiveCheck: defineQualityObjectiveCheck(sequelize),
     QualityObjectiveMiss: defineQualityObjectiveMiss(sequelize),

@@ -562,7 +562,16 @@ const messages={
  DUPLICATE_BALLOON_NO:'Balon listesinde aynı balon no iki kez geçiyor (büyük/küçük harf farkı sayılmaz).',
  INVALID_BALLOON_NO:'Balon no zorunlu, en çok 20 karakter.',
  // DÖF (CAPA, K-094).
- CAPA_EXISTS:'Bu uygunsuzluk raporuna / denetim bulgusuna zaten bir DÖF açılmış.',
+ CAPA_EXISTS:'Bu kayıt için zaten bir DÖF açılmış.',
+ // Müşteri şikâyeti (K-142).
+ INVALID_CUSTOMER:'Müşteri seçin.',INVALID_COMPLAINT_CHANNEL:'Şikâyetin nasıl geldiğini seçin.',INVALID_COMPLAINT_TOPIC:'Şikâyetin konusunu seçin.',INVALID_COMPLAINT_TEXT:'Şikâyet yazılmalı; en çok 4000 karakter.',
+ COMPLAINT_DUE_BEFORE_RECEIVED:'Son cevap günü, şikâyetin geldiği günden önce olamaz.',COMPLAINT_DATE_IN_FUTURE:'İleri bir tarih yazılamaz.',COMPLAINT_CUSTOMER_INVALID:'Müşteri bulunamadı.',
+ COMPLAINT_SHIPMENT_INVALID:'Seçilen sevkiyat bu müşteriye ait değil ya da henüz sevk edilmemiş.',COMPLAINT_PART_INVALID:'Seçilen parça bu müşteriye ait değil.',COMPLAINT_PART_MISMATCH:'Seçilen parça bu sevkiyatta yok.',
+ COMPLAINT_OWNER_INVALID:'Sorumlu, şikâyetleri görme izni olan etkin bir kullanıcı olmalı.',NOT_COMPLAINT_OWNER:'Bunu yalnız şikâyetin sorumlusu ya da şikâyetleri yöneten kişi yapabilir.',
+ INVALID_COMPLAINT_VERDICT:'Haklı ya da haklı değil seçin.',COMPLAINT_REASON_REQUIRED:'Kararın nedenini yazın.',INVALID_COMPLAINT_ACTION:'Ne yapıldığını yazın; en çok 4000 karakter.',INVALID_COMPLAINT_ANSWER:'Müşteriye verilen cevabı yazın; en çok 4000 karakter.',
+ COMPLAINT_ANSWER_BEFORE_RECEIVED:'Cevap günü, şikâyetin geldiği günden önce olamaz.',COMPLAINT_VERDICT_REQUIRED:'Önce şikâyetin haklı olup olmadığı yazılmalı.',COMPLAINT_ACTION_REQUIRED:'Haklı şikâyet, ne yapıldığı yazılmadan kapanmaz.',
+ COMPLAINT_ANSWER_REQUIRED:'Müşteriye verilen cevap yazılmadan şikâyet kapanmaz.',COMPLAINT_ENDED:'Şikâyet kapanmış ya da iptal edilmiş; değiştirilemez.',COMPLAINT_HAS_CAPA:'Bu şikâyet için DÖF açılmış; önce DÖF iptal edilmeli.',
+ COMPLAINT_NOT_FOUND:'Şikâyet bulunamadı.',COMPLAINT_NOT_JUSTIFIED:'DÖF, yalnız haklı bulunan şikâyet için açılabilir.',
  CAPA_NOT_OPEN:'DÖF kapalı veya iptal edilmiş; değiştirilemez. Güncel hâl yüklendi.',
  STEP_LOCKED:'Etkin kararı verildiği için D1–D7 değiştirilemez.',
  STEPS_INCOMPLETE:'Önce gerekli adımları tamamlayın.',

@@ -35,6 +35,8 @@ export const QUALITY_PERMISSIONS=Object.freeze({
  suspectRead:'quality.suspect-material.read',suspectCreate:'quality.suspect-material.create',suspectDecide:'quality.suspect-material.decide',
  // Kalite hedefleri (K-133; migration 20261225000400): görüntüleme, ekleme / düzeltme / sonuç / kapatma, tutmayan hedefe açıklama.
  objectivesRead:'quality.objectives.read',objectivesManage:'quality.objectives.manage',objectivesExplain:'quality.objectives.explain',
+ // Müşteri şikâyetleri (K-142; migration 20261226000500): görüntüleme (sorumlusu karar ve cevap yazar), kayıt + bütün işlemler.
+ complaintsRead:'quality.complaints.read',complaintsManage:'quality.complaints.manage',
  risksRead:'quality.risks.read',risksManage:'quality.risks.manage',risksClose:'quality.risks.close',
  auditsRead:'quality.audits.read',auditsCreate:'quality.audits.create',auditsRecord:'quality.audits.record-finding',auditsClose:'quality.audits.close',
 });

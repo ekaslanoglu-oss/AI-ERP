@@ -774,6 +774,12 @@
     "status": "TASARIM_ADAYI"
   },
   {
+    "name": "quality.customer_complaints",
+    "file": "./quality-customer-complaints.model.js",
+    "status": "MODEL_VE_MIGRATION_UYGULANDI",
+    "migration": "20261226000500-customer-complaints.js"
+  },
+  {
     "name": "quality.objectives",
     "file": "./quality-objectives.model.js",
     "status": "MODEL_VE_MIGRATION_UYGULANDI",

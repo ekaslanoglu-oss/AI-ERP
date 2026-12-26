@@ -11,6 +11,8 @@ export const APP_SETTINGS=Object.freeze({
  training_due_days:{default:30,min:1,max:180},
  training_evaluation_days:{default:30,min:1,max:180},
  audit_due_days:{default:30,min:1,max:180},
+ complaint_response_days:{default:7,min:1,max:90},
+ complaint_due_days:{default:3,min:1,max:30},
  staff_pin_attempts:{default:5,min:3,max:8},
 });
 function definition(key) {

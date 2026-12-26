@@ -22,6 +22,8 @@ export const createQualitySearch=db=>Object.freeze({
  },
  audits:async input=>(await searchRows(db,{from:'quality.audits a LEFT JOIN system.staff st ON st.id=a.auditor_staff_id',id:'a.id',head:'a.number',select:'a.scope,a.organization,a.status',
   texts:['a.scope','a.organization','a.auditor_name','st.full_name']},input)).map(row=>hit(row,row.organization,short(row.scope),cancelled(row))),
+ complaints:async input=>(await searchRows(db,{from:'quality.customer_complaints k JOIN sales.customers c ON c.id=k.customer_id JOIN accounting.parties pa ON pa.id=c.party_id LEFT JOIN production.parts p ON p.id=k.part_id',id:'k.id',head:'k.number',
+  select:'c.code,k.description,k.status',texts:['k.description','c.code','pa.legal_name','p.part_no']},input)).map(row=>hit(row,row.code,short(row.description),cancelled(row))),
  risks:async input=>(await searchRows(db,{from:'quality.risks r',id:'r.id',head:'r.number',select:'r.title,r.status',texts:['r.title','r.description']},input)).map(row=>hit(row,short(row.title),cancelled(row))),
  scrap:async input=>(await searchRows(db,{from:`quality.scrap_records s LEFT JOIN quality.nonconformances n ON n.id=s.nonconformance_id ${LEFT} LEFT JOIN stock.lots lt ON lt.id=s.lot_id LEFT JOIN stock.items i ON i.id=lt.item_id`,
   id:'s.id',head:'s.number',select:'COALESCE(l.part_no,i.code) AS what,COALESCE(w.number,lt.gkk_number) AS source,s.status',texts:['n.number','w.number','l.part_no','lt.gkk_number','i.code','i.name']},input))

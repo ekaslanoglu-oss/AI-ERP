@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 // Backend istek yardımcısı.
 import { api } from '../../../lib/api.js';
 import { AUDIT_TYPES } from './audits.page.jsx';
+import { COMPLAINT_TOPICS } from './complaints.page.jsx';
 import { amountText,targetText } from './objectives.page.jsx';
 import { RefreshButton } from '../../../shared/refresh-button.jsx';
 const ghost='rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50 disabled:opacity-50';
@@ -35,15 +36,15 @@ export default function QualityDashboardPage({user,onSessionExpired,onOpen}) {
  const nc=data.nonconformances?.items??data.inbox?.nonconformances??null;
  const entries=data.inbox?.entries??null, setups=data.inbox?.setups??null, receipts=data.receipts?.items??null, lots=data.lots?.items??null;
  const instruments=data.instruments?.items?.filter(i=>CAL[i.calibration_state])??null;
- const documents=data.documents?.items??null, audits=data.audits?.items??null, objectives=data.objectives?.items??null, finished=data.finished?.items??null;
+ const documents=data.documents?.items??null, audits=data.audits?.items??null, objectives=data.objectives?.items??null, complaints=data.complaints?.items??null, finished=data.finished?.items??null;
  const shipments=data.shipments?.items?.filter(s=>s.status==='draft'||(s.status==='approved'&&!s.inspection))??null;
  const cards=[['İlk parça onayı bekleyen',setups],['Kontrol onayı bekleyen kayıt',entries],['Dış proses GKK bekleyen',receipts],['Mal kabul GKK bekleyen',lots],['Onay bekleyen bitmiş ürün çekme',finished],
-  ['Açık uygunsuzluk',nc],['Kalite onayı / denetim bekleyen sevkiyat',shipments],['Kalibrasyon uyarısı',instruments],['İşlem bekleyen doküman',documents],['Yaklaşan / açık denetim',audits],['Açıklama bekleyen hedef',objectives]].filter(([,list])=>list!==null);
+  ['Açık uygunsuzluk',nc],['Kalite onayı / denetim bekleyen sevkiyat',shipments],['Kalibrasyon uyarısı',instruments],['İşlem bekleyen doküman',documents],['Yaklaşan / açık denetim',audits],['Cevap bekleyen şikâyet',complaints],['Açıklama bekleyen hedef',objectives]].filter(([,list])=>list!==null);
  return <section aria-labelledby="quality-home-title" className="rounded-2xl border border-stone-200 bg-white p-6">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div className="min-w-0 flex-[1_1_16rem]"><h2 id="quality-home-title" className="font-semibold">Kalite ana ekranı</h2>
     <p className="mt-2 max-w-3xl text-sm text-slate-500">Kalite bölümünü bekleyen işler: ilk parça ve kontrol onayları, GKK kararları, açık uygunsuzluklar, sevkiyat kalite onayı ve kalibrasyonu
-     yaklaşan ölçüm aletleri, onay bekleyen dokümanlar, yaklaşan ve kapanmamış denetimler, tutmayan kalite hedefleri. Kararlar ilgili ekranda (atölye tableti, Dış proses, Depo, Uygunsuzluklar, Sevkiyat) verilir.</p></div>
+     yaklaşan ölçüm aletleri, onay bekleyen dokümanlar, yaklaşan ve kapanmamış denetimler, cevap bekleyen müşteri şikâyetleri, tutmayan kalite hedefleri. Kararlar ilgili ekranda (atölye tableti, Dış proses, Depo, Uygunsuzluklar, Sevkiyat) verilir.</p></div>
    <RefreshButton before className={ghost} disabled={busy} onRefresh={load}/>
   </div>
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
@@ -70,6 +71,8 @@ export default function QualityDashboardPage({user,onSessionExpired,onOpen}) {
    {audits!==null&&<Block title="Denetimler — yaklaşan, geciken veya kapanmamış" empty="Yaklaşan ya da kapanmamış denetim yok." rows={audits} open={()=>onOpen?.('audits')} openLabel="Denetimler"
     render={a=><><span className="font-mono">{a.number}</span> · {AUDIT_TYPES[a.audit_type]}{a.organization?' · '+a.organization:''}{a.overdue&&<span className="text-orange-400"> · Gecikti</span>}
      <Sub>{a.status==='planned'?'Plan '+day(a.planned_on)+' · denetçi '+a.auditor.name:a.findings.open?`${a.findings.open} açık bulgu`:'Bulgular tamam, kapatılmayı bekliyor'}</Sub></>}/>}
+   {complaints!==null&&<Block title="Müşteri şikâyetleri — cevap bekleyen" empty="Cevap bekleyen şikâyet yok." rows={complaints} open={()=>onOpen?.('complaints')} openLabel="Müşteri şikâyetleri"
+    render={k=><><span className="font-mono">{k.number}</span> · {k.customer.code} · {COMPLAINT_TOPICS[k.topic]}{k.late&&<span className="text-red-700"> · Gecikti</span>}<Sub>son cevap günü {day(k.due_date)} · sorumlu {k.owner.name}</Sub></>}/>}
    {objectives!==null&&<Block title="Tutmayan kalite hedefleri — açıklama bekleyen" empty="Açıklama bekleyen hedef yok." rows={objectives} open={()=>onOpen?.('objectives')} openLabel="Kalite hedefleri"
     render={o=><><span className="font-mono">{o.number}</span> · {o.title}<Sub>hedef {targetText(o)} · sonuç <span className={o.result.outcome==='missed'?'text-red-700':''}>{amountText(o.result.value,o.unit)}</span> · sorumlu {o.owner.name}</Sub></>}/>}
    {instruments!==null&&<Block title="Kalibrasyon uyarıları" empty="Kalibrasyonu yaklaşan veya geçen alet yok." rows={instruments} open={()=>onOpen?.('stock')} openLabel="Depo"

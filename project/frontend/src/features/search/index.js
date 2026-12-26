@@ -2,7 +2,7 @@
 export const RECORDS=Object.freeze({work_order:['İş emri','work-orders'],part:['Parça','parts'],customer:['Müşteri','customers'],order:['Sipariş','orders'],quote:['Teklif','quotes'],shipment:['Sevkiyat','shipments'],
  return:['Müşteri iadesi','returns'],dispatch:['Dış proses gönderimi','external'],stock_item:['Stok kartı','stock'],stock_lot:['Malzeme lotu (GKK)','stock'],instrument:['Ölçüm aleti','stock'],
  supplier:['Tedarikçi','suppliers'],purchase_order:['Satın alma siparişi','purchase-orders'],nonconformance:['Uygunsuzluk','nonconformances'],corrective_action:['DÖF','corrective-actions'],
- fai_report:['FAI raporu','fai-reports'],document:['Doküman','documents'],audit:['Denetim','audits'],risk:['Risk / fırsat','risks'],scrap:['Hurda','scrap']});
+ fai_report:['FAI raporu','fai-reports'],document:['Doküman','documents'],audit:['Denetim','audits'],complaint:['Müşteri şikâyeti','complaints'],risk:['Risk / fırsat','risks'],scrap:['Hurda','scrap']});
 const fold=value=>value.toLocaleLowerCase('tr-TR');
 // Menüdeki ekranlar (adına göre).
 export const findScreens=(screens,text)=>text?screens.filter(([,label,group])=>fold(label+' '+group).includes(fold(text))).slice(0,5):[];

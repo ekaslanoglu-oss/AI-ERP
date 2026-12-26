@@ -1,3 +1,6 @@
+# 26 Aralık 2026 — Müşteri şikâyetleri (K-142, Adım 54)
+Migration `20261226000500-customer-complaints` (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/054-musteri-sikayetleri.md`.
+
 # 26 Aralık 2026 — Eğitim kayıtları (K-140, Adım 53)
 Migration `20261226000300-trainings`, `20261226000400-training-documents` (belge, K-141) (canlı Neon'a uygulanmadı). Ayrıntı: `../implementation/053-egitim-kayitlari.md`.
 
